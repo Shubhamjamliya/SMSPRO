@@ -56,7 +56,7 @@ const BottomNav = ({ navItems = [] }) => {
     const tabClass = (isActive) => cn(
         "flex flex-1 min-w-0 flex-col items-center justify-center space-y-1 transition-all duration-300",
         isActive
-            ? "text-primary font-bold"
+            ? "text-[#FF6A00] font-bold"
             : (isSellerPanel ? "text-[#5C5247] hover:text-[#1A1A1A]" : "text-gray-500 hover:text-gray-300")
     );
 
@@ -82,13 +82,13 @@ const BottomNav = ({ navItems = [] }) => {
                             transition={{ type: 'spring', damping: 30, stiffness: 300 }}
                             className="absolute bottom-0 left-0 right-0 max-h-[80vh] flex flex-col rounded-t-3xl bg-white shadow-2xl"
                         >
-                            <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-slate-100">
-                                <h3 className="text-base font-black text-slate-900">Explore</h3>
+                            <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-[#EDE8E0]">
+                                <h3 className="text-base font-bold text-slate-900">Explore</h3>
                                 <button
                                     type="button"
                                     onClick={() => setIsExploreOpen(false)}
                                     aria-label="Close"
-                                    className="p-2 -mr-2 rounded-full text-slate-600 hover:bg-slate-100 transition-colors"
+                                    className="p-2 -mr-2 rounded-full text-slate-600 hover:bg-[#FAF7F2] transition-colors"
                                 >
                                     <X className="h-5 w-5" />
                                 </button>
@@ -105,8 +105,10 @@ const BottomNav = ({ navItems = [] }) => {
                                             className={({ isActive }) => cn(
                                                 "flex flex-col items-center justify-center gap-2 rounded-2xl border p-3 text-center transition-colors",
                                                 isActive
-                                                    ? "border-primary bg-primary/10 text-primary"
-                                                    : "border-slate-100 bg-slate-50 text-slate-700 active:bg-slate-100"
+                                                    ? "border-[#FF6A00] bg-[#FFF3EB] text-[#FF6A00] font-semibold"
+                                                    : (isSellerPanel
+                                                        ? "border-[#EDE8E0] bg-white text-[#5C5247] active:bg-[#FAF7F2]"
+                                                        : "border-slate-100 bg-slate-50 text-slate-700 active:bg-slate-100")
                                             )}
                                         >
                                             {Icon && <Icon className="h-6 w-6" />}
@@ -123,7 +125,7 @@ const BottomNav = ({ navItems = [] }) => {
             <div className={cn(
                 "fixed bottom-0 left-0 right-0 h-16 border-t z-[60] md:hidden px-2 flex items-center justify-around",
                 isSellerPanel
-                    ? "bg-[#EDE8E0] border-slate-200 shadow-[0_-10px_30px_rgba(0,0,0,0.06)]"
+                    ? "bg-[#EDE8E0] border-[#EDE8E0] shadow-[0_-10px_30px_rgba(0,0,0,0.06)]"
                     : "bg-[#0a0c10] border-white/5 shadow-[0_-10px_30px_rgba(0,0,0,0.4)]"
             )}>
                 {primaryItems.map((item) => (

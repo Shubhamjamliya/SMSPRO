@@ -19,7 +19,7 @@ const BASE = "/food/restaurant"
 const QUICK_GROUPS = [
   {
     label: "Operations",
-    color: "#FF6A00",
+    color: "#DC2626",
     items: [
       { label: "Live Orders", icon: ShoppingBag, path: "live-orders", badgeKey: "pending" },
       { label: "All Orders", icon: ClipboardList, path: "orders/all" },
@@ -351,7 +351,7 @@ export default function Dashboard() {
 
   return (
     <RestaurantPageShell hideHeader maxWidth="6xl" contentClassName="!py-0 !px-0">
-      <div className="bg-white dark:bg-[#111] border-b border-gray-100 dark:border-gray-800 px-4 sm:px-6 lg:px-8 pt-6 pb-7">
+      <div className="bg-white dark:bg-[#111] border-b border-gray-100 dark:border-gray-800 px-4 sm:px-6 lg:px-8 pt-6 pb-7 rounded-b-2xl sm:rounded-b-3xl shadow-sm">
         <div className="max-w-6xl mx-auto">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -440,7 +440,7 @@ export default function Dashboard() {
                 <h2 className="text-sm font-bold text-gray-900 dark:text-white">Recent orders</h2>
                 <button
                   onClick={() => navigate(`${BASE}/orders/all`)}
-                  className="flex items-center gap-1 text-xs font-semibold text-[#FF6A00] hover:underline"
+                  className="flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-700 hover:underline"
                 >
                   View all <ChevronRight className="w-3.5 h-3.5" />
                 </button>

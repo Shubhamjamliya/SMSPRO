@@ -521,12 +521,12 @@
   background-color: rgba(15, 23, 42, 0.6) !important;
 }
 
-/* Sidebar and BottomNav Unification strictly for Seller Workspace */
+/* Sidebar and BottomNav Unification strictly for Seller Workspace (Admin Theme Style) */
 .seller-theme-scope aside .bg-primary,
 .seller-theme-scope aside a.active .bg-primary,
 .seller-theme-scope aside a.active .bg-white\/20 {
-  background-color: #FF6A00 !important;
-  color: #FFFFFF !important;
+  background-color: #FFF3EB !important;
+  color: #FF6A00 !important;
 }
 
 .seller-theme-scope .text-primary,
@@ -536,22 +536,23 @@
   color: #FF6A00 !important;
 }
 
-.seller-theme-scope a.active {
-  color: #FF6A00 !important;
-}
-
-.seller-theme-scope aside .bg-primary,
-.seller-theme-scope aside .text-primary {
-  background-color: #FF6A00 !important;
-  color: #FFFFFF !important;
-}
-
 .seller-theme-scope aside a.active {
+  background-color: #FFF3EB !important;
   color: #FF6A00 !important;
+  border-color: rgba(255, 106, 0, 0.25) !important;
 }
 
 .seller-theme-scope aside a.active div {
   color: #FF6A00 !important;
+}
+
+.seller-theme-scope aside a:not(.active) {
+  color: #5C5247 !important;
+}
+
+.seller-theme-scope aside a:not(.active):hover {
+  background-color: #FAF7F2 !important;
+  color: #1A1A1A !important;
 }
 
 /* Bottom Nav transparent background on active items */
@@ -564,6 +565,86 @@
 .seller-theme-scope .fixed.bottom-0 a.active span {
   color: #FF6A00 !important;
   background-color: transparent !important;
+}
+
+/* Admin Theme Colors on Seller Cards, Borders & Surfaces */
+.seller-theme-scope .ds-stat-card {
+  border-color: #EDE8E0 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+}
+
+.seller-theme-scope .glass-card {
+  border-color: #EDE8E0 !important;
+}
+
+/* Font: Match Admin's Poppins */
+.seller-theme-scope,
+.seller-theme-scope * {
+  font-family: 'Poppins', system-ui, -apple-system, sans-serif !important;
+}
+
+/* ==========================================================================
+   RESTAURANT RED THEME SCOPE
+   ========================================================================== */
+.restaurant-red-theme {
+  --primary: #DC2626;
+  --primary-hover: #B91C1C;
+  --primary-foreground: #FFFFFF;
+  --ring: #DC2626;
+  --app-primary: #DC2626;
+  --app-primary-soft: #FEF2F2;
+  --app-accent: #EF4444;
+}
+
+/* Remap orange hardcoded elements to red within restaurant scope */
+.restaurant-red-theme [class*="bg-[#FF6A00]"],
+.restaurant-red-theme .bg-\[\#FF6A00\],
+.restaurant-red-theme [class*="bg-orange-500"],
+.restaurant-red-theme [class*="bg-orange-600"] {
+  background-color: #DC2626 !important;
+}
+
+.restaurant-red-theme [class*="hover:bg-[#e05e00]"]:hover,
+.restaurant-red-theme [class*="hover:bg-[#E85D04]"]:hover,
+.restaurant-red-theme [class*="hover:bg-[#e65f00]"]:hover,
+.restaurant-red-theme [class*="hover:bg-orange-600"]:hover,
+.restaurant-red-theme [class*="hover:bg-orange-700"]:hover {
+  background-color: #B91C1C !important;
+}
+
+.restaurant-red-theme [class*="text-[#FF6A00]"],
+.restaurant-red-theme .text-\[\#FF6A00\],
+.restaurant-red-theme [class*="text-orange-500"],
+.restaurant-red-theme [class*="text-orange-600"] {
+  color: #DC2626 !important;
+}
+
+.restaurant-red-theme [class*="border-[#FF6A00]"],
+.restaurant-red-theme .border-\[\#FF6A00\],
+.restaurant-red-theme [class*="border-orange-500"] {
+  border-color: #DC2626 !important;
+}
+
+.restaurant-red-theme [class*="bg-[#FF6A00]/5"],
+.restaurant-red-theme [class*="bg-[#FF6A00]/10"],
+.restaurant-red-theme [class*="bg-orange-50"] {
+  background-color: rgba(220, 38, 38, 0.08) !important;
+}
+
+.restaurant-red-theme [class*="border-[#FF6A00]/20"],
+.restaurant-red-theme [class*="border-[#FF6A00]/30"],
+.restaurant-red-theme [class*="border-orange-200"] {
+  border-color: rgba(220, 38, 38, 0.25) !important;
+}
+
+.restaurant-red-theme [class*="focus:ring-[#FF6A00]"],
+.restaurant-red-theme [class*="focus:border-[#FF6A00]"] {
+  --tw-ring-color: #DC2626 !important;
+  border-color: #DC2626 !important;
+}
+
+.restaurant-red-theme [data-state="checked"].data-\[state\=checked\]\:bg-\[\#FF6A00\] {
+  background-color: #DC2626 !important;
 }
 
 /* ==========================================================================
@@ -717,7 +798,8 @@
    to Inter for the customer app), Sonner toasts and map popups, which set their
    own font. Code and monospace text is deliberately left alone.
 */
-html.admin-poppins {
+html.admin-poppins,
+.seller-theme-scope {
   font-family: 'Poppins', system-ui, -apple-system, sans-serif;
 }
 
@@ -729,6 +811,16 @@ html.admin-poppins [data-sonner-toaster],
 html.admin-poppins [data-sonner-toast],
 html.admin-poppins .leaflet-container,
 html.admin-poppins .leaflet-popup-content,
-html.admin-poppins .leaflet-tooltip {
+html.admin-poppins .leaflet-tooltip,
+.seller-theme-scope .font-sans,
+.seller-theme-scope .font-poppins,
+.seller-theme-scope .font-outfit {
   font-family: inherit;
 }
+
+.seller-theme-scope aside {
+  background-color: #000000 !important;
+  border-color: #262626 !important;
+  color: #ffffff !important;
+}
+
