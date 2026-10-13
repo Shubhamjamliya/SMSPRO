@@ -40,6 +40,8 @@ import {
   MessageCircle,
   Send,
   Mail,
+  LayoutGrid,
+  List,
 } from "lucide-react"
 import { Button } from "@food/components/ui/button"
 import { Badge } from "@food/components/ui/badge"
@@ -134,6 +136,21 @@ function RestaurantDetailsContent() {
   const [highlightedDishId, setHighlightedDishId] = useState(null)
   const [loadingMenuItems, setLoadingMenuItems] = useState(true)
   const [selectedMenuCategory, setSelectedMenuCategory] = useState("all")
+  const [viewMode, setViewMode] = useState(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("food-restaurant-menu-view-mode") || "grid"
+    }
+    return "grid"
+  })
+
+  const handleViewModeChange = (mode) => {
+    setViewMode(mode)
+    try {
+      localStorage.setItem("food-restaurant-menu-view-mode", mode)
+    } catch (e) {
+      // ignore
+    }
+  }
   const dishCardRefs = useRef({})
 
   const getLineItemIdForDish = useCallback(
@@ -2482,6 +2499,38 @@ function RestaurantDetailsContent() {
                     )}
                   </Button>
                 )}
+
+                {/* View Mode Toggle: Grid / List */}
+                <div className="flex items-center bg-gray-100 dark:bg-zinc-800 p-0.5 rounded-full border border-gray-200 dark:border-zinc-700 ml-1">
+                  <button
+                    type="button"
+                    onClick={() => handleViewModeChange("grid")}
+                    className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all ${
+                      viewMode === "grid"
+                        ? "bg-white dark:bg-zinc-900 text-[#FF6A00] shadow-sm font-bold"
+                        : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                    }`}
+                    title="Grid View"
+                    aria-label="Grid view"
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5" />
+                    <span>Grid</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleViewModeChange("list")}
+                    className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all ${
+                      viewMode === "list"
+                        ? "bg-white dark:bg-zinc-900 text-[#FF6A00] shadow-sm font-bold"
+                        : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                    }`}
+                    title="List View"
+                    aria-label="List view"
+                  >
+                    <List className="h-3.5 w-3.5" />
+                    <span>List</span>
+                  </button>
+                </div>
               </div>
 
               {menuCategories.length > 0 && (
@@ -2559,7 +2608,7 @@ function RestaurantDetailsContent() {
               const shouldRenderSectionContents = isExpanded || selectedMenuCategory !== "all"
 
               return (
-                <div key={sectionIndex} id={sectionId} className="space-y-1 scroll-mt-20">
+                <div key={sectionIndex} id={sectionId} className={`${viewMode === "grid" ? "space-y-3" : "space-y-1"} scroll-mt-20`}>
                   {/* Section Header */}
                   {isRecommended && (
                     <div className="flex items-center justify-between">
@@ -2636,13 +2685,22 @@ function RestaurantDetailsContent() {
                     </div>
                   )}
                   {shouldRenderSectionContents && loadingMenuItems && (
-                    <div className="space-y-3 px-1 py-2 animate-pulse">
-                      <div className="h-24 rounded-2xl bg-gray-100 dark:bg-gray-800" />
-                      <div className="h-24 rounded-2xl bg-gray-100 dark:bg-gray-800" />
-                    </div>
+                    viewMode === "grid" ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5 px-1 py-2 animate-pulse">
+                        <div className="h-64 rounded-2xl bg-gray-100 dark:bg-gray-800" />
+                        <div className="h-64 rounded-2xl bg-gray-100 dark:bg-gray-800" />
+                        <div className="h-64 rounded-2xl bg-gray-100 dark:bg-gray-800" />
+                        <div className="h-64 rounded-2xl bg-gray-100 dark:bg-gray-800" />
+                      </div>
+                    ) : (
+                      <div className="space-y-3 px-1 py-2 animate-pulse">
+                        <div className="h-24 rounded-2xl bg-gray-100 dark:bg-gray-800" />
+                        <div className="h-24 rounded-2xl bg-gray-100 dark:bg-gray-800" />
+                      </div>
+                    )
                   )}
                   {shouldRenderSectionContents && sectionItems.length > 0 && (
-                    <div className="space-y-0">
+                    <div className={viewMode === "grid" ? "grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5 pt-1" : "space-y-0"}>
                       {sectionItems.map((item) => {
                         const quantity = getDishQuantity(item)
                         return (
@@ -2650,6 +2708,7 @@ function RestaurantDetailsContent() {
                             key={item.id}
                             item={item}
                             quantity={quantity}
+                            viewMode={viewMode}
                             isHighlighted={highlightedDishId === item.id}
                             isRecommended={isRecommendedItem(item)}
                             isBookmarked={isMenuItemBookmarked(item)}
@@ -2702,7 +2761,7 @@ function RestaurantDetailsContent() {
                         const subsectionItems = toRenderableArray(subsection?.items)
 
                         return (
-                          <div key={subIndex} className="space-y-4">
+                          <div key={subIndex} className={viewMode === "grid" ? "space-y-3" : "space-y-4"}>
                             {/* Subsection Header */}
                             <div className="flex items-center justify-between">
                               <h3 className="text-base font-semibold text-gray-900 dark:text-white">
@@ -2732,7 +2791,7 @@ function RestaurantDetailsContent() {
 
                             {/* Subsection Items */}
                             {isSubsectionExpanded && subsectionItems.length > 0 && (
-                              <div className="space-y-0">
+                              <div className={viewMode === "grid" ? "grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5 pt-1" : "space-y-0"}>
                                 {subsectionItems.map((item) => {
                                   const quantity = getDishQuantity(item)
                                   return (
@@ -2740,6 +2799,7 @@ function RestaurantDetailsContent() {
                                       key={item.id}
                                       item={item}
                                       quantity={quantity}
+                                      viewMode={viewMode}
                                       isHighlighted={highlightedDishId === item.id}
                                       isRecommended={isRecommendedItem(item)}
                                       isBookmarked={isMenuItemBookmarked(item)}

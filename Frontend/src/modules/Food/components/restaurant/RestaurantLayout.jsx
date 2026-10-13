@@ -100,21 +100,21 @@ function SidebarItem({ item, collapsed, pendingOrders = 0, onClick }) {
       onClick={onClick}
       className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 group ${
         active
-          ? "bg-[#FF6A00]/10 text-[#FF6A00]"
+          ? "bg-red-500/10 text-red-600 dark:text-red-400 font-semibold"
           : "text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800/60 hover:text-gray-800 dark:hover:text-gray-200"
       }`}
     >
-      <Icon className={`w-[18px] h-[18px] flex-shrink-0 ${active ? "text-[#FF6A00]" : ""}`} strokeWidth={active ? 2.2 : 1.8} />
+      <Icon className={`w-[18px] h-[18px] flex-shrink-0 ${active ? "text-red-600 dark:text-red-400" : ""}`} strokeWidth={active ? 2.2 : 1.8} />
       {!collapsed && (
         <span className="truncate flex-1">{item.label}</span>
       )}
       {!collapsed && item.badge && pendingOrders > 0 && (
-        <span className="ml-auto text-[10px] font-bold bg-[#FF6A00] text-white rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+        <span className="ml-auto text-[10px] font-bold bg-red-600 text-white rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
           {pendingOrders > 99 ? "99+" : pendingOrders}
         </span>
       )}
       {collapsed && item.badge && pendingOrders > 0 && (
-        <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-[#FF6A00] border-2 border-white dark:border-[#111]" />
+        <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-red-600 border-2 border-white dark:border-[#111]" />
       )}
       {collapsed && (
         <div className="absolute left-full ml-2 px-2.5 py-1 bg-gray-900 dark:bg-gray-700 text-white text-xs font-medium rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50 shadow-xl">
@@ -266,7 +266,7 @@ export default function RestaurantLayout() {
         {logoUrl ? (
           <img src={logoUrl} alt={companyName} className="w-8 h-8 rounded-lg object-contain flex-shrink-0" />
         ) : (
-          <div className="w-8 h-8 rounded-lg bg-[#FF6A00] flex items-center justify-center flex-shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center flex-shrink-0">
             <Store className="w-4 h-4 text-white" strokeWidth={2} />
           </div>
         )}
@@ -377,14 +377,14 @@ export default function RestaurantLayout() {
                   onClick={() => { navigate(full); setMoreDrawerOpen(false) }}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                     active
-                      ? "bg-[#FF6A00]/10 text-[#FF6A00]"
+                      ? "bg-red-500/10 text-red-600 dark:text-red-400 font-semibold"
                       : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
                   }`}
                 >
                   <Icon className="w-4.5 h-4.5 flex-shrink-0" style={{ width: 18, height: 18 }} strokeWidth={active ? 2.2 : 1.8} />
                   <span className="flex-1 text-left">{item.label}</span>
                   {item.badge && pendingOrders > 0 && (
-                    <span className="text-[10px] font-bold bg-[#FF6A00] text-white rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                    <span className="text-[10px] font-bold bg-red-600 text-white rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
                       {pendingOrders > 99 ? "99+" : pendingOrders}
                     </span>
                   )}
@@ -409,7 +409,7 @@ export default function RestaurantLayout() {
   return (
     <RestaurantLayoutContext.Provider value={true}>
       <RestaurantRealtimeProvider restaurantName={restaurantName}>
-      <div className="h-screen bg-gray-50 dark:bg-[#0a0a0a] flex overflow-hidden">
+      <div className="restaurant-red-theme h-screen bg-gray-50 dark:bg-[#0a0a0a] flex overflow-hidden">
 
         {/* ════════════════════════════════════════════
             Desktop sidebar — fixed left panel
@@ -468,10 +468,10 @@ export default function RestaurantLayout() {
           className="flex-1 flex flex-col h-screen min-h-0 overflow-hidden transition-[margin] duration-200"
           style={{ marginLeft: isDesktop ? sidebarW : 0 }}
         >
-          {/* ── Header — vivid brand gradient, glass controls on top ── */}
+          {/* ── Header — vivid red gradient, glass controls on top ── */}
           <header
-            className="relative overflow-hidden flex-shrink-0 z-30 h-14 flex items-center px-4 gap-3"
-            style={{ background: "linear-gradient(120deg, #FF7A1A 0%, #FF3D71 55%, #7C3AED 100%)" }}
+            className="relative overflow-hidden flex-shrink-0 z-30 h-14 flex items-center px-4 gap-3 rounded-b-2xl sm:rounded-b-3xl shadow-md"
+            style={{ background: "linear-gradient(120deg, #EF4444 0%, #DC2626 45%, #991B1B 100%)" }}
           >
             {/* Mobile hamburger */}
             <button
@@ -549,20 +549,20 @@ export default function RestaurantLayout() {
                   else { navigate(tab.path === "" ? BASE : `${BASE}/${tab.path}`) }
                 }}
                 className={`flex-1 flex flex-col items-center justify-center gap-1 h-full relative transition-colors ${
-                  active ? "text-[#FF6A00]" : "text-gray-400 dark:text-gray-500"
+                  active ? "text-red-600" : "text-gray-400 dark:text-gray-500"
                 }`}
               >
                 <div className="relative">
                   <Icon className="w-5 h-5" strokeWidth={active ? 2.2 : 1.8} />
                   {tab.path === "live-orders" && pendingOrders > 0 && (
-                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#FF6A00] border-2 border-white dark:border-[#111]" />
+                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-600 border-2 border-white dark:border-[#111]" />
                   )}
                 </div>
-                <span className={`text-[10px] font-semibold leading-none ${active ? "text-[#FF6A00]" : ""}`}>
+                <span className={`text-[10px] font-semibold leading-none ${active ? "text-red-600" : ""}`}>
                   {tab.label}
                 </span>
                 {active && (
-                  <span className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-0.5 rounded-full bg-[#FF6A00]" />
+                  <span className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-0.5 rounded-full bg-red-600" />
                 )}
               </button>
             )

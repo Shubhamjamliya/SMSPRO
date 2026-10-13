@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@food/components/ui/button";
 import { useCompanyName } from "@food/hooks/useCompanyName";
+import { cn } from "@/lib/utils";
 import { useAuth } from "@core/context/AuthContext";
 import { useSettings } from "@core/context/SettingsContext";
 import { sellerApi } from "../services/sellerApi";
@@ -21,6 +22,7 @@ import {
   loadBusinessSettings,
 } from "@common/utils/businessSettings"
 import loginBg from "@food/assets/loginbanner.png";
+import { enableAdminPoppins } from "@/shared/utils/adminFont";
 
 const DEFAULT_COUNTRY_CODE = "+91";
 
@@ -108,6 +110,8 @@ export default function SellerAuth() {
     window.addEventListener('businessSettingsUpdated', handleSettingsUpdate)
     return () => window.removeEventListener('businessSettingsUpdated', handleSettingsUpdate)
   }, [])
+
+  useEffect(() => enableAdminPoppins(), [])
 
 
 
@@ -279,194 +283,199 @@ export default function SellerAuth() {
   const isPhoneValid = phone.length === 10;
 
   return (
-    <div className="min-h-screen w-full flex bg-white overflow-hidden font-sans">
-      {/* Left image section */}
-      <div className="hidden lg:flex lg:w-1/2 relative">
-        <img
-          src={bannerUrl}
-          alt="Seller background"
-          className="w-full h-full object-cover"
-        />
-        {/* Orange half-circle text block attached to the left with animation */}
-        <div className="absolute inset-0 flex items-center text-white pointer-events-none">
-          <div
-            className="bg-[#FF6A00]/80 rounded-r-full py-10 xl:py-20 pl-10 xl:pl-14 pr-10 xl:pr-20 max-w-[70%] shadow-xl backdrop-blur-[1px]"
-            style={{ animation: "slideInLeft 0.8s ease-out both" }}
-          >
-            <h1 className="text-3xl xl:text-4xl font-extrabold mb-4 tracking-wide leading-tight">
-              WELCOME TO
-              <br />
-              {companyName.toUpperCase()}
-            </h1>
-            <p className="text-base xl:text-lg opacity-95 max-w-xl">
-              Manage your store, products and sales easily from a single dashboard.
-            </p>
+    <div className="min-h-screen w-full flex bg-white overflow-hidden admin-theme-scope seller-theme-scope">
+      {/* Left Panel - Hero/Branding (Matches AdminLogin Left Panel) */}
+      <div className="hidden md:flex md:w-1/2 lg:w-7/12 bg-neutral-950 text-white p-12 flex-col justify-between relative overflow-hidden">
+        {/* Subtle background glow & grid */}
+        <div className="absolute inset-0 z-0 pointer-events-none">
+          <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-[#FF6A00]/20 rounded-full mix-blend-screen filter blur-3xl opacity-50 animate-pulse" />
+          <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-orange-500/10 rounded-full mix-blend-screen filter blur-3xl opacity-30" />
+          
+          <div className="absolute inset-0" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, rgba(255,255,255,0.05) 1px, transparent 0)', backgroundSize: '32px 32px' }}></div>
+        </div>
+
+        <div className="relative z-10 flex items-center gap-3">
+          <div className="p-2 bg-white/10 rounded-xl backdrop-blur-md border border-white/10">
+            <Store className="h-8 w-8 text-white" />
           </div>
+          <div>
+            <h2 className="text-xl font-bold tracking-tight">{companyName || 'Seller Portal'}</h2>
+            <p className="text-xs text-neutral-400 uppercase tracking-wider font-semibold">Merchant Partner Portal</p>
+          </div>
+        </div>
+
+        <div className="relative z-10 max-w-xl">
+          <h1 className="text-4xl lg:text-5xl font-bold tracking-tight leading-tight mb-6">
+            Grow your <br/>
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#FF6A00] to-orange-400">
+              store & sales
+            </span>
+          </h1>
+          <p className="text-lg text-neutral-300 leading-relaxed mb-8">
+            Access your seller dashboard to manage inventory, fulfill live orders, and review detailed financial reports from a single unified portal.
+          </p>
+          
+          <div className="flex items-center gap-4 text-sm font-medium text-neutral-400">
+            <div className="flex items-center gap-1.5">
+              <div className="w-2 h-2 rounded-full bg-green-500"></div>
+              Merchant Network Active
+            </div>
+            <div className="w-1 h-1 rounded-full bg-neutral-700"></div>
+            <div>Secure Partner Access</div>
+          </div>
+        </div>
+
+        <div className="relative z-10 text-xs text-neutral-500 font-medium">
+          &copy; {new Date().getFullYear()} {companyName || 'App'}. All rights reserved.
         </div>
       </div>
 
-      {/* Right form section */}
-      <div className="w-full lg:w-1/2 h-screen flex flex-col overflow-y-auto overscroll-contain bg-white">
-
-        {/* Curved Header Background - Mobile Only */}
-        <div className="relative h-[260px] sm:h-[300px] w-full bg-[#FF6A00] overflow-hidden lg:hidden">
-          {/* Abstract Circles like in the image */}
-          <div className="absolute -top-10 -left-10 w-48 h-48 rounded-full bg-white/10" />
-          <div className="absolute top-20 -right-10 w-64 h-64 rounded-full bg-white/10" />
-          <div className="absolute -bottom-20 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-white/5" />
-
-          <div className="absolute bottom-0 w-full h-[100px] bg-white rounded-t-[100px] shadow-[0_-20px_40px_rgba(0,0,0,0.05)]" />
-
-          {/* Back Button (Mobile) */}
+      {/* Right Panel - Form (Matches AdminLogin Right Panel) */}
+      <div className="flex-1 flex flex-col justify-between items-center p-6 md:p-12 relative min-h-screen md:min-h-0 bg-white overflow-y-auto">
+        {/* Mobile Header (Only visible on small screens) */}
+        <div className="md:hidden w-full flex justify-between items-center mb-6">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 bg-neutral-900 rounded-lg">
+              <Store className="h-5 w-5 text-white" />
+            </div>
+            <span className="font-bold text-lg text-neutral-900">{companyName || 'Seller Portal'}</span>
+          </div>
           {step === "otp" && (
             <button
               onClick={() => { setStep("phone"); setOtp(["", "", "", ""]); setOtpPhone(""); }}
-              className="absolute top-10 sm:top-12 left-6 sm:left-8 p-2.5 sm:p-3 bg-white shadow-xl rounded-full text-[#FF6A00] hover:scale-110 active:scale-95 transition-all"
-            >
-              <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
-            </button>
-          )}
-        </div>
-
-        {/* Desktop Header Top Padding or Back Button (if lg screen) */}
-        {step === "otp" ? (
-          <div className="hidden lg:flex px-8 pt-8 items-center justify-start">
-            <button
-              onClick={() => { setStep("phone"); setOtp(["", "", "", ""]); setOtpPhone(""); }}
-              className="p-2.5 bg-slate-50 border border-slate-200 shadow-sm rounded-full text-[#FF6A00] hover:scale-110 active:scale-95 transition-all"
+              className="p-2 rounded-lg text-neutral-600 hover:bg-neutral-100 transition-colors"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
+          )}
+        </div>
+
+        <div className="w-full max-w-md my-auto">
+          {/* Logo & Header */}
+          <div className="text-center mb-8">
+            <div className="mx-auto w-16 h-16 bg-neutral-50 rounded-2xl border border-neutral-100 flex items-center justify-center mb-6 shadow-xs">
+              {logoUrl ? (
+                <img
+                  src={logoUrl}
+                  alt="Logo"
+                  className="w-10 h-10 object-contain"
+                  onError={(e) => {
+                    e.target.style.display = 'none';
+                    if (e.target.nextSibling) e.target.nextSibling.style.display = 'block';
+                  }}
+                />
+              ) : null}
+              <Store className={cn("w-8 h-8 text-neutral-700", logoUrl ? "hidden" : "block")} />
+            </div>
+
+            <h2 className="text-2xl md:text-3xl font-bold text-neutral-900 tracking-tight">
+              {step === "phone" ? "Seller Sign In" : "Verify OTP"}
+            </h2>
+            <p className="text-neutral-500 mt-2 text-sm">
+              {step === "phone"
+                ? "Enter your mobile number to access your seller dashboard"
+                : `Enter the 4-digit code sent to ${maskedPhone}`}
+            </p>
           </div>
-        ) : (
-          <div className="hidden lg:block lg:h-12" />
-        )}
 
-        {/* Center content */}
-        <div id="login-content" className="flex-1 flex flex-col items-center px-4 sm:px-8 -mt-12 sm:-mt-16 lg:mt-0 z-10 lg:justify-center">
-
-          {/* Logo Section */}
-          {logoUrl ? (
-            <img src={logoUrl} alt="Logo" className="h-20 sm:h-24 w-auto object-contain mb-4 sm:mb-6 rounded-2xl" />
-          ) : (
-            <div className="w-28 h-28 sm:w-32 sm:h-32 bg-white rounded-full shadow-xl flex items-center justify-center border-4 border-slate-50 mb-4 sm:mb-6 overflow-hidden lg:shadow-md lg:border-2">
-              <div className="text-center">
-                <div className="w-16 h-16 bg-[#FF6A00] rounded-2xl mx-auto flex items-center justify-center transform rotate-12 shadow-lg mb-1">
-                  <ShieldCheck className="w-8 h-8 text-white -rotate-12" />
+          {/* Form */}
+          {step === "phone" ? (
+            <div className="space-y-5">
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-neutral-700">Mobile Number</label>
+                <div className="relative flex items-center">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                    <span className="text-sm font-semibold text-neutral-600 select-none">
+                      {DEFAULT_COUNTRY_CODE}
+                    </span>
+                  </div>
+                  <input
+                    type="tel"
+                    maxLength={10}
+                    inputMode="numeric"
+                    placeholder="Enter 10-digit number"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                    onKeyDown={(e) => e.key === 'Enter' && isPhoneValid && !isLoading && handleSendOtp()}
+                    className="w-full h-12 pl-14 pr-4 bg-neutral-50/50 border border-neutral-200 rounded-xl text-base text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/20 focus:border-[#FF6A00] transition-all"
+                  />
                 </div>
+              </div>
+
+              <Button
+                onClick={handleSendOtp}
+                disabled={!isPhoneValid || isLoading}
+                className="w-full h-12 text-base font-semibold transition-all duration-200 mt-2 shadow-xs bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl"
+              >
+                {isLoading ? "Sending OTP..." : "Continue with OTP"}
+                {!isLoading && <ArrowRight className="ml-2 h-5 w-5" />}
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <div className="flex justify-center gap-3">
+                {otp.map((digit, index) => (
+                  <input
+                    key={index}
+                    ref={(el) => (inputRefs.current[index] = el)}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={1}
+                    value={digit}
+                    onChange={(e) => handleOtpChange(index, e.target.value)}
+                    onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                    onPaste={index === 0 ? handleOtpPaste : undefined}
+                    onFocus={() => setFocusedIndex(index)}
+                    onBlur={() => setFocusedIndex(null)}
+                    disabled={isLoading}
+                    className={cn(
+                      "w-12 h-14 bg-neutral-50/50 border rounded-xl text-center text-xl font-bold text-neutral-900 focus:outline-none transition-all duration-200",
+                      focusedIndex === index
+                        ? "border-[#FF6A00] ring-2 ring-[#FF6A00]/20 bg-white"
+                        : "border-neutral-200"
+                    )}
+                  />
+                ))}
+              </div>
+
+              <div className="space-y-3">
+                <Button
+                  onClick={() => handleVerifyOtp()}
+                  disabled={isLoading || otp.join("").length < 4}
+                  className="w-full h-12 text-base font-semibold transition-all duration-200 shadow-xs bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl"
+                >
+                  {isLoading ? "Verifying..." : "Verify & Sign In"}
+                  {!isLoading && <ArrowRight className="ml-2 h-5 w-5" />}
+                </Button>
+
+                <button
+                  type="button"
+                  onClick={() => { setStep("phone"); setOtp(["", "", "", ""]); setOtpPhone(""); }}
+                  className="w-full py-2 text-xs font-semibold text-neutral-500 hover:text-neutral-800 transition-colors"
+                >
+                  Change Mobile Number
+                </button>
               </div>
             </div>
           )}
 
-          {/* Title / Subtitle Header */}
-          <div className="text-center space-y-1.5 sm:space-y-2 mb-6 sm:mb-10">
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight lowercase">
-              {step === "phone" ? companyName : "verify otp"}
-            </h1>
-            <p className="text-xs sm:text-sm font-bold text-slate-400 uppercase tracking-widest">
-              {step === "phone" ? "Seller Partner Login" : `Sent to ${maskedPhone}`}
+          <div className="text-center pt-6">
+            <p className="text-neutral-400 text-xs font-medium">
+              By continuing, you agree to our{" "}
+              <button
+                type="button"
+                onClick={() => navigate("/seller/terms")}
+                className="bg-transparent border-0 p-0 text-[#FF6A00] font-semibold hover:underline cursor-pointer"
+              >
+                Terms of Service
+              </button>
             </p>
-          </div>
-
-          {/* Form wrapper */}
-          <div className="w-full max-w-[400px] flex-1 flex flex-col justify-between animate-in fade-in slide-in-from-bottom-4 duration-500 lg:flex-none lg:gap-6">
-
-            {step === "phone" ? (
-              <div className="space-y-6">
-                <div className="space-y-3">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] ml-1">
-                    Registered Mobile Number
-                  </label>
-
-                  <div className="flex items-center gap-2 h-16 bg-slate-50 border border-slate-100 rounded-[32px] px-6 focus-within:border-[#FF6A00]/30 focus-within:ring-4 focus-within:ring-[#FF6A00]/5 transition-all overflow-hidden">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-slate-900 text-lg">{DEFAULT_COUNTRY_CODE}</span>
-                    </div>
-
-                    <div className="w-[1px] h-6 bg-slate-200 ml-2" />
-
-                    <input
-                      type="tel"
-                      maxLength={10}
-                      inputMode="numeric"
-                      placeholder="Mobile number"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                      className="min-w-0 flex-1 h-12 bg-transparent border-0 outline-none ring-0 shadow-none focus:border-0 focus:outline-none focus:ring-0 focus:shadow-none text-left text-lg font-bold leading-none tracking-[0.02em] text-slate-900 placeholder-slate-300 caret-[#FF6A00] px-2"
-                      style={{ WebkitTextFillColor: "#0f172a", opacity: 1 }}
-                    />
-                  </div>
-                </div>
-
-                <Button
-                  onClick={handleSendOtp}
-                  disabled={!isPhoneValid || isLoading}
-                  className={`w-full h-14 sm:h-16 rounded-[32px] font-black text-base sm:text-lg tracking-widest uppercase transition-all duration-300 ${isPhoneValid && !isLoading
-                    ? "bg-[#FF6A00] hover:bg-[#d5581e] text-white shadow-lg shadow-[#FF6A00]/20 transform active:scale-[0.98]"
-                    : "bg-slate-100 text-slate-400 cursor-not-allowed"
-                    }`}
-                >
-                  {isLoading ? "Processing..." : "Continue"}
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-6">
-
-                {/* 6-Digit Grid */}
-                <div className="flex justify-center gap-2">
-                  {otp.map((digit, index) => (
-                    <input
-                      key={index}
-                      ref={(el) => (inputRefs.current[index] = el)}
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={1}
-                      value={digit}
-                      onChange={(e) => handleOtpChange(index, e.target.value)}
-                      onKeyDown={(e) => handleOtpKeyDown(index, e)}
-                      onPaste={index === 0 ? handleOtpPaste : undefined}
-                      onFocus={() => setFocusedIndex(index)}
-                      onBlur={() => setFocusedIndex(null)}
-                      disabled={isLoading}
-                      className={`w-10 h-14 sm:w-12 sm:h-16 bg-slate-50 border-2 rounded-2xl text-center text-2xl font-black text-slate-900 focus:outline-none transition-all duration-300 ${focusedIndex === index
-                        ? "border-[#FF6A00] ring-4 ring-[#FF6A00]/10 shadow-lg bg-white"
-                        : "border-slate-100"
-                        }`}
-                    />
-                  ))}
-                </div>
-
-                <Button
-                  onClick={() => handleVerifyOtp()}
-                  disabled={isLoading || otp.join("").length < 4}
-                  className={`w-full h-14 sm:h-16 rounded-[32px] font-black text-base sm:text-lg tracking-widest uppercase transition-all duration-300 ${otp.join("").length >= 4 && !isLoading
-                    ? "bg-[#FF6A00] hover:bg-[#d5581e] text-white shadow-lg shadow-[#FF6A00]/20 transform active:scale-[0.98]"
-                    : "bg-slate-100 text-slate-400 cursor-not-allowed"
-                    }`}
-                >
-                  {isLoading ? "Verifying..." : "Verify Code"}
-                </Button>
-              </div>
-            )}
-
-            <div className="text-center pt-4 pb-2 lg:pb-0">
-              <p className="text-slate-400 text-xs font-medium">
-                By logging in, you agree to our <br />
-                <button
-                  type="button"
-                  onClick={() => navigate("/seller/terms")}
-                  className="bg-transparent border-0 p-0 text-[#FF6A00] font-bold hover:underline cursor-pointer"
-                >
-                  Terms & Conditions
-                </button>
-              </p>
-            </div>
           </div>
         </div>
 
-        <div className="pb-8 text-center mt-auto pt-6">
-          <p className="text-[10px] font-black text-slate-300 tracking-[0.2em] uppercase">
-            &copy; {new Date().getFullYear()} {companyName.toUpperCase()} SELLER PARTNER
+        <div className="w-full text-center py-4">
+          <p className="text-xs text-neutral-400">
+            Secure Merchant Portal &bull; Protected Access
           </p>
         </div>
       </div>

@@ -10,8 +10,8 @@ import { getMinQuantityLabel, getQuantityLimits } from "@food/utils/orderQuantit
 const FOOD_IMAGE_FALLBACK = "https://picsum.photos/seed/food-fallback/800/600"
 const RUPEE_SYMBOL = "\u20B9"
 
-/** Fixed footprint so ADD ↔ quantity never shifts the card. */
-const CART_CONTROL_CLASS =
+/** Fixed footprint so ADD ↔ quantity never shifts the card in list view. */
+const LIST_CART_CONTROL_CLASS =
   "absolute -bottom-2 left-1/2 -translate-x-1/2 w-[88px] h-8 rounded-lg border bg-white shadow-md flex items-center justify-center overflow-hidden"
 
 function useItemPricing(item) {
@@ -50,7 +50,7 @@ function SavingsRow({ savingsAmount }) {
 }
 
 /**
- * Memoized restaurant menu item row — fixed cart control, like/share beside veg.
+ * Restaurant menu item card — supports both modern Grid card and horizontal List row.
  */
 function RestaurantMenuItemCard({
   item,
@@ -67,6 +67,7 @@ function RestaurantMenuItemCard({
   onDecrement,
   onBookmark,
   onShare,
+  viewMode = "grid",
 }) {
   const isVeg = item?.foodType === "Veg" || item?.isVeg === true
   const customisable = hasFoodVariants(item)
@@ -98,6 +99,226 @@ function RestaurantMenuItemCard({
     onDecrement?.(e)
   }
 
+  // --- GRID VIEW CARD ---
+  if (viewMode === "grid") {
+    return (
+      <div
+        ref={cardRef}
+        className={`group relative flex flex-col justify-between h-full bg-white dark:bg-[#141414] rounded-2xl border transition-all duration-300 cursor-pointer overflow-hidden ${
+          isHighlighted
+            ? "border-[#FF6A00] ring-2 ring-[#FF6A00] bg-orange-50/40 dark:bg-orange-950/20 shadow-md"
+            : "border-gray-100 dark:border-zinc-800 hover:border-orange-200 dark:hover:border-zinc-700 shadow-sm hover:shadow-xl hover:-translate-y-0.5"
+        } ${controlsLocked ? "opacity-75" : ""}`}
+        onClick={onCardClick}
+      >
+        {/* Top: Image Section (inner image has overflow-hidden, outer container allows ADD button overlap) */}
+        <div className="relative w-full aspect-[4/3]">
+          <div className="w-full h-full overflow-hidden rounded-t-2xl bg-gray-100 dark:bg-zinc-800 relative">
+            {item?.image ? (
+              <img
+                src={item.image}
+                alt={item.name || "Dish"}
+                className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                loading="lazy"
+                onError={(e) => {
+                  if (e.currentTarget.src !== FOOD_IMAGE_FALLBACK) {
+                    e.currentTarget.src = FOOD_IMAGE_FALLBACK
+                  }
+                }}
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-xs text-gray-400 bg-gray-100 dark:bg-zinc-800">
+                No image
+              </div>
+            )}
+
+            {/* Bottom subtle shadow on image */}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
+          </div>
+
+          {/* Floating Top Bar on Image: Veg indicator + spicy on Left, Bookmark & Share on Right */}
+          <div className="absolute top-2 left-2 right-2 flex items-center justify-between z-10 pointer-events-auto">
+            {/* Left badge: Veg/Non-Veg */}
+            <div className="flex items-center gap-1.5 bg-white/95 dark:bg-zinc-900/90 backdrop-blur-md px-1.5 py-1 rounded-lg shadow-sm border border-black/5">
+              {isVeg ? (
+                <div
+                  className="w-3.5 h-3.5 border-2 border-green-600 flex items-center justify-center rounded-sm shrink-0"
+                  title="Veg"
+                  aria-label="Vegetarian"
+                >
+                  <div className="w-1.5 h-1.5 bg-green-600 rounded-full" />
+                </div>
+              ) : (
+                <div
+                  className="w-3.5 h-3.5 border-2 border-red-600 flex items-center justify-center rounded-sm shrink-0"
+                  title="Non-Veg"
+                  aria-label="Non-vegetarian"
+                >
+                  <div className="w-1.5 h-1.5 bg-red-600 rounded-full" />
+                </div>
+              )}
+              {item?.isSpicy ? (
+                <span className="text-[10px] font-bold text-red-500 leading-none">Spicy</span>
+              ) : null}
+            </div>
+
+            {/* Right actions: Favorite & Share */}
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label={isBookmarked ? "Remove from favorites" : "Add to favorites"}
+                onClick={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  onBookmark?.(e)
+                }}
+                className={`p-1.5 rounded-full backdrop-blur-md transition-colors shadow-sm ${
+                  isBookmarked
+                    ? "bg-red-500 text-white"
+                    : "bg-white/95 dark:bg-zinc-900/90 text-gray-600 dark:text-gray-300 hover:text-red-500 border border-black/5"
+                }`}
+              >
+                <Heart size={13} className={isBookmarked ? "fill-white" : ""} />
+              </button>
+              <button
+                type="button"
+                aria-label="Share dish"
+                onClick={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  onShare?.(e)
+                }}
+                className="p-1.5 rounded-full bg-white/95 dark:bg-zinc-900/90 backdrop-blur-md text-gray-600 dark:text-gray-300 hover:text-[#FF6A00] transition-colors shadow-sm border border-black/5"
+              >
+                <Share2 size={13} />
+              </button>
+            </div>
+          </div>
+
+          {/* Prep time badge bottom-left */}
+          {prepTime ? (
+            <div className="absolute bottom-4 left-2 flex items-center gap-1 bg-black/60 backdrop-blur-md text-white text-[10px] font-medium px-2 py-0.5 rounded-full z-10 pointer-events-none">
+              <Clock size={10} />
+              <span>{prepTime}</span>
+            </div>
+          ) : null}
+
+          {/* Centered ADD / Counter button overlapping image bottom */}
+          <div
+            className={`absolute -bottom-3.5 left-1/2 -translate-x-1/2 w-[88px] sm:w-[98px] h-7 sm:h-8 rounded-lg border bg-white dark:bg-zinc-900 shadow-md flex items-center justify-center overflow-hidden z-20 ${
+              controlsLocked
+                ? "border-gray-300 text-gray-400 opacity-60"
+                : "border-[#FF6A00] text-[#FF6A00]"
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {quantity > 0 ? (
+              <div className="w-full h-full flex items-stretch">
+                <button
+                  type="button"
+                  aria-label="Decrease quantity"
+                  disabled={controlsLocked}
+                  onClick={handleDec}
+                  className="w-6 sm:w-7 h-full flex items-center justify-center disabled:cursor-not-allowed hover:bg-orange-50 dark:hover:bg-orange-950/30 active:scale-95 transition-transform"
+                >
+                  <Minus size={12} />
+                </button>
+                <span
+                  className={`flex-1 flex items-center justify-center text-xs font-bold tabular-nums ${
+                    controlsLocked ? "text-gray-400" : "text-[#FF6A00]"
+                  }`}
+                >
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Increase quantity"
+                  disabled={controlsLocked || quantity >= quantityLimits.max}
+                  onClick={handleInc}
+                  className="w-6 sm:w-7 h-full flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40 hover:bg-orange-50 dark:hover:bg-orange-950/30 active:scale-95 transition-transform"
+                >
+                  <Plus size={12} className="stroke-[3px]" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                aria-label="Add to cart"
+                disabled={controlsLocked}
+                onClick={handleAddClick}
+                className="w-full h-full flex items-center justify-center gap-0.5 text-[11px] font-bold uppercase tracking-wide disabled:cursor-not-allowed hover:bg-orange-50 dark:hover:bg-orange-950/30 active:scale-[0.98] transition-transform"
+              >
+                ADD <Plus size={11} className="stroke-[3px]" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Bottom: Details Body */}
+        <div className="p-3 pt-5 flex flex-col justify-between flex-1">
+          <div>
+            {minQuantityLabel ? (
+              <div className="flex justify-center -mt-1 mb-1.5 pointer-events-none">
+                <span className="whitespace-nowrap rounded bg-[#FFF3E8] px-1.5 py-0.5 text-[9px] font-bold text-[#FF6A00] dark:bg-[#2b1408]">
+                  {minQuantityLabel}
+                </span>
+              </div>
+            ) : null}
+
+            {isRecommended ? (
+              <div className="flex items-center gap-1.5 mb-1">
+                <span className="text-[10px] text-[#FF6A00] font-semibold bg-orange-50 dark:bg-orange-950/40 px-1.5 py-0.5 rounded">
+                  ★ Highly reordered
+                </span>
+              </div>
+            ) : null}
+
+            <h3
+              className="font-bold text-gray-800 dark:text-white text-xs sm:text-sm leading-snug line-clamp-1 group-hover:text-[#FF6A00] transition-colors"
+              title={item?.name}
+            >
+              {item?.name}
+            </h3>
+
+            {description ? (
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 line-clamp-2 leading-relaxed">
+                {description}
+              </p>
+            ) : null}
+          </div>
+
+          {/* Pricing & Customisable Row */}
+          <div className="mt-3 pt-2 border-t border-gray-100 dark:border-zinc-800/80 flex items-center justify-between flex-wrap gap-1">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span
+                className={`font-bold text-sm sm:text-base tabular-nums ${
+                  hasDiscount ? "text-[#FF6A00]" : "text-gray-900 dark:text-white"
+                }`}
+              >
+                {RUPEE_SYMBOL}{Math.round(price)}
+              </span>
+              {hasDiscount ? (
+                <span className="text-xs font-medium text-gray-400 line-through tabular-nums">
+                  {RUPEE_SYMBOL}{Math.round(otherPrice)}
+                </span>
+              ) : null}
+            </div>
+
+            <div className="flex items-center gap-1 flex-wrap">
+              <SavingsRow savingsAmount={savingsAmount} />
+              {customisable ? (
+                <span className="text-[9px] sm:text-[10px] text-gray-500 dark:text-gray-400 font-medium">
+                  Customisable
+                </span>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // --- LIST VIEW ROW (Fallback / toggled) ---
   return (
     <div
       ref={cardRef}
@@ -230,7 +451,7 @@ function RestaurantMenuItemCard({
         )}
 
         <div
-          className={`${CART_CONTROL_CLASS} ${
+          className={`${LIST_CART_CONTROL_CLASS} ${
             controlsLocked
               ? "border-gray-300 text-gray-400 opacity-60"
               : "border-[#FF6A00] text-[#FF6A00]"
@@ -304,7 +525,8 @@ function propsAreEqual(prev, next) {
     prev.isRecommended === next.isRecommended &&
     prev.isBookmarked === next.isBookmarked &&
     prev.isDisabled === next.isDisabled &&
-    prev.isUpdating === next.isUpdating
+    prev.isUpdating === next.isUpdating &&
+    prev.viewMode === next.viewMode
   )
 }
 

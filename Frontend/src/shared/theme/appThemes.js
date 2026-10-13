@@ -58,6 +58,7 @@ const BASE_TYPE = {
 };
 
 const ORANGE_APP = { primary: "#FF6A00", accent: "#E85D04", background: "#FFFFFF", surface: "#FFFFFF", text: "#1A1A1A", muted: "#64748B" };
+const RED_APP = { primary: "#DC2626", accent: "#EF4444", background: "#FFFFFF", surface: "#FFFFFF", text: "#1A1A1A", muted: "#64748B" };
 
 /**
  * `palette` is the Tailwind colour family the app already uses for its brand
@@ -72,8 +73,8 @@ export const APP_THEME_DEFS = [
   { key: "taxi", label: "Taxi", group: "Customer", palette: "orange", colors: ORANGE_APP },
   { key: "serviceProvider", label: "Home Services", group: "Customer", palette: "orange", colors: ORANGE_APP },
   { key: "construction", label: "Construction", group: "Customer", palette: "amber", colors: { primary: "#F59E0B", accent: "#E8590C", background: "#F8FAFC", surface: "#FFFFFF", text: "#0F172A", muted: "#64748B" } },
-  { key: "seller", label: "Seller app", group: "Partner", palette: "orange", colors: ORANGE_APP },
-  { key: "restaurant", label: "Restaurant app", group: "Partner", palette: "orange", colors: ORANGE_APP },
+  { key: "seller", label: "Seller app", group: "Partner", palette: "orange", headingFont: "Poppins", bodyFont: "Poppins", colors: { ...ORANGE_APP, background: "#EDE8E0", surface: "#FFFFFF", text: "#1A1A1A", muted: "#5C5247" } },
+  { key: "restaurant", label: "Restaurant app", group: "Partner", palette: "red", colors: RED_APP },
   { key: "delivery", label: "Delivery partner app", group: "Partner", palette: "orange", colors: ORANGE_APP },
   { key: "contractor", label: "Contractor app", group: "Partner", palette: "orange", colors: { ...ORANGE_APP, background: "#F8FAFC" } },
   { key: "serviceProviderPartner", label: "Service provider app", group: "Partner", palette: "orange", colors: ORANGE_APP },
@@ -102,6 +103,7 @@ const PREFIXES = [
   ["/construction", "construction"],
   ["/contractor", "contractor"],
   ["/seller", "seller"],
+  ["/food/restaurant", "restaurant"],
   ["/restaurant", "restaurant"],
   ["/delivery", "delivery"],
   ["/food", "food"],

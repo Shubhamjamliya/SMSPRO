@@ -12,6 +12,7 @@ import RoleGuard from '@core/guards/RoleGuard'
 import { AuthPageGuard } from '@core/guards/RouteGuard'
 import { UserRole } from '@core/constants/roles'
 import SellerAuthPage from '../modules/seller/pages/Auth'
+import { enableAdminPoppins } from '@/shared/utils/adminFont'
 import ModuleAccessGuard from '@/modules/common/components/ModuleAccessGuard'
 import ModuleSelectionScreen from '@/modules/common/pages/ModuleSelectionScreen'
 import { useEnabledModules } from '@/modules/common/hooks/useEnabledModules'
@@ -144,10 +145,12 @@ const RedirectLegacyQuickCommerce = () => {
 };
 
 const SellerAuthEntry = () => {
+  useEffect(() => enableAdminPoppins(), [])
   return <SellerAuthPage />
 }
 
 const SellerAppWrapper = () => {
+  useEffect(() => enableAdminPoppins(), [])
   return (
     <Suspense fallback={<PageLoader />}>
       <ProtectedRoute>

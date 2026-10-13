@@ -14,6 +14,7 @@ import SellerOrdersContext from '@/modules/seller/context/SellerOrdersContext';
 import SellerEarningsContext, { defaultEarnings } from '@/modules/seller/context/SellerEarningsContext';
 import { getOrderSocket, onSellerOrderNew, onOrderStatusUpdate, onOrderCancelled } from '@/core/services/orderSocket';
 import alertSound from '@/modules/Food/assets/audio/alert.mp3';
+import { enableAdminPoppins } from '@/shared/utils/adminFont';
 
 const POLL_INTERVAL_MS = 15000;
 
@@ -86,6 +87,8 @@ const DashboardLayout = ({ children, navItems, title }) => {
     useEffect(() => {
         newOrderAlertRef.current = newOrderAlert;
     }, [newOrderAlert]);
+
+    useEffect(() => enableAdminPoppins(), []);
 
     useEffect(() => {
         if (role !== 'seller') {
@@ -377,11 +380,7 @@ const DashboardLayout = ({ children, navItems, title }) => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 relative overflow-x-hidden seller-theme-scope">
-            {/* Premium Ambient Background Glow */}
-            <div className="fixed top-[-20%] left-[-10%] w-[50%] h-[50%] bg-primary/15 rounded-full blur-[140px] -z-10 animate-pulse pointer-events-none" style={{ animationDuration: '8s' }}></div>
-            <div className="fixed bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-rose-500/15 rounded-full blur-[140px] -z-10 animate-pulse pointer-events-none" style={{ animationDelay: '4s', animationDuration: '10s' }}></div>
-
+        <div className="min-h-screen bg-[#EDE8E0] relative overflow-x-hidden admin-theme-scope seller-theme-scope">
             <Sidebar
                 items={navItems}
                 title={title}
@@ -390,8 +389,8 @@ const DashboardLayout = ({ children, navItems, title }) => {
             />
             <div className={cn("transition-all duration-300", (role === "admin" || role === "seller") ? "pl-0 md:pl-80" : "pl-80")}>
                 <Topbar onMenuClick={() => setIsSidebarOpen(true)} />
-                <main className={cn("min-h-screen", (role === "admin" || role === "seller") ? "pt-20 md:pt-6 pb-24 md:pb-8" : "pt-20")}>
-                    <div className="w-full px-3 sm:px-5 py-4 sm:py-6">
+                <main className={cn("min-h-screen bg-[#ffffffcc] transition-all duration-300", (role === "admin" || role === "seller") ? "pt-16 md:pt-4 pb-24 md:pb-8" : "pt-20")}>
+                    <div className="w-full px-3 sm:px-6 py-4 sm:py-6">
                         <SellerOrdersContext.Provider
                             value={{
                                 orders: role === 'seller' ? sellerOrders : [],

@@ -4,6 +4,7 @@ import DashboardLayout from "@shared/layout/DashboardLayout";
 import { useAuth } from "@core/context/AuthContext";
 import Orders from "../pages/Orders";
 import { sellerNavItems as navItems } from "../config/navItems";
+import { enableAdminPoppins } from "@/shared/utils/adminFont";
 
 const Dashboard = React.lazy(() => import("../pages/Dashboard"));
 const ProductManagement = React.lazy(
@@ -131,10 +132,14 @@ const SellerAccessRouter = () => {
   );
 };
 
-const SellerRoutes = () => (
-  <Suspense fallback={<Loader />}>
-    <SellerAccessRouter />
-  </Suspense>
-);
+const SellerRoutes = () => {
+  useEffect(() => enableAdminPoppins(), []);
+
+  return (
+    <Suspense fallback={<Loader />}>
+      <SellerAccessRouter />
+    </Suspense>
+  );
+};
 
 export default SellerRoutes;
