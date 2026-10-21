@@ -390,6 +390,20 @@ export async function recordCouponRedemption(couponId, discountAmount) {
     );
 }
 
+/** Give a redemption back when the ride never happened (rider/system cancel). */
+export async function releaseCouponRedemption(couponId, discountAmount) {
+    if (!couponId) return;
+    await TaxiCoupon.updateOne(
+        { _id: couponId, usedCount: { $gt: 0 } },
+        {
+            $inc: {
+                usedCount: -1,
+                totalDiscountGiven: -round2(Number(discountAmount) || 0),
+            },
+        },
+    );
+}
+
 export async function listCoupons(query = {}) {
     validateListQuery(query);
     const parsed = parseListQuery(query);

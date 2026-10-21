@@ -62,9 +62,9 @@ export default function ServiceCards({
             key={vehicle.id}
             type="button"
             onClick={() => onSelect?.(vehicle)}
-            className={`w-[96px] shrink-0 cursor-pointer rounded-2xl border px-2 py-3 text-center outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-[#FF6A00]/35 ${
+            className={`w-[96px] shrink-0 cursor-pointer rounded-2xl border px-2 py-3 text-center outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-[#2563EB]/35 ${
               active && available
-                ? "border-[#FF6A00] bg-[#FFF4ED] shadow-[0_6px_16px_rgba(255,106,0,0.15)]"
+                ? "border-[#2563EB] bg-[#E3EEFF] shadow-[0_6px_16px_rgba(37,99,235,0.15)]"
                 : available
                   ? "border-slate-200 bg-white shadow-[0_4px_12px_rgba(15,23,42,0.04)] hover:border-slate-300"
                   : "border-slate-100 bg-slate-50 opacity-70"
@@ -78,7 +78,7 @@ export default function ServiceCards({
             </p>
             <p
               className={`mt-0.5 text-[11px] font-semibold tabular-nums ${
-                available ? "text-[#FF6A00]" : "text-slate-400"
+                available ? "text-[#2563EB]" : "text-slate-400"
               }`}
             >
               {fareLabel}

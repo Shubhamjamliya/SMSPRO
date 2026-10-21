@@ -149,6 +149,7 @@ export const mapPricing = (doc = {}, vehicleType = null, zone = null) => {
 export const mapRide = (doc = {}, extras = {}) => ({
     id: toId(doc),
     rideNumber: doc.rideNumber || '',
+    cancellation: doc.cancellation || null,
     userId: toId(doc.userId),
     vehicleTypeId: toId(doc.vehicleTypeId),
     zoneId: doc.zoneId ? String(doc.zoneId) : null,

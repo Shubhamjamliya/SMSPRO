@@ -65,6 +65,10 @@ import {
     listAdminRides,
     getAdminRideById,
     getActivePartnerRide,
+    getPartnerOffers,
+    cancelPartnerRide,
+    getMyCancelPreview,
+    getPartnerCancelPreview,
     listPartnerRides,
     acceptRide,
     markArrived,
@@ -94,6 +98,7 @@ import {
     updateSettings,
     getCashLimit,
     updateCashLimit,
+    settleDriverCash,
 } from '../controllers/settings.controller.js';
 
 const router = express.Router();
@@ -114,6 +119,7 @@ router.get('/admin/dashboard', ...adminOrEmployee, checkPermission('taxi::rides'
 router.get('/admin/drivers', ...adminOrEmployee, checkPermission('taxi::rides', 'view'), listDrivers);
 router.get('/admin/drivers/:id', ...adminOrEmployee, checkPermission('taxi::rides', 'view'), getDriverById);
 router.patch('/admin/drivers/:id/status', ...adminOrEmployee, checkPermission('taxi::rides', 'edit'), patchDriverStatus);
+router.post('/admin/drivers/:id/settle-cash', ...adminOrEmployee, checkPermission('taxi::rides', 'edit'), settleDriverCash);
 router.get('/admin/customers', ...adminOrEmployee, checkPermission('taxi::rides', 'view'), listCustomers);
 router.get('/admin/fleet', ...adminOrEmployee, checkPermission('taxi::vehicles', 'view'), listFleet);
 
@@ -168,6 +174,7 @@ router.post('/rides', ...userOnly, createRide);
 router.get('/rides/active', ...userOnly, getMyActiveRide);
 router.get('/rides', ...userOnly, listMyRides);
 router.get('/rides/:id', ...userOnly, getMyRideById);
+router.get('/rides/:id/cancel-preview', ...userOnly, getMyCancelPreview);
 router.post('/rides/:id/cancel', ...userOnly, cancelMyRide);
 router.post('/rides/:id/pay/wallet', ...userOnly, payWithWallet);
 router.post('/rides/:id/pay/razorpay/order', ...userOnly, createUserRazorpayOrder);
@@ -175,6 +182,9 @@ router.post('/rides/:id/pay/razorpay/verify', ...userOnly, verifyUserRazorpayPay
 router.get('/rides/:id/payment-status', ...userOnly, userPaymentStatus);
 
 router.get('/partner/rides/active', ...partnerOnly, getActivePartnerRide);
+router.get('/partner/rides/offers', ...partnerOnly, getPartnerOffers);
+router.get('/partner/rides/:id/cancel-preview', ...partnerOnly, getPartnerCancelPreview);
+router.post('/partner/rides/:id/cancel', ...partnerOnly, cancelPartnerRide);
 router.get('/partner/rides', ...partnerOnly, listPartnerRides);
 router.post('/partner/rides/:id/accept', ...partnerOnly, acceptRide);
 router.post('/partner/rides/:id/arrived', ...partnerOnly, markArrived);

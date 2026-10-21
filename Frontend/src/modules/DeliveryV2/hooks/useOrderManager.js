@@ -321,6 +321,26 @@ const orderManagerFns = {
     return ride;
   },
 
+  taxiCancelRide: async (reason) => {
+    const { activeOrder, clearActiveOrder } = useDeliveryStore.getState();
+    const rideId = getTaxiRideId(activeOrder);
+    if (!rideId) throw new Error('Invalid ride');
+    try {
+      const preview = await taxiPartnerApi.getCancelPreview(rideId).catch(() => null);
+      const confirmText =
+        preview?.penalty > 0
+          ? `Cancelling now deducts a ₹${preview.penalty} penalty from your wallet. Continue?`
+          : 'Cancel this ride? The rider will be notified.';
+      if (!window.confirm(confirmText)) return;
+      await taxiPartnerApi.cancelRide(rideId, { reason });
+      toast.success('Ride cancelled');
+      clearActiveOrder?.();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'Failed to cancel ride');
+      throw error;
+    }
+  },
+
   taxiRefreshPayment: async () => {
     const { activeOrder, tripStatus, updateTripStatus, clearActiveOrder, setActiveOrder, riderLocation } = useDeliveryStore.getState();
     const rideId = getTaxiRideId(activeOrder);

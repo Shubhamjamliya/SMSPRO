@@ -63,6 +63,7 @@ export async function getDriverTaxiCashInHand(driverId) {
                 'dispatch.deliveryPartnerId': driverId,
                 'payment.method': 'cash',
                 'payment.status': 'paid',
+                cashSettledAt: null,
             },
         },
         {
@@ -73,6 +74,23 @@ export async function getDriverTaxiCashInHand(driverId) {
         },
     ]);
     return Number(rows[0]?.total || 0);
+}
+
+/** Admin confirms the driver handed over collected cash → frees their cash limit. */
+export async function settleDriverTaxiCash(driverId) {
+    const cashInHand = await getDriverTaxiCashInHand(driverId);
+    const res = await TaxiRide.updateMany(
+        {
+            isDeleted: { $ne: true },
+            status: 'completed',
+            'dispatch.deliveryPartnerId': driverId,
+            'payment.method': 'cash',
+            'payment.status': 'paid',
+            cashSettledAt: null,
+        },
+        { $set: { cashSettledAt: new Date() } },
+    );
+    return { settledRides: res.modifiedCount || 0, settledAmount: cashInHand };
 }
 
 export async function getDriverTaxiCashAvailability(driverId) {

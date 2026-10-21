@@ -72,6 +72,7 @@ function FareBreakdown({ fare, breakdown, coupon }) {
     ],
     [surgeName, surgeAmt],
     ["Platform fee", breakdown?.platformFee ?? fare?.platformFee],
+    ["Previous cancellation fee", breakdown?.previousCancellationFee ?? fare?.previousCancellationFee],
   ].filter(([, v]) => v != null && Number(v) !== 0);
 
   if (!rows.length && fare?.total == null && breakdown?.total == null) return null;
@@ -195,6 +196,7 @@ export default function TaxiRideActionModal({
   onCreateQr,
   onCollectCash,
   onRefreshPayment,
+  onCancelRide,
   onMinimize,
   busy = false,
 }) {
@@ -475,6 +477,23 @@ export default function TaxiRideActionModal({
                 Start trip
               </button>
             </div>
+          ) : null}
+
+          {phase === "to_pickup" || phase === "at_pickup" ? (
+            <>
+              {onCancelRide ? (
+                <button
+                  type="button"
+                  disabled={submitting || busy}
+                  onClick={() => {
+                    run(() => onCancelRide("Cancelled by driver"));
+                  }}
+                  className="mt-2 flex h-10 w-full items-center justify-center rounded-2xl border border-red-200 bg-red-50 text-xs font-bold text-red-600 transition active:scale-[0.99] disabled:opacity-50"
+                >
+                  Cancel ride
+                </button>
+              ) : null}
+            </>
           ) : null}
 
           {/* ─── To drop ─── */}

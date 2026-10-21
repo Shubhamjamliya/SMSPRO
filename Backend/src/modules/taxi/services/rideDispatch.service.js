@@ -72,7 +72,7 @@ function resolveTaxiVehicleConfigId(driver = {}) {
  * Radius comes from admin Taxi Settings (fallback 8 km).
  * Haversine gates radius; optional road distance is used for sorting only.
  */
-export async function findNearbyTaxiDrivers(pickup, vehicleTypeId, { maxKm } = {}) {
+export async function findNearbyTaxiDrivers(pickup, vehicleTypeId, { maxKm, skipRoadSort = false } = {}) {
     if (pickup?.lat == null || pickup?.lng == null) return [];
 
     const radiusKm = Number.isFinite(Number(maxKm))
@@ -85,6 +85,7 @@ export async function findNearbyTaxiDrivers(pickup, vehicleTypeId, { maxKm } = {
         availabilityStatus: 'online',
         authorizedServices: 'taxi',
         status: { $in: allowedDriverStatuses },
+        isActive: { $ne: false },
         lastLat: { $ne: null },
         lastLng: { $ne: null },
         $or: [
@@ -131,6 +132,13 @@ export async function findNearbyTaxiDrivers(pickup, vehicleTypeId, { maxKm } = {
             return true;
         });
 
+    // Availability checks (quote/book) only need existence — skip per-driver road lookups
+    if (skipRoadSort) {
+        return candidates
+            .map((c) => ({ ...c, sortKm: c.distanceKm }))
+            .sort((a, b) => (a.sortKm ?? 999) - (b.sortKm ?? 999));
+    }
+
     // Road distance improves sort order only — do not hard-cut (roads often > straight-line)
     const enhancedCandidates = await Promise.all(
         candidates.map(async (c) => {
@@ -152,6 +160,18 @@ export async function findNearbyTaxiDrivers(pickup, vehicleTypeId, { maxKm } = {
     );
 
     return enhancedCandidates.sort((a, b) => (a.sortKm ?? 999) - (b.sortKm ?? 999));
+}
+
+/**
+ * True when at least one driver could actually receive an offer for this pickup
+ * (same eligibility as dispatch: radius, vehicle, busy lock and min-wallet).
+ */
+export async function hasAvailableTaxiDrivers(pickup, vehicleTypeId) {
+    const nearby = await findNearbyTaxiDrivers(pickup, vehicleTypeId, { skipRoadSort: true });
+    if (!nearby.length) return false;
+    const { filterPartnersByMinWallet } = await import('../../../core/wallet/driverMinWallet.service.js');
+    const eligible = await filterPartnersByMinWallet(nearby);
+    return eligible.length > 0;
 }
 
 async function buildRideOfferPayload(ride, extras = {}) {
@@ -218,7 +238,16 @@ export async function tryAssignRide(rideId, maxKm = undefined) {
     }
 
     if (!partners.length) {
-        await ride.save();
+        await TaxiRide.updateOne(
+            { _id: ride._id, status: { $in: ['requested', 'searching'] }, 'dispatch.status': 'unassigned' },
+            {
+                $set: {
+                    status: 'searching',
+                    'dispatch.currentAttempt': nextAttempt,
+                    'dispatch.lastAttemptAt': now,
+                },
+            },
+        );
         await TaxiRideEvent.create({
             rideId: ride._id,
             eventType: 'DISPATCH_ATTEMPT',
@@ -330,10 +359,20 @@ export async function tryAssignRide(rideId, maxKm = undefined) {
         );
     }
 
-    if (offerEntries.length) {
-        ride.dispatch.offeredTo = [...(ride.dispatch.offeredTo || []), ...offerEntries];
-    }
-    await ride.save();
+    // Atomic + guarded: a driver accepting (or the rider cancelling) mid-dispatch must not be overwritten
+    await TaxiRide.updateOne(
+        { _id: ride._id, status: { $in: ['requested', 'searching'] }, 'dispatch.status': 'unassigned' },
+        {
+            $set: {
+                status: 'searching',
+                'dispatch.currentAttempt': nextAttempt,
+                'dispatch.lastAttemptAt': now,
+            },
+            ...(offerEntries.length
+                ? { $push: { 'dispatch.offeredTo': { $each: offerEntries } } }
+                : {}),
+        },
+    );
 
     await TaxiRideEvent.create({
         rideId: ride._id,
@@ -370,6 +409,34 @@ export async function acceptRide(driverId, rideId) {
     const id = validateRideId(rideId);
     const now = new Date();
     const otp = generateRideOtp();
+
+    // Validate the driver BEFORE claiming so a rejected driver never holds the ride
+    const candidate = await TaxiRide.findOne({ _id: id, ...baseFilter }).select('vehicleTypeId').lean();
+    if (!candidate) throw new NotFoundError('Ride not found');
+
+    const driver = await Driver.findById(driverId)
+        .select('status isActive authorizedServices vehicleConfigurationId registeredServices.taxi')
+        .lean();
+    if (!driver) throw new NotFoundError('Driver not found');
+    if (driver.isActive === false || !allowedDriverStatuses.includes(driver.status)) {
+        throw new ValidationError('Your account is not active for taxi rides.');
+    }
+    if (!(driver.authorizedServices || []).includes('taxi')) {
+        throw new ValidationError('You are not enrolled for taxi rides.');
+    }
+    const driverVehicle = resolveTaxiVehicleConfigId(driver);
+    if (driverVehicle && driverVehicle !== String(candidate.vehicleTypeId)) {
+        throw new ValidationError('Your vehicle type does not match the requested ride.');
+    }
+    const alreadyOnRide = await TaxiRide.exists({
+        isDeleted: { $ne: true },
+        _id: { $ne: id },
+        'dispatch.deliveryPartnerId': driverId,
+        status: { $in: ['assigned', 'arriving', 'arrived', 'in_progress', 'awaiting_payment'] },
+    });
+    if (alreadyOnRide) {
+        throw new ValidationError('Finish your current ride before accepting a new one.');
+    }
 
     const ride = await TaxiRide.findOneAndUpdate(
         {
@@ -416,20 +483,6 @@ export async function acceptRide(driverId, rideId) {
         throw new ValidationError(`Ride cannot be accepted in status ${existing.status}`);
     }
 
-    const driver = await Driver.findById(driverId)
-        .select('vehicleConfigurationId registeredServices.taxi')
-        .lean();
-    if (driver) {
-        const driverVehicle =
-            (driver.registeredServices?.taxi?.vehicleConfigurationId
-                ? String(driver.registeredServices.taxi.vehicleConfigurationId)
-                : '')
-            || (driver.vehicleConfigurationId ? String(driver.vehicleConfigurationId) : '');
-        if (driverVehicle && driverVehicle !== String(ride.vehicleTypeId)) {
-            throw new ValidationError('Your vehicle type does not match the requested ride.');
-        }
-    }
-
     await setDriverBusy(driverId);
 
     await TaxiRideEvent.create({
@@ -462,6 +515,117 @@ export async function acceptRide(driverId, rideId) {
     }
 
     return mapPartnerRide(ride, { includeOtp: true });
+}
+
+/**
+ * Offers still ringing for this driver (socket-only offers are lost on app reopen).
+ */
+export async function getPendingOffersForPartner(driverId) {
+    if (!driverId) throw new ValidationError('Driver is required');
+    const since = new Date(Date.now() - DRIVER_OFFER_SECONDS * 1000);
+    const rides = await TaxiRide.find({
+        ...baseFilter,
+        status: 'searching',
+        'dispatch.status': 'unassigned',
+        'dispatch.lastAttemptAt': { $gte: since },
+        'dispatch.offeredTo': { $elemMatch: { partnerId: driverId, at: { $gte: since } } },
+    })
+        .sort({ createdAt: -1 })
+        .limit(3)
+        .lean();
+
+    const offers = [];
+    for (const ride of rides) {
+        const expiresAt = new Date(new Date(ride.dispatch.lastAttemptAt).getTime() + DRIVER_OFFER_SECONDS * 1000);
+        const payload = await buildRideOfferPayload(ride, {
+            dispatchAttempt: ride.dispatch.currentAttempt,
+            attemptNumber: ride.dispatch.currentAttempt,
+            type: 'NEW_RIDE',
+            expires_at: expiresAt.toISOString(),
+            orderId: ride.rideNumber || String(ride._id),
+            orderMongoId: String(ride._id),
+            id: String(ride._id),
+        });
+        offers.push(payload);
+    }
+    return offers;
+}
+
+/**
+ * Driver gives up an accepted ride before the trip starts. Ride ends as
+ * cancelled_by_driver (rider is told and can re-book).
+ */
+export async function getCancelPreviewForPartner(driverId, rideId) {
+    const id = validateRideId(rideId);
+    const { previewDriverCancellation } = await import('./cancellation.service.js');
+    const ride = await TaxiRide.findOne({ _id: id, ...baseFilter, 'dispatch.deliveryPartnerId': driverId })
+        .select('status dispatch')
+        .lean();
+    if (!ride) throw new NotFoundError('Ride not found');
+    return previewDriverCancellation(ride);
+}
+
+export async function cancelRideByDriver(driverId, rideId, body = {}) {
+    if (!driverId) throw new ValidationError('Driver is required');
+    const id = validateRideId(rideId);
+    const reason = String(body?.reason || '').trim().slice(0, 500) || 'Cancelled by driver';
+
+    const { previewDriverCancellation, chargeDriverCancellation } = await import('./cancellation.service.js');
+    const current = await TaxiRide.findOne({ _id: id, ...baseFilter, 'dispatch.deliveryPartnerId': driverId })
+        .select('status dispatch')
+        .lean();
+    const stageInfo = current ? await previewDriverCancellation(current) : { stage: 'arriving', penalty: 0 };
+
+    const ride = await TaxiRide.findOneAndUpdate(
+        {
+            _id: id,
+            ...baseFilter,
+            'dispatch.deliveryPartnerId': driverId,
+            status: { $in: ['assigned', 'arriving', 'arrived'] },
+        },
+        {
+            $set: {
+                'cancellation.by': 'driver',
+                'cancellation.stage': stageInfo.stage,
+                status: 'cancelled_by_driver',
+                cancelReason: reason,
+                cancelledAt: new Date(),
+                'dispatch.status': 'cancelled',
+            },
+        },
+        { new: true },
+    );
+    if (!ride) {
+        throw new ValidationError('Ride cannot be cancelled at this stage');
+    }
+
+    await clearDriverBusy(driverId);
+    const charged = await chargeDriverCancellation(ride, stageInfo);
+    await TaxiRide.updateOne({ _id: ride._id }, { $set: { 'cancellation.driverPenalty': charged.driverPenalty } });
+    if (ride.coupon?.couponId) {
+        const { releaseCouponRedemption } = await import('./coupon.service.js');
+        await releaseCouponRedemption(ride.coupon.couponId, ride.coupon.discountAmount).catch(() => {});
+    }
+    await TaxiRideEvent.create({
+        rideId: ride._id,
+        eventType: 'DRIVER_CANCELLED',
+        metadata: { driverId, reason },
+    });
+
+    const io = getIO();
+    if (io && ride.userId) {
+        const payload = {
+            module: 'taxi',
+            jobType: 'ride',
+            rideId: String(ride._id),
+            rideNumber: ride.rideNumber,
+            status: 'cancelled_by_driver',
+            cancelReason: reason,
+        };
+        io.to(rooms.user(ride.userId)).emit('ride_status_update', payload);
+        io.to(rooms.user(ride.userId)).emit('ride_cancelled', payload);
+    }
+    return mapPartnerRide(ride);
 }
 
 export async function markArrived(driverId, rideId) {

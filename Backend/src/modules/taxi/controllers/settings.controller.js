@@ -23,6 +23,10 @@ export const updateSettings = asyncHandler(async (req, res) => {
         });
     }
 
+    if (body.cancellation !== undefined) {
+        settings = await settingsService.updateSettings({ cancellation: body.cancellation });
+    }
+
     let cashLimit = await cashLimitService.getCashLimitSettings();
     if (body.cashLimit !== undefined) {
         if (typeof body.cashLimit === 'object' && body.cashLimit !== null) {
@@ -52,4 +56,9 @@ export const getCashLimit = asyncHandler(async (_req, res) => {
 export const updateCashLimit = asyncHandler(async (req, res) => {
     const settings = await cashLimitService.updateCashLimitSettings(req.body);
     return sendResponse(res, 200, 'Taxi cash limit updated', { settings });
+});
+
+export const settleDriverCash = asyncHandler(async (req, res) => {
+    const result = await cashLimitService.settleDriverTaxiCash(req.params.id);
+    return sendResponse(res, 200, 'Driver taxi cash settled', result);
 });

@@ -88,9 +88,9 @@ export default function RideCouponPanel({
   if (appliedCoupon?.code) {
     const saved = Number(appliedCoupon.discountAmount || 0);
     return (
-      <div className="mb-2.5 overflow-hidden rounded-2xl bg-[linear-gradient(135deg,#FFF7F0_0%,#FFFFFF_55%,#F3FFF8_100%)] ring-1 ring-[#FF6A00]/20">
+      <div className="mb-2.5 overflow-hidden rounded-2xl bg-[linear-gradient(135deg,#FFF7F0_0%,#FFFFFF_55%,#F3FFF8_100%)] ring-1 ring-[#2563EB]/20">
         <div className="flex items-center gap-3 px-3.5 py-3">
-          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FF6A00] text-white shadow-[0_8px_18px_rgba(255,106,0,0.35)]">
+          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0B2A5B] text-white shadow-[0_8px_18px_rgba(37,99,235,0.35)]">
             <Ticket className="h-4 w-4" aria-hidden />
             <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-white">
               <Check className="h-2.5 w-2.5" strokeWidth={3} aria-hidden />
@@ -132,7 +132,7 @@ export default function RideCouponPanel({
           onClick={() => setOpen(true)}
           className="group flex w-full cursor-pointer items-center gap-3 rounded-2xl bg-neutral-950 px-3.5 py-3 text-left text-white transition hover:bg-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FF6A00]/20 text-[#FFB37A] ring-1 ring-[#FF6A00]/30">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2563EB]/20 text-[#FFB37A] ring-1 ring-[#2563EB]/30">
             <Percent className="h-4 w-4" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
@@ -180,14 +180,14 @@ export default function RideCouponPanel({
                 placeholder="ENTER CODE"
                 autoComplete="off"
                 spellCheck={false}
-                className="h-11 min-w-0 flex-1 rounded-xl border-0 bg-neutral-50 px-3 font-mono text-[13px] font-semibold tracking-[0.14em] text-neutral-900 outline-none ring-1 ring-neutral-200 placeholder:tracking-normal placeholder:text-neutral-400 focus:ring-2 focus:ring-[#FF6A00]/35"
+                className="h-11 min-w-0 flex-1 rounded-xl border-0 bg-neutral-50 px-3 font-mono text-[13px] font-semibold tracking-[0.14em] text-neutral-900 outline-none ring-1 ring-neutral-200 placeholder:tracking-normal placeholder:text-neutral-400 focus:ring-2 focus:ring-[#2563EB]/35"
                 aria-label="Promo code"
               />
               <button
                 type="button"
                 disabled={applying || !code.trim()}
                 onClick={() => applyCode(code)}
-                className="flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#FF6A00] px-4 text-[13px] font-semibold text-white transition hover:bg-[#E85F00] disabled:opacity-60"
+                className="flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#0B2A5B] px-4 text-[13px] font-semibold text-white transition hover:bg-[#08204A] disabled:opacity-60"
               >
                 {applying ? <Loader2 className="h-4 w-4 animate-spin" /> : "Apply"}
               </button>
@@ -203,7 +203,7 @@ export default function RideCouponPanel({
             </p>
             {loadingList ? (
               <div className="flex items-center gap-2 py-2 text-[12px] text-neutral-500">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#FF6A00]" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2563EB]" />
                 Finding offers…
               </div>
             ) : null}
@@ -219,9 +219,9 @@ export default function RideCouponPanel({
                   type="button"
                   disabled={applying}
                   onClick={() => applyCode(c.code)}
-                  className="flex w-full cursor-pointer items-center gap-3 rounded-xl bg-[linear-gradient(90deg,#FFF8F2,#FFFFFF)] px-3 py-2.5 text-left ring-1 ring-[#FF6A00]/15 transition hover:ring-[#FF6A00]/35 disabled:opacity-60"
+                  className="flex w-full cursor-pointer items-center gap-3 rounded-xl bg-[linear-gradient(90deg,#FFF8F2,#FFFFFF)] px-3 py-2.5 text-left ring-1 ring-[#2563EB]/15 transition hover:ring-[#2563EB]/35 disabled:opacity-60"
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FF6A00]/10 text-[#FF6A00]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#2563EB]/10 text-[#2563EB]">
                     <Ticket className="h-4 w-4" aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">

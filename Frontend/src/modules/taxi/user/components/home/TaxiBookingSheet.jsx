@@ -63,7 +63,7 @@ function PassengerWaitTimer({ arrivedAt, freeWaitMinutes = 0, perMinWaitRate = 0
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-neutral-500">
-            <Clock className="h-3.5 w-3.5 text-[#FF6A00]" />
+            <Clock className="h-3.5 w-3.5 text-[#2563EB]" />
             Waiting for you
           </p>
           <p className="mt-1.5 font-mono text-[28px] font-bold tracking-[0.12em] text-neutral-950">
@@ -108,12 +108,12 @@ function OtpPinCard({ otp, arrived = false }) {
       className={`relative overflow-hidden rounded-[1.35rem] ${
         arrived
           ? "bg-gradient-to-b from-emerald-50 to-white ring-1 ring-emerald-200/80"
-          : "bg-gradient-to-b from-[#FFF4ED] to-white ring-1 ring-[#FF6A00]/20"
+          : "bg-gradient-to-b from-[#E3EEFF] to-white ring-1 ring-[#2563EB]/20"
       }`}
     >
       <div
         className={`absolute inset-x-0 top-0 h-1 ${
-          arrived ? "bg-emerald-500" : "bg-[#FF6A00]"
+          arrived ? "bg-emerald-500" : "bg-[#0B2A5B]"
         }`}
         aria-hidden
       />
@@ -122,7 +122,7 @@ function OtpPinCard({ otp, arrived = false }) {
           className={`mx-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] ${
             arrived
               ? "bg-emerald-600 text-white"
-              : "bg-[#FF6A00] text-white"
+              : "bg-[#0B2A5B] text-white"
           }`}
         >
           <Shield className="h-3 w-3" aria-hidden />
@@ -169,7 +169,7 @@ function FindingRidePanel({ tick, activeRide, onCancelRide, pickupLabel, dropLab
   return (
     <div className="relative overflow-hidden px-4 py-5">
       <div
-        className="pointer-events-none absolute -right-10 -top-8 h-36 w-36 rounded-full bg-[#FF6A00]/10 blur-3xl"
+        className="pointer-events-none absolute -right-10 -top-8 h-36 w-36 rounded-full bg-[#2563EB]/10 blur-3xl"
         aria-hidden
       />
       <div
@@ -180,15 +180,15 @@ function FindingRidePanel({ tick, activeRide, onCancelRide, pickupLabel, dropLab
       <div className="relative flex flex-col items-center text-center">
         {/* Radar search visual */}
         <div className="relative flex h-[108px] w-[108px] items-center justify-center">
-          <span className="absolute inset-0 rounded-full border border-[#FF6A00]/15" />
-          <span className="absolute inset-2 animate-ping rounded-full bg-[#FF6A00]/10" />
-          <span className="absolute inset-4 animate-pulse rounded-full border border-dashed border-[#FF6A00]/35" />
-          <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#FF6A00] to-[#E85F00] text-white shadow-[0_12px_28px_rgba(255,106,0,0.35)]">
+          <span className="absolute inset-0 rounded-full border border-[#2563EB]/15" />
+          <span className="absolute inset-2 animate-ping rounded-full bg-[#2563EB]/10" />
+          <span className="absolute inset-4 animate-pulse rounded-full border border-dashed border-[#2563EB]/35" />
+          <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white shadow-[0_12px_28px_rgba(37,99,235,0.35)]">
             <Navigation className="h-6 w-6" aria-hidden />
           </span>
           {/* Orbiting dots */}
           <span
-            className="absolute h-2 w-2 rounded-full bg-[#FF6A00]"
+            className="absolute h-2 w-2 rounded-full bg-[#0B2A5B]"
             style={{
               top: "8%",
               left: "50%",
@@ -213,12 +213,12 @@ function FindingRidePanel({ tick, activeRide, onCancelRide, pickupLabel, dropLab
               <div key={label} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
                 <span
                   className={`h-1.5 w-full rounded-full transition-colors duration-300 ${
-                    on ? "bg-[#FF6A00]" : "bg-neutral-200"
+                    on ? "bg-[#0B2A5B]" : "bg-neutral-200"
                   }`}
                 />
                 <span
                   className={`truncate text-[10px] font-semibold ${
-                    on ? "text-[#FF6A00]" : "text-neutral-400"
+                    on ? "text-[#2563EB]" : "text-neutral-400"
                   }`}
                 >
                   {label}
@@ -233,8 +233,8 @@ function FindingRidePanel({ tick, activeRide, onCancelRide, pickupLabel, dropLab
             <div className="flex gap-3 px-3.5 py-3.5">
               <div className="flex w-3 flex-col items-center pt-1 pb-1">
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/15" />
-                <span className="my-1 w-px flex-1 bg-gradient-to-b from-emerald-400 to-[#FF6A00]" />
-                <span className="h-2.5 w-2.5 rounded-full bg-[#FF6A00] ring-4 ring-[#FF6A00]/15" />
+                <span className="my-1 w-px flex-1 bg-gradient-to-b from-emerald-400 to-[#2563EB]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#0B2A5B] ring-4 ring-[#2563EB]/15" />
               </div>
               <div className="min-w-0 flex-1 space-y-3">
                 <div>
@@ -246,7 +246,7 @@ function FindingRidePanel({ tick, activeRide, onCancelRide, pickupLabel, dropLab
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#FF6A00]/80">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#2563EB]/80">
                     Drop
                   </p>
                   <p className="mt-0.5 truncate text-[13px] font-semibold text-neutral-900">
@@ -256,8 +256,15 @@ function FindingRidePanel({ tick, activeRide, onCancelRide, pickupLabel, dropLab
               </div>
             </div>
             {Number.isFinite(fare) && fare > 0 ? (
-              <div className="flex items-center justify-between border-t border-neutral-100 bg-[#FFF8F3] px-3.5 py-2.5">
-                <span className="text-[12px] font-medium text-neutral-500">Estimated fare</span>
+              <div className="flex items-center justify-between border-t border-neutral-100 bg-[#EEF4FF] px-3.5 py-2.5">
+                <div className="min-w-0 text-left">
+                  <span className="text-[12px] font-medium text-neutral-500">Estimated fare</span>
+                  {Number(activeRide?.fareBreakdown?.previousCancellationFee ?? activeRide?.fare?.previousCancellationFee ?? 0) > 0 ? (
+                    <span className="block text-[11px] font-medium text-amber-700">
+                      Incl. {formatInr(activeRide?.fareBreakdown?.previousCancellationFee ?? activeRide?.fare?.previousCancellationFee)} prev. cancellation charge
+                    </span>
+                  ) : null}
+                </div>
                 <span className="text-[14px] font-bold text-neutral-950">{formatInr(fare)}</span>
               </div>
             ) : null}
@@ -297,10 +304,10 @@ function VehicleGlyph({ vehicle }) {
     );
   }
   const cat = String(vehicle?.category || vehicle?.name || "").toLowerCase();
-  if (/\bbike\b/.test(cat)) return <Bike className="h-5 w-5 text-[#FF6A00]" />;
-  if (/\bauto\b/.test(cat)) return <Car className="h-5 w-5 text-[#FF6A00]" />;
-  if (/\bsuv\b/.test(cat)) return <Car className="h-5 w-5 text-[#FF6A00]" />;
-  return <Car className="h-5 w-5 text-[#FF6A00]" />;
+  if (/\bbike\b/.test(cat)) return <Bike className="h-5 w-5 text-[#2563EB]" />;
+  if (/\bauto\b/.test(cat)) return <Car className="h-5 w-5 text-[#2563EB]" />;
+  if (/\bsuv\b/.test(cat)) return <Car className="h-5 w-5 text-[#2563EB]" />;
+  return <Car className="h-5 w-5 text-[#2563EB]" />;
 }
 
 function formatKm(meters) {
@@ -406,12 +413,26 @@ export default function TaxiBookingSheet({
     phase === "trip" ||
     phase === "payment";
 
-  const baseFare = Number(selectedQuote?.fare ?? selectedQuote?.quote?.fareEstimateTotal ?? 0);
+  const pendingCancellationFee = Number(
+    activeRide?.fareBreakdown?.previousCancellationFee ??
+      activeRide?.fare?.previousCancellationFee ??
+      selectedQuote?.quote?.pendingCancellationFee ??
+      selectedQuote?.quote?.fare?.previousCancellationFee ??
+      0,
+  );
+
+  const quoteRideTotal = Number(
+    selectedQuote?.quote?.fare?.rideTotal ??
+      (selectedQuote?.fare ? Math.max(0, selectedQuote.fare - pendingCancellationFee) : 0),
+  );
+
+  const baseFare = quoteRideTotal > 0 ? quoteRideTotal : Number(selectedQuote?.fare || 0);
+  const couponSaved = Number(appliedCoupon?.discountAmount || 0);
+  const discountedTripFare = Math.max(0, baseFare - couponSaved);
   const displayFare =
     appliedCoupon && Number.isFinite(Number(appliedCoupon.finalTotal))
-      ? Number(appliedCoupon.finalTotal)
-      : baseFare;
-  const couponSaved = Number(appliedCoupon?.discountAmount || 0);
+      ? Number(appliedCoupon.finalTotal) + pendingCancellationFee
+      : baseFare + pendingCancellationFee;
   const platformFee = Number(selectedQuote?.quote?.fare?.platformFee || 0);
   const quoteZoneId = selectedQuote?.quote?.zoneId || null;
 
@@ -491,7 +512,7 @@ export default function TaxiBookingSheet({
                     }`}
             </p>
           </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FF6A00]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0B2A5B]">
             <ChevronUp className="h-5 w-5" />
           </span>
         </button>
@@ -514,7 +535,7 @@ export default function TaxiBookingSheet({
           <div
             className={`rounded-2xl px-3.5 py-3 text-center text-[13px] font-semibold ${
               activeRide.status === "awaiting_payment"
-                ? "bg-[#FFF4ED] text-[#FF6A00] ring-1 ring-[#FF6A00]/20"
+                ? "bg-[#E3EEFF] text-[#2563EB] ring-1 ring-[#2563EB]/20"
                 : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70"
             }`}
           >
@@ -566,6 +587,7 @@ export default function TaxiBookingSheet({
                     activeRide.fareBreakdown?.timeSlotSurge ?? activeRide.fare?.timeSlotSurge,
                   ],
                   ["Platform fee", activeRide.fareBreakdown?.platformFee ?? activeRide.fare?.platformFee],
+                  ["Previous cancellation charge", activeRide.fareBreakdown?.previousCancellationFee ?? activeRide.fare?.previousCancellationFee],
                 ]
                   .filter(([, v]) => v != null && Number(v) !== 0)
                   .map(([label, value]) => (
@@ -632,7 +654,7 @@ export default function TaxiBookingSheet({
                     type="button"
                     disabled={paymentBusy}
                     onClick={onPayWallet}
-                    className="inline-flex h-[52px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl bg-[#FF6A00] px-2 text-white shadow-[0_10px_28px_rgba(255,106,0,0.32)] transition hover:bg-[#E85F00] disabled:opacity-50"
+                    className="inline-flex h-[52px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl bg-[#0B2A5B] px-2 text-white shadow-[0_10px_28px_rgba(37,99,235,0.32)] transition hover:bg-[#08204A] disabled:opacity-50"
                   >
                     {paymentBusy ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -647,7 +669,7 @@ export default function TaxiBookingSheet({
                     onClick={onPayRazorpay}
                     className="inline-flex h-[52px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl border border-neutral-200 bg-white px-2 text-neutral-900 transition hover:bg-neutral-50 disabled:opacity-50"
                   >
-                    <CreditCard className="h-4 w-4 text-[#FF6A00]" aria-hidden />
+                    <CreditCard className="h-4 w-4 text-[#2563EB]" aria-hidden />
                     <span className="text-[12px] font-semibold">Pay online</span>
                   </button>
                 </div>
@@ -676,13 +698,13 @@ export default function TaxiBookingSheet({
                   key={item.label}
                   className={`rounded-2xl px-2 py-2.5 text-center ring-1 ${
                     item.accent
-                      ? "bg-[#FFF4ED] ring-[#FF6A00]/20"
+                      ? "bg-[#E3EEFF] ring-[#2563EB]/20"
                       : "bg-neutral-50 ring-neutral-200/70"
                   }`}
                 >
                   <p
                     className={`text-[15px] font-bold leading-tight tracking-[-0.02em] ${
-                      item.accent ? "text-[#FF6A00]" : "text-neutral-950"
+                      item.accent ? "text-[#2563EB]" : "text-neutral-950"
                     }`}
                   >
                     {item.value}
@@ -710,10 +732,10 @@ export default function TaxiBookingSheet({
                   Driver is at your pickup point
                 </div>
               ) : (
-                <div className="mb-3 flex items-center gap-2 rounded-xl bg-[#FFF4ED] px-2.5 py-2 text-[11px] font-semibold text-[#FF6A00]">
+                <div className="mb-3 flex items-center gap-2 rounded-xl bg-[#E3EEFF] px-2.5 py-2 text-[11px] font-semibold text-[#2563EB]">
                   <span className="relative flex h-2 w-2">
-                    <span className="absolute inset-0 animate-ping rounded-full bg-[#FF6A00] opacity-50" />
-                    <span className="relative h-2 w-2 rounded-full bg-[#FF6A00]" />
+                    <span className="absolute inset-0 animate-ping rounded-full bg-[#0B2A5B] opacity-50" />
+                    <span className="relative h-2 w-2 rounded-full bg-[#0B2A5B]" />
                   </span>
                   Driver en route to pickup
                 </div>
@@ -721,7 +743,7 @@ export default function TaxiBookingSheet({
 
               <div className="flex items-center gap-3">
                 <div className="relative">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#FFF4ED] to-neutral-100 text-lg font-bold text-[#FF6A00] ring-1 ring-[#FF6A00]/15">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#E3EEFF] to-neutral-100 text-lg font-bold text-[#2563EB] ring-1 ring-[#2563EB]/15">
                     {activeRide.driver?.photo ? (
                       <img
                         src={activeRide.driver.photo}
@@ -769,7 +791,7 @@ export default function TaxiBookingSheet({
                     href={mapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#FFF4ED] text-sm font-semibold text-[#FF6A00] ring-1 ring-[#FF6A00]/20 transition hover:bg-[#FFE8D6]"
+                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#E3EEFF] text-sm font-semibold text-[#2563EB] ring-1 ring-[#2563EB]/20 transition hover:bg-[#CFE0FF]"
                   >
                     <Navigation className="h-4 w-4" />
                     Open in Maps
@@ -782,7 +804,7 @@ export default function TaxiBookingSheet({
                   {activeRide.driver?.phone ? (
                     <a
                       href={`tel:${activeRide.driver.phone}`}
-                      className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#FF6A00] text-sm font-semibold text-white shadow-[0_8px_22px_rgba(255,106,0,0.28)] transition hover:bg-[#E85F00]"
+                      className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#0B2A5B] text-sm font-semibold text-white shadow-[0_8px_22px_rgba(11,42,91,0.35)] transition hover:bg-[#08204A]"
                     >
                       <Phone className="h-4 w-4" />
                       Call driver
@@ -799,7 +821,7 @@ export default function TaxiBookingSheet({
                       rel="noopener noreferrer"
                       className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-neutral-200 bg-white text-sm font-semibold text-neutral-800"
                     >
-                      <Navigation className="h-4 w-4 text-[#FF6A00]" />
+                      <Navigation className="h-4 w-4 text-[#2563EB]" />
                       Maps
                     </a>
                   ) : null}
@@ -809,7 +831,7 @@ export default function TaxiBookingSheet({
 
             <div className="rounded-[1.25rem] bg-neutral-50 px-3.5 py-3 ring-1 ring-neutral-200/70">
               <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-[#FF6A00] shadow-sm ring-1 ring-black/[0.04]">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-[#2563EB] shadow-sm ring-1 ring-black/[0.04]">
                   <MapPin className="h-3.5 w-3.5" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -937,7 +959,7 @@ export default function TaxiBookingSheet({
             <div className="flex min-h-0 flex-col pb-2">
               {quotesLoading ? (
                 <div className="flex items-center justify-center gap-2 py-10 text-sm text-neutral-500">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#FF6A00]" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" />
                   Calculating fares…
                 </div>
               ) : null}
@@ -1066,11 +1088,44 @@ export default function TaxiBookingSheet({
                 Promo saves {formatInr(couponSaved)} · pay {formatInr(displayFare)}
               </p>
             ) : null}
+            {pendingCancellationFee > 0 ? (
+              <div className="mb-2.5 rounded-2xl border border-amber-200/90 bg-amber-50/70 p-3 text-[13px]">
+                <div className="flex items-center justify-between font-semibold text-neutral-800">
+                  <span className="flex items-center gap-1.5">
+                    <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
+                    Bill Details
+                  </span>
+                  <span className="text-[11px] font-medium text-amber-800 bg-amber-100/90 px-2 py-0.5 rounded-full">
+                    Previous Dues Added
+                  </span>
+                </div>
+                <div className="mt-2 space-y-1 text-neutral-600">
+                  <div className="flex items-center justify-between">
+                    <span>Your ride fare</span>
+                    <span className="font-semibold text-neutral-900">{formatInr(discountedTripFare)}</span>
+                  </div>
+                  {couponSaved > 0 ? (
+                    <div className="flex items-center justify-between text-emerald-700">
+                      <span>Promo discount</span>
+                      <span className="font-medium">−{formatInr(couponSaved)}</span>
+                    </div>
+                  ) : null}
+                  <div className="flex items-center justify-between text-amber-900">
+                    <span>Previous cancellation charge</span>
+                    <span className="font-semibold text-amber-800">+{formatInr(pendingCancellationFee)}</span>
+                  </div>
+                </div>
+                <div className="mt-2 flex items-center justify-between border-t border-amber-200/80 pt-1.5 font-bold text-neutral-950">
+                  <span>Total payable</span>
+                  <span className="text-[15px]">{formatInr(displayFare)}</span>
+                </div>
+              </div>
+            ) : null}
             <button
               type="button"
               disabled={booking}
               onClick={onConfirmBook}
-              className="flex h-12 w-full cursor-pointer items-center justify-center rounded-2xl bg-[#FF6A00] text-[15px] font-semibold text-white shadow-[0_8px_22px_rgba(255,106,0,0.28)] transition hover:bg-[#E85F00] disabled:opacity-70"
+              className="flex h-12 w-full cursor-pointer items-center justify-center rounded-2xl bg-[#0B2A5B] text-[15px] font-semibold text-white shadow-[0_8px_22px_rgba(11,42,91,0.35)] transition hover:bg-[#08204A] disabled:opacity-70"
             >
               {booking ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : null}
               Book {selectedVehicle.name}
@@ -1120,7 +1175,7 @@ export default function TaxiBookingSheet({
         <div className="flex min-h-0 flex-1 flex-col pb-2">
           {quotesLoading ? (
             <div className="flex items-center justify-center gap-2 py-10 text-sm text-gray-500">
-              <Loader2 className="h-4 w-4 animate-spin text-[#FF6A00]" />
+              <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" />
               Calculating fares…
             </div>
           ) : null}
@@ -1234,6 +1289,39 @@ export default function TaxiBookingSheet({
                 <p className="mb-2 text-center text-[12px] font-semibold text-emerald-700">
                   Promo saves {formatInr(couponSaved)} · pay {formatInr(displayFare)}
                 </p>
+              ) : null}
+              {pendingCancellationFee > 0 ? (
+                <div className="mb-2.5 rounded-2xl border border-amber-200/90 bg-amber-50/70 p-3 text-[13px]">
+                  <div className="flex items-center justify-between font-semibold text-neutral-800">
+                    <span className="flex items-center gap-1.5">
+                      <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
+                      Bill Details
+                    </span>
+                    <span className="text-[11px] font-medium text-amber-800 bg-amber-100/90 px-2 py-0.5 rounded-full">
+                      Previous Dues Added
+                    </span>
+                  </div>
+                  <div className="mt-2 space-y-1 text-neutral-600">
+                    <div className="flex items-center justify-between">
+                      <span>Your ride fare</span>
+                      <span className="font-semibold text-neutral-900">{formatInr(discountedTripFare)}</span>
+                    </div>
+                    {couponSaved > 0 ? (
+                      <div className="flex items-center justify-between text-emerald-700">
+                        <span>Promo discount</span>
+                        <span className="font-medium">−{formatInr(couponSaved)}</span>
+                      </div>
+                    ) : null}
+                    <div className="flex items-center justify-between text-amber-900">
+                      <span>Previous cancellation charge</span>
+                      <span className="font-semibold text-amber-800">+{formatInr(pendingCancellationFee)}</span>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between border-t border-amber-200/80 pt-1.5 font-bold text-neutral-950">
+                    <span>Total payable</span>
+                    <span className="text-[15px]">{formatInr(displayFare)}</span>
+                  </div>
+                </div>
               ) : null}
               <button
                 type="button"

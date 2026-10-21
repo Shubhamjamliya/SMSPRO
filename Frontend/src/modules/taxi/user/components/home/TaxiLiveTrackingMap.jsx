@@ -352,7 +352,7 @@ export default function TaxiLiveTrackingMap({
 
     if (drop) {
       const icon = toIcon(
-        pinSvgIcon(awaiting ? "#EF4444" : "#FF6A00", {
+        pinSvgIcon(awaiting ? "#EF4444" : "#2563EB", {
           pulse: awaiting,
           size: awaiting ? 56 : 48,
           letter: "D",
@@ -686,7 +686,7 @@ export default function TaxiLiveTrackingMap({
             onClick={recenterOnDriver}
             disabled={!driver || awaiting}
             className={`pointer-events-auto flex h-10 w-10 cursor-pointer items-center justify-center rounded-2xl bg-white shadow-[0_8px_24px_rgba(15,23,42,0.14)] ring-1 ring-black/[0.04] ${
-              driver && !awaiting ? "text-[#FF6A00]" : "text-neutral-300"
+              driver && !awaiting ? "text-[#2563EB]" : "text-neutral-300"
             }`}
             aria-label="Recenter on driver"
             title="Recenter on driver"
@@ -708,7 +708,7 @@ export default function TaxiLiveTrackingMap({
 
       {!ready && !error ? (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70">
-          <Loader2 className="h-7 w-7 animate-spin text-[#FF6A00]" />
+          <Loader2 className="h-7 w-7 animate-spin text-[#2563EB]" />
         </div>
       ) : null}
       {error ? (

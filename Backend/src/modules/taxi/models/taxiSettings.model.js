@@ -18,6 +18,20 @@ const taxiSettingsSchema = new mongoose.Schema(
             min: 1,
             max: 100,
         },
+        /** Flat ₹ cancellation charges by ride stage (0 = free) */
+        cancellation: {
+            rider: {
+                searching: { type: Number, default: 0, min: 0 },
+                arriving: { type: Number, default: 0, min: 0 },
+                arrived: { type: Number, default: 0, min: 0 },
+            },
+            driver: {
+                arriving: { type: Number, default: 0, min: 0 },
+                arrived: { type: Number, default: 0, min: 0 },
+            },
+            /** Rider can cancel free for this many seconds after a driver accepts */
+            freeCancelSeconds: { type: Number, default: 0, min: 0 },
+        },
     },
     {
         collection: 'taxi_settings',

@@ -5,9 +5,30 @@ const DEFAULTS = {
     searchRadiusKm: 8,
 };
 
+const num0 = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+};
+
+export function mapCancellation(c = {}) {
+    return {
+        rider: {
+            searching: num0(c?.rider?.searching),
+            arriving: num0(c?.rider?.arriving),
+            arrived: num0(c?.rider?.arrived),
+        },
+        driver: {
+            arriving: num0(c?.driver?.arriving),
+            arrived: num0(c?.driver?.arrived),
+        },
+        freeCancelSeconds: Math.round(num0(c?.freeCancelSeconds)),
+    };
+}
+
 function mapSettings(doc) {
     return {
         searchRadiusKm: Number(doc?.searchRadiusKm ?? DEFAULTS.searchRadiusKm),
+        cancellation: mapCancellation(doc?.cancellation),
         updatedAt: doc?.updatedAt || null,
     };
 }
@@ -51,6 +72,18 @@ export async function updateSettings(body = {}) {
             throw new ValidationError('searchRadiusKm must be between 1 and 100');
         }
         next.searchRadiusKm = Math.round(km * 10) / 10;
+    }
+
+    if (body.cancellation !== undefined) {
+        const c = body.cancellation || {};
+        const values = [
+            c?.rider?.searching, c?.rider?.arriving, c?.rider?.arrived,
+            c?.driver?.arriving, c?.driver?.arrived, c?.freeCancelSeconds,
+        ];
+        if (values.some((v) => v !== undefined && !(Number(v) >= 0))) {
+            throw new ValidationError('Cancellation amounts must be zero or more');
+        }
+        next.cancellation = mapCancellation(c);
     }
 
     if (!Object.keys(next).length) {

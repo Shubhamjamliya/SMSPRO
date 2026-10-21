@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Crosshair, Navigation2 } from "lucide-react";
 import PlaceAutocompleteInput from "./PlaceAutocompleteInput";
 
@@ -31,14 +31,16 @@ export default function FloatingRideCard({
   locked = false,
 }) {
   const [pickupQuery, setPickupQuery] = useState("");
-  const [pickupFocused, setPickupFocused] = useState(false);
+  // Ref (not state): losing focus must never re-sync the field, otherwise
+  // clicking a suggestion swaps the typed text back to the old pickup first.
+  const pickupFocusedRef = useRef(false);
 
-  // Mirror the resolved pickup (or the live map centre) into the field unless
-  // the rider is actively typing their own text.
+  // Mirror the resolved pickup (or the live map centre) into the field only when
+  // that label actually changes and the rider is not typing their own text.
   useEffect(() => {
-    if (pickupFocused) return;
+    if (pickupFocusedRef.current) return;
     setPickupQuery(locationSubtitle || locationTitle || "");
-  }, [locationSubtitle, locationTitle, pickupFocused]);
+  }, [locationSubtitle, locationTitle]);
 
   if (isLiveRide) {
     const finding = rideStatus === "searching" || rideStatus === "requested";
@@ -84,7 +86,7 @@ export default function FloatingRideCard({
   return (
     <div className="relative overflow-visible rounded-[1.75rem] bg-white shadow-[0_18px_50px_rgba(15,23,42,0.18)] ring-1 ring-black/[0.04]">
       <div className="px-4 pb-4 pt-4">
-        <h2 className="text-[19px] font-bold tracking-[-0.03em] text-neutral-950">
+        <h2 className="text-[19px] font-bold tracking-[-0.03em] text-[#0B2A5B]">
           Where are you going?
         </h2>
         <p className="mt-0.5 text-[12px] text-neutral-500">
@@ -99,12 +101,25 @@ export default function FloatingRideCard({
           />
 
           <div className="space-y-2.5">
-            <div onFocusCapture={() => setPickupFocused(true)} onBlurCapture={() => setPickupFocused(false)}>
+            <div
+              onFocusCapture={() => {
+                pickupFocusedRef.current = true;
+              }}
+              onBlurCapture={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                  pickupFocusedRef.current = false;
+                }
+              }}
+            >
               <PlaceAutocompleteInput
                 id="taxi-pickup-input"
                 value={pickupQuery}
                 onValueChange={setPickupQuery}
-                onResolvePlace={onSelectPickupPlace}
+                onResolvePlace={(place) => {
+                  // The clicked suggestion unmounts without a blur, so release focus here.
+                  pickupFocusedRef.current = false;
+                  onSelectPickupPlace?.(place);
+                }}
                 placeholder="Pickup location"
                 ariaLabel="Pickup location"
                 disabled={locked}
@@ -133,7 +148,7 @@ export default function FloatingRideCard({
           <button
             type="button"
             onClick={onUseMapPickup}
-            className="mt-2.5 flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#FFF4ED] text-[13px] font-semibold text-[#C2410C] ring-1 ring-[#FF6A00]/20 transition hover:bg-[#FFE8D6]"
+            className="mt-2.5 flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#E3EEFF] text-[13px] font-semibold text-[#1E40AF] ring-1 ring-[#2563EB]/20 transition hover:bg-[#CFE0FF]"
           >
             <Crosshair className="h-3.5 w-3.5" aria-hidden />
             Use map location as pickup
@@ -144,14 +159,14 @@ export default function FloatingRideCard({
           type="button"
           onClick={onViewRides}
           disabled={!routeReady}
-          className="mt-3 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#FF6A00] text-sm font-semibold text-white shadow-[0_10px_24px_rgba(255,106,0,0.3)] transition duration-200 hover:bg-[#E85F00] disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 disabled:shadow-none"
+          className="mt-3 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#0B2A5B] text-sm font-semibold text-white shadow-[0_10px_24px_rgba(11,42,91,0.35)] transition duration-200 hover:bg-[#08204A] disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 disabled:shadow-none"
         >
           {routeReady
             ? "See rides"
             : destinationPlace || destination
               ? "Set a pickup location"
               : "Enter your destination"}
-          {routeReady ? <ArrowRight className="h-4 w-4" aria-hidden /> : null}
+          {routeReady ? <ArrowRight className="h-4 w-4 text-[#FF8A3D]" aria-hidden /> : null}
         </button>
       </div>
     </div>

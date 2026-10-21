@@ -13,12 +13,12 @@ import TaxiBookingSheet from "../components/home/TaxiBookingSheet";
 import TaxiLiveTrackingMap from "../components/home/TaxiLiveTrackingMap";
 import RouteCompleteHero from "../components/home/RouteCompleteHero";
 import FloatingRideCard from "../components/home/FloatingRideCard";
-import SavingsSection from "../components/home/SavingsSection";
+import RideTypesSection from "../components/home/RideTypesSection";
 import ExploreCity from "../components/home/ExploreCity";
 import BrandBanner from "../components/home/BrandBanner";
 import useTaxiVehicles from "../hooks/useTaxiVehicles";
 import useModuleBackHandler from "@/modules/common/hooks/useModuleBackHandler";
-import { getTaxiWalletPath, getTaxiRidesPath } from "../utils/routes";
+import { getTaxiRidesPath } from "../utils/routes";
 import {
   isTaxiUserLoggedIn,
   redirectToTaxiLogin,
@@ -357,7 +357,7 @@ export default function TaxiHome({ embedded = false }) {
     const routeKey = buildRouteCacheKey(pickupPayload, dropPayload);
     let routeHint =
       cachedRouteRef.current?.key === routeKey &&
-      Number(cachedRouteRef.current.distanceKm) > 0
+        Number(cachedRouteRef.current.distanceKm) > 0
         ? cachedRouteRef.current
         : null;
 
@@ -371,9 +371,9 @@ export default function TaxiHome({ embedded = false }) {
             vehicleTypeId: vehicle.id,
             ...(hint?.distanceKm
               ? {
-                  distanceKm: hint.distanceKm,
-                  durationMin: hint.durationMin,
-                }
+                distanceKm: hint.distanceKm,
+                durationMin: hint.durationMin,
+              }
               : {}),
           });
           return {
@@ -606,7 +606,7 @@ export default function TaxiHome({ embedded = false }) {
             setSheetOpen(true);
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     };
 
     const onStatus = (payload) => {
@@ -620,14 +620,14 @@ export default function TaxiHome({ embedded = false }) {
         setActiveRide((prev) =>
           prev
             ? {
-                ...prev,
-                ...(payload.status ? { status: payload.status } : {}),
-                ...(payload.fare ? { fare: payload.fare } : {}),
-                ...(payload.fareBreakdown ? { fareBreakdown: payload.fareBreakdown } : {}),
-                ...(payload.coupon ? { coupon: payload.coupon } : {}),
-                ...(payload.waitingMin != null ? { waitingMin: payload.waitingMin } : {}),
-                ...(payload.payment ? { payment: { ...prev.payment, ...payload.payment } } : {}),
-              }
+              ...prev,
+              ...(payload.status ? { status: payload.status } : {}),
+              ...(payload.fare ? { fare: payload.fare } : {}),
+              ...(payload.fareBreakdown ? { fareBreakdown: payload.fareBreakdown } : {}),
+              ...(payload.coupon ? { coupon: payload.coupon } : {}),
+              ...(payload.waitingMin != null ? { waitingMin: payload.waitingMin } : {}),
+              ...(payload.payment ? { payment: { ...prev.payment, ...payload.payment } } : {}),
+            }
             : prev,
         );
         if (payload.status === "awaiting_payment" || payload.payment) {
@@ -732,14 +732,14 @@ export default function TaxiHome({ embedded = false }) {
         couponCode: appliedCoupon?.code || undefined,
         ...(cachedRouteRef.current?.distanceKm
           ? {
-              distanceKm: cachedRouteRef.current.distanceKm,
-              durationMin: cachedRouteRef.current.durationMin,
-            }
+            distanceKm: cachedRouteRef.current.distanceKm,
+            durationMin: cachedRouteRef.current.durationMin,
+          }
           : selectedQuote?.distanceKm
             ? {
-                distanceKm: selectedQuote.distanceKm,
-                durationMin: selectedQuote.durationMin,
-              }
+              distanceKm: selectedQuote.distanceKm,
+              durationMin: selectedQuote.durationMin,
+            }
             : {}),
       });
       // DB ride exists only from this point — refresh can resume via /taxi/rides/active
@@ -778,14 +778,26 @@ export default function TaxiHome({ embedded = false }) {
       return;
     }
     try {
+      const preview = await taxiUserApi.getCancelPreview(activeRide.id).catch(() => null);
+      const message =
+        preview?.fee > 0
+          ? `Cancelling now will charge ₹${preview.fee} from your wallet. Cancel ride?`
+          : "Cancel this ride?";
+      if (!window.confirm(message)) return;
       await taxiUserApi.cancelRide(activeRide.id, { reason: "Cancelled by rider" });
       toast.success("Ride cancelled");
-    } catch (err) {
-      toast.error(err?.response?.data?.message || "Could not cancel ride");
-    } finally {
       resetOrderFlow();
+    } catch (err) {
+      // Keep the live ride on screen — resetting here would just re-hydrate the same ride
+      toast.error(err?.response?.data?.message || err?.message || "Could not cancel ride");
+      try {
+        const fresh = await taxiUserApi.getRide(activeRide.id);
+        if (fresh) applyRide(fresh);
+      } catch {
+        /* ignore */
+      }
     }
-  }, [activeRide?.id, resetOrderFlow]);
+  }, [activeRide?.id, resetOrderFlow, applyRide]);
 
   const handlePayWallet = async () => {
     if (!activeRide?.id || paymentBusy) return;
@@ -992,6 +1004,17 @@ export default function TaxiHome({ embedded = false }) {
     loadQuotes();
   };
 
+  // Ride-type tiles: with a route set, jump straight to fares; otherwise ask for a drop.
+  const handleRideTypeSelect = () => {
+    if (routeReady) {
+      openRidesSheet();
+      return;
+    }
+    toast.info("Enter your destination to see fares");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setTimeout(() => document.getElementById("taxi-drop-input")?.focus(), 350);
+  };
+
   const livePickupLabel = (() => {
     // Always prefer live center-pin preview while adjusting (even after a prior confirm)
     if (!isLiveRide && mapPreview) {
@@ -1028,20 +1051,18 @@ export default function TaxiHome({ embedded = false }) {
       className={
         showVehicleSelectionMap
           ? "min-h-screen bg-slate-100 text-slate-900"
-          : `relative min-h-screen overflow-x-hidden bg-[#F3F4F6] text-slate-900 ${
-              embedded ? "pb-24" : "pb-28"
-            }`
+          : `relative min-h-screen overflow-x-hidden bg-[#EAF1FF] text-slate-900 ${embedded ? "pb-24" : "pb-28"
+          }`
       }
     >
       {showVehicleSelectionMap ? (
         <div className="fixed inset-0 z-[100] flex h-[100dvh] w-full flex-col overflow-hidden bg-white">
           {/* Top — map for live booking, static route art on payment */}
           <div
-            className={`relative w-full shrink-0 overflow-hidden ${
-              sheetPhase === "payment"
-                ? "h-[42%] min-h-[200px] border-b border-[#FFE8D6] bg-[#FFFBF7]"
+            className={`relative w-full shrink-0 overflow-hidden ${sheetPhase === "payment"
+                ? "h-[42%] min-h-[200px] border-b border-[#CFE0FF] bg-[#F3F8FF]"
                 : "h-[48%] min-h-[220px] bg-neutral-100"
-            }`}
+              }`}
           >
             {sheetPhase === "payment" ? (
               <RouteCompleteHero
@@ -1052,17 +1073,17 @@ export default function TaxiHome({ embedded = false }) {
                   Number.isFinite(
                     Number(
                       activeRide?.fare?.total ??
-                        activeRide?.fareBreakdown?.total ??
-                        activeRide?.fareEstimateTotal ??
-                        selectedQuote?.fare,
+                      activeRide?.fareBreakdown?.total ??
+                      activeRide?.fareEstimateTotal ??
+                      selectedQuote?.fare,
                     ),
                   )
                     ? formatInrSafe(
-                        activeRide?.fare?.total ??
-                          activeRide?.fareBreakdown?.total ??
-                          activeRide?.fareEstimateTotal ??
-                          selectedQuote?.fare,
-                      )
+                      activeRide?.fare?.total ??
+                      activeRide?.fareBreakdown?.total ??
+                      activeRide?.fareEstimateTotal ??
+                      selectedQuote?.fare,
+                    )
                     : ""
                 }
               />
@@ -1100,7 +1121,7 @@ export default function TaxiHome({ embedded = false }) {
                   handleSheetBack();
                 }
               }}
-              className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white text-neutral-900 shadow-[0_8px_24px_rgba(15,23,42,0.14)] ring-1 ring-black/[0.04] outline-none transition hover:bg-neutral-50 focus-visible:ring-2 focus-visible:ring-[#FF6A00]/35"
+              className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white text-neutral-900 shadow-[0_8px_24px_rgba(15,23,42,0.14)] ring-1 ring-black/[0.04] outline-none transition hover:bg-neutral-50 focus-visible:ring-2 focus-visible:ring-[#2563EB]/35"
               aria-label="Go back"
             >
               <ArrowLeft className="h-5 w-5" aria-hidden />
@@ -1161,9 +1182,8 @@ export default function TaxiHome({ embedded = false }) {
             onPointerDown={() => {
               if (!isLiveRide) setMapTouched(true);
             }}
-            className={`relative z-20 w-full ${
-              embedded ? "h-[min(56vh,460px)]" : "h-[min(52vh,420px)]"
-            }`}
+            className={`relative z-20 w-full ${embedded ? "h-[min(56vh,460px)]" : "h-[min(52vh,420px)]"
+              }`}
           >
             <PickupMapCard
               ref={pickupMapRef}
@@ -1217,23 +1237,20 @@ export default function TaxiHome({ embedded = false }) {
 
           {/* Lower half — original browse content */}
           <main className="relative z-10 mx-auto max-w-lg space-y-5 px-4 pb-6 pt-5">
-            {routeReady && !isLiveRide ? (
-              <button
-                type="button"
-                onClick={openRidesSheet}
-                className="flex h-12 w-full cursor-pointer items-center justify-center rounded-2xl bg-[#FF6A00] text-sm font-semibold text-white shadow-[0_10px_24px_rgba(255,106,0,0.28)] transition duration-200 hover:bg-[#E85F00]"
-              >
-                View available rides
-              </button>
-            ) : null}
-
             <section>
               <div className="mb-2.5 px-0.5">
-                <h2 className="text-base font-semibold tracking-tight text-neutral-900">
-                  Savings
+                <h2 className="text-base font-semibold tracking-tight text-[#0B2A5B]">
+                  Choose your ride
                 </h2>
+                <p className="mt-0.5 text-xs text-neutral-500">
+                  Pick a ride type that fits your trip
+                </p>
               </div>
-              <SavingsSection onOpenWallet={() => navigate(getTaxiWalletPath())} />
+              <RideTypesSection
+                vehicles={vehicles}
+                loading={vehiclesLoading}
+                onSelect={handleRideTypeSelect}
+              />
             </section>
 
             <ExploreCity city={cityName} onSelectPlace={handleExplorePlace} />
@@ -1298,7 +1315,7 @@ export default function TaxiHome({ embedded = false }) {
             setPickupOverride(resolvedPickup);
             setPickupConfirmed(true);
           }
-          
+
           if (drop && (resolvedDrop || destinationPlace) && pickup) {
             // Both are set! Open the sheet
             setPickupConfirmed(true);

@@ -9,11 +9,18 @@ import { getIO, rooms } from '../../../config/socket.js';
 import { assertModuleEnabled } from '../../../core/modules/moduleEnabled.service.js';
 import { getRoadDistance, haversineKm, isPointInPolygon } from '../../../core/location/location.service.js';
 import { resolveDeliveryDistanceKm } from '../../food/orders/services/order.service.js';
-import { findNearbyTaxiDrivers } from './rideDispatch.service.js';
-import { applyCouponCodeToFare, recordCouponRedemption } from './coupon.service.js';
+import {
+    previewRiderCancellation,
+    chargeRiderCancellation,
+    getPendingRiderDues,
+    settlePendingRiderDues,
+} from './cancellation.service.js';
+import { hasAvailableTaxiDrivers } from './rideDispatch.service.js';
+import { getMappedTaxiVehicleOrThrow } from './vehicleType.service.js';
+import { applyCouponCodeToFare, recordCouponRedemption, releaseCouponRedemption } from './coupon.service.js';
 import { parseListQuery, buildDateRangeFilter, toTaxiPagination, escapeRegex } from '../utils/pagination.util.js';
 import { mapRide, mapVehicleType } from '../utils/mappers.util.js';
-import { computeFare, round2, selectPricingSlab, applyAdminCommission } from '../utils/fare.util.js';
+import { computeFare, round2, selectPricingSlab, applyAdminCommission, buildFareBreakdown } from '../utils/fare.util.js';
 import { applyTimeSlotSurge, resolveActiveSurgeSlot } from '../utils/surge.util.js';
 import {
     validateQuoteDto,
@@ -28,9 +35,16 @@ const baseFilter = { isDeleted: { $ne: true } };
 
 export { computeFare, generateRideOtp } from '../utils/fare.util.js';
 
+/** Client-cached road distance is only trusted when plausible vs straight-line pickup→drop. */
+function isPlausibleRoadKm(cachedKm, pickup, drop) {
+    const straightKm = haversineKm(pickup.lat, pickup.lng, drop.lat, drop.lng);
+    if (!Number.isFinite(straightKm)) return false;
+    return cachedKm >= straightKm * 0.95 && cachedKm <= straightKm * 4 + 2;
+}
+
 async function resolveDistance(pickup, drop, cached = null) {
     const cachedKm = Number(cached?.distanceKm);
-    if (Number.isFinite(cachedKm) && cachedKm > 0) {
+    if (Number.isFinite(cachedKm) && cachedKm > 0 && isPlausibleRoadKm(cachedKm, pickup, drop)) {
         const cachedDur = Number(cached?.durationMin);
         return {
             distanceKm: cachedKm,
@@ -67,13 +81,8 @@ async function loadActivePricing(vehicleTypeId, zoneId = null) {
         pricing = await TaxiPricing.findOne({ ...base, zoneId: null }).lean();
     }
 
-    // 3) Any active pricing for this vehicle type (admin often creates zone-scoped rules)
     if (!pricing) {
-        pricing = await TaxiPricing.findOne(base).sort({ updatedAt: -1 }).lean();
-    }
-
-    if (!pricing) {
-        throw new ValidationError('No active pricing configured for this vehicle type');
+        throw new ValidationError('No active pricing configured for this vehicle type in this zone');
     }
     return pricing;
 }
@@ -121,12 +130,13 @@ export async function quoteRide(body, userId = null) {
         (v) => String(v._id) === String(payload.vehicleTypeId) && v.status === 'active'
     );
     if (!vehicleType) throw new NotFoundError('Vehicle type not found');
+    // Must also be enabled for Taxi in Module Vehicle Mapping (not just active globally)
+    await getMappedTaxiVehicleOrThrow(payload.vehicleTypeId, { requireActive: true });
 
     const resolvedZoneId = await resolveAndValidateZone(payload.pickup, payload.drop, payload.zoneId);
 
     // Check driver availability before quoting
-    const nearbyDrivers = await findNearbyTaxiDrivers(payload.pickup, payload.vehicleTypeId);
-    if (!nearbyDrivers || nearbyDrivers.length === 0) {
+    if (!(await hasAvailableTaxiDrivers(payload.pickup, payload.vehicleTypeId))) {
         throw new ValidationError('No drivers available nearby');
     }
 
@@ -155,6 +165,14 @@ export async function quoteRide(body, userId = null) {
     });
     fare = pricedFare;
 
+    const pendingCancellationFee = userId ? (await getPendingRiderDues(userId)).total : 0;
+    const rideTotal = round2(fare.total);
+    const totalWithPending = round2(rideTotal + pendingCancellationFee);
+
+    fare.rideTotal = rideTotal;
+    fare.previousCancellationFee = round2(pendingCancellationFee);
+    fare.total = totalWithPending;
+
     return {
         vehicleType: mapVehicleType(vehicleType),
         zoneId,
@@ -164,9 +182,10 @@ export async function quoteRide(body, userId = null) {
         durationMin: route.durationMin,
         distanceSource: route.source,
         fare,
-        fareEstimateTotal: fare.total,
+        fareEstimateTotal: totalWithPending,
         currency: fare.currency,
         coupon: snapshot,
+        pendingCancellationFee,
     };
 }
 
@@ -196,18 +215,24 @@ export async function createRide(userId, body) {
         throw new ValidationError('You already have an active ride');
     }
 
+    // Unpaid cancellation fee from an earlier ride is settled if wallet has balance, or added to this ride
+    const dues = await settlePendingRiderDues(userId);
+    const pendingCancellationFee = Number(dues?.total || 0);
+
+
     const payload = validateCreateRideDto(body);
     const settings = await GlobalSettings.findOne().lean();
     const vehicleType = settings?.vehicleConfigurations?.find(
         (v) => String(v._id) === String(payload.vehicleTypeId) && v.status === 'active'
     );
     if (!vehicleType) throw new NotFoundError('Vehicle type not found');
+    // Must also be enabled for Taxi in Module Vehicle Mapping (not just active globally)
+    await getMappedTaxiVehicleOrThrow(payload.vehicleTypeId, { requireActive: true });
 
     const resolvedZoneId = await resolveAndValidateZone(payload.pickup, payload.drop, payload.zoneId);
 
     // Check driver availability before creating ride
-    const nearbyDrivers = await findNearbyTaxiDrivers(payload.pickup, payload.vehicleTypeId);
-    if (!nearbyDrivers || nearbyDrivers.length === 0) {
+    if (!(await hasAvailableTaxiDrivers(payload.pickup, payload.vehicleTypeId))) {
         throw new ValidationError('No drivers available nearby');
     }
 
@@ -236,6 +261,24 @@ export async function createRide(userId, body) {
     });
     fare = pricedFare;
 
+    const rideTotal = round2(fare.total);
+    if (pendingCancellationFee > 0) {
+        fare.rideTotal = rideTotal;
+        fare.previousCancellationFee = round2(pendingCancellationFee);
+        fare.total = round2(rideTotal + pendingCancellationFee);
+    } else {
+        fare.rideTotal = rideTotal;
+        fare.previousCancellationFee = 0;
+    }
+
+    const breakdown = buildFareBreakdown(fare, {
+        distanceKm: route.distanceKm,
+        durationMin: route.durationMin,
+        waitingMin: 0,
+        slab: pricing ? selectPricingSlab(pricing, route.distanceKm) : null,
+        coupon: snapshot,
+    });
+
     const rideNumber = await nextRideNumber();
     const doc = await TaxiRide.create({
         rideNumber,
@@ -247,6 +290,7 @@ export async function createRide(userId, body) {
         distanceKm: route.distanceKm,
         durationMin: route.durationMin,
         fare,
+        fareBreakdown: breakdown,
         fareEstimateTotal: fare.total,
         coupon: snapshot,
         payment: {
@@ -408,6 +452,13 @@ export async function getRideById(id, { userId = null, includeOtp = false, inclu
     };
 }
 
+export async function getCancelPreviewForUser(userId, id) {
+    const rideId = validateRideId(id);
+    const ride = await TaxiRide.findOne({ _id: rideId, userId, ...baseFilter }).select('status dispatch').lean();
+    if (!ride) throw new NotFoundError('Ride not found');
+    return previewRiderCancellation(ride);
+}
+
 export async function listRidesForUser(userId, query = {}) {
     if (!userId) throw new ValidationError('User is required');
     validateListQuery(query);
@@ -433,23 +484,58 @@ export async function cancelRideByUser(userId, id, body = {}) {
     const rideId = validateRideId(id);
     const { reason } = validateCancelRideDto(body);
 
-    const doc = await TaxiRide.findOne({ _id: rideId, userId, ...baseFilter });
-    if (!doc) throw new NotFoundError('Ride not found');
+    const existing = await TaxiRide.findOne({ _id: rideId, userId, ...baseFilter }).select('status').lean();
+    if (!existing) throw new NotFoundError('Ride not found');
 
-    if (doc.status === 'in_progress') {
+    if (existing.status === 'cancelled_by_rider') {
+        // Idempotent: a repeated tap / retry must not surface as an error
+        return mapRide((await TaxiRide.findById(rideId).lean()));
+    }
+    if (existing.status === 'in_progress' || existing.status === 'awaiting_payment') {
         throw new ValidationError('Cannot cancel ride after it has started');
     }
-    if (['completed', 'cancelled_by_rider', 'cancelled_by_driver', 'cancelled_by_system', 'no_show'].includes(doc.status)) {
-        throw new ValidationError(`Ride is already ${doc.status}`);
+    if (['completed', 'cancelled_by_driver', 'cancelled_by_system', 'no_show'].includes(existing.status)) {
+        throw new ValidationError(`Ride is already ${existing.status}`);
+    }
+    assertTransition(existing.status, 'cancelled_by_rider');
+    const stageInfo = await previewRiderCancellation(
+        await TaxiRide.findById(rideId).select('status dispatch').lean(),
+    );
+
+    // Atomic (no full-document save → no version conflicts with dispatch/driver updates)
+    const doc = await TaxiRide.findOneAndUpdate(
+        {
+            _id: rideId,
+            userId,
+            ...baseFilter,
+            status: { $in: ['requested', 'searching', 'assigned', 'arriving', 'arrived'] },
+        },
+        {
+            $set: {
+                'cancellation.by': 'rider',
+                'cancellation.stage': stageInfo.stage,
+                status: 'cancelled_by_rider',
+                cancelReason: reason,
+                cancelledAt: new Date(),
+                'dispatch.status': 'cancelled',
+            },
+        },
+        { new: true },
+    );
+    if (!doc) {
+        throw new ValidationError('Ride can no longer be cancelled');
     }
 
-    assertTransition(doc.status, 'cancelled_by_rider');
-    doc.status = 'cancelled_by_rider';
-    doc.cancelReason = reason;
-    doc.cancelledAt = new Date();
-    doc.dispatch = doc.dispatch || {};
-    doc.dispatch.status = 'cancelled';
-    await doc.save();
+    if (doc.coupon?.couponId) {
+        await releaseCouponRedemption(doc.coupon.couponId, doc.coupon.discountAmount).catch(() => {});
+    }
+
+    const charged = await chargeRiderCancellation(doc, stageInfo);
+    await TaxiRide.updateOne(
+        { _id: doc._id },
+        { $set: { 'cancellation.riderFee': charged.riderFee, 'cancellation.riderFeeStatus': charged.riderFeeStatus } },
+    );
+    doc.cancellation = { ...(doc.cancellation?.toObject?.() || {}), by: 'rider', stage: stageInfo.stage, ...charged };
 
     // Clear busy lock if a driver was assigned
     if (doc.dispatch?.deliveryPartnerId) {
@@ -465,7 +551,10 @@ export async function cancelRideByUser(userId, id, body = {}) {
     const io = getIO();
     if (io) {
         const payload = {
+            module: 'taxi',
+            jobType: 'ride',
             orderId: doc.rideNumber,
+            rideNumber: doc.rideNumber,
             rideId: String(doc._id),
             status: 'cancelled'
         };

@@ -45,7 +45,7 @@ export default function ExploreCity({
               key={place.id}
               type="button"
               onClick={() => onSelectPlace?.(place)}
-              className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-2 rounded-full bg-neutral-50 px-3 py-2 text-left outline-none ring-1 ring-neutral-200/80 transition duration-200 hover:bg-white hover:ring-neutral-300 focus-visible:ring-2 focus-visible:ring-[#FF6A00]/40"
+              className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-2 rounded-full bg-white px-3 py-2 text-left outline-none ring-1 ring-neutral-200/80 transition duration-200 hover:bg-white hover:ring-neutral-300 focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
             >
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-neutral-700 ring-1 ring-neutral-200/80">
                 <PlaceIcon type={place.type} />
@@ -64,12 +64,12 @@ export default function ExploreCity({
     <section aria-labelledby="taxi-explore-heading">
       <div className="mb-3 flex items-end justify-between gap-2 px-0.5">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-400">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#FF6A00]">
             Explore
           </p>
           <h3
             id="taxi-explore-heading"
-            className="mt-0.5 text-base font-semibold tracking-tight text-neutral-900"
+            className="mt-0.5 text-base font-semibold tracking-tight text-[#0B2A5B]"
           >
             Popular in {cityLabel}
           </h3>
@@ -81,12 +81,12 @@ export default function ExploreCity({
             key={place.id}
             type="button"
             onClick={() => onSelectPlace?.(place)}
-            className="w-[132px] shrink-0 cursor-pointer rounded-[1.25rem] border border-neutral-200/90 bg-white p-3.5 text-left shadow-[0_4px_16px_rgba(15,23,42,0.04)] outline-none transition duration-200 hover:border-neutral-300 focus-visible:ring-2 focus-visible:ring-[#FF6A00]/35"
+            className="w-[132px] shrink-0 cursor-pointer rounded-[1.25rem] border border-[#D5E3FA] bg-gradient-to-b from-white to-[#F4F8FF] p-3.5 text-left shadow-[0_4px_16px_rgba(11,42,91,0.07)] outline-none transition duration-200 hover:border-[#2563EB]/50 focus-visible:ring-2 focus-visible:ring-[#2563EB]/35"
           >
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FFF4ED] text-[#FF6A00]">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#0B2A5B] text-[#FF8A3D]">
               <PlaceIcon type={place.type} />
             </span>
-            <p className="mt-3 truncate text-sm font-semibold text-neutral-900">
+            <p className="mt-3 truncate text-sm font-semibold text-[#0B2A5B]">
               {place.name}
             </p>
             <p className="mt-0.5 text-xs font-medium text-neutral-500">{place.type}</p>

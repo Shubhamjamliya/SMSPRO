@@ -21,6 +21,7 @@ import {
 } from "@/modules/DeliveryV2/utils/orderRouting";
 import {
   buildFeedRequestViewModel,
+  formatFeedMoney,
   getFeedServiceKey,
 } from "@/modules/DeliveryV2/utils/feedRequestFormatters";
 import { RequestCard } from "@/modules/DeliveryV2/components/feed";
@@ -71,6 +72,11 @@ function CountdownRing({ seconds, total = OFFER_SECONDS }) {
 }
 
 function TaxiOfferBody({ viewModel }) {
+  const ride = viewModel?.raw || {};
+  const customerFare = Number(ride.fare?.total ?? ride.fareEstimateTotal ?? ride.total ?? 0);
+  const fareLabel = customerFare > 0 ? formatFeedMoney(customerFare) : viewModel.earningsLabel;
+  const showEarning =
+    customerFare > 0 && viewModel.earningsLabel && viewModel.earningsLabel !== fareLabel;
   return (
     <div className="space-y-4">
       <div className="relative overflow-hidden rounded-2xl border border-black/[0.05] bg-gradient-to-br from-[#FFF8F2] via-white to-white px-4 py-4">
@@ -82,8 +88,13 @@ function TaxiOfferBody({ viewModel }) {
           Estimated fare
         </p>
         <p className="mt-1 text-[2rem] font-black leading-none tracking-tight text-neutral-950 tabular-nums">
-          {viewModel.earningsLabel || "—"}
+          {fareLabel || "—"}
         </p>
+        {showEarning ? (
+          <p className="mt-1.5 text-[12px] font-semibold text-emerald-700">
+            Your earning {viewModel.earningsLabel}
+          </p>
+        ) : null}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {viewModel.paymentLabel ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-neutral-700 ring-1 ring-black/[0.06]">

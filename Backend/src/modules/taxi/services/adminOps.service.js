@@ -1,7 +1,7 @@
 import { Driver } from '../../../core/models/driver.model.js';
 import { FoodUser } from '../../../core/users/user.model.js';
 import { TaxiRide } from '../models/taxiRide.model.js';
-import { TaxiVehicleType } from '../models/taxiVehicleType.model.js';
+import { GlobalSettings } from '../../common/models/settings.model.js';
 import { TaxiZone } from '../models/taxiZone.model.js';
 import { NotFoundError, ValidationError } from '../../../core/auth/errors.js';
 import { parseListQuery, buildDateRangeFilter, toTaxiPagination, escapeRegex } from '../utils/pagination.util.js';
@@ -212,8 +212,18 @@ export async function listTaxiFleet(query = {}) {
   return data;
 }
 
+async function countMappedTaxiVehicles() {
+  const settings = await GlobalSettings.findOne().lean();
+  const raw = settings?.moduleVehicleMappings;
+  const map = raw instanceof Map ? Object.fromEntries(raw) : raw || {};
+  const mapped = new Set((map.taxi || []).map(String));
+  return (settings?.vehicleConfigurations || []).filter(
+    (v) => mapped.has(String(v._id)) && v.status === 'active',
+  ).length;
+}
+
 export async function getTaxiDashboardStats() {
-  const activeRideStatuses = ['assigned', 'arriving', 'arrived', 'in_progress'];
+  const activeRideStatuses = ['assigned', 'arriving', 'arrived', 'in_progress', 'awaiting_payment'];
   const pendingStatuses = ['requested', 'searching'];
   const cancelledStatuses = [
     'cancelled_by_rider',
@@ -271,7 +281,7 @@ export async function getTaxiDashboardStats() {
       .limit(8)
       .select('rideNumber status pickup drop fareEstimateTotal fare createdAt dispatch')
       .lean(),
-    TaxiVehicleType.countDocuments({ isDeleted: { $ne: true } }),
+    countMappedTaxiVehicles(),
     TaxiZone.countDocuments({ isDeleted: { $ne: true }, status: 'active' }),
   ]);
 

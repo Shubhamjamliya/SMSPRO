@@ -511,7 +511,7 @@ const PickupMapCard = forwardRef(function PickupMapCard({
         Search pickup area
       </label>
       <Search
-        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#FF6A00]"
+        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#2563EB]"
         aria-hidden
       />
       <input
@@ -530,7 +530,7 @@ const PickupMapCard = forwardRef(function PickupMapCard({
         }}
         placeholder={locked ? "Pickup selected" : "Search pickup area…"}
         autoComplete="off"
-        className={`h-11 w-full rounded-2xl border border-slate-200/90 bg-white pl-10 pr-11 text-sm font-medium text-slate-900 outline-none transition-colors duration-200 placeholder:text-slate-400 focus:border-[#FF6A00]/45 focus:ring-2 focus:ring-[#FF6A00]/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 ${
+        className={`h-11 w-full rounded-2xl border border-slate-200/90 bg-white pl-10 pr-11 text-sm font-medium text-slate-900 outline-none transition-colors duration-200 placeholder:text-slate-400 focus:border-[#2563EB]/45 focus:ring-2 focus:ring-[#2563EB]/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 ${
           immersive
             ? "shadow-[0_12px_36px_rgba(15,23,42,0.16)] ring-1 ring-black/[0.04]"
             : "bg-slate-50/60"
@@ -555,7 +555,7 @@ const PickupMapCard = forwardRef(function PickupMapCard({
         <div className="absolute left-0 right-0 top-[calc(100%+0.4rem)] z-[80] max-h-[min(42vh,280px)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200/90 bg-white shadow-[0_16px_48px_rgba(15,23,42,0.22)]">
           {isSearching ? (
             <div className="flex items-center gap-2 px-3.5 py-3 text-xs text-slate-500">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#FF6A00]" aria-hidden />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2563EB]" aria-hidden />
               Searching…
             </div>
           ) : null}
@@ -565,9 +565,9 @@ const PickupMapCard = forwardRef(function PickupMapCard({
                   key={p.place_id}
                   type="button"
                   onClick={() => selectPrediction(p)}
-                  className="flex min-h-[48px] w-full cursor-pointer items-start gap-2.5 border-b border-slate-100 px-3.5 py-3 text-left transition-colors duration-150 last:border-b-0 hover:bg-[#FFF8F3]"
+                  className="flex min-h-[48px] w-full cursor-pointer items-start gap-2.5 border-b border-slate-100 px-3.5 py-3 text-left transition-colors duration-150 last:border-b-0 hover:bg-[#EEF4FF]"
                 >
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#FF6A00]" aria-hidden />
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" aria-hidden />
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold text-slate-900">
                       {p.structured_formatting?.main_text || p.description}
@@ -593,7 +593,7 @@ const PickupMapCard = forwardRef(function PickupMapCard({
       {!mapReady && !mapError ? (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-100/90">
           <div className="text-center">
-            <Loader2 className="mx-auto mb-2 h-7 w-7 animate-spin text-[#FF6A00]" aria-hidden />
+            <Loader2 className="mx-auto mb-2 h-7 w-7 animate-spin text-[#2563EB]" aria-hidden />
             <p className="text-sm font-medium text-slate-600">Loading live map…</p>
           </div>
         </div>
@@ -668,7 +668,7 @@ const PickupMapCard = forwardRef(function PickupMapCard({
             type="button"
             onClick={useCurrentLocation}
             disabled={isLocating || !mapReady}
-            className="absolute right-3 z-20 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white text-[#FF6A00] shadow-[0_8px_28px_rgba(15,23,42,0.18)] outline-none ring-1 ring-black/[0.05] transition duration-200 hover:bg-neutral-50 focus-visible:ring-2 focus-visible:ring-[#FF6A00]/40 disabled:cursor-not-allowed disabled:opacity-50 sm:right-4"
+            className="absolute right-3 z-20 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white text-[#2563EB] shadow-[0_8px_28px_rgba(15,23,42,0.18)] outline-none ring-1 ring-black/[0.05] transition duration-200 hover:bg-neutral-50 focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 disabled:cursor-not-allowed disabled:opacity-50 sm:right-4"
             style={{ bottom: fabBottom }}
             aria-label="Use current location"
           >
@@ -703,7 +703,7 @@ const PickupMapCard = forwardRef(function PickupMapCard({
                 type="button"
                 onClick={handleConfirm}
                 disabled={confirming || !pin}
-                className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#FF6A00] px-4 text-[13px] font-semibold text-white shadow-[0_6px_18px_rgba(255,106,0,0.35)] transition duration-200 hover:bg-[#E85F00] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6A00]/45 disabled:cursor-not-allowed disabled:opacity-55"
+                className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#0B2A5B] px-4 text-[13px] font-semibold text-white shadow-[0_6px_18px_rgba(37,99,235,0.35)] transition duration-200 hover:bg-[#08204A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/45 disabled:cursor-not-allowed disabled:opacity-55"
               >
                 <Check className="h-4 w-4" aria-hidden />
                 Confirm
@@ -726,12 +726,12 @@ const PickupMapCard = forwardRef(function PickupMapCard({
           type="button"
           onClick={useCurrentLocation}
           disabled={locked || isLocating || !mapReady}
-          className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition-colors duration-200 hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6A00]/35 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition-colors duration-200 hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/35 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isLocating ? (
-            <Loader2 className="h-4 w-4 animate-spin text-[#FF6A00]" aria-hidden />
+            <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" aria-hidden />
           ) : (
-            <Crosshair className="h-4 w-4 text-[#FF6A00]" aria-hidden />
+            <Crosshair className="h-4 w-4 text-[#2563EB]" aria-hidden />
           )}
           {isLocating ? "Getting location…" : "Use current location"}
         </button>
@@ -766,7 +766,7 @@ const PickupMapCard = forwardRef(function PickupMapCard({
           type="button"
           onClick={handleConfirm}
           disabled={locked || confirming || !pin}
-          className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#FF6A00] px-4 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(255,106,0,0.28)] transition-colors duration-200 hover:bg-[#E85F00] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6A00]/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none"
+          className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#0B2A5B] px-4 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(11,42,91,0.35)] transition-colors duration-200 hover:bg-[#08204A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none"
         >
           <Check className="h-4 w-4" aria-hidden />
           {locked ? "Locked" : "Confirm"}

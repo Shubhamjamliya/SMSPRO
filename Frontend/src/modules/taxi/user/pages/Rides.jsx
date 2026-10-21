@@ -89,6 +89,7 @@ function RideCard({ ride }) {
               breakdown.timeSlotSurge,
             ],
             ["Platform fee", breakdown.platformFee],
+            ["Previous cancellation fee", breakdown.previousCancellationFee],
             [
               ride.coupon?.code || breakdown.couponCode
                 ? `Offer · ${ride.coupon?.code || breakdown.couponCode}`

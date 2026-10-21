@@ -59,7 +59,7 @@ export default function HomeBookingDeck({
         {isLiveRide ? (
           <div className="rounded-2xl bg-neutral-950 px-3.5 py-3.5 text-white">
             <div className="flex items-start gap-3">
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FF6A00]">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0B2A5B]">
                 <Navigation2 className="h-4 w-4" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
@@ -133,9 +133,9 @@ export default function HomeBookingDeck({
           type="button"
           onClick={onOpenDestinationSearch}
           disabled={isLiveRide}
-          className="group flex min-h-[58px] w-full cursor-pointer items-center gap-3 rounded-2xl bg-neutral-100/90 px-3.5 text-left outline-none transition duration-200 hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-[#FF6A00]/40 disabled:cursor-not-allowed disabled:opacity-55"
+          className="group flex min-h-[58px] w-full cursor-pointer items-center gap-3 rounded-2xl bg-neutral-100/90 px-3.5 text-left outline-none transition duration-200 hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 disabled:cursor-not-allowed disabled:opacity-55"
         >
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FF6A00] text-white shadow-[0_8px_20px_rgba(255,106,0,0.35)] transition duration-200 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0B2A5B] text-white shadow-[0_8px_20px_rgba(37,99,235,0.35)] transition duration-200 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100">
             <Search className="h-5 w-5" strokeWidth={2.4} aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
@@ -165,7 +165,7 @@ export default function HomeBookingDeck({
           <button
             type="button"
             onClick={onViewRides}
-            className="flex h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#FF6A00] text-[15px] font-semibold text-white shadow-[0_12px_28px_rgba(255,106,0,0.35)] transition duration-200 hover:bg-[#E85F00] focus-visible:ring-2 focus-visible:ring-[#FF6A00]/45 focus-visible:ring-offset-2"
+            className="flex h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0B2A5B] text-[15px] font-semibold text-white shadow-[0_12px_28px_rgba(37,99,235,0.35)] transition duration-200 hover:bg-[#08204A] focus-visible:ring-2 focus-visible:ring-[#2563EB]/45 focus-visible:ring-offset-2"
           >
             See rides & fares
             <ArrowRight className="h-4 w-4" aria-hidden />
@@ -180,7 +180,7 @@ export default function HomeBookingDeck({
             <button
               type="button"
               onClick={onOpenWallet}
-              className="cursor-pointer text-[12px] font-semibold text-[#FF6A00] outline-none transition duration-200 hover:text-[#E85F00] focus-visible:underline"
+              className="cursor-pointer text-[12px] font-semibold text-[#2563EB] outline-none transition duration-200 hover:text-[#1D4ED8] focus-visible:underline"
             >
               Wallet offers
             </button>

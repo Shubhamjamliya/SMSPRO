@@ -28,7 +28,7 @@ export default function RecommendedServices({ vehicles = [], onSelect }) {
           className="w-[148px] shrink-0 rounded-2xl border border-gray-100 bg-white p-3 text-left shadow-sm transition active:scale-[0.98]"
         >
           <div className="mb-2 flex items-center justify-between gap-1">
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#FF6A00]/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#FF6A00]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#2563EB]/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#2563EB]">
               <Zap className="h-2.5 w-2.5" />
               {item.badge}
             </span>

@@ -23,7 +23,7 @@ export default function PlaceAutocompleteInput({
   ariaLabel,
   disabled = false,
   biasLocation = null,
-  dotClassName = "bg-[#FF6A00]",
+  dotClassName = "bg-[#0B2A5B]",
   autoFocus = false,
 }) {
   const [predictions, setPredictions] = useState([]);
@@ -181,7 +181,7 @@ export default function PlaceAutocompleteInput({
         autoComplete="off"
         aria-label={ariaLabel || placeholder}
         aria-expanded={showSuggestions}
-        className="h-12 w-full rounded-xl border-0 bg-neutral-50 pl-8 pr-9 text-[13px] font-medium text-neutral-900 outline-none ring-1 ring-neutral-200/80 placeholder:text-neutral-400 focus:bg-white focus:ring-2 focus:ring-[#FF6A00]/35 disabled:opacity-60"
+        className="h-12 w-full rounded-xl border-0 bg-neutral-50 pl-8 pr-9 text-[13px] font-medium text-neutral-900 outline-none ring-1 ring-neutral-200/80 placeholder:text-neutral-400 focus:bg-white focus:ring-2 focus:ring-[#2563EB]/35 disabled:opacity-60"
       />
       {value && !disabled ? (
         <button
@@ -203,7 +203,7 @@ export default function PlaceAutocompleteInput({
         <div className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-[120] max-h-[240px] overflow-y-auto overscroll-contain rounded-2xl border border-neutral-200/90 bg-white shadow-[0_16px_48px_rgba(15,23,42,0.2)]">
           {isSearching || resolving ? (
             <div className="flex items-center gap-2 px-3.5 py-3 text-xs text-neutral-500">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#FF6A00]" aria-hidden />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2563EB]" aria-hidden />
               {resolving ? "Setting location…" : "Searching…"}
             </div>
           ) : null}
@@ -213,9 +213,9 @@ export default function PlaceAutocompleteInput({
                   key={prediction.place_id}
                   type="button"
                   onClick={() => selectPrediction(prediction)}
-                  className="flex min-h-[46px] w-full cursor-pointer items-start gap-2.5 border-b border-neutral-100 px-3.5 py-2.5 text-left last:border-b-0 hover:bg-[#FFF8F3]"
+                  className="flex min-h-[46px] w-full cursor-pointer items-start gap-2.5 border-b border-neutral-100 px-3.5 py-2.5 text-left last:border-b-0 hover:bg-[#EEF4FF]"
                 >
-                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF6A00]" aria-hidden />
+                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2563EB]" aria-hidden />
                   <span className="min-w-0">
                     <span className="block truncate text-[13px] font-semibold text-neutral-900">
                       {prediction.structured_formatting?.main_text || prediction.description}

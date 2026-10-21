@@ -7,7 +7,8 @@ import { logger } from '../../../utils/logger.js';
 import { mapRide } from '../utils/mappers.util.js';
 import { validateRideId } from '../validators/ride.validator.js';
 import { assertTransition } from '../state/rideStateMachine.js';
-import { computeFare, selectPricingSlab, applyAdminCommission, computePickupWaitingMinutes } from '../utils/fare.util.js';
+import { computeFare, selectPricingSlab, applyAdminCommission, computePickupWaitingMinutes, round2 } from '../utils/fare.util.js';
+import { settlePendingRiderDuesFromPaidRide } from './cancellation.service.js';
 import { applyLockedTimeSlotSurge } from '../utils/surge.util.js';
 import { applyCouponToFare } from './coupon.service.js';
 import { assertCanCollectTaxiCash } from './cashLimit.service.js';
@@ -98,6 +99,8 @@ function buildFareBreakdown(fare, { distanceKm, durationMin, waitingMin, slab, c
         adminCommissionPercent: Number(fare.adminCommissionPercent || 0),
         adminCommissionAmount: Number(fare.adminCommissionAmount || 0),
         driverShare: Number(fare.driverShare || 0),
+        rideTotal: round2(Number(fare.rideTotal || (Number(fare.total || 0) - Number(fare.previousCancellationFee || 0)))),
+        previousCancellationFee: round2(Number(fare.previousCancellationFee || 0)),
         subtotal: Number(fare.subtotal || 0),
         total: Number(fare.total || 0),
         originalTotal: Number(fare.originalTotal || fare.total || 0),
@@ -123,7 +126,7 @@ async function creditDriverEarnings(ride) {
         0,
         Number(
             fare.driverShare
-            ?? (Number(fare.total || 0) - Number(fare.platformFee || 0)),
+            ?? (Number(fare.rideTotal || (Number(fare.total || 0) - Number(fare.previousCancellationFee || 0))) - Number(fare.platformFee || 0)),
         ),
     );
     if (driverShare <= 0) {
@@ -243,6 +246,16 @@ export async function reachDrop(driverId, rideId, body = {}) {
         };
     }
 
+    const previousFee = Number(lockedFare.previousCancellationFee || ride.fareBreakdown?.previousCancellationFee || 0);
+    if (previousFee > 0) {
+        fare.rideTotal = round2(fare.total);
+        fare.previousCancellationFee = round2(previousFee);
+        fare.total = round2(fare.total + previousFee);
+    } else {
+        fare.rideTotal = round2(fare.total);
+        fare.previousCancellationFee = 0;
+    }
+
     const slab = pricing ? selectPricingSlab(pricing, distanceKm) : null;
     const breakdown = buildFareBreakdown(fare, {
         distanceKm,
@@ -294,6 +307,14 @@ export async function markRidePaid(ride, {
         ride.payment.qr.status = 'paid';
     }
     await ride.save();
+    const previousFee = Number(ride.fare?.previousCancellationFee || ride.fareBreakdown?.previousCancellationFee || 0);
+    if (previousFee > 0 && ride.userId) {
+        try {
+            await settlePendingRiderDuesFromPaidRide(ride.userId, ride._id);
+        } catch (err) {
+            logger.warn('[TaxiPayment] settlePendingRiderDuesFromPaidRide failed: ' + (err?.message || err));
+        }
+    }
     emitRidePayment(ride);
     return ride;
 }

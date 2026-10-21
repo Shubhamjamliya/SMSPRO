@@ -279,7 +279,7 @@ function DropPinMap({
         />
         {!mapReady && !mapError ? (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#E8ECF0]">
-            <Loader2 className="h-7 w-7 animate-spin text-[#FF6A00]" />
+            <Loader2 className="h-7 w-7 animate-spin text-[#2563EB]" />
           </div>
         ) : null}
         {mapError ? (
@@ -301,7 +301,7 @@ function DropPinMap({
           type="button"
           onClick={useCurrentLocation}
           disabled={isLocating || !mapReady}
-          className="absolute bottom-36 right-3 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#FF6A00] shadow-[0_8px_24px_rgba(15,23,42,0.16)] disabled:opacity-50"
+          className="absolute bottom-36 right-3 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#2563EB] shadow-[0_8px_24px_rgba(15,23,42,0.16)] disabled:opacity-50"
           aria-label="Use current location"
         >
           {isLocating ? (
@@ -323,7 +323,7 @@ function DropPinMap({
           type="button"
           onClick={handleConfirm}
           disabled={confirming || !pin}
-          className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#FF6A00] text-[15px] font-semibold text-white shadow-[0_10px_24px_rgba(255,106,0,0.28)] disabled:opacity-55"
+          className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0B2A5B] text-[15px] font-semibold text-white shadow-[0_10px_24px_rgba(11,42,91,0.35)] disabled:opacity-55"
         >
           {confirming ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />}
           Confirm drop pin
@@ -664,7 +664,7 @@ export default function LocationSearchFullScreen({
                   <div className="flex w-4 flex-col items-center pt-2.5 pb-2.5">
                     <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/15" />
                     <span className="my-1 w-px flex-1 bg-neutral-300" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#FF6A00] ring-4 ring-[#FF6A00]/15" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#0B2A5B] ring-4 ring-[#2563EB]/15" />
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-1">
@@ -684,7 +684,7 @@ export default function LocationSearchFullScreen({
                       <button
                         type="button"
                         onClick={handleCurrentLocation}
-                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-neutral-400 transition hover:bg-white hover:text-[#FF6A00]"
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-neutral-400 transition hover:bg-white hover:text-[#2563EB]"
                         aria-label="Use current location for pickup"
                       >
                         <LocateFixed className="h-4 w-4" />
@@ -737,7 +737,7 @@ export default function LocationSearchFullScreen({
               <button
                 type="button"
                 onClick={() => setShowDropMap(true)}
-                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-[13px] font-semibold text-[#FF6A00] ring-1 ring-neutral-200/90 transition hover:bg-[#FFF8F3] active:scale-[0.99]"
+                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-[13px] font-semibold text-[#2563EB] ring-1 ring-neutral-200/90 transition hover:bg-[#EEF4FF] active:scale-[0.99]"
               >
                 <MapPin className="h-4 w-4" strokeWidth={2.4} />
                 Set destination on map
@@ -758,7 +758,7 @@ export default function LocationSearchFullScreen({
 
               {isSearching ? (
                 <div className="mb-2 flex items-center gap-2 rounded-2xl bg-white px-4 py-3.5 text-sm text-neutral-500 ring-1 ring-neutral-200/80">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#FF6A00]" aria-hidden />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" aria-hidden />
                   Searching places…
                 </div>
               ) : null}
@@ -776,7 +776,7 @@ export default function LocationSearchFullScreen({
                         key={`${item.kind}-${item.place_id || item.name}-${idx}`}
                         type="button"
                         onClick={() => handleSelect(item)}
-                        className="flex w-full cursor-pointer items-center gap-3 border-b border-neutral-100 px-3.5 py-3.5 text-left last:border-b-0 transition hover:bg-[#FFF8F3] active:bg-[#FFF4ED]"
+                        className="flex w-full cursor-pointer items-center gap-3 border-b border-neutral-100 px-3.5 py-3.5 text-left last:border-b-0 transition hover:bg-[#EEF4FF] active:bg-[#E3EEFF]"
                       >
                         <SuggestionIcon
                           kind={item.kind}

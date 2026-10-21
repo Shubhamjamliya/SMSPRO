@@ -1,10 +1,37 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Banknote, Loader2, MapPinned, Save, Settings as SettingsIcon } from "lucide-react";
+import { Ban, Banknote, Loader2, MapPinned, Save, Settings as SettingsIcon } from "lucide-react";
 import { PageHeader, SectionCard, FormField } from "@/shared/components/admin";
 import Button from "@/shared/components/ui/Button";
 import Input from "@/shared/components/ui/Input";
 import { toast } from "sonner";
 import { taxiAdminApi } from "../../services/api";
+
+const EMPTY_CANCELLATION = {
+  rider: { searching: 0, arriving: 0, arrived: 0 },
+  driver: { arriving: 0, arrived: 0 },
+  freeCancelSeconds: 0,
+};
+
+const CANCEL_ROWS = [
+  {
+    key: "searching",
+    label: "Searching (no driver yet)",
+    hint: "Rider cancels before any driver accepts",
+    driver: false,
+  },
+  {
+    key: "arriving",
+    label: "Driver on the way",
+    hint: "Driver accepted and is heading to pickup",
+    driver: true,
+  },
+  {
+    key: "arrived",
+    label: "Arrived at pickup",
+    hint: "Driver reached pickup and is waiting for the rider",
+    driver: true,
+  },
+];
 
 const Settings = () => {
   const [loading, setLoading] = useState(true);
@@ -12,6 +39,10 @@ const Settings = () => {
   const [searchRadiusKm, setSearchRadiusKm] = useState(8);
   const [cashLimit, setCashLimit] = useState(2000);
   const [cashLimitActive, setCashLimitActive] = useState(true);
+  const [cancellation, setCancellation] = useState(EMPTY_CANCELLATION);
+
+  const setCancelField = (who, key, value) =>
+    setCancellation((prev) => ({ ...prev, [who]: { ...prev[who], [key]: value } }));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -21,6 +52,7 @@ const Settings = () => {
       const cl = settings?.cashLimit;
       setCashLimit(Number(cl?.cashLimit ?? cl ?? 2000));
       setCashLimitActive(cl?.isActive !== false);
+      setCancellation({ ...EMPTY_CANCELLATION, ...(settings?.cancellation || {}) });
     } catch (err) {
       toast.error(err?.response?.data?.message || "Failed to load taxi settings");
     } finally {
@@ -43,10 +75,20 @@ const Settings = () => {
       toast.error("Cash limit must be a non-negative number");
       return;
     }
+    const cancelValues = [
+      ...Object.values(cancellation.rider || {}),
+      ...Object.values(cancellation.driver || {}),
+      cancellation.freeCancelSeconds,
+    ];
+    if (cancelValues.some((v) => !Number.isFinite(Number(v)) || Number(v) < 0)) {
+      toast.error("Cancellation charges must be zero or more");
+      return;
+    }
     setSaving(true);
     try {
       const settings = await taxiAdminApi.updateSettings({
         searchRadiusKm: km,
+        cancellation,
         cashLimit: {
           cashLimit: limit,
           isActive: Boolean(cashLimitActive),
@@ -56,6 +98,7 @@ const Settings = () => {
       const cl = settings?.cashLimit;
       setCashLimit(Number(cl?.cashLimit ?? limit));
       setCashLimitActive(cl?.isActive !== false);
+      if (settings?.cancellation) setCancellation(settings.cancellation);
       toast.success("Taxi settings saved");
     } catch (err) {
       toast.error(err?.response?.data?.message || "Failed to save settings");
@@ -112,6 +155,87 @@ const Settings = () => {
               <SettingsIcon className="h-3.5 w-3.5" />
               Other filters still apply: online, taxi module active, fresh GPS (10 min), not busy.
             </div>
+          </div>
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title="Cancellation charges"
+        description="Flat ₹ charged when a ride is cancelled, based on how far the ride has progressed. 0 = free"
+      >
+        {loading ? null : (
+          <div className="space-y-5">
+            <div className="flex items-start gap-3 rounded-xl border border-red-100 bg-red-50/70 px-4 py-3">
+              <Ban className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+              <p className="text-sm text-gray-700">
+                Rider fee is taken from the rider&apos;s wallet and paid to the driver as
+                compensation. Driver penalty is deducted from the driver&apos;s wallet. If the
+                rider&apos;s wallet is short, the cancel still goes through and the fee is
+                recorded as unpaid on the ride.
+              </p>
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-gray-200">
+              <div className="grid grid-cols-[1.6fr_1fr_1fr] gap-3 bg-gray-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                <span>When</span>
+                <span>Rider pays (₹)</span>
+                <span>Driver penalty (₹)</span>
+              </div>
+              {CANCEL_ROWS.map((row) => (
+                <div
+                  key={row.key}
+                  className="grid grid-cols-[1.6fr_1fr_1fr] items-center gap-3 border-t border-gray-100 px-4 py-3"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-gray-900">{row.label}</p>
+                    <p className="text-xs text-gray-500">{row.hint}</p>
+                  </div>
+                  <Input
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={cancellation.rider?.[row.key] ?? 0}
+                    onChange={(e) => setCancelField("rider", row.key, e.target.value)}
+                  />
+                  {row.driver ? (
+                    <Input
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={cancellation.driver?.[row.key] ?? 0}
+                      onChange={(e) => setCancelField("driver", row.key, e.target.value)}
+                    />
+                  ) : (
+                    <span className="text-xs text-gray-400">No driver assigned</span>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <FormField label="Free cancel window after driver accepts (seconds)">
+              <Input
+                type="number"
+                min={0}
+                step={5}
+                value={cancellation.freeCancelSeconds ?? 0}
+                onChange={(e) =>
+                  setCancellation((prev) => ({ ...prev, freeCancelSeconds: e.target.value }))
+                }
+                className="sm:max-w-[200px]"
+              />
+              <p className="mt-2 text-xs text-muted-foreground">
+                Rider can cancel free within this time after a driver accepts. 0 = no grace period.
+              </p>
+            </FormField>
+
+            <Button onClick={save} disabled={saving || loading}>
+              {saving ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="mr-2 h-4 w-4" />
+              )}
+              {saving ? "Saving…" : "Save settings"}
+            </Button>
           </div>
         )}
       </SectionCard>

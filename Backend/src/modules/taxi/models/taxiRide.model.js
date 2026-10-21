@@ -27,6 +27,8 @@ const fareSchema = new mongoose.Schema(
         adminCommissionPercent: { type: Number, default: 0, min: 0, max: 100 },
         adminCommissionAmount: { type: Number, default: 0, min: 0 },
         driverShare: { type: Number, default: 0, min: 0 },
+        rideTotal: { type: Number, default: 0, min: 0 },
+        previousCancellationFee: { type: Number, default: 0, min: 0 },
         subtotal: { type: Number, default: 0, min: 0 },
         total: { type: Number, default: 0, min: 0 },
         /** Pre-coupon fare total (locked at book) */
@@ -68,6 +70,8 @@ const fareBreakdownSchema = new mongoose.Schema(
         adminCommissionPercent: { type: Number, default: 0 },
         adminCommissionAmount: { type: Number, default: 0 },
         driverShare: { type: Number, default: 0 },
+        rideTotal: { type: Number, default: 0 },
+        previousCancellationFee: { type: Number, default: 0 },
         subtotal: { type: Number, default: 0 },
         total: { type: Number, default: 0 },
         originalTotal: { type: Number, default: 0 },
@@ -209,7 +213,18 @@ const taxiRideSchema = new mongoose.Schema(
         completedAt: { type: Date, default: null },
         cancelledAt: { type: Date, default: null },
         cancelReason: { type: String, default: '', trim: true },
+        cancellation: {
+            by: { type: String, default: null },
+            stage: { type: String, default: null },
+            riderFee: { type: Number, default: 0, min: 0 },
+            riderFeeStatus: { type: String, enum: [null, 'none', 'paid', 'unpaid'], default: null },
+            driverPenalty: { type: Number, default: 0, min: 0 },
+            settledInRideId: { type: mongoose.Schema.Types.ObjectId, ref: 'TaxiRide', default: null },
+            settledAt: { type: Date, default: null },
+        },
         earningsCreditedAt: { type: Date, default: null },
+        /** Set when admin settles the cash the driver collected on this ride */
+        cashSettledAt: { type: Date, default: null },
         driverRating: { type: Number, default: null, min: 1, max: 5 },
         userRating: { type: Number, default: null, min: 1, max: 5 },
         lastDriverLocation: {

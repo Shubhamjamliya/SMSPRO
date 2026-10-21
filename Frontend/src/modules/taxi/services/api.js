@@ -171,6 +171,10 @@ export const taxiAdminApi = {
     const response = await axiosInstance.patch(`/taxi/admin/drivers/${id}/status`, { status });
     return unwrap(response).driver;
   },
+  settleDriverCash: async (id) => {
+    const response = await axiosInstance.post(`/taxi/admin/drivers/${id}/settle-cash`);
+    return unwrap(response);
+  },
   getCustomers: async (params = {}) => {
     const response = await axiosInstance.get('/taxi/admin/customers', { params });
     return unwrapPaginated(response);
@@ -235,6 +239,10 @@ export const taxiUserApi = {
     const response = await axiosInstance.get('/taxi/rides/active');
     return unwrap(response).ride || null;
   },
+  getCancelPreview: async (id) => {
+    const response = await axiosInstance.get(`/taxi/rides/${id}/cancel-preview`);
+    return unwrap(response).preview;
+  },
   cancelRide: async (id, body = {}) => {
     const response = await axiosInstance.post(`/taxi/rides/${id}/cancel`, body);
     return unwrap(response).ride || unwrap(response);
@@ -266,6 +274,18 @@ export const taxiPartnerApi = {
   listRides: async (params = {}) => {
     const response = await axiosInstance.get('/taxi/partner/rides', { params });
     return unwrap(response).rides || [];
+  },
+  getOffers: async () => {
+    const response = await axiosInstance.get('/taxi/partner/rides/offers');
+    return unwrap(response).offers || [];
+  },
+  getCancelPreview: async (id) => {
+    const response = await axiosInstance.get(`/taxi/partner/rides/${id}/cancel-preview`);
+    return unwrap(response).preview;
+  },
+  cancelRide: async (id, body = {}) => {
+    const response = await axiosInstance.post(`/taxi/partner/rides/${id}/cancel`, body);
+    return unwrap(response).ride || unwrap(response);
   },
   acceptRide: async (id) => {
     const response = await axiosInstance.post(`/taxi/partner/rides/${id}/accept`);

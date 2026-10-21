@@ -289,7 +289,7 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
     return Boolean(useDeliveryStore.getState().resolveActiveVehicleId());
   }, [seedVehicleFromProfile]);
   const { isWithinRange, distanceToTarget } = useProximityCheck();
-  const { acceptOrder, reachPickup, pickUpOrder, reachDrop, completeDelivery, resetTrip, taxiArrivePickup, taxiStartTrip, taxiCompleteTrip, taxiReachDrop, taxiCreateCollectQr, taxiCollectCash, taxiRefreshPayment, confirmParcelLoaded, porterCollectCash, porterCreateCollectQr, porterRefreshPayment } = useOrderManager();
+  const { acceptOrder, reachPickup, pickUpOrder, reachDrop, completeDelivery, resetTrip, taxiArrivePickup, taxiStartTrip, taxiCompleteTrip, taxiReachDrop, taxiCreateCollectQr, taxiCollectCash, taxiRefreshPayment, taxiCancelRide, confirmParcelLoaded, porterCollectCash, porterCreateCollectQr, porterRefreshPayment } = useOrderManager();
   const isTaxiTrip = isTaxiActiveOrder(activeOrder);
   const isPorterTrip = isPorterActiveOrder(activeOrder);
   const realtime = useDeliveryRealtimeOptional();
@@ -1219,8 +1219,17 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
   useEffect(() => {
     if (orderStatusUpdate) {
       if (orderStatusUpdate.status === 'cancelled') {
-        toast.error('Order cancelled');
-        resetTrip();
+        // Taxi cancels are broadcast to every driver who was ever offered the ride —
+        // only tear down the trip when it is this driver's own active ride.
+        const cancelledRideId = orderStatusUpdate.rideId ? String(orderStatusUpdate.rideId) : null;
+        const current = useDeliveryStore.getState().activeOrder;
+        const isForeignRide =
+          cancelledRideId &&
+          (!current || String(getTaxiRideId(current) || '') !== cancelledRideId);
+        if (!isForeignRide) {
+          toast.error(cancelledRideId ? 'Ride cancelled' : 'Order cancelled');
+          resetTrip();
+        }
       }
       clearOrderStatusUpdate();
     }
@@ -1712,6 +1721,7 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
                       onCreateQr={taxiCreateCollectQr}
                       onCollectCash={taxiCollectCash}
                       onRefreshPayment={taxiRefreshPayment}
+                      onCancelRide={taxiCancelRide}
                       onMinimize={() => setIsModalMinimized(true)}
                     />
                   )

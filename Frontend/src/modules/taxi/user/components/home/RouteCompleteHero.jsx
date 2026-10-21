@@ -13,12 +13,12 @@ export default function RouteCompleteHero({
       className={`relative flex h-full w-full flex-col overflow-hidden ${className}`}
       style={{
         background:
-          "radial-gradient(120% 90% at 10% 0%, #FFF1E6 0%, transparent 55%), radial-gradient(90% 80% at 100% 20%, #FFE8D6 0%, transparent 50%), linear-gradient(180deg, #FFFBF7 0%, #FFFFFF 70%)",
+          "radial-gradient(120% 90% at 10% 0%, #FFF1E6 0%, transparent 55%), radial-gradient(90% 80% at 100% 20%, #CFE0FF 0%, transparent 50%), linear-gradient(180deg, #F3F8FF 0%, #FFFFFF 70%)",
       }}
     >
       {/* Soft atmosphere */}
       <div
-        className="pointer-events-none absolute -left-16 top-6 h-40 w-40 rounded-full bg-[#FF6A00]/10 blur-3xl"
+        className="pointer-events-none absolute -left-16 top-6 h-40 w-40 rounded-full bg-[#2563EB]/10 blur-3xl"
         aria-hidden
       />
       <div
@@ -27,8 +27,8 @@ export default function RouteCompleteHero({
       />
 
       <div className="relative z-[1] flex flex-1 flex-col items-center justify-center px-5 pb-2 pt-[max(2.5rem,env(safe-area-inset-top))]">
-        <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold tracking-wide text-[#FF6A00] shadow-sm ring-1 ring-[#FF6A00]/15">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#FF6A00]" />
+        <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold tracking-wide text-[#2563EB] shadow-sm ring-1 ring-[#2563EB]/15">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#0B2A5B]" />
           Trip completed
         </div>
 
@@ -41,7 +41,7 @@ export default function RouteCompleteHero({
         >
           <defs>
             <linearGradient id="routeStroke" x1="60" y1="40" x2="300" y2="150" gradientUnits="userSpaceOnUse">
-              <stop stopColor="#FF6A00" />
+              <stop stopColor="#2563EB" />
               <stop offset="0.55" stopColor="#111827" />
               <stop offset="1" stopColor="#EF4444" />
             </linearGradient>
@@ -51,7 +51,7 @@ export default function RouteCompleteHero({
           </defs>
 
           {/* Soft ground shadow under path */}
-          <ellipse cx="180" cy="168" rx="110" ry="10" fill="#FF6A00" fillOpacity="0.06" />
+          <ellipse cx="180" cy="168" rx="110" ry="10" fill="#2563EB" fillOpacity="0.06" />
 
           {/* Animated dashed journey */}
           <path
@@ -73,11 +73,11 @@ export default function RouteCompleteHero({
           </path>
 
           {/* Midpoint pulse */}
-          <circle cx="195" cy="145" r="5" fill="#FF6A00" fillOpacity="0.25">
+          <circle cx="195" cy="145" r="5" fill="#2563EB" fillOpacity="0.25">
             <animate attributeName="r" values="4;8;4" dur="2s" repeatCount="indefinite" />
             <animate attributeName="fill-opacity" values="0.3;0.08;0.3" dur="2s" repeatCount="indefinite" />
           </circle>
-          <circle cx="195" cy="145" r="3" fill="#FF6A00" />
+          <circle cx="195" cy="145" r="3" fill="#2563EB" />
 
           {/* Pickup pin */}
           <g transform="translate(48, 8)" filter="url(#pinShadow)">
@@ -109,7 +109,7 @@ export default function RouteCompleteHero({
               {pickupLabel || "Pickup"}
             </p>
           </div>
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-[11px] font-bold text-[#FF6A00] shadow-sm ring-1 ring-black/[0.05]">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-[11px] font-bold text-[#2563EB] shadow-sm ring-1 ring-black/[0.05]">
             →
           </span>
           <div className="min-w-0 text-right">

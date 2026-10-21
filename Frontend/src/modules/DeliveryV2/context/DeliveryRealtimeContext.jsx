@@ -13,6 +13,7 @@ import { hasNativeShell } from "@core/native/nativeBridge";
 import { AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { deliveryAPI } from "@food/api";
+import { taxiPartnerApi } from "@/modules/taxi/services/api";
 import { isModuleAuthenticated } from "@food/utils/auth";
 import { useDeliveryNotifications } from "@food/hooks/useDeliveryNotifications";
 import { NewOrderModal } from "@/modules/DeliveryV2/components/modals/NewOrderModal";
@@ -231,6 +232,16 @@ export function DeliveryRealtimeProvider({ children }) {
           : Array.isArray(availablePayload)
             ? availablePayload
             : [];
+      // Taxi offers are socket-only; recover any still-ringing ones after app reopen
+      try {
+        const taxiOffers = await taxiPartnerApi.getOffers();
+        taxiOffers.forEach((offer) =>
+          enqueueOffer({ ...offer, module: "taxi", jobType: "ride", rideId: offer.rideId }),
+        );
+      } catch {
+        /* not a taxi driver / offline */
+      }
+
       availableOrders
         .filter((order) => {
           const dispatchStatus = String(

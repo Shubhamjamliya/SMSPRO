@@ -33,6 +33,16 @@ export const getMyRideById = asyncHandler(async (req, res) => {
     return sendResponse(res, 200, 'Ride fetched successfully', { ride });
 });
 
+export const getMyCancelPreview = asyncHandler(async (req, res) => {
+    const preview = await rideService.getCancelPreviewForUser(req.user?.userId, req.params.id);
+    return sendResponse(res, 200, 'Cancellation preview', { preview });
+});
+
+export const getPartnerCancelPreview = asyncHandler(async (req, res) => {
+    const preview = await rideDispatchService.getCancelPreviewForPartner(req.user?.userId, req.params.id);
+    return sendResponse(res, 200, 'Cancellation preview', { preview });
+});
+
 export const cancelMyRide = asyncHandler(async (req, res) => {
     const ride = await rideService.cancelRideByUser(req.user?.userId, req.params.id, req.body);
     return sendResponse(res, 200, 'Ride cancelled successfully', { ride });
@@ -61,6 +71,16 @@ export const listPartnerRides = asyncHandler(async (req, res) => {
 export const acceptRide = asyncHandler(async (req, res) => {
     const ride = await rideDispatchService.acceptRide(req.user?.userId, req.params.id);
     return sendResponse(res, 200, 'Ride accepted successfully', { ride });
+});
+
+export const getPartnerOffers = asyncHandler(async (req, res) => {
+    const offers = await rideDispatchService.getPendingOffersForPartner(req.user?.userId);
+    return sendResponse(res, 200, 'Pending ride offers fetched', { offers });
+});
+
+export const cancelPartnerRide = asyncHandler(async (req, res) => {
+    const ride = await rideDispatchService.cancelRideByDriver(req.user?.userId, req.params.id, req.body);
+    return sendResponse(res, 200, 'Ride cancelled', { ride });
 });
 
 export const markArrived = asyncHandler(async (req, res) => {

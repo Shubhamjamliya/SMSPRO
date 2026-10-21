@@ -328,14 +328,14 @@ export default function DestinationSearch({
       <div
         className={`relative flex items-center rounded-[1.25rem] border bg-white shadow-[0_8px_24px_rgba(15,23,42,0.06)] transition-all duration-200 ${
           isFocused && !disabled
-            ? "border-[#FF6A00]/45 ring-2 ring-[#FF6A00]/15"
+            ? "border-[#2563EB]/45 ring-2 ring-[#2563EB]/15"
             : placeSelected
               ? "border-emerald-200"
               : "border-slate-200/90"
         }`}
       >
         <Search
-          className="pointer-events-none absolute left-4 h-[18px] w-[18px] text-[#FF6A00]"
+          className="pointer-events-none absolute left-4 h-[18px] w-[18px] text-[#2563EB]"
           aria-hidden
         />
         <input
@@ -372,7 +372,7 @@ export default function DestinationSearch({
                 setError("");
                 inputRef.current?.focus();
               }}
-              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-400 transition-colors duration-200 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6A00]/35"
+              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-400 transition-colors duration-200 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/35"
               aria-label="Clear destination"
             >
               <X className="h-4 w-4" />
@@ -382,7 +382,7 @@ export default function DestinationSearch({
             type="button"
             onClick={onUseCurrentLocation}
             disabled={disabled}
-            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl bg-[#FFF4ED] text-[#FF6A00] transition-colors duration-200 hover:bg-[#FFE8D6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6A00]/35 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl bg-[#E3EEFF] text-[#2563EB] transition-colors duration-200 hover:bg-[#CFE0FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/35 disabled:cursor-not-allowed disabled:opacity-40"
             aria-label="Use current location"
             title="Use current location"
           >
@@ -395,7 +395,7 @@ export default function DestinationSearch({
         <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-[60] overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_16px_48px_rgba(15,23,42,0.14)]">
           {isSearching ? (
             <div className="flex items-center gap-2.5 px-4 py-3.5 text-sm text-slate-500">
-              <Loader2 className="h-4 w-4 animate-spin text-[#FF6A00]" aria-hidden />
+              <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" aria-hidden />
               Searching places…
             </div>
           ) : null}
@@ -424,9 +424,9 @@ export default function DestinationSearch({
                     type="button"
                     disabled={Boolean(resolvingId)}
                     onClick={() => resolvePlace(prediction)}
-                    className="flex min-h-[52px] w-full cursor-pointer items-start gap-3 border-b border-slate-100 px-4 py-3.5 text-left transition-colors duration-150 last:border-b-0 hover:bg-[#FFF8F3] focus-visible:bg-[#FFF8F3] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                    className="flex min-h-[52px] w-full cursor-pointer items-start gap-3 border-b border-slate-100 px-4 py-3.5 text-left transition-colors duration-150 last:border-b-0 hover:bg-[#EEF4FF] focus-visible:bg-[#EEF4FF] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFF4ED] text-[#FF6A00]">
+                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E3EEFF] text-[#2563EB]">
                       {busy ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                       ) : (

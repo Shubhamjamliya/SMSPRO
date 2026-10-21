@@ -142,4 +142,40 @@ export function generateRideOtp() {
     return String(crypto.randomInt(100000, 1000000));
 }
 
+export function buildFareBreakdown(fare = {}, { distanceKm = 0, durationMin = 0, waitingMin = 0, slab = null, coupon = null } = {}) {
+    const previousCancellationFee = Number(fare?.previousCancellationFee || 0);
+    const rideTotal = Number(fare?.rideTotal ?? (Number(fare?.total || 0) - previousCancellationFee));
+    return {
+        base: Number(fare?.base || 0),
+        distance: Number(fare?.distance || 0),
+        time: Number(fare?.time || 0),
+        waiting: Number(fare?.waiting || 0),
+        platformFee: Number(fare?.platformFee || 0),
+        surgeMultiplier: Number(fare?.surgeMultiplier ?? 1),
+        timeSlotSurge: Number(fare?.timeSlotSurge || 0),
+        surgeSlotId: fare?.surgeSlotId || null,
+        surgeSlotName: fare?.surgeSlotName || null,
+        adminCommissionPercent: Number(fare?.adminCommissionPercent || 0),
+        adminCommissionAmount: Number(fare?.adminCommissionAmount || 0),
+        driverShare: Number(fare?.driverShare || 0),
+        rideTotal: round2(rideTotal),
+        previousCancellationFee: round2(previousCancellationFee),
+        subtotal: Number(fare?.subtotal || 0),
+        total: Number(fare?.total || 0),
+        originalTotal: Number(fare?.originalTotal || fare?.total || 0),
+        discount: Number(fare?.discount || coupon?.discountAmount || 0),
+        couponCode: coupon?.code || fare?.couponCode || null,
+        couponName: coupon?.name || fare?.couponName || null,
+        currency: fare?.currency || 'INR',
+        distanceKm: Number(distanceKm || 0),
+        durationMin: Number(durationMin || 0),
+        waitingMin: Number(waitingMin ?? fare?.waitingMin ?? 0),
+        freeWaitMinutes: Number(fare?.freeWaitMinutes || 0),
+        billableWaitMin: Number(fare?.billableWaitMin || 0),
+        perMinWaitRate: Number(fare?.perMinWaitRate || 0),
+        slabFromKm: slab?.fromKm ?? fare?.slab?.fromKm ?? null,
+        slabToKm: slab?.toKm ?? fare?.slab?.toKm ?? null,
+    };
+}
+
 export { round2, mapRateFields };

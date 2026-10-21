@@ -6,7 +6,7 @@ const CARDS = [
     title: "Save with Wallet",
     subtitle: "Cashback on prepaid rides",
     icon: Wallet,
-    tone: "from-[#FF6A00] to-[#FF8A3D]",
+    tone: "from-[#2563EB] to-[#60A5FA]",
     actionable: true,
   },
   {

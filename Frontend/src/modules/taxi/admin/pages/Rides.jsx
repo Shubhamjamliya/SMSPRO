@@ -342,6 +342,9 @@ const Rides = ({ statusKey = "requests" }) => {
                         ["Driver share", selected.fareBreakdown.driverShare > 0
                           ? selected.fareBreakdown.driverShare
                           : null],
+                        ["Previous cancellation fee", selected.fareBreakdown.previousCancellationFee > 0
+                          ? selected.fareBreakdown.previousCancellationFee
+                          : null],
                         ["Total", selected.fareBreakdown.total ?? selected.fare],
                       ]
                         .filter(([, v]) => v != null && v !== "")
