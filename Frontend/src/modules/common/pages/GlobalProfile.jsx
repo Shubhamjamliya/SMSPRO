@@ -25,6 +25,7 @@ import { ProfileProvider, useProfile } from "@food/context/ProfileContext";
 import { authAPI, userAPI } from "@food/api";
 import DeliveryPartnerRequest from "@/modules/common/components/DeliveryPartnerRequest";
 import ModuleBottomNav from "@/modules/common/components/ModuleBottomNav";
+import ConstructionBottomNav from "@/modules/construction/user/components/BottomNav";
 import { firebaseAuth } from "@food/firebase";
 import { clearModuleAuth } from "@food/utils/auth";
 import { clearAuthState } from "@/app/slices/authSlice";
@@ -409,7 +410,12 @@ function GlobalProfileContent() {
       </div>
 
       <DeliveryPartnerRequest ref={deliveryRef} userProfile={userProfile} />
-      <ModuleBottomNav active="account" />
+      {/* Opened from AMC or Construction: keep that service's own tabs, so Home goes back to it and not to the picker. */}
+      {sourceGroup && ["amc", "construction"].includes(sourceGroup.source) ? (
+        <ConstructionBottomNav flavorKey={sourceGroup.source} profileActive />
+      ) : (
+        <ModuleBottomNav active="account" />
+      )}
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent className="max-w-sm">
