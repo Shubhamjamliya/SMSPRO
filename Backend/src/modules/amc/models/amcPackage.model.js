@@ -37,6 +37,13 @@ const amcPackageSchema = new mongoose.Schema(
     tier: { type: String, enum: ['silver', 'gold', 'platinum', 'other'], default: 'other' },
 
     durationMonths: { type: Number, default: 12, min: 1, max: 60 },
+    /**
+     * The kind of work this plan is (painting, plumbing ...). Its rate card, at this plan's tier,
+     * prices the contractor's room-wise measurements into the quotation.
+     */
+    serviceTypeId: { type: mongoose.Schema.Types.ObjectId, ref: 'AmcService', default: null, index: true },
+    /** Maintenance visits across the whole term, spread evenly once the contract starts. 0 = none scheduled. */
+    totalVisits: { type: Number, default: 4, min: 0, max: 60 },
     /** "Starting from" yearly price in whole rupees. Null = quoted after the visit. */
     price: { type: Number, default: null, min: 0 },
     /** What the customer pays up front for the inspection visit. 0 = free visit. */

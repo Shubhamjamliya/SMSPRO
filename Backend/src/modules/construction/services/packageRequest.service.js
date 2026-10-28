@@ -185,7 +185,8 @@ export const createPackageRequest = async (customerId, data) => {
     throw new ValidationError('Online payment is not available right now. Please try again later.');
   }
 
-  const totalBuiltUpArea = Math.max(MIN_BUILT_UP_AREA, data.areaPerFloor * data.floors);
+  // An AMC inspection is booked without a size (the contractor measures on site): 0 means "not measured yet".
+  const totalBuiltUpArea = source.segment === 'amc' ? 0 : Math.max(MIN_BUILT_UP_AREA, data.areaPerFloor * data.floors);
   // A budget-friendly service can have no listed rate at all — quoted after the visit.
   // An AMC plan's price is a flat yearly figure, not a rate per sq.ft.
   const estimatedCost = source.price == null
@@ -398,7 +399,7 @@ const quotationFilter = (kind) => {
   if (kind === 'awaiting') {
     return { 'visit.stage': 'report_submitted', 'contract.status': { $in: ['none', null] } };
   }
-  if (['sent', 'accepted', 'rejected'].includes(kind)) return { 'contract.status': kind };
+  if (['sent', 'accepted', 'rejected', 'cancelled'].includes(kind)) return { 'contract.status': kind };
   return {};
 };
 

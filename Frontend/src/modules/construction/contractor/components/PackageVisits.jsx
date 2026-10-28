@@ -22,6 +22,7 @@ const QUOTE = {
   sent: { label: "Quotation sent", tone: "text-blue-700" },
   accepted: { label: "Quotation accepted", tone: "text-emerald-700" },
   rejected: { label: "Quotation declined", tone: "text-red-600" },
+  cancelled: { label: "Quotation cancelled", tone: "text-slate-500" },
 };
 
 const TABS = [
@@ -251,10 +252,12 @@ function VisitCard({ visit: v, expanded, onToggle, onOpen }) {
         ) : null}
 
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-gray-600">
-          <span>
-            {Number(v.site?.totalBuiltUpArea || 0).toLocaleString("en-IN")} sq.ft
-            {v.site?.floors ? ` · ${v.site.floors} floor${v.site.floors === 1 ? "" : "s"}` : ""}
-          </span>
+          {v.site?.totalBuiltUpArea > 0 ? (
+            <span>
+              {Number(v.site.totalBuiltUpArea).toLocaleString("en-IN")} sq.ft
+              {v.site?.floors ? ` · ${v.site.floors} floor${v.site.floors === 1 ? "" : "s"}` : ""}
+            </span>
+          ) : null}
           <span className="font-semibold text-gray-800">≈ {fullMoney(v.estimatedCost)}</span>
           {quote ? (
             <span className={`font-semibold ${quote.tone}`}>

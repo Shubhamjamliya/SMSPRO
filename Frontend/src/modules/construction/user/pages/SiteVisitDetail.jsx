@@ -7,6 +7,7 @@ import {
 import { useFlavor } from "../flavor";
 import { ConstructionPageShell, ConstructionPageHeader } from "../components/ui";
 import { dateTime, fullMoney, shortDate } from "../../shared/format";
+import AdvancePayCard from "../components/AdvancePayCard";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
@@ -26,10 +27,22 @@ const headline = (request) => {
     return { title: "Visiting fee refunded", detail: "This booking has been closed and the fee returned to your wallet.", tone: "slate" };
   }
   if (request.contract?.status === "accepted") {
-    return { title: "Quotation accepted", detail: "Thank you. Our team will contact you about starting the work.", tone: "emerald" };
+    if (request.project) {
+      return { title: "Pay your advance to start", detail: "The contractor has confirmed. Pay the advance below and the work begins.", tone: "amber" };
+    }
+    return { title: "Quotation accepted", detail: "Waiting for the contractor to confirm. You can pay your advance as soon as they do.", tone: "emerald" };
   }
   if (request.contract?.status === "sent") {
     return { title: "Your quotation is ready", detail: "Open the quotation to review the price and terms, then accept to go ahead.", tone: "amber" };
+  }
+  if (request.contract?.status === "cancelled") {
+    return {
+      title: "Quotation cancelled",
+      detail: request.contract.responseNote
+        ? `The office cancelled it: ${request.contract.responseNote}.`
+        : "The office cancelled this quotation. They may send a new one.",
+      tone: "slate",
+    };
   }
   if (request.contract?.status === "rejected") {
     return { title: "Quotation declined", detail: "Our team will get in touch to talk it through.", tone: "slate" };
@@ -272,7 +285,7 @@ export default function SiteVisitDetail() {
             <p className="mt-1.5 text-xs font-semibold text-slate-500">
               {contract.expired
                 ? "Expired"
-                : { sent: "Awaiting your answer", accepted: "You accepted this quotation", rejected: "You declined this quotation" }[contract.status]}
+                : { sent: "Awaiting your answer", accepted: "You accepted this quotation", rejected: "You declined this quotation", cancelled: "Cancelled by the office" }[contract.status]}
               {contract.status === "sent" && !contract.expired && contract.validUntil ? ` · valid until ${shortDate(contract.validUntil)}` : ""}
             </p>
             <button
@@ -284,6 +297,8 @@ export default function SiteVisitDetail() {
             </button>
           </div>
         ) : null}
+
+        <AdvancePayCard request={request} flavor={flavor} />
 
         {/* The booking itself */}
         <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
@@ -297,7 +312,7 @@ export default function SiteVisitDetail() {
               </span>
             </p>
             <p>
-              {Number(request.site?.totalBuiltUpArea || 0).toLocaleString("en-IN")} sq.ft · {request.package?.name} · ≈{" "}
+              {request.site?.totalBuiltUpArea > 0 ? `${Number(request.site.totalBuiltUpArea).toLocaleString("en-IN")} sq.ft · ` : ""}{request.package?.name} · ≈{" "}
               {fullMoney(request.estimatedCost)}
             </p>
             {request.visitingFee > 0 ? <p>Visiting fee paid: {fullMoney(request.visitingFee)}</p> : null}

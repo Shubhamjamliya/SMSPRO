@@ -8,6 +8,7 @@ import {
 import { initRazorpayPayment } from "@food/utils/razorpay";
 import constructionApi from "../services/api";
 import { useFlavor } from "../flavor";
+import { AmcVisitSchedule } from "../components/AmcQuoteView";
 import MoneyBar from "../../shared/MoneyBar";
 import StageTimeline from "../../shared/StageTimeline";
 import DocumentVault from "../../shared/DocumentVault";
@@ -23,6 +24,9 @@ const errorMessage = (error, fallback) => error?.response?.data?.message || fall
 /**
  * BRD C15–C17, C21–C23 — Customer Construction Project Workspace.
  */
+/** Cash the customer has raised that nobody has confirmed yet (the office, or the contractor with the OTP). */
+const PENDING_CASH = ["pending_admin_approval", "pending_contractor_approval", "pending_otp"];
+
 export default function ProjectDetail() {
   const flavor = useFlavor();
   const { id } = useParams();
@@ -68,6 +72,26 @@ export default function ProjectDetail() {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
+
+  // While a cash payment waits for the contractor's OTP, check back so the page flips to "paid" by itself.
+  // AMC: the visits, with the OTP of the one that is due (the plain project payload never carries it).
+  const [amcVisits, setAmcVisits] = useState(null);
+  useEffect(() => {
+    const requestId = data?.project?.packageRequestId;
+    if (data?.project?.segment !== "amc" || !requestId) return undefined;
+    let alive = true;
+    const pull = () => constructionApi.listAmcCustomerVisits(requestId).then((v) => alive && setAmcVisits(v)).catch(() => {});
+    pull();
+    const timer = setInterval(pull, 20000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [data?.project?.packageRequestId, data?.project?.segment]);
+
+  const waitingForOtp = cashRequests.some((c) => c.status === "pending_otp");
+  useEffect(() => {
+    if (!waitingForOtp) return undefined;
+    const timer = setInterval(() => { load(); }, 8000);
+    return () => clearInterval(timer);
+  }, [waitingForOtp, load]);
 
   // The message badge is the only thing on this screen that changes without
   // the customer doing anything, so it is fetched on its own and never blocks
@@ -206,7 +230,7 @@ export default function ProjectDetail() {
 
   // Cash the customer has already reported but the office has not confirmed yet is spoken for.
   const pendingCash = cashRequests
-    .filter((c) => ["pending_admin_approval", "pending_contractor_approval"].includes(c.status))
+    .filter((c) => PENDING_CASH.includes(c.status))
     .reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
   const outstanding = Math.max(0, (Number(project.outstandingToFund) || 0) - pendingCash);
   const schedule = project.paymentSchedule || null;
@@ -243,6 +267,8 @@ export default function ProjectDetail() {
           />
         )}
 
+        {!tab && (amcVisits || project.amcVisits)?.length > 0 && <AmcVisitSchedule visits={amcVisits || project.amcVisits} />}
+
         {tab === "payments" && (
           <>
             {/* 1 — where the customer stands and what to pay next */}
@@ -269,6 +295,12 @@ export default function ProjectDetail() {
             {/* Cash the customer has reported and the office is confirming */}
             <CashRequestStatusCard
               requests={cashRequests}
+              onRegenerate={(requestId) =>
+                act("cash-otp", async () => {
+                  await constructionApi.regenerateCashOtp(requestId);
+                  return "New OTP generated.";
+                })
+              }
               busy={Boolean(busy)}
               onCancel={(requestId) =>
                 act("cash-cancel", async () => {
@@ -277,6 +309,8 @@ export default function ProjectDetail() {
                 })
               }
             />
+
+            {(amcVisits || project.amcVisits)?.length > 0 && <AmcVisitSchedule visits={amcVisits || project.amcVisits} />}
 
             {/* 2 — the whole plan, advance first */}
             <PaymentPlanList schedule={schedule} />
@@ -294,7 +328,9 @@ export default function ProjectDetail() {
               side="customer"
             />
 
-            {/* 4 — work progress: approving a stage is what lets our team pay the contractor */}
+            {/* 4 — work progress: approving a stage is what lets our team pay the contractor.
+                AMC has no stages to approve: the maintenance visits above are the work. */}
+            {project.segment !== "amc" && (
             <section className="space-y-3">
               <h2 className="text-xs font-black uppercase tracking-wider text-slate-400">
                 Work progress &amp; stage approvals
@@ -306,8 +342,9 @@ export default function ProjectDetail() {
                 onSelect={selectStage}
               />
             </section>
+            )}
 
-            {activeStage && (
+            {project.segment !== "amc" && activeStage && (
               <StagePanel
                 stage={activeStage}
                 busy={busy}
@@ -513,7 +550,7 @@ function ProjectMenu({ project, stages, cashRequests, unread, missingDocs, openD
   const agreed = Number(project.agreedValue) || 0;
   const awaitingApproval = (stages || []).filter((s) => s.status === "submitted_for_approval").length;
   const cashConfirming = (cashRequests || [])
-    .filter((c) => ["pending_admin_approval", "pending_contractor_approval"].includes(c.status)).length;
+    .filter((c) => PENDING_CASH.includes(c.status)).length;
   const paymentsPending = awaitingApproval + cashConfirming;
 
   const CARDS = [
@@ -649,7 +686,9 @@ function PayNowCard({ project, schedule, busy, onPay }) {
   const [amount, setAmount] = useState(current ? String(current.remaining) : "");
 
   const agreedValue = Number(project?.agreedValue) || 0;
-  const isCashAllowed = agreedValue >= 100000; // cash needs a project of ₹1 lakh or more
+  // AMC: the office switches cash on or off and any amount will do. Construction: needs a project of ₹1 lakh or more.
+  const otpMode = project?.cashMode === "contractor_otp";
+  const isCashAllowed = project?.cashAllowed ?? agreedValue >= 100000;
 
   if (!current) {
     const confirming = (schedule?.installments || []).some((i) => i.status === "confirming");
@@ -658,6 +697,19 @@ function PayNowCard({ project, schedule, busy, onPay }) {
         {confirming
           ? "Your cash payment is waiting for the office to confirm. Nothing else is due right now."
           : "All payments are complete. Thank you!"}
+      </section>
+    );
+  }
+
+  // AMC: the balance stays closed until every maintenance visit is done.
+  if (schedule?.lockedReason) {
+    return (
+      <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm">
+        <p className="text-[10px] font-extrabold uppercase text-amber-700">Next payment · {fullMoney(current.remaining)}</p>
+        <p className="mt-1 font-semibold text-amber-900">{schedule.lockedReason}</p>
+        <p className="mt-1 text-[11px] font-medium text-amber-800">
+          You will be notified as soon as the last visit is completed, and the payment opens here.
+        </p>
       </section>
     );
   }
@@ -677,7 +729,7 @@ function PayNowCard({ project, schedule, busy, onPay }) {
         </div>
         {!isCashAllowed && (
           <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-black text-slate-600 border border-slate-200">
-            Online only (under ₹1,00,000)
+            {otpMode ? "Online only" : "Online only (under ₹1,00,000)"}
           </span>
         )}
       </div>
@@ -732,7 +784,9 @@ function PayNowCard({ project, schedule, busy, onPay }) {
 
       <p className="rounded-xl bg-white/80 p-3 text-[11px] font-medium leading-relaxed text-slate-600 border border-slate-200/70">
         {mode === "cash"
-          ? "Hand the cash to our office team (never to the contractor), then raise the request. An admin confirms once it is received, and only then does it count."
+          ? (otpMode
+            ? "Raise the request and you get a 6-digit OTP. Hand the cash to your contractor and tell them the OTP — they enter it in their app, and the payment is confirmed on the spot."
+            : "Hand the cash to our office team (never to the contractor), then raise the request. An admin confirms once it is received, and only then does it count.")
           : "Pay by UPI, card or netbanking. The amount is held by the platform for this project and released to the contractor only as work is approved."}
       </p>
 
@@ -757,7 +811,7 @@ function PayNowCard({ project, schedule, busy, onPay }) {
               : "bg-slate-900 text-white hover:bg-slate-800"
           } disabled:opacity-50`}
         >
-          {busy ? "Processing…" : mode === "cash" ? "Raise Cash Request" : `Pay ${fullMoney(value)} Online`}
+          {busy ? "Processing…" : mode === "cash" ? (otpMode ? "Get cash OTP" : "Raise Cash Request") : `Pay ${fullMoney(value)} Online`}
         </button>
       </div>
 
@@ -1039,7 +1093,7 @@ function Modal({ title, children, onClose }) {
   );
 }
 
-function CashRequestStatusCard({ requests, onCancel, busy }) {
+function CashRequestStatusCard({ requests, onCancel, onRegenerate, busy }) {
   if (!requests || requests.length === 0) return null;
 
   return (
@@ -1048,7 +1102,8 @@ function CashRequestStatusCard({ requests, onCancel, busy }) {
         Cash Payment Requests Status
       </h3>
       {requests.map((req) => {
-        const isPending = ["pending_admin_approval", "pending_contractor_approval"].includes(req.status);
+        const isPending = PENDING_CASH.includes(req.status);
+        const awaitingOtp = req.status === "pending_otp";
         const isApproved = req.status === "approved";
         const isRejected = req.status === "rejected";
 
@@ -1079,10 +1134,12 @@ function CashRequestStatusCard({ requests, onCancel, busy }) {
                 </div>
                 <div>
                   <h4 className="text-xs font-black tracking-tight text-slate-900">
-                    {isPending
+                    {awaitingOtp
+                      ? "Cash Request — Give the OTP to Your Contractor"
+                      : isPending
                       ? "Cash Request Raised — Awaiting Office Confirmation"
                       : isApproved
-                        ? "Cash Received & Added to Your Project"
+                        ? (req.collectedBy === "contractor" ? "Cash Paid to Your Contractor" : "Cash Received & Added to Your Project")
                         : "Cash Payment Request Declined"}
                   </h4>
                   <p className="text-[11px] font-bold text-slate-500 flex items-center gap-1 mt-0.5">
@@ -1103,7 +1160,7 @@ function CashRequestStatusCard({ requests, onCancel, busy }) {
                 }`}
               >
                 {isPending && <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />}
-                {isPending ? "Waiting for Office" : isApproved ? "Received" : req.status === "cancelled" ? "Cancelled" : "Declined"}
+                {awaitingOtp ? "Waiting for contractor" : isPending ? "Waiting for Office" : isApproved ? "Received" : req.status === "cancelled" ? "Cancelled" : "Declined"}
               </span>
             </div>
 
@@ -1121,9 +1178,46 @@ function CashRequestStatusCard({ requests, onCancel, busy }) {
               ) : null}
             </div>
 
+            {/* AMC: the code the customer reads out when handing over the cash */}
+            {awaitingOtp && req.otp?.code ? (
+              <div className="rounded-xl border-2 border-dashed border-amber-400 bg-white p-4 text-center">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Your cash OTP</p>
+                <p className="mt-1 font-mono text-[34px] font-black leading-none tracking-[0.35em] text-slate-900">{req.otp.code}</p>
+                <p className="mt-2 text-[11px] font-medium text-slate-500">
+                  Give this OTP to your contractor only when you hand over the {fullMoney(req.amount)} cash.
+                  {req.otp.expiresAt ? ` Valid until ${dateTime(req.otp.expiresAt)}.` : ""}
+                </p>
+                {onRegenerate ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onRegenerate(req._id)}
+                    className="mt-2 text-[11px] font-bold text-amber-700 underline disabled:opacity-50"
+                  >
+                    Generate a new OTP
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
             {/* Meaningful Status Explanatory Note */}
             <p className="text-xs leading-relaxed font-medium text-slate-700 bg-white/50 p-2.5 rounded-lg border border-slate-200/50">
-              {isPending && (
+              {awaitingOtp && (
+                <>
+                  You will pay <strong className="font-bold text-slate-900">{fullMoney(req.amount)}</strong> in cash to your contractor. They enter your OTP in their app to confirm, and it counts as paid straight away.
+                  {onCancel && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onCancel(req._id)}
+                      className="ml-2 font-bold text-rose-700 underline disabled:opacity-50"
+                    >
+                      Cancel request
+                    </button>
+                  )}
+                </>
+              )}
+              {isPending && !awaitingOtp && (
                 <>
                   You raised a cash payment request on <strong className="font-bold text-slate-900">{dateTime(req.createdAt)}</strong> for <strong className="font-bold text-slate-900">{fullMoney(req.amount)}</strong>. Once you have handed the cash to our office, an admin will confirm receipt here.
                   {onCancel && (
@@ -1140,7 +1234,7 @@ function CashRequestStatusCard({ requests, onCancel, busy }) {
               )}
               {isApproved && (
                 <>
-                  Our office confirmed receipt of <strong className="font-bold text-slate-900">{fullMoney(req.amount)}</strong> on <strong className="font-bold text-slate-900">{dateTime(req.adminApprovedAt || req.contractorApprovedAt)}</strong>. It is now held for your project and will be paid to the contractor stage by stage.
+                  {req.collectedBy === "contractor" ? "Your contractor confirmed receiving" : "Our office confirmed receipt of"} <strong className="font-bold text-slate-900">{fullMoney(req.amount)}</strong> on <strong className="font-bold text-slate-900">{dateTime(req.adminApprovedAt || req.contractorApprovedAt)}</strong>. {req.collectedBy === "contractor" ? "It now counts as paid for your project." : "It is now held for your project and will be paid to the contractor stage by stage."}
                 </>
               )}
               {isRejected && (

@@ -17,8 +17,6 @@ const inputClass =
 const primaryButton =
   "inline-flex items-center justify-center rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50";
 
-const PROPERTY_TYPES = ["Flat / Apartment", "Independent house", "Villa", "Row house", "Duplex", "Other"];
-
 /**
  * The id of a booking that was saved but not paid for, so a refresh does not lose it.
  * Separate from Construction's keys: a customer with both pending must not have either overwrite the other.
@@ -54,9 +52,6 @@ export default function AmcBooking() {
 
   const [loading, setLoading] = useState(true);
   const [plan, setPlan] = useState(null);
-  const [propertyType, setPropertyType] = useState("");
-  const [area, setArea] = useState("");
-  const [floors, setFloors] = useState("");
   const [info, setInfo] = useState({
     name: "", phone: "", city: "", area: "", address: "", lat: null, lng: null,
     state: "", pincode: "", landmark: "", startDate: "Next 30 Days", notes: "",
@@ -105,8 +100,6 @@ export default function AmcBooking() {
   };
 
   const visitingFee = plan?.visitingFee || 0;
-  const areaPerFloor = Number(area) || 0;
-  const floorCount = Number(floors) || 0;
 
   const verifyPayment = async (requestId, response) => {
     setVerifying(true);
@@ -155,21 +148,6 @@ export default function AmcBooking() {
       toast.error("Please enter your name and contact phone number.");
       return;
     }
-    if (!propertyType) {
-      toast.error("Choose the type of property.");
-      document.getElementById("propertyType")?.focus();
-      return;
-    }
-    if (areaPerFloor < 100) {
-      toast.error("Enter the built-up area per floor (at least 100 sq.ft).");
-      document.getElementById("area")?.focus();
-      return;
-    }
-    if (floorCount < 1) {
-      toast.error("Choose the number of floors.");
-      document.getElementById("floors")?.focus();
-      return;
-    }
     const hasPin = Number.isFinite(info.lat) && Number.isFinite(info.lng);
     if (mapAvailable !== false && !hasPin) {
       toast.error("Search the property address and pin the exact spot on the map.");
@@ -188,7 +166,6 @@ export default function AmcBooking() {
     try {
       const { request, razorpay } = await amcApi.createPackageRequest({
         amcPackageId: plan.id,
-        propertyType,
         contact: { name: info.name.trim(), phone: info.phone.trim() },
         city,
         area: info.area.trim(),
@@ -197,8 +174,6 @@ export default function AmcBooking() {
         state: info.state.trim(),
         pincode: info.pincode.trim(),
         location: hasPin ? { lat: info.lat, lng: info.lng } : null,
-        areaPerFloor,
-        floors: floorCount,
         startWindow: info.startDate,
         notes: info.notes.trim(),
       });
@@ -257,7 +232,7 @@ export default function AmcBooking() {
           <div className="mt-4 rounded-md border border-gray-200 bg-gray-50 p-4 text-sm">
             <div className="flex justify-between text-gray-600"><span>Plan</span><span>{sent.package?.name}</span></div>
             <div className="mt-1 flex justify-between text-gray-600">
-              <span>Property</span><span>{sent.site?.propertyType || "—"}</span>
+              <span>Location</span><span>{[sent.site?.area, sent.site?.city].filter(Boolean).join(", ") || "—"}</span>
             </div>
             <div className="mt-3 flex justify-between border-t border-gray-200 pt-3 font-semibold text-gray-900">
               <span>Yearly plan price</span>
@@ -355,51 +330,10 @@ export default function AmcBooking() {
         </div>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <label htmlFor="propertyType" className={labelClass}>
-                Property type <span className="text-red-500">*</span>
-              </label>
-              <select
-                id="propertyType"
-                value={propertyType}
-                onChange={(e) => setPropertyType(e.target.value)}
-                className={inputClass}
-                required
-              >
-                <option value="" disabled>Select property type</option>
-                {PROPERTY_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="area" className={labelClass}>Built-up area per floor (sq.ft)</label>
-              <input
-                id="area"
-                type="number"
-                min="100"
-                max="100000"
-                inputMode="numeric"
-                placeholder="e.g. 1000"
-                value={area}
-                onChange={(e) => setArea(e.target.value)}
-                className={inputClass}
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="floors" className={labelClass}>Number of floors</label>
-              <select
-                id="floors"
-                value={floors}
-                onChange={(e) => setFloors(e.target.value === "" ? "" : Number(e.target.value))}
-                className={inputClass}
-                required
-              >
-                <option value="" disabled>Select</option>
-                {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 1 ? "1 (single floor)" : `${n} floors`}</option>)}
-              </select>
-            </div>
-          </div>
+          <p className="rounded-md bg-gray-50 px-3 py-2.5 text-xs text-gray-600">
+            Just tell us where your property is. A contractor visits, measures every room and prepares your quotation —
+            you don't need to fill in any sizes.
+          </p>
 
           {/* Visiting fee: what is charged now. The yearly amount is quoted after the visit. */}
           <div className="rounded-md border border-gray-200 p-4 text-sm">

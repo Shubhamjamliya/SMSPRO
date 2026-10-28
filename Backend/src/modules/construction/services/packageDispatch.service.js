@@ -10,15 +10,20 @@ import { PackageRequest } from '../models/packageRequest.model.js';
 import { getSettings } from './settings.service.js';
 import { notify, notifyAdmins, contractorName } from './notify.service.js';
 import { adminRequestsLink, customerVisitLink } from '../utils/packageLinks.js';
+import { distanceKm, pinOfRequest } from '../utils/location.js';
 
 /**
  * Sending a paid package request to nearby contractors, and what they do with it.
  *
- * "Nearby" here means the contractor works in the customer's city (and, when the
- * customer gave one, their locality). That is deliberately how it is defined,
- * because it is all the data there is: a contractor's profile holds a list of the
- * areas they work in and a travel radius, not a map position. Real distance would
- * need contractors to pin their location at registration.
+ * "Nearby" means DISTANCE: an approved contractor whose base location (the pin they set
+ * at registration) is within the office's dispatch radius (settings.matching.dispatchRadiusKm)
+ * of the customer's pin, nearest first. A contractor who has set their own, smaller travel
+ * radius is only offered what falls inside it. A contractor with no base location is never
+ * offered a request.
+ *
+ * A customer who booked without a map pin (the map would not load) cannot be measured, so
+ * only that request falls back to the old rule: the contractor lists the customer's city or
+ * locality among the areas they work in.
  *
  * The request is BROADCAST to the best few (settings.matching.shortlistSize) and
  * the first to accept takes it — the customer has already paid for a visit, so
@@ -125,7 +130,47 @@ const bestPlaceMatch = (listedAreas, wanted) => {
  * `isActive` is only excluded when it is explicitly false, the same rule the
  * contractor login guard uses: an older profile with no value at all is not suspended.
  */
+const matchByRadius = async (pin) => {
+  const settings = await getSettings();
+  const radiusKm = Number(settings.matching?.dispatchRadiusKm) || 10;
+
+  const candidates = await ContractorProfile
+    .find({
+      ...alive,
+      status: 'approved',
+      isActive: { $ne: false },
+      'baseLocation.lat': { $type: 'number' },
+      'baseLocation.lng': { $type: 'number' },
+    })
+    .select('businessName ownerName phone serviceAreas yearsExperience rating baseLocation travelRadiusKm')
+    .lean();
+
+  const matches = [];
+  for (const contractor of candidates) {
+    const km = distanceKm(pin.lat, pin.lng, contractor.baseLocation.lat, contractor.baseLocation.lng);
+    const own = Number(contractor.travelRadiusKm) || 0;
+    const limit = own > 0 ? Math.min(radiusKm, own) : radiusKm;
+    if (km > limit) continue;
+
+    const rating = Number(contractor.rating) || 0;
+    const years = Number(contractor.yearsExperience) || 0;
+    const reasons = [`${km.toFixed(1)} km from the site`];
+    if (rating > 0) reasons.push(`Rated ${rating.toFixed(1)}`);
+    if (years >= 10) reasons.push(`${years} years experience`);
+    matches.push({
+      contractor,
+      distanceKm: Math.round(km * 10) / 10,
+      score: Math.round((rating / 5) * SCORE.RATING + Math.min(years / 4, 1) * SCORE.EXPERIENCE),
+      reasons,
+    });
+  }
+  return matches.sort((a, b) => a.distanceKm - b.distanceKm || b.score - a.score);
+};
+
 export const matchNearbyContractors = async (request) => {
+  const pin = pinOfRequest(request);
+  if (pin) return matchByRadius(pin);
+
   const city = request.site?.city;
   const area = request.site?.area;
   if (!normalizePlace(city) && !normalizePlace(area)) return [];
@@ -135,15 +180,22 @@ export const matchNearbyContractors = async (request) => {
       ...alive,
       status: 'approved',
       isActive: { $ne: false },
-      'serviceAreas.0': { $exists: true },
+      $or: [{ 'serviceAreas.0': { $exists: true } }, { 'baseLocation.lat': { $type: 'number' } }],
     })
-    .select('businessName ownerName serviceAreas yearsExperience rating')
+    .select('businessName ownerName serviceAreas baseLocation yearsExperience rating')
     .lean();
 
   const matches = [];
   for (const contractor of candidates) {
-    const cityMatch = bestPlaceMatch(contractor.serviceAreas, city);
-    const areaMatch = area ? bestPlaceMatch(contractor.serviceAreas, area) : null;
+    // Only used for a booking made without a map pin: the city / locality of the contractor's
+    // base location counts as a place they work in (plus any list an older registration saved).
+    const places = [
+      ...(contractor.serviceAreas || []),
+      contractor.baseLocation?.city,
+      contractor.baseLocation?.area,
+    ].filter(Boolean);
+    const cityMatch = bestPlaceMatch(places, city);
+    const areaMatch = area ? bestPlaceMatch(places, area) : null;
     if (!cityMatch && !areaMatch) continue;
 
     const reasons = [];
@@ -252,8 +304,12 @@ export const dispatchRequest = async (requestId) => {
   }
 
   const settings = await getSettings();
-  const batchSize = Number(settings.matching?.shortlistSize) || 5;
-  const responseHours = Number(settings.matching?.leadResponseHours) || 24;
+  // AMC: offer to everyone in range at once and hand it to the office if nobody takes it — never a "next batch".
+  const isAmc = request.package?.segment === 'amc';
+  const batchSize = isAmc ? Number.MAX_SAFE_INTEGER : (Number(settings.matching?.shortlistSize) || 5);
+  const responseHours = isAmc
+    ? (Number(settings.amc?.dispatchWaitHours) || 6)
+    : (Number(settings.matching?.leadResponseHours) || 24);
 
   const alreadyOffered = new Set((request.offers || []).map((o) => String(o.contractorId)));
   const everyone = await matchNearbyContractors(request);
@@ -368,7 +424,9 @@ export const resendToAll = async (requestId) => {
   }
 
   const settings = await getSettings();
-  const responseHours = Number(settings.matching?.leadResponseHours) || 24;
+  const responseHours = request.package?.segment === 'amc'
+    ? (Number(settings.amc?.dispatchWaitHours) || 6)
+    : (Number(settings.matching?.leadResponseHours) || 24);
 
   const everyone = await matchNearbyContractors(request);
   const coverage = everyone.length;
@@ -762,13 +820,21 @@ export const listAssignableContractors = async (requestId) => {
       isActive: { $ne: false },
       _id: { $nin: [...nearbyIds] },
     })
-    .select('businessName ownerName phone contractorCode serviceAreas rating')
+    .select('businessName ownerName phone contractorCode serviceAreas rating baseLocation')
     .sort({ businessName: 1 })
     .limit(100)
     .lean();
 
+  const pin = pinOfRequest(request);
+  const distanceTo = (c) => (pin && c.baseLocation
+    ? Math.round(distanceKm(pin.lat, pin.lng, c.baseLocation.lat, c.baseLocation.lng) * 10) / 10
+    : null);
+
   const shape = (c, extra) => ({
     id: String(c._id),
+    address: c.baseLocation?.address || '',
+    hasBaseLocation: Boolean(c.baseLocation),
+    distanceKm: distanceTo(c),
     businessName: c.businessName,
     ownerName: c.ownerName || '',
     phone: c.phone || '',

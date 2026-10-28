@@ -6,6 +6,8 @@ import {
 } from "lucide-react";
 import contractorApi from "../services/contractorApi";
 import ContractorShell from "../components/ContractorShell";
+import LocationBar from "../components/LocationBar";
+import CashToCollect from "../components/CashToCollect";
 import { getContractorUser } from "../utils/authContractor";
 import { fullMoney, shortMoney } from "../../shared/format";
 
@@ -95,7 +97,7 @@ export default function ContractorDashboard() {
   return (
     <ContractorShell
       title={contractor?.businessName || "Contractor"}
-      subtitle={contractor?.contractorCode ? `Contractor · ${contractor.contractorCode}` : "Contractor"}
+      subtitle={<LocationBar contractor={contractor} onChanged={setContractor} />}
       action={
         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
           <BadgeCheck className="h-3.5 w-3.5" /> Verified
@@ -103,6 +105,9 @@ export default function ContractorDashboard() {
       }
     >
       <div className="space-y-6">
+        {/* Cash a customer is about to hand over — confirmed with their OTP */}
+        <CashToCollect />
+
         {/* ------------------------------------------------------------ Hero */}
         <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-orange-950 p-5 text-white shadow-xl shadow-slate-900/20">
           <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-orange-500/25 blur-3xl" />
@@ -282,11 +287,11 @@ export default function ContractorDashboard() {
           </ul>
         </section>
 
-        {contractor?.serviceAreas?.length > 0 && (
+        {contractor?.baseLocation && (
           <p className="flex items-start justify-center gap-1.5 pb-2 text-center text-[11.5px] font-medium text-slate-400">
             <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            You receive work in {contractor.serviceAreas.slice(0, 3).join(", ")}
-            {contractor.serviceAreas.length > 3 ? ` and ${contractor.serviceAreas.length - 3} more` : ""}
+            You receive work near {contractor.baseLocation.city || contractor.baseLocation.address}
+            {contractor.travelRadiusKm ? ` (up to ${contractor.travelRadiusKm} km)` : ""}
           </p>
         )}
       </div>

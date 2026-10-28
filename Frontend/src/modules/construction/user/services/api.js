@@ -119,6 +119,12 @@ const constructionApi = {
     unwrap(await axiosInstance.post(`/construction/projects/${id}/cash-fund`, body)),
   listCustomerCashRequests: async () =>
     unwrap(await axiosInstance.get('/construction/cash-requests'))?.requests || [],
+  /** AMC cash: a fresh OTP to read out to the contractor. */
+  /** The customer's AMC visits for one booking, with the OTP of a visit that is due. */
+  listAmcCustomerVisits: async (requestId) =>
+    unwrap(await axiosInstance.get('/amc/visits', { params: { requestId } }))?.visits || [],
+  regenerateCashOtp: async (requestId) =>
+    unwrap(await axiosInstance.post(`/amc/cash-requests/${requestId}/otp`)),
   cancelCashPayment: async (requestId) =>
     unwrap(await axiosInstance.post(`/construction/cash-requests/${requestId}/cancel`)),
   confirmHandover: async (id, body) =>

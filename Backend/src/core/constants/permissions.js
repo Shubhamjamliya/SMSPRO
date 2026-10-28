@@ -71,6 +71,9 @@ export const MODULE_PERMISSION_CATALOG = {
       'amc::catalog',
       'amc::requests',
       'amc::quotations',
+      'amc::visits',
+      'amc::contractors',
+      'amc::settings',
     ],
   },
   security: {

@@ -12,6 +12,7 @@ import { sweepOutboxOnce } from './src/core/notifications/orderOutboxRelay.servi
 import { startRideDispatchCron } from './src/modules/taxi/cron/rideDispatch.cron.js';
 import { startTripDispatchCron } from './src/modules/porter/cron/tripDispatch.cron.js';
 import { startConstructionDocumentExpiryCron } from './src/modules/construction/cron/documentExpiry.cron.js';
+import { startAmcVisitReminderCron } from './src/modules/amc/cron/visitReminder.cron.js';
 import { startConstructionPipelineCron, startConstructionProjectCron, startConstructionScoreCron } from './src/modules/construction/cron/pipeline.cron.js';
 import { startSecurityCron } from './src/modules/security/cron/security.cron.js';
 
@@ -160,6 +161,9 @@ const startServer = async () => {
         // an expired one as verified (BRD Rule 6). Daily, not interval-based —
         // expiry is a calendar event and repeated warnings are just noise.
         startConstructionDocumentExpiryCron();
+
+        // AMC: remind customer and contractor the day before a maintenance visit.
+        startAmcVisitReminderCron();
 
         // Construction: expire unanswered leads and stale quotations, and offer
         // the enquiry on to the next contractor (BRD W7, C10).

@@ -44,6 +44,51 @@ const amcAdminApi = {
     unwrap(await axiosInstance.post(`${BASE}/requests/${id}/assign`, { contractorId }))?.request,
   refundPackageRequest: async (id, reason) =>
     unwrap(await axiosInstance.post(`${BASE}/requests/${id}/refund`, { reason }))?.request,
+
+  // ---------- Room-wise quotation (priced from the rate card) ----------
+  getQuote: async (id) => unwrap(await axiosInstance.get(`${BASE}/requests/${id}/quote`)),
+  updateQuote: async (id, body) => unwrap(await axiosInstance.put(`${BASE}/requests/${id}/quote`, body)),
+  cancelQuote: async (id, body) => unwrap(await axiosInstance.post(`${BASE}/requests/${id}/quote/cancel`, body)),
+  approveQuote: async (id, body) => unwrap(await axiosInstance.post(`${BASE}/requests/${id}/quote/approve`, body)),
+
+  // ---------- Contractors (the pool shared with Construction) and the dispatch radius ----------
+  getContractors: async (params = {}) => {
+    const data = unwrap(await axiosInstance.get(`${BASE}/contractors`, { params }));
+    return {
+      rows: data?.data || [],
+      meta: data?.meta || { total: 0, page: 1, totalPages: 1 },
+    };
+  },
+  getContractor: async (id) => unwrap(await axiosInstance.get(`${BASE}/contractors/${id}`)),
+  setContractorLocation: async (id, body) =>
+    unwrap(await axiosInstance.patch(`${BASE}/contractors/${id}/location`, body))?.contractor,
+
+  // ---------- Dashboard and settings ----------
+  getDashboard: async () => unwrap(await axiosInstance.get(`${BASE}/dashboard`)),
+  getSettings: async () => unwrap(await axiosInstance.get(`${BASE}/settings`)),
+  saveSettings: async (body) => unwrap(await axiosInstance.put(`${BASE}/settings`, body)),
+
+  // ---------- Maintenance visits ----------
+  getVisits: async (params = {}) => {
+    const data = unwrap(await axiosInstance.get(`${BASE}/visits`, { params }));
+    return {
+      rows: data?.rows || [],
+      meta: data?.meta || { total: 0, page: 1, totalPages: 1 },
+      counts: data?.counts || {},
+    };
+  },
+  /** One row per contract: how far its visits have got. `filter`: active | overdue | completed | all. */
+  getVisitContracts: async (params = {}) => {
+    const data = unwrap(await axiosInstance.get(`${BASE}/visits/contracts`, { params }));
+    return {
+      rows: data?.rows || [],
+      meta: data?.meta || { total: 0, page: 1, totalPages: 1 },
+      counts: data?.counts || {},
+    };
+  },
+  rescheduleVisit: async (id, body) => unwrap(await axiosInstance.patch(`${BASE}/visits/${id}/reschedule`, body))?.visit,
+  completeVisit: async (id, body = {}) => unwrap(await axiosInstance.post(`${BASE}/visits/${id}/complete`, body))?.visit,
+  cancelVisit: async (id) => unwrap(await axiosInstance.post(`${BASE}/visits/${id}/cancel`))?.visit,
 };
 
 export default amcAdminApi;

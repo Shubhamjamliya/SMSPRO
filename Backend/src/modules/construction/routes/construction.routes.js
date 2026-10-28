@@ -123,6 +123,7 @@ import {
   getContractorController,
   getContractorStatsController,
   approveContractorController,
+  setContractorLocationController,
   rejectContractorController,
   suspendContractorController,
   activateContractorController,
@@ -775,6 +776,12 @@ router.get(
   ...adminAuth,
   checkPermission('construction::contractors', 'view'),
   getContractorController,
+);
+router.patch(
+  '/admin/contractors/:id/location',
+  ...adminAuth,
+  checkPermission('construction::contractors', 'edit'),
+  setContractorLocationController,
 );
 router.patch(
   '/admin/contractors/:id/approve',

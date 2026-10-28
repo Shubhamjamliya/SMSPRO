@@ -20,6 +20,7 @@ import {
   snapshotContractorFields,
 } from './contractorAuth.service.js';
 import { notifyContractorDecision } from './notify.service.js';
+import { parseBaseLocation, recordLocationChange } from '../utils/location.js';
 
 const alive = { isDeleted: { $ne: true } };
 const str = (value) => String(value ?? '').trim();
@@ -107,6 +108,26 @@ export const listContractors = async (query = {}) => {
   });
 };
 
+/** The office pins (or corrects) where a contractor works from — what dispatch measures the radius from. */
+export const setContractorBaseLocation = async (contractorId, data, reqUser = null) => {
+  const contractor = await ContractorProfile.findOne({ _id: contractorId, ...alive });
+  if (!contractor) throw new ValidationError('Contractor not found');
+  const next = parseBaseLocation(data);
+  const before = contractor.baseLocation?.toObject?.() ?? contractor.baseLocation ?? null;
+  recordLocationChange(contractor, next, {
+    source: 'admin',
+    by: { name: reqUser?.name || reqUser?.email || 'Admin', role: reqUser?.role || 'ADMIN', userId: reqUser?.userId || null },
+  });
+  contractor.baseLocation = next;
+  await contractor.save();
+  await audit('contractor.base_location_set', contractor, {
+    before: { baseLocation: before },
+    after: { baseLocation: next },
+    performedBy: extractPerformer(reqUser) || null,
+  });
+  return serializeContractor(contractor);
+};
+
 /** BRD A3 — one contractor's complete record. */
 export const getContractorById = async (contractorId) => {
   const contractor = await ContractorProfile.findOne({ _id: contractorId, ...alive })
@@ -124,6 +145,8 @@ export const getContractorById = async (contractorId) => {
   return {
     contractor: serializeContractor(contractor, {
       statusHistory: contractor.statusHistory || [],
+      // Newest first.
+      locationHistory: [...(contractor.toObject().locationHistory || [])].reverse(),
     }),
     documents,
     portfolio,

@@ -5,7 +5,8 @@ import { ChevronRight, HardHat, ShieldCheck, AlertCircle, Building2 } from "luci
 import constructionApi from "../services/api";
 import { useFlavor } from "../flavor";
 import { ConstructionPageShell, ConstructionPageHeader, EmptyState } from "../components/ui";
-import { fullMoney, PROJECT_STATUS_LABEL, PROJECT_STATUS_TONE } from "../../shared/format";
+import { fullMoney, shortDate, PROJECT_STATUS_LABEL, PROJECT_STATUS_TONE } from "../../shared/format";
+import AmcProjectCard from "../components/AmcProjectCard";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
@@ -47,11 +48,27 @@ export default function MyProjects() {
     return () => { cancelled = true; };
   }, [flavor]);
 
+  const isAmc = flavor.key === "amc";
+
+  // AMC: a glance across all contracts — how many, how many visits are done, and what is coming up.
+  const amcSummary = isAmc
+    ? (() => {
+      const total = rows.reduce((n, r) => n + (r.amcVisits?.total || 0), 0);
+      const done = rows.reduce((n, r) => n + (r.amcVisits?.done || 0), 0);
+      const due = rows.map((r) => r.amcVisits?.nextDue).filter(Boolean).map((d) => new Date(d).getTime());
+      return { total, done, next: due.length ? new Date(Math.min(...due)) : null };
+    })()
+    : null;
+
   return (
     <ConstructionPageShell>
       <ConstructionPageHeader
-        title="My Projects"
-        subtitle={loading ? "Loading…" : `${rows.length} active project workspace${rows.length === 1 ? "" : "s"}`}
+        title={isAmc ? "My AMC Plans" : "My Projects"}
+        subtitle={loading
+          ? "Loading…"
+          : isAmc
+            ? `${rows.length} maintenance plan${rows.length === 1 ? "" : "s"}`
+            : `${rows.length} active project workspace${rows.length === 1 ? "" : "s"}`}
         backTo={flavor.home}
       />
 
@@ -60,8 +77,23 @@ export default function MyProjects() {
           <p className="rounded-2xl bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">{error}</p>
         )}
 
-        {/* Pending Action Hero Alert */}
-        {approvals.length > 0 ? (
+        {isAmc && !loading && rows.length > 0 ? (
+          <div className="grid grid-cols-3 gap-2.5">
+            {[
+              { label: "Plans", value: rows.length },
+              { label: "Visits done", value: amcSummary.total ? `${amcSummary.done}/${amcSummary.total}` : "—" },
+              { label: "Next visit", value: amcSummary.next ? shortDate(amcSummary.next) : "—" },
+            ].map((t) => (
+              <div key={t.label} className="rounded-2xl border border-slate-200 bg-white px-3 py-3 text-center shadow-sm">
+                <p className="truncate text-[17px] font-black tabular-nums text-slate-900">{t.value}</p>
+                <p className="mt-0.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">{t.label}</p>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {/* Pending Action Hero Alert — stage approvals do not exist for AMC (the visits are the work) */}
+        {!isAmc && approvals.length > 0 ? (
           <div className="rounded-xl border border-amber-300 bg-amber-50/60 p-4 shadow-2xs space-y-3">
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-slate-950 shadow-2xs">
@@ -151,25 +183,31 @@ export default function MyProjects() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon={Building2}
-            title="No Active Projects Yet"
-            detail="Your active construction projects appear here once a contractor confirms a quotation you've accepted."
+            title={isAmc ? "No AMC Plans Yet" : "No Active Projects Yet"}
+            detail={isAmc
+              ? "Your maintenance plans appear here once a contractor confirms a quotation you've accepted."
+              : "Your active construction projects appear here once a contractor confirms a quotation you've accepted."}
             action={
               <button
                 type="button"
                 onClick={() => navigate(flavor.home)}
                 className="rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs hover:bg-slate-800 transition-colors"
               >
-                Browse services
+                {isAmc ? "Browse AMC plans" : "Browse services"}
               </button>
             }
           />
         ) : (
-          <ul className="space-y-3">
-            {rows.map((p) => {
+          <ul className="space-y-3.5">
+            {isAmc ? rows.map((p) => (
+              <li key={p._id}>
+                <AmcProjectCard project={p} onOpen={() => navigate(flavor.projectPath(p._id))} />
+              </li>
+            )) : rows.map((p) => {
               const pendingApprovalStage = (p.stages || []).find(
-                (s) => s.status === "completed_pending_approval"
+                (s) => s.status === "submitted_for_approval"
               );
-              const progressPct = Math.round(Number(p.progressPercentage) || 0);
+              const progressPct = Math.round(Number(p.progressPercent) || 0);
 
               return (
                 <li key={p._id}>
@@ -210,15 +248,15 @@ export default function MyProjects() {
                     <div className="flex items-center justify-between border-t border-slate-100 pt-3.5 text-xs font-semibold text-slate-600">
                       <div>
                         <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Agreed Value</span>
-                        <span className="font-extrabold text-slate-900">{fullMoney(p.agreedTotal)}</span>
+                        <span className="font-extrabold text-slate-900">{fullMoney(p.agreedValue)}</span>
                       </div>
                       <div>
                         <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Released</span>
-                        <span className="font-extrabold text-emerald-600">{fullMoney(p.financials?.totalReleased)}</span>
+                        <span className="font-extrabold text-emerald-600">{fullMoney(p.releasedAmount)}</span>
                       </div>
                       <div>
                         <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">In Escrow</span>
-                        <span className="font-extrabold text-amber-700">{fullMoney(p.financials?.totalHeld)}</span>
+                        <span className="font-extrabold text-amber-700">{fullMoney(p.heldAmount)}</span>
                       </div>
                     </div>
 

@@ -15,6 +15,16 @@ const reason = (req) => req.body?.reason ?? req.body?.rejectionReason ?? '';
 
 // ---------- Queue and register (BRD A2, A3) ----------
 
+export const setContractorLocationController = asyncHandler(async (req, res, next) => {
+  try {
+    const id = validateObjectId(req.params.id, 'contractor id');
+    const contractor = await contractorAdmin.setContractorBaseLocation(id, req.body, req.user);
+    return sendResponse(res, 200, 'Base location saved', { contractor });
+  } catch (error) {
+    return handle(error, res, next);
+  }
+});
+
 export const listContractorsController = asyncHandler(async (req, res, next) => {
   try {
     const result = await contractorAdmin.listContractors(req.query);

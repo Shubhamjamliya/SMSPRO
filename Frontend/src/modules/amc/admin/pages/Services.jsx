@@ -22,7 +22,25 @@ import {
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
-const EMPTY = { name: "", description: "", icon: "wrench", status: "active", displayOrder: 0 };
+const EMPTY = { name: "", description: "", icon: "wrench", status: "active", displayOrder: 0, pricingMode: "area", unitLabel: "item", rateCards: [] };
+
+const TIERS = [
+  { value: "silver", label: "Silver" },
+  { value: "gold", label: "Gold" },
+  { value: "platinum", label: "Platinum" },
+  { value: "other", label: "Other" },
+];
+
+const EMPTY_RATE = { tier: "silver", spaceType: "", baseAreaSqft: "", basePrice: "", extraRatePerSqft: "" };
+
+const rateRowsFromService = (row) =>
+  (row.rateCards || []).map((r) => ({
+    tier: r.tier,
+    spaceType: r.spaceType,
+    baseAreaSqft: r.baseAreaSqft ?? "",
+    basePrice: r.basePrice ?? "",
+    extraRatePerSqft: r.extraRatePerSqft ?? "",
+  }));
 
 /** Maintenance services the office offers (plumbing, leakage, plaster, painting ...). Plans are built from these. */
 export default function Services() {
@@ -71,16 +89,37 @@ export default function Services() {
       icon: row.icon || "wrench",
       status: row.status || "active",
       displayOrder: row.displayOrder ?? 0,
+      pricingMode: row.pricingMode || "area",
+      unitLabel: row.unitLabel || "item",
+      rateCards: rateRowsFromService(row),
     });
     setErrors({});
     setModalOpen(true);
   };
+
+  const addRate = (tier) =>
+    setForm((prev) => ({ ...prev, rateCards: [...prev.rateCards, { ...EMPTY_RATE, tier }] }));
+  const setRate = (index, patch) =>
+    setForm((prev) => ({
+      ...prev,
+      rateCards: prev.rateCards.map((r, i) => (i === index ? { ...r, ...patch } : r)),
+    }));
+  const removeRate = (index) =>
+    setForm((prev) => ({ ...prev, rateCards: prev.rateCards.filter((_, i) => i !== index) }));
 
   const save = async () => {
     if (!form.name.trim()) {
       setErrors({ name: "Service name is required" });
       toast.error("Service name is required");
       return;
+    }
+    const perItem = form.pricingMode !== "area";
+    for (const [i, r] of form.rateCards.entries()) {
+      const n = i + 1;
+      if (!r.spaceType.trim()) return toast.error(`Rate ${n}: ${form.pricingMode === "unit" ? "name the item (e.g. Tap repair)" : "name the kind of space (e.g. Room, Hall)"}`);
+      if (!perItem && !(Number(r.baseAreaSqft) > 0)) return toast.error(`Rate ${n} (${r.spaceType}): enter the base size in sq.ft`);
+      if (r.basePrice === "" || Number(r.basePrice) < 0) return toast.error(`Rate ${n} (${r.spaceType}): enter the base price`);
+      if (r.extraRatePerSqft !== "" && Number(r.extraRatePerSqft) < 0) return toast.error(`Rate ${n} (${r.spaceType}): the extra rate cannot be negative`);
     }
     setSaving(true);
     try {
@@ -90,6 +129,15 @@ export default function Services() {
         icon: form.icon || "wrench",
         status: form.status || "active",
         displayOrder: Number(form.displayOrder) || 0,
+        pricingMode: form.pricingMode,
+        unitLabel: form.unitLabel.trim() || "item",
+        rateCards: form.rateCards.map((r) => ({
+          tier: r.tier,
+          spaceType: r.spaceType.trim(),
+          baseAreaSqft: perItem ? null : Number(r.baseAreaSqft),
+          basePrice: Number(r.basePrice),
+          extraRatePerSqft: perItem || r.extraRatePerSqft === "" ? 0 : Number(r.extraRatePerSqft),
+        })),
       };
       if (editing) {
         await amcAdminApi.updateService(editing._id, payload);
@@ -131,6 +179,17 @@ export default function Services() {
     );
   };
 
+  const rateSummary = (row) => {
+    const count = (row.rateCards || []).length;
+    if (!count) return <span className="text-xs font-medium text-amber-600">No rates set</span>;
+    const tiers = [...new Set(row.rateCards.map((r) => r.tier))];
+    return (
+      <span className="text-xs text-gray-600">
+        {row.pricingMode === "unit" ? "Per item · " : row.pricingMode === "sqft" ? "Per sq.ft · " : "By size · "}{count} rate{count === 1 ? "" : "s"} · {tiers.map((t) => TIERS.find((x) => x.value === t)?.label || t).join(", ")}
+      </span>
+    );
+  };
+
   const columns = [
     {
       key: "name",
@@ -145,6 +204,7 @@ export default function Services() {
         </div>
       ),
     },
+    { key: "rates", header: "Rate card", cell: (row) => rateSummary(row) },
     { key: "status", header: "Status", cell: (row) => <StatusBadge status={row.status} /> },
     {
       key: "actions",
@@ -178,6 +238,7 @@ export default function Services() {
         </div>
         <StatusBadge status={row.status} />
       </div>
+      <div className="mt-2">{rateSummary(row)}</div>
       <div className="mt-3 flex gap-1.5 border-t border-gray-200/80 pt-2">
         <Button size="sm" variant="outline" className="h-8 flex-1 text-xs" onClick={() => openEdit(row)}>
           <Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit
@@ -219,7 +280,7 @@ export default function Services() {
       />
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-lg`}>
+        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-3xl`}>
           <DialogHeader className="shrink-0 border-b border-gray-100 px-4 py-3.5 pr-12 text-left sm:px-5">
             <DialogTitle className="text-base">{editing ? "Edit service" : "Add AMC service"}</DialogTitle>
           </DialogHeader>
@@ -284,6 +345,124 @@ export default function Services() {
                 disabled={saving}
               />
             </div>
+
+            {/* Rate card: what a space costs, per plan tier */}
+            <div className="rounded-xl border border-gray-200">
+              <div className="border-b border-gray-100 bg-gray-50/70 px-3 py-2.5">
+                <p className="text-sm font-semibold text-gray-900">Rate card</p>
+                <label className="mt-2 block text-xs">
+                  <span className="mb-1 block font-medium text-gray-600">How is this work priced?</span>
+                  <select
+                    className={CN_ADMIN_SELECT_CLASS}
+                    value={form.pricingMode}
+                    onChange={(e) => setField("pricingMode", e.target.value)}
+                    disabled={saving}
+                  >
+                    <option value="area">By size — base price up to a size, then extra per sq.ft (painting, plaster)</option>
+                    <option value="sqft">Per sq.ft — one flat rate for every sq.ft measured (cleaning, polishing)</option>
+                    <option value="unit">Per item — a fixed price for each one counted (plumbing, electrical, fittings)</option>
+                  </select>
+                </label>
+                {form.pricingMode === "unit" ? (
+                  <div className="mt-2 max-w-xs">
+                    <Input
+                      label="What is one unit called?"
+                      placeholder="item, bathroom, point, hour, visit ..."
+                      value={form.unitLabel}
+                      onChange={(e) => setField("unitLabel", e.target.value)}
+                      disabled={saving}
+                    />
+                  </div>
+                ) : null}
+                <p className="mt-2 text-xs text-gray-500">
+                  {form.pricingMode === "unit" ? (
+                    <>The contractor only counts how many. Each {form.unitLabel.trim() || "item"} has a fixed <strong>price</strong> (e.g. Tap repair ₹250, Bathroom ₹1,200). Set it separately for each tier.</>
+                  ) : form.pricingMode === "sqft" ? (
+                    <>The contractor measures length × width. The price is the area × your <strong>rate per sq.ft</strong> (e.g. Floor cleaning ₹12 per sq.ft). Set it separately for each tier.</>
+                  ) : (
+                    <>The contractor only measures. The <strong>base price</strong> covers a space up to the <strong>base size</strong> (e.g. a 10×10 = 100 sq.ft room), and every extra sq.ft beyond it is charged the <strong>extra rate</strong>. Set it separately for each tier.</>
+                  )}
+                </p>
+              </div>
+              <div className="space-y-4 p-3">
+                {TIERS.map((tier) => {
+                  const indexes = form.rateCards.map((r, i) => (r.tier === tier.value ? i : -1)).filter((i) => i >= 0);
+                  if (!indexes.length && tier.value === "other") return null;
+                  return (
+                    <div key={tier.value}>
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <p className="text-xs font-bold uppercase tracking-wide text-gray-600">{tier.label}</p>
+                        <button
+                          type="button"
+                          onClick={() => addRate(tier.value)}
+                          disabled={saving}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#FF6A00] hover:underline"
+                        >
+                          <Plus className="h-3.5 w-3.5" /> {form.pricingMode === "unit" ? "Add item" : "Add space"}
+                        </button>
+                      </div>
+                      {indexes.length === 0 ? (
+                        <p className="rounded-lg border border-dashed border-gray-200 px-3 py-2 text-xs text-gray-400">
+                          No {tier.label} rates yet.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {form.pricingMode !== "area" ? (
+                            <div className="hidden grid-cols-[2fr_1fr_2rem] gap-2 px-1 text-[11px] font-semibold uppercase text-gray-400 sm:grid">
+                              <span>{form.pricingMode === "unit" ? "Item" : "Space"}</span>
+                              <span>{form.pricingMode === "unit" ? `Price per ${form.unitLabel.trim() || "item"} (₹)` : "Price per sq.ft (₹)"}</span>
+                              <span />
+                            </div>
+                          ) : (
+                            <div className="hidden grid-cols-[1.4fr_1fr_1fr_1fr_2rem] gap-2 px-1 text-[11px] font-semibold uppercase text-gray-400 sm:grid">
+                              <span>Space</span><span>Base size (sq.ft)</span><span>Base price (₹)</span><span>Extra ₹ / sq.ft</span><span />
+                            </div>
+                          )}
+                          {indexes.map((i) => {
+                            const r = form.rateCards[i];
+                            return (
+                              <div key={i} className={`grid grid-cols-2 gap-2 rounded-lg bg-gray-50/60 p-2 sm:bg-transparent sm:p-0 ${form.pricingMode !== "area" ? "sm:grid-cols-[2fr_1fr_2rem]" : "sm:grid-cols-[1.4fr_1fr_1fr_1fr_2rem]"}`}>
+                                <Input
+                                  className="col-span-2 sm:col-span-1"
+                                  placeholder={form.pricingMode === "unit" ? "Tap repair, Bathroom ..." : "Room, Hall, Kitchen ..."}
+                                  value={r.spaceType}
+                                  onChange={(e) => setRate(i, { spaceType: e.target.value })}
+                                  disabled={saving}
+                                />
+                                {form.pricingMode !== "area" ? null : (
+                                  <Input type="number" min={1} placeholder="100" value={r.baseAreaSqft} onChange={(e) => setRate(i, { baseAreaSqft: e.target.value })} disabled={saving} />
+                                )}
+                                <Input type="number" min={0} placeholder={form.pricingMode === "unit" ? "250" : form.pricingMode === "sqft" ? "12" : "3000"} value={r.basePrice} onChange={(e) => setRate(i, { basePrice: e.target.value })} disabled={saving} />
+                                {form.pricingMode !== "area" ? null : (
+                                  <Input type="number" min={0} step="0.5" placeholder="25" value={r.extraRatePerSqft} onChange={(e) => setRate(i, { extraRatePerSqft: e.target.value })} disabled={saving} />
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => removeRate(i)}
+                                  disabled={saving}
+                                  title="Remove"
+                                  className="flex h-10 items-center justify-center text-red-500 hover:text-red-700"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => addRate("other")}
+                  disabled={saving}
+                  className="text-xs text-gray-500 hover:underline"
+                >
+                  + Add a fallback rate used when a plan's own tier has no rates
+                </button>
+              </div>
+            </div>
           </div>
 
           <DialogFooter className="shrink-0 gap-2 border-t border-gray-100 px-4 py-3 sm:px-5">
@@ -308,7 +487,7 @@ export default function Services() {
           <div className="px-4 py-4 sm:px-5">
             <p className="text-sm text-gray-600">
               Delete <strong className="text-gray-900">{deleting?.name}</strong>? A service that is still part of a
-              plan cannot be deleted — remove it from the plan first.
+              plan, or is the service type of a plan, cannot be deleted — remove it from the plan first.
             </p>
           </div>
           <DialogFooter className="shrink-0 gap-2 border-t border-gray-100 px-4 py-3 sm:px-5">

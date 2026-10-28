@@ -51,6 +51,36 @@ const constructionSettingsSchema = new mongoose.Schema(
       shortlistSize: { type: Number, default: 5, min: 1, max: 20 },
       /** BRD W7 — a fast decline beats a slow non-answer; offer to the next batch after this. */
       leadResponseHours: { type: Number, default: 24, min: 1, max: 336 },
+      /** A request goes to approved contractors whose base location is within this many km of the customer's pin. */
+      dispatchRadiusKm: { type: Number, default: 10, min: 1, max: 500 },
+    },
+
+    // ---------- AMC quotation defaults ----------
+    amc: {
+      /**
+       * An AMC booking is offered to EVERY approved contractor within the dispatch radius at once. If nobody
+       * accepts within this many hours (or all of them decline), it goes to the office to assign by hand —
+       * there is no automatic "next batch" for AMC.
+       */
+      dispatchWaitHours: { type: Number, default: 6, min: 1, max: 168 },
+      /** May an AMC customer pay in cash (to the contractor, confirmed by OTP)? Switch off to allow online payment only. */
+      cashEnabled: { type: Boolean, default: true },
+      /**
+       * What the contractor is paid (all frozen onto each contract when it starts):
+       * tax and the office's share come off the contract total first; of the advance the customer pays,
+       * `advanceSharePercent` goes to the contractor at once; the rest of what is left is split over the
+       * visits and paid after each one ('per_visit') or only after the last ('after_all').
+       */
+      taxPercent: { type: Number, default: 0, min: 0, max: 50 },
+      adminCommissionPercent: { type: Number, default: 10, min: 0, max: 60 },
+      advanceSharePercent: { type: Number, default: 0, min: 0, max: 100 },
+      payoutMode: { type: String, enum: ['per_visit', 'after_all'], default: 'per_visit' },
+      /** The share of a new AMC quotation the customer pays up front; the office can change it per quotation. */
+      defaultAdvancePercent: { type: Number, default: 50, min: 0, max: 100 },
+      /** How long an approved quotation stays open for the customer to accept. */
+      quoteValidDays: { type: Number, default: 7, min: 1, max: 90 },
+      /** The contract terms prefilled on every quotation. Empty = the built-in text. */
+      defaultTerms: { type: String, default: '', trim: true, maxlength: 3000 },
     },
 
     // ---------- Commission (BRD §13 · the platform's revenue model) ----------

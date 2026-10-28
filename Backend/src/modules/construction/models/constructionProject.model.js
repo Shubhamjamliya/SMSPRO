@@ -111,6 +111,24 @@ const constructionProjectSchema = new mongoose.Schema(
      */
     cashFundedAmount: { type: Number, default: 0, min: 0 },
     cashReleasedAmount: { type: Number, default: 0, min: 0 },
+    /**
+     * AMC: cash the customer paid straight to the contractor (confirmed with the customer's OTP).
+     * They already hold it, so when a stage is released the office pays only what is left after it;
+     * `contractorCashSettled` is how much of it has been set against stage payouts so far.
+     */
+    /**
+     * AMC payout plan, frozen when the contractor confirms the contract (see amcPayout.service.js), and
+     * the running totals against it: gross released out of the customer's held money, the net value
+     * delivered to the contractor (wallet credit plus cash they collected), a running counter that makes
+     * every payout's reference unique, and the office's cut of cash the contractor kept, still to recover.
+     */
+    amcPayout: { type: mongoose.Schema.Types.Mixed, default: null },
+    amcReleasedGross: { type: Number, default: 0, min: 0 },
+    amcPaidNet: { type: Number, default: 0, min: 0 },
+    amcPayoutSeq: { type: Number, default: 0, min: 0 },
+    contractorFeeOwed: { type: Number, default: 0, min: 0 },
+    contractorCashHeld: { type: Number, default: 0, min: 0 },
+    contractorCashSettled: { type: Number, default: 0, min: 0 },
     /** Cash the office handed back to the customer on cancellation. */
     cashRefundedAmount: { type: Number, default: 0, min: 0 },
 
@@ -133,6 +151,12 @@ const constructionProjectSchema = new mongoose.Schema(
     retentionPercent: { type: Number, default: 0, min: 0, max: 25 },
     defectLiabilityDays: { type: Number, default: 0, min: 0 },
     retentionReleasedAt: { type: Date, default: null },
+    /**
+     * AMC only: how much of the agreed value the customer may pay straight away. Anything beyond
+     * it opens once every maintenance visit has been completed (see paymentSchedule.service.js).
+     * Null on every other kind of project, which has no such gate.
+     */
+    amcAdvanceAmount: { type: Number, default: null, min: 0 },
     /** 'residential' | 'commercial' | 'budget_service' | 'amc' — copied from the package request. */
     segment: { type: String, default: '', index: true },
     commission: {

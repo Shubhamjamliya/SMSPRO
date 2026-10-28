@@ -260,16 +260,16 @@ export default function PackageRequests({ segment = "residential", api = constru
         );
       } else if (result?.reason === "all_declined") {
         toast.error(
-          `All ${result.declined} contractor${result.declined === 1 ? "" : "s"} covering ${city} have declined this request, so there is nobody left to send it to.`
+          `All ${result.declined} contractor${result.declined === 1 ? "" : "s"} near ${city} have declined this request, so there is nobody left to send it to.`
         );
       } else if (result?.reason === "no_coverage") {
         // Nobody works there at all: a data problem the office can fix.
         toast.error(
-          `No approved contractor lists ${city} as an area they work in. Approve a contractor who covers it, or ask one to add ${city} to their areas.`
+          `No approved contractor is within the dispatch radius of this customer. Check that contractors have set their base location (Contractors page), or increase the radius — or assign one yourself.`
         );
       } else {
         toast.error(
-          `Nobody new to send it to: all ${result?.coverage ?? 0} contractor${result?.coverage === 1 ? "" : "s"} covering ${city} have already been asked.`
+          `Nobody new to send it to: all ${result?.coverage ?? 0} contractor${result?.coverage === 1 ? "" : "s"} within range of ${city} have already been asked.`
         );
       }
       load();
@@ -560,9 +560,15 @@ export default function PackageRequests({ segment = "residential", api = constru
                 <div className="flex justify-between border-b border-gray-100 px-3 py-2.5">
                   <span className="text-gray-500">Area</span>
                   <span className="tabular-nums text-gray-900">
-                    {Number(selected.site?.areaPerFloor || 0).toLocaleString("en-IN")} sq.ft ×{" "}
-                    {selected.site?.floors} floor{selected.site?.floors === 1 ? "" : "s"} ={" "}
-                    {Number(selected.site?.totalBuiltUpArea || 0).toLocaleString("en-IN")} sq.ft
+                    {selected.site?.totalBuiltUpArea > 0 ? (
+                      <>
+                        {Number(selected.site?.areaPerFloor || 0).toLocaleString("en-IN")} sq.ft ×{" "}
+                        {selected.site?.floors} floor{selected.site?.floors === 1 ? "" : "s"} ={" "}
+                        {Number(selected.site?.totalBuiltUpArea || 0).toLocaleString("en-IN")} sq.ft
+                      </>
+                    ) : (
+                      "Measured by the contractor on the visit"
+                    )}
                   </span>
                 </div>
                 <div className="flex justify-between bg-gray-50 px-3 py-2.5">
@@ -780,14 +786,15 @@ export default function PackageRequests({ segment = "residential", api = constru
                       <p className="truncate text-xs text-gray-500">
                         {[c.ownerName, c.phone].filter(Boolean).join(" · ")}
                       </p>
+                      {c.address ? <p className="truncate text-xs text-gray-400">{c.address}</p> : null}
                       <p className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
                         {c.nearby ? (
                           <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
-                            Covers {selected?.site?.city}
+                            {c.distanceKm != null ? `${c.distanceKm} km away · in range` : `Covers ${selected?.site?.city}`}
                           </span>
                         ) : (
                           <span className="rounded-full bg-gray-100 px-2 py-0.5 font-medium text-gray-500">
-                            Other area
+                            {c.distanceKm != null ? `${c.distanceKm} km away · out of range` : c.hasBaseLocation === false ? "No base location" : "Other area"}
                           </span>
                         )}
                         {c.offerStatus ? (

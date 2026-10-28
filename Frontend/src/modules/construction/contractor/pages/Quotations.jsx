@@ -13,6 +13,7 @@ const VISIT_QUOTE = {
   sent: { label: "Sent to customer", tone: "bg-blue-50 text-blue-700" },
   accepted: { label: "Accepted", tone: "bg-emerald-50 text-emerald-700" },
   rejected: { label: "Declined", tone: "bg-red-50 text-red-700" },
+  cancelled: { label: "Cancelled by office", tone: "bg-slate-100 text-slate-600" },
 };
 
 /**

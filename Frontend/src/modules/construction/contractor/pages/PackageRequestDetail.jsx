@@ -8,6 +8,7 @@ import contractorApi from "../services/contractorApi";
 import { dateTime, fullMoney } from "../../shared/format";
 import { PhotoPicker } from "../../shared/FilePicker";
 import ContractorShell from "../components/ContractorShell";
+import AmcQuoteForm from "../components/AmcQuoteForm";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
@@ -343,9 +344,10 @@ export default function PackageRequestDetail() {
             <span>{address}</span>
           </p>
           <p>
-            {Number(request.site?.totalBuiltUpArea || 0).toLocaleString("en-IN")} sq.ft
-            {request.site?.floors ? ` · ${request.site.floors} floor${request.site.floors === 1 ? "" : "s"}` : ""}
-            {` · wants to start: ${request.startWindow}`}
+            {request.site?.totalBuiltUpArea > 0
+              ? `${Number(request.site.totalBuiltUpArea).toLocaleString("en-IN")} sq.ft${request.site?.floors ? ` · ${request.site.floors} floor${request.site.floors === 1 ? "" : "s"}` : ""} · `
+              : ""}
+            {`wants to start: ${request.startWindow}`}
           </p>
           {request.package?.segment === "amc" ? (
             <div className="rounded-lg bg-slate-50 px-3 py-2.5">
@@ -359,7 +361,7 @@ export default function PackageRequestDetail() {
                 ))}
               </div>
               <p className="mt-2 text-[11px] text-slate-500">
-                In your report, note the condition of each area and any repair needed. The office quotes the yearly amount from it.
+                Measure every room and area (length × width). The office prices your list from its rate card and quotes the customer.
               </p>
             </div>
           ) : null}
@@ -499,8 +501,13 @@ export default function PackageRequestDetail() {
             </div>
           ) : null}
 
+          {/* Stage 3 (AMC) — at the site: room-wise measurements, priced later by the office */}
+          {isAmc && (stage === "arrived" || locked) ? (
+            <AmcQuoteForm requestId={id} locked={locked} report={request.visit?.report} onSent={load} />
+          ) : null}
+
           {/* Stage 3 — at the site: the report */}
-          {stage === "arrived" || locked ? (
+          {!isAmc && (stage === "arrived" || locked) ? (
             <div className="mt-4 rounded-xl border border-gray-200 p-4">
               <h2 className="flex items-center gap-2 text-[15px] font-bold text-gray-900">
                 <Ruler className="h-4 w-4 text-orange-500" /> Site visit report
@@ -629,7 +636,7 @@ export default function PackageRequestDetail() {
                   <p className="mt-1.5 text-[13px] text-gray-600">
                     {request.contract.number} · {fullMoney(request.contract.price)} —{" "}
                     <span className="font-semibold text-gray-900">
-                      {{ sent: "waiting for the customer", accepted: "accepted by the customer", rejected: "declined by the customer" }[request.contract.status]}
+                      {{ sent: "waiting for the customer", accepted: "accepted by the customer", rejected: "declined by the customer", cancelled: "cancelled by the office" }[request.contract.status]}
                     </span>
                   </p>
 

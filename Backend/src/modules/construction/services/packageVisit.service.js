@@ -5,6 +5,7 @@ import { extractPerformer } from '../../../core/utils/performer.js';
 import { logger } from '../../../utils/logger.js';
 import { ContractorProfile } from '../models/contractorProfile.model.js';
 import { PackageRequest, MAX_OTP_ATTEMPTS } from '../models/packageRequest.model.js';
+import { ConstructionProject } from '../models/constructionProject.model.js';
 import { notify, notifyAdmins } from './notify.service.js';
 import {
   adminRequestsLink,
@@ -14,6 +15,8 @@ import {
 } from '../utils/packageLinks.js';
 import { toContractorView, getAcceptanceFeeConfig } from './packageDispatch.service.js';
 import { creditWallet, debitWallet } from '../../../core/payments/wallet.service.js';
+import { toCustomerQuote } from '../../amc/services/amcQuote.view.js';
+import { createVisitSchedule, listVisitsForRequest, planVisitDates } from '../../amc/services/amcVisit.service.js';
 
 /**
  * The site visit itself, after a contractor has the request:
@@ -370,11 +373,34 @@ const publicReport = (r) => ({
 });
 
 /** A booking as the CUSTOMER follows it: stage, contractor, OTP while it is needed, contract. */
+/**
+ * AMC only: the approved quotation, room by room, and the maintenance visits. Once the contract is
+ * confirmed the visits are real, dated rows; before that the customer is shown the plan, evenly
+ * spaced from today, so they know what "4 visits" will look like.
+ */
+const amcCustomerView = async (doc) => {
+  if (doc.package?.segment !== 'amc') return null;
+  const quote = toCustomerQuote(doc);
+  if (!quote) return null;
+  const scheduled = await listVisitsForRequest(doc._id, { withOtp: true });
+  if (scheduled.length) return { quote, visits: scheduled, planned: false };
+  const planned = planVisitDates(doc.contract?.sentAt || new Date(), quote.durationMonths, quote.totalVisits)
+    .map((dueDate, i) => ({ sequence: i + 1, totalVisits: quote.totalVisits, dueDate, status: 'planned' }));
+  return { quote, visits: planned, planned: true };
+};
+
 const toCustomerDetail = async (doc) => {
   const contractor = doc.assignedContractorId
     ? await ContractorProfile.findById(doc.assignedContractorId).select('businessName ownerName phone').lean()
     : null;
   const stage = doc.assignedContractorId ? stageOf(doc) : null;
+  // Once the contractor confirms an accepted quotation a project exists — that is where the advance is paid.
+  const project = doc.contract?.status === 'accepted'
+    ? await ConstructionProject
+      .findOne({ packageRequestId: doc._id, isDeleted: { $ne: true } })
+      .select('status agreedValue fundedAmount amcAdvanceAmount')
+      .lean()
+    : null;
 
   return {
     id: String(doc._id),
@@ -407,6 +433,17 @@ const toCustomerDetail = async (doc) => {
       }
       : null,
     contract: contractView(doc.contract),
+    project: project
+      ? {
+        id: String(project._id),
+        status: project.status,
+        agreedValue: project.agreedValue,
+        fundedAmount: project.fundedAmount || 0,
+        // AMC: what may be paid straight away; the rest opens after the maintenance visits.
+        advanceAmount: project.amcAdvanceAmount ?? null,
+      }
+      : null,
+    amc: await amcCustomerView(doc),
   };
 };
 
@@ -675,6 +712,15 @@ export const confirmContractByContractor = async (contractorId, requestId) => {
   // refund's try/catch: a failure here is a real problem the caller needs to
   // see, not something to swallow.
   const project = await createProjectFromPackageContract(requestId);
+
+  // An AMC contract has maintenance visits to lay out now that both sides have committed.
+  if (updated.package?.segment === 'amc') {
+    try {
+      await createVisitSchedule(updated, project);
+    } catch (err) {
+      logger.error(`[amc] could not schedule visits for ${requestId}: ${err.message}`);
+    }
+  }
 
   notify({
     ownerType: 'USER',

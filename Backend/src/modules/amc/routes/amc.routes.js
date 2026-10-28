@@ -19,7 +19,33 @@ import {
   createAmcRequestController,
   listMyAmcRequestsController,
   requireAmcRequestParam,
+  listMyAmcVisitsController,
+  getContractorQuoteController,
+  saveContractorQuoteController,
+  listContractorAmcVisitsController,
+  completeContractorAmcVisitController,
+  getAdminQuoteController,
+  updateAdminQuoteController,
+  approveAdminQuoteController,
+  cancelAdminQuoteController,
+  listAdminAmcVisitContractsController,
+  listAdminAmcVisitsController,
+  rescheduleAdminAmcVisitController,
+  completeAdminAmcVisitController,
+  cancelAdminAmcVisitController,
+  listAmcContractorsController,
+  getAmcContractorController,
+  setAmcContractorLocationController,
+  startContractorAmcVisitController,
+  progressContractorAmcVisitController,
+  listContractorCashController,
+  confirmContractorCashController,
+  regenerateCustomerCashOtpController,
+  getAmcDashboardController,
+  getAmcSettingsController,
+  updateAmcSettingsController,
 } from '../controllers/amc.controller.js';
+import { requireApprovedContractor } from '../../construction/middleware/contractorGuard.middleware.js';
 
 // The booking engine is Construction's. These routes are the AMC-scoped front door to it:
 // the same controllers, but every per-booking route first proves the booking is an AMC one,
@@ -55,6 +81,9 @@ const requireAmcEnabled = asyncHandler(async (_req, _res, next) => {
 
 const customerAuth = [authMiddleware, requireRoles('USER'), requireAmcEnabled];
 const adminAuth = [authMiddleware, requireRoles('ADMIN', 'EMPLOYEE')];
+// Visits and quotations of bookings that already exist are never behind the kill-switch.
+const customerLiveAuth = [authMiddleware, requireRoles('USER')];
+const contractorLiveAuth = [authMiddleware, requireRoles('CONTRACTOR'), requireApprovedContractor];
 
 /** The office's request queue is AMC-only here, whatever the caller asks for. */
 const onlyAmcSegment = (req, _res, next) => {
@@ -73,6 +102,21 @@ router.post('/package-requests/:id/verify-payment', ...customerAuth, requireAmcR
 router.post('/package-requests/:id/visit-otp', ...customerAuth, requireAmcRequestParam, regenerateVisitOtpController);
 router.post('/package-requests/:id/contract/accept', ...customerAuth, requireAmcRequestParam, acceptContractController);
 router.post('/package-requests/:id/contract/decline', ...customerAuth, requireAmcRequestParam, declineContractController);
+
+router.get('/visits', ...customerLiveAuth, listMyAmcVisitsController);
+// Cash for a running project is never behind the kill-switch.
+router.post('/cash-requests/:id/otp', ...customerLiveAuth, regenerateCustomerCashOtpController);
+
+// ---------- Contractor: the room-wise quotation and the maintenance visits ----------
+
+router.get('/contractor/package-requests/:id/quote', ...contractorLiveAuth, requireAmcRequestParam, getContractorQuoteController);
+router.put('/contractor/package-requests/:id/quote', ...contractorLiveAuth, requireAmcRequestParam, saveContractorQuoteController);
+router.get('/contractor/visits', ...contractorLiveAuth, listContractorAmcVisitsController);
+router.post('/contractor/visits/:id/start', ...contractorLiveAuth, startContractorAmcVisitController);
+router.patch('/contractor/visits/:id/progress', ...contractorLiveAuth, progressContractorAmcVisitController);
+router.post('/contractor/visits/:id/complete', ...contractorLiveAuth, completeContractorAmcVisitController);
+router.get('/contractor/cash-requests', ...contractorLiveAuth, listContractorCashController);
+router.post('/contractor/cash-requests/:id/confirm', ...contractorLiveAuth, confirmContractorCashController);
 
 // ---------- Admin: service catalogue ----------
 
@@ -99,6 +143,32 @@ router.post('/admin/requests/:id/redispatch', ...adminAuth, checkPermission('amc
 router.get('/admin/requests/:id/contractors', ...adminAuth, checkPermission('amc::requests', 'view'), requireAmcRequestParam, listAssignableContractorsController);
 router.post('/admin/requests/:id/assign', ...adminAuth, checkPermission('amc::requests', 'edit'), requireAmcRequestParam, assignPackageRequestController);
 router.post('/admin/requests/:id/contract', ...adminAuth, checkPermission('amc::quotations', 'edit'), requireAmcRequestParam, sendPackageContractController);
+router.get('/admin/requests/:id/quote', ...adminAuth, checkPermission('amc::quotations', 'view'), requireAmcRequestParam, getAdminQuoteController);
+router.put('/admin/requests/:id/quote', ...adminAuth, checkPermission('amc::quotations', 'edit'), requireAmcRequestParam, updateAdminQuoteController);
+router.post('/admin/requests/:id/quote/cancel', ...adminAuth, checkPermission('amc::quotations', 'edit'), requireAmcRequestParam, cancelAdminQuoteController);
+router.post('/admin/requests/:id/quote/approve', ...adminAuth, checkPermission('amc::quotations', 'edit'), requireAmcRequestParam, approveAdminQuoteController);
+
+// ---------- Admin: the maintenance visits ----------
+
+router.get('/admin/visits/contracts', ...adminAuth, checkPermission('amc::visits', 'view'), listAdminAmcVisitContractsController);
+router.get('/admin/visits', ...adminAuth, checkPermission('amc::visits', 'view'), listAdminAmcVisitsController);
+router.patch('/admin/visits/:id/reschedule', ...adminAuth, checkPermission('amc::visits', 'edit'), rescheduleAdminAmcVisitController);
+router.post('/admin/visits/:id/complete', ...adminAuth, checkPermission('amc::visits', 'edit'), completeAdminAmcVisitController);
+router.post('/admin/visits/:id/cancel', ...adminAuth, checkPermission('amc::visits', 'edit'), cancelAdminAmcVisitController);
+
+// ---------- Admin: contractors ----------
+// The same approved pool Construction uses; AMC only needs to see who they are and where they work from.
+
+router.get('/admin/contractors', ...adminAuth, checkPermission('amc::contractors', 'view'), listAmcContractorsController);
+router.get('/admin/contractors/:id', ...adminAuth, checkPermission('amc::contractors', 'view'), getAmcContractorController);
+router.patch('/admin/contractors/:id/location', ...adminAuth, checkPermission('amc::contractors', 'edit'), setAmcContractorLocationController);
+
+// ---------- Admin: dashboard and settings ----------
+
+router.get('/admin/dashboard', ...adminAuth, checkPermission('amc::requests', 'view'), getAmcDashboardController);
+router.get('/admin/settings', ...adminAuth, checkPermission('amc::settings', 'view'), getAmcSettingsController);
+router.put('/admin/settings', ...adminAuth, checkPermission('amc::settings', 'edit'), updateAmcSettingsController);
+
 // Giving money back sits behind the payments permission, like every other money action.
 router.post('/admin/requests/:id/refund', ...adminAuth, checkPermission('construction::payments', 'edit'), requireAmcRequestParam, refundPackageRequestController);
 

@@ -6,6 +6,7 @@ import {
 import contractorApi from "../services/contractorApi";
 import ContractorShell from "../components/ContractorShell";
 import { PhotoPicker } from "../../shared/FilePicker";
+import BaseLocationField from "../../shared/BaseLocationField";
 import { updateContractorUser, getContractorUser } from "../utils/authContractor";
 import { fullMoney, shortDate } from "../../shared/format";
 
@@ -73,7 +74,7 @@ export default function Profile() {
       profileImage: contractor?.profileImage || "",
       about: contractor?.about || "",
       email: contractor?.email || "",
-      serviceAreas: (contractor?.serviceAreas || []).join(", "),
+      baseLocation: contractor?.baseLocation || null,
       travelRadiusKm: contractor?.travelRadiusKm ?? "",
       projectSizeMin: contractor?.projectSizeMin ?? "",
       projectSizeMax: contractor?.projectSizeMax ?? "",
@@ -89,7 +90,7 @@ export default function Profile() {
         profileImage: form.profileImage,
         about: form.about,
         email: form.email,
-        serviceAreas: form.serviceAreas.split(",").map((a) => a.trim()).filter(Boolean),
+        ...(form.baseLocation?.lat != null ? { baseLocation: form.baseLocation } : {}),
         travelRadiusKm: form.travelRadiusKm === "" ? null : Number(form.travelRadiusKm),
         projectSizeMin: form.projectSizeMin === "" ? null : Number(form.projectSizeMin),
         projectSizeMax: form.projectSizeMax === "" ? null : Number(form.projectSizeMax),
@@ -231,12 +232,10 @@ export default function Profile() {
               />
             </Field>
 
-            <Field label="Cities you work in" hint="Separate with commas">
-              <input
-                value={form.serviceAreas}
-                onChange={(e) => setForm((p) => ({ ...p, serviceAreas: e.target.value }))}
-                placeholder="Indore, Bhopal"
-                className={inputClass}
+            <Field label="Where you work from" hint="New site visits are sent to contractors near the customer, measured from this pin.">
+              <BaseLocationField
+                value={form.baseLocation}
+                onChange={(loc) => setForm((p) => ({ ...p, baseLocation: loc }))}
               />
             </Field>
 
@@ -302,8 +301,8 @@ export default function Profile() {
               <Row label="Email" value={contractor?.email || "—"} />
               <Row label="Phone" value={contractor?.phone || "—"} />
               <Row
-                label="Cities"
-                value={(contractor?.serviceAreas || []).join(", ") || "—"}
+                label="Base location"
+                value={contractor?.baseLocation?.address || "Not set — you will not receive new site visits until you set it"}
               />
               <Row
                 label="Travel radius"

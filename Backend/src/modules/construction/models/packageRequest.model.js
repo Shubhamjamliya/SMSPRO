@@ -73,7 +73,7 @@ export const OFFER_DECLINE_REASONS = ['too_far', 'no_capacity', 'not_my_type', '
  */
 export const VISIT_STAGES = ['assigned', 'on_the_way', 'arrived', 'report_submitted'];
 
-export const CONTRACT_STATUSES = ['none', 'sent', 'accepted', 'rejected'];
+export const CONTRACT_STATUSES = ['none', 'sent', 'accepted', 'rejected', 'cancelled'];
 
 export const SITE_ACCESS_LEVELS = ['easy', 'moderate', 'difficult'];
 
@@ -156,6 +156,62 @@ const offerSchema = new mongoose.Schema(
     declineNote: { type: String, default: '', trim: true, maxlength: 500 },
     /** Why this contractor was picked, shown to the office when asking "why them?". */
     matchReasons: { type: [String], default: [] },
+  },
+  { _id: false },
+);
+
+export const AMC_QUOTE_STATUSES = ['none', 'draft', 'submitted', 'approved', 'cancelled'];
+
+/** One space the contractor measured: priced from the plan's rate card, adjustable by the office. */
+const amcQuoteLineSchema = new mongoose.Schema(
+  {
+    spaceType: { type: String, required: true, trim: true, maxlength: 60 },
+    /** What the contractor called it, e.g. "Master bedroom". */
+    label: { type: String, default: '', trim: true, maxlength: 80 },
+    lengthFt: { type: Number, default: null, min: 0 },
+    widthFt: { type: Number, default: null, min: 0 },
+    areaSqft: { type: Number, required: true, min: 0 },
+    quantity: { type: Number, default: 1, min: 1, max: 500 },
+    /** The rate the price was worked out from, frozen so a later rate change cannot reprice an old quote. */
+    pricing: { type: String, enum: ['area', 'sqft', 'unit'], default: undefined },
+    baseAreaSqft: { type: Number, default: null },
+    basePrice: { type: Number, default: null },
+    extraRatePerSqft: { type: Number, default: null },
+    /** Price of ONE such space. */
+    unitPrice: { type: Number, required: true, min: 0 },
+    /** True when the office typed a price instead of taking the rate card's. */
+    priceOverridden: { type: Boolean, default: false },
+    /** unitPrice x quantity. */
+    amount: { type: Number, required: true, min: 0 },
+    note: { type: String, default: '', trim: true, maxlength: 200 },
+  },
+  { _id: true },
+);
+
+/**
+ * AMC only. The contractor's room-wise measurements, priced from the admin's rate card, then
+ * reviewed by the office, which can change, delete or add lines before approving. Approving
+ * turns it into the contract the customer sees, so this holds the detail behind the one price.
+ */
+const amcQuoteSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: AMC_QUOTE_STATUSES, default: 'none' },
+    serviceTypeId: { type: mongoose.Schema.Types.ObjectId, ref: 'AmcService', default: null },
+    serviceTypeName: { type: String, default: '', trim: true },
+    tier: { type: String, default: '' },
+    totalVisits: { type: Number, default: 0, min: 0 },
+    durationMonths: { type: Number, default: 12, min: 1 },
+    lines: { type: [amcQuoteLineSchema], default: [] },
+    subtotal: { type: Number, default: 0, min: 0 },
+    discount: { type: Number, default: 0, min: 0 },
+    total: { type: Number, default: 0, min: 0 },
+    /** How much of the total is due up front; the rest opens once the maintenance visits are done. 0-100. */
+    advancePercent: { type: Number, default: 50, min: 0, max: 100 },
+    advanceAmount: { type: Number, default: 0, min: 0 },
+    contractorNote: { type: String, default: '', trim: true, maxlength: 1000 },
+    submittedAt: { type: Date, default: null },
+    approvedAt: { type: Date, default: null },
+    updatedBy: { type: actionPerformerSchema, default: null },
   },
   { _id: false },
 );
@@ -274,6 +330,8 @@ const packageRequestSchema = new mongoose.Schema(
       report: { type: visitReportSchema, default: null },
     },
     contract: { type: contractSchema, default: () => ({}) },
+    /** AMC only — see `amcQuoteSchema`. Absent on every other kind of request. */
+    amcQuote: { type: amcQuoteSchema, default: undefined },
     offers: { type: [offerSchema], default: [] },
     assignedContractorId: {
       type: mongoose.Schema.Types.ObjectId,
