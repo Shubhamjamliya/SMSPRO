@@ -199,21 +199,6 @@ const AdminLogin = () => {
               {isLoading ? 'Logging in...' : 'Login'}
             </button>
           </form>
-
-          {/* Demo Credentials */}
-          <div
-            className="mt-8 p-4 rounded-xl"
-            style={{
-              background: 'linear-gradient(135deg, rgba(0, 166, 166, 0.1) 0%, rgba(0, 138, 138, 0.05) 100%)',
-              border: '1px solid rgba(0, 166, 166, 0.2)'
-            }}
-          >
-            <h3 className="text-sm font-semibold mb-2" style={{ color: themeColors.button }}>Demo Credentials:</h3>
-            <div className="text-sm text-gray-700 space-y-1">
-              <p>Email: admin@admin.com</p>
-              <p>Password: admin123</p>
-            </div>
-          </div>
         </div>
       </div>
     </div>

@@ -1,5 +1,3 @@
-const User = require('../models/User');
-const Vendor = require('../models/Vendor');
 const Admin = require('../models/Admin');
 const CategoryTemplate = require('../models/CategoryTemplate');
 const getProtectedEmails = () => {
@@ -110,49 +108,7 @@ const defaultTemplates = [
 
 const ensureProtectedAccounts = async () => {
   try {
-    // 1. User: 7879363299
-    let user = await User.findOne({ phone: '7879363299' });
-    if (!user) {
-      await User.create({
-        name: 'User 7879363299',
-        phone: '7879363299',
-        role: 'user',
-        isPhoneVerified: true,
-        isActive: true
-      });
-      console.log('[AutoSeed] Created User 7879363299');
-    }
-
-    // 2. Vendor: 7879363299
-    let vendor = await Vendor.findOne({ phone: '7879363299' });
-    if (!vendor) {
-      await Vendor.create({
-        name: 'Vendor 7879363299',
-        phone: '7879363299',
-        role: 'vendor',
-        approvalStatus: 'approved',
-        isPhoneVerified: true,
-        isActive: true
-      });
-      console.log('[AutoSeed] Created Vendor 7879363299');
-    }
-
-    // 3. Admin: admin@Doormeets.com
-    let admin1 = await Admin.findOne({ email: 'admin@doormeets.com' });
-    if (!admin1) {
-      await Admin.create({
-        name: 'DoorMeets Admin',
-        email: 'admin@doormeets.com',
-        password: 'admin123',
-        role: 'SUPER_ADMIN',
-        isActive: true,
-        canApproveVendors: true,
-        canApproveWorkers: true
-      });
-      console.log('[AutoSeed] Created Admin admin@Doormeets.com');
-    }
-
-    // 4. Optional Root Admin via Environment Variables
+    // Optional Root Admin via Environment Variables
     if (process.env.ROOT_ADMIN_EMAIL && process.env.ROOT_ADMIN_PASSWORD) {
       const rootEmail = process.env.ROOT_ADMIN_EMAIL.toLowerCase().trim();
       let rootAdmin = await Admin.findOne({ email: rootEmail });

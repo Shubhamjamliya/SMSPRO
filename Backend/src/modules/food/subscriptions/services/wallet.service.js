@@ -17,28 +17,6 @@ dayjs.extend(timezone);
 
 const IST_TIMEZONE = 'Asia/Kolkata';
 
-import http from 'http';
-
-function reportDebug(event, data) {
-    const payload = JSON.stringify({
-        sessionId: 'topup-500-crash',
-        runId: 'pre',
-        timestamp: new Date().toISOString(),
-        event,
-        data
-    });
-    const req = http.request('http://127.0.0.1:7778/event', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Content-Length': Buffer.byteLength(payload)
-        }
-    });
-    req.on('error', () => {});
-    req.write(payload);
-    req.end();
-}
-
 /**
  * Creates a Razorpay order for subscription wallet top-up.
  */
@@ -72,9 +50,6 @@ export async function createTopupOrder(userId, userType, amount) {
     };
 
     if (!isRazorpayConfigured()) {
-        // #region debug-point trace-razorpay-unconfigured
-        reportDebug('razorpay-not-configured', { userId, userType, amount });
-        // #endregion
         return {
             razorpay: {
                 key: getRazorpayKeyId() || 'rzp_test_dummy',
