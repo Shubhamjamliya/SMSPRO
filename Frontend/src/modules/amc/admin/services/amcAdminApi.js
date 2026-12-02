@@ -11,6 +11,36 @@ const BASE = '/amc/admin';
  * be driven by either — they are handed this object as their `api`.
  */
 const amcAdminApi = {
+  // ---------- Catalogue: categories ----------
+  getCategories: async (params = {}) =>
+    unwrap(await axiosInstance.get(`${BASE}/categories`, { params }))?.categories || [],
+  getCategory: async (id) => unwrap(await axiosInstance.get(`${BASE}/categories/${id}`))?.category,
+  createCategory: async (body) => unwrap(await axiosInstance.post(`${BASE}/categories`, body))?.category,
+  updateCategory: async (id, body) => unwrap(await axiosInstance.patch(`${BASE}/categories/${id}`, body))?.category,
+  setCategoryStatus: async (id, status) =>
+    unwrap(await axiosInstance.patch(`${BASE}/categories/${id}/status`, { status }))?.category,
+  deleteCategory: async (id) => unwrap(await axiosInstance.delete(`${BASE}/categories/${id}`)),
+
+  // ---------- Catalogue: services inside a category ----------
+  getSubcategories: async (params = {}) =>
+    unwrap(await axiosInstance.get(`${BASE}/subcategories`, { params }))?.subcategories || [],
+  getSubcategory: async (id) => unwrap(await axiosInstance.get(`${BASE}/subcategories/${id}`))?.subcategory,
+  createSubcategory: async (body) => unwrap(await axiosInstance.post(`${BASE}/subcategories`, body))?.subcategory,
+  updateSubcategory: async (id, body) =>
+    unwrap(await axiosInstance.patch(`${BASE}/subcategories/${id}`, body))?.subcategory,
+  setSubcategoryStatus: async (id, status) =>
+    unwrap(await axiosInstance.patch(`${BASE}/subcategories/${id}/status`, { status }))?.subcategory,
+  deleteSubcategory: async (id) => unwrap(await axiosInstance.delete(`${BASE}/subcategories/${id}`)),
+
+  // ---------- Catalogue: the sellable plans ----------
+  getPlans: async (params = {}) => unwrap(await axiosInstance.get(`${BASE}/plans`, { params }))?.plans || [],
+  getPlan: async (id) => unwrap(await axiosInstance.get(`${BASE}/plans/${id}`))?.plan,
+  createPlan: async (body) => unwrap(await axiosInstance.post(`${BASE}/plans`, body))?.plan,
+  updatePlan: async (id, body) => unwrap(await axiosInstance.patch(`${BASE}/plans/${id}`, body))?.plan,
+  setPlanStatus: async (id, status) =>
+    unwrap(await axiosInstance.patch(`${BASE}/plans/${id}/status`, { status }))?.plan,
+  deletePlan: async (id) => unwrap(await axiosInstance.delete(`${BASE}/plans/${id}`)),
+
   // ---------- Services ----------
   getServices: async (params = {}) => unwrap(await axiosInstance.get(`${BASE}/services`, { params }))?.services || [],
   createService: async (body) => unwrap(await axiosInstance.post(`${BASE}/services`, body))?.service,

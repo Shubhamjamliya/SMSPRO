@@ -1,176 +1,187 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { CalendarCheck, Check, ClipboardList, MapPin, ShieldCheck, UserCheck, Wallet } from "lucide-react";
+import { ChevronRight, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import amcApi from "../services/api";
-import { ConstructionPageShell, ConstructionPageHeader, EmptyState, SectionLabel } from "@/modules/construction/user/components/ui";
-import { serviceIcon, tierTheme } from "../../shared/serviceIcons";
+import {
+  ConstructionPageShell,
+  ConstructionPageHeader,
+  EmptyState,
+  SectionLabel,
+} from "@/modules/construction/user/components/ui";
+import { serviceIcon } from "../../shared/serviceIcons";
+import { AMC_CONTENT_FALLBACK } from "../../shared/amcContent";
 
 const rupees = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
 
-const STEPS = [
-  { icon: ClipboardList, title: "Pick a plan", text: "Choose the maintenance package that suits your home." },
-  { icon: Wallet, title: "Pay the visit fee", text: "A small fee books a contractor to inspect your property." },
-  { icon: UserCheck, title: "Contractor visits", text: "A nearby contractor accepts, visits and sends a report." },
-  { icon: CalendarCheck, title: "Get your quote", text: "We send you the yearly price. Accept it and cover begins." },
-];
-
-function PlanCard({ plan, onBook }) {
-  const theme = tierTheme(plan.tier);
-  const [open, setOpen] = useState(false);
-  const shown = open ? plan.services : plan.services.slice(0, 4);
-
+/** One category card: Home AMC, Onsite AMC, IT AMC. */
+function CategoryCard({ category, onOpen }) {
+  const Icon = serviceIcon(category.icon);
   return (
-    <article className={`overflow-hidden rounded-2xl bg-white shadow-xs ring-1 ${theme.ring}`}>
-      <div className={`bg-gradient-to-br ${theme.head} px-4 py-4 text-white`}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider">
-              {theme.label}
-            </span>
-            <h3 className="mt-2 text-lg font-extrabold leading-tight">{plan.name}</h3>
-            {plan.tagline ? <p className="mt-0.5 text-xs font-medium text-white/85">{plan.tagline}</p> : null}
-          </div>
-          {plan.badge ? (
-            <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[10px] font-extrabold text-slate-800">
-              {plan.badge}
+    <button
+      type="button"
+      onClick={onOpen}
+      className="group flex w-full items-center gap-3.5 rounded-2xl bg-white p-3.5 text-left shadow-xs ring-1 ring-slate-200 transition-all hover:shadow-md hover:ring-slate-300 active:scale-[0.99]"
+    >
+      {category.image ? (
+        <img src={category.image} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+      ) : (
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 text-white">
+          <Icon className="h-6 w-6" />
+        </span>
+      )}
+
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate text-[15px] font-extrabold text-slate-900">{category.name}</h3>
+        {category.tagline ? (
+          <p className="truncate text-xs font-medium text-slate-500">{category.tagline}</p>
+        ) : null}
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+            {category.serviceCount} service{category.serviceCount === 1 ? "" : "s"}
+          </span>
+          {category.startingFrom != null ? (
+            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+              from {rupees(category.startingFrom)}
             </span>
           ) : null}
         </div>
-        <p className="mt-3 text-xs font-medium text-white/85">
-          {plan.durationMonths} months cover ·{" "}
-          {plan.price != null ? <b className="text-sm text-white">from {rupees(plan.price)}/yr</b> : <b className="text-white">priced after inspection</b>}
-        </p>
       </div>
 
-      <div className="space-y-3 px-4 py-4">
-        {plan.description ? <p className="text-[13px] leading-relaxed text-slate-600">{plan.description}</p> : null}
-
-        {plan.services.length ? (
-          <ul className="space-y-2">
-            {shown.map((s) => {
-              const Icon = serviceIcon(s.icon);
-              return (
-                <li key={s.id} className="flex items-start gap-2.5">
-                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-                    <Icon className="h-3.5 w-3.5" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-bold text-slate-900">{s.name}</p>
-                    <p className="text-[11px] font-medium text-slate-500">
-                      {s.visitsPerYear > 0 ? `${s.visitsPerYear} scheduled visit${s.visitsPerYear === 1 ? "" : "s"} a year` : "On call whenever needed"}
-                      {s.note ? ` · ${s.note}` : ""}
-                    </p>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-        {plan.services.length > 4 ? (
-          <button type="button" onClick={() => setOpen((v) => !v)} className="text-xs font-bold text-slate-600 underline">
-            {open ? "Show less" : `Show all ${plan.services.length} services`}
-          </button>
-        ) : null}
-
-        {plan.features.length ? (
-          <ul className="space-y-1 border-t border-slate-100 pt-3">
-            {plan.features.map((f) => (
-              <li key={f} className="flex items-start gap-2 text-xs font-medium text-slate-600">
-                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" /> {f}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-
-        <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Inspection visit</p>
-            <p className="text-sm font-extrabold text-slate-900">{plan.visitingFee > 0 ? rupees(plan.visitingFee) : "Free"}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onBook(plan)}
-            className={`rounded-xl px-5 py-2.5 text-sm font-extrabold text-white transition-colors ${theme.button}`}
-          >
-            Book inspection
-          </button>
-        </div>
-      </div>
-    </article>
+      <ChevronRight className="h-5 w-5 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500" />
+    </button>
   );
 }
 
-/** The AMC landing page: the plans the office has published, and how a plan gets started. */
+/**
+ * The AMC home screen: the categories the office has published.
+ *
+ * Nothing is bought here — a category leads to its services, and a service to the
+ * plans. Prices shown are the cheapest way in, so "from" is honest rather than
+ * the headline of the most expensive plan.
+ */
 export default function AmcHome() {
   const navigate = useNavigate();
-  const [plans, setPlans] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [content, setContent] = useState(AMC_CONTENT_FALLBACK);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
+
     amcApi
-      .getPackages()
-      .then((rows) => { if (!cancelled) setPlans(rows); })
-      .catch((e) => { if (!cancelled) toast.error(e?.response?.data?.message || "Could not load the plans"); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+      .getCategories()
+      .then((rows) => !cancelled && setCategories(rows))
+      .catch((error) => {
+        if (cancelled) return;
+        toast.error(error?.response?.data?.message || "Could not load AMC plans");
+      })
+      .finally(() => !cancelled && setLoading(false));
+
+    // Copy is fetched separately on purpose: if the wording fails to load the
+    // catalogue still shows, falling back to the built-in text, and the customer
+    // is not shown an error about something they cannot act on.
+    amcApi
+      .getContent()
+      .then((data) => !cancelled && data && setContent(data))
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (
     <ConstructionPageShell>
-      <ConstructionPageHeader title="Home AMC" subtitle="Annual maintenance for your home" backTo="/modules" />
+      <ConstructionPageHeader
+        title="Annual Maintenance"
+        subtitle={content.homeSubtitle}
+        backTo="/"
+        right={
+          <button
+            type="button"
+            onClick={() => navigate("/amc/visits")}
+            className="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200"
+          >
+            My AMCs
+          </button>
+        }
+      />
 
-      <div className="space-y-7 px-4 py-5">
-        <section className="rounded-2xl bg-slate-900 px-4 py-5 text-white">
-          <ShieldCheck className="h-7 w-7 text-amber-400" />
-          <h2 className="mt-3 text-xl font-extrabold leading-tight">One plan. A year of worry-free upkeep.</h2>
-          <p className="mt-1.5 text-[13px] font-medium leading-relaxed text-slate-300">
-            Plumbing, leakage, plaster, painting and more — handled by verified contractors near you.
-          </p>
+      <div className="space-y-5 px-3.5 py-4 sm:px-4">
+        <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-orange-500 via-orange-600 to-amber-700 p-5 text-white shadow-sm">
+          {content.bannerEyebrow ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider">
+              <Sparkles className="h-3 w-3" /> {content.bannerEyebrow}
+            </span>
+          ) : null}
+          <h2 className="mt-2.5 text-xl font-extrabold leading-tight">{content.bannerTitle}</h2>
+          <p className="mt-1.5 text-sm font-medium text-white/85">{content.bannerSubtitle}</p>
+          {content.badges?.length ? (
+            <div className="mt-3.5 flex flex-wrap gap-2">
+              {content.badges.map((tag) => (
+                <span key={tag} className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          ) : null}
         </section>
 
         <section>
-          <SectionLabel>Choose your plan</SectionLabel>
+          <SectionLabel>What do you want covered?</SectionLabel>
           {loading ? (
-            <div className="space-y-3">
-              {[0, 1].map((i) => <div key={i} className="h-72 animate-pulse rounded-2xl bg-slate-200/80" />)}
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
             </div>
-          ) : plans.length === 0 ? (
-            <EmptyState
-              icon={ShieldCheck}
-              title="No plans available yet"
-              detail="Maintenance plans will appear here as soon as they are published."
-            />
-          ) : (
-            <div className="space-y-4">
-              {plans.map((plan) => (
-                <PlanCard key={plan.id} plan={plan} onBook={(p) => navigate(`/amc/book/${p.id}`)} />
+          ) : categories.length ? (
+            <div className="space-y-2.5">
+              {categories.map((category) => (
+                <CategoryCard
+                  key={category.id}
+                  category={category}
+                  onOpen={() => navigate(`/amc/c/${category.slug}`)}
+                />
               ))}
             </div>
+          ) : (
+            <EmptyState
+              icon={ShieldCheck}
+              title="No plans published yet"
+              detail="Our team is setting up the AMC catalogue. Please check back shortly."
+            />
           )}
         </section>
 
-        <section>
-          <SectionLabel>How it works</SectionLabel>
-          <ol className="space-y-3">
-            {STEPS.map(({ icon: Icon, title, text }, index) => (
-              <li key={title} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600">
-                  <Icon className="h-4.5 w-4.5" />
-                </span>
-                <div>
-                  <p className="text-sm font-extrabold text-slate-900">{index + 1}. {title}</p>
-                  <p className="text-xs font-medium leading-relaxed text-slate-500">{text}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <p className="flex items-center justify-center gap-1.5 pb-2 text-[11px] font-medium text-slate-400">
-          <MapPin className="h-3 w-3" /> Contractors are matched to your city and area.
-        </p>
+        {categories.length && content.steps?.length ? (
+          <section>
+            <SectionLabel>{content.stepsTitle}</SectionLabel>
+            <ol className="space-y-2.5">
+              {content.steps.map((step, index) => {
+                const StepIcon = serviceIcon(step.icon);
+                return (
+                  <li
+                    key={`${step.title}-${index}`}
+                    className="flex items-start gap-3 rounded-2xl bg-white p-3.5 shadow-xs ring-1 ring-slate-200"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
+                      <StepIcon className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-bold text-slate-900">
+                        <span className="mr-1.5 text-orange-500">{index + 1}.</span>
+                        {step.title}
+                      </p>
+                      {step.text ? (
+                        <p className="mt-0.5 text-xs font-medium leading-relaxed text-slate-500">{step.text}</p>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ) : null}
       </div>
     </ConstructionPageShell>
   );

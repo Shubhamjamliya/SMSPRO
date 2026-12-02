@@ -2,6 +2,11 @@ import {
   Wrench, Droplets, PaintBucket, Paintbrush, Hammer, Zap, Bug, Home, ShieldCheck, Fan,
   Lightbulb, Key, Sparkles, Waves, Layers, BrickWall, DoorOpen, Cable, Plug, Construction,
   SprayCan, Trees, Thermometer, Flame, Wind, Warehouse, Ruler, HardHat,
+  // Appliance and IT cover: RO units, ACs, laptops, printers, networks.
+  GlassWater, Filter, AirVent, Snowflake, Refrigerator, WashingMachine, Microwave, Tv,
+  Laptop, Monitor, Printer, Server, HardDrive, Cpu, Network, Wifi, Smartphone, Building2,
+  // The "how it works" steps on the customer's home screen pick from these too.
+  ClipboardList, Wallet, UserCheck, CalendarCheck, Clock, Phone, BadgeCheck, Truck, Receipt,
 } from "lucide-react";
 
 /**
@@ -37,6 +42,33 @@ export const SERVICE_ICONS = {
   warehouse: Warehouse,
   ruler: Ruler,
   hardhat: HardHat,
+  glasswater: GlassWater,
+  filter: Filter,
+  airvent: AirVent,
+  snowflake: Snowflake,
+  refrigerator: Refrigerator,
+  washingmachine: WashingMachine,
+  microwave: Microwave,
+  tv: Tv,
+  laptop: Laptop,
+  monitor: Monitor,
+  printer: Printer,
+  server: Server,
+  harddrive: HardDrive,
+  cpu: Cpu,
+  network: Network,
+  wifi: Wifi,
+  smartphone: Smartphone,
+  building2: Building2,
+  clipboardlist: ClipboardList,
+  wallet: Wallet,
+  usercheck: UserCheck,
+  calendarcheck: CalendarCheck,
+  clock: Clock,
+  phone: Phone,
+  badgecheck: BadgeCheck,
+  truck: Truck,
+  receipt: Receipt,
 };
 
 export const SERVICE_ICON_KEYS = Object.keys(SERVICE_ICONS);
@@ -58,6 +90,13 @@ export const TIER_THEME = {
     badge: "bg-amber-100 text-amber-800",
     head: "from-amber-500 to-orange-600",
     button: "bg-amber-600 hover:bg-amber-500",
+  },
+  diamond: {
+    label: "Diamond",
+    ring: "ring-cyan-300",
+    badge: "bg-cyan-100 text-cyan-800",
+    head: "from-cyan-500 to-blue-700",
+    button: "bg-cyan-600 hover:bg-cyan-500",
   },
   platinum: {
     label: "Platinum",

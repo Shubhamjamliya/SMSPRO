@@ -44,7 +44,32 @@ import {
   getAmcDashboardController,
   getAmcSettingsController,
   updateAmcSettingsController,
+  getAmcContentController,
 } from '../controllers/amc.controller.js';
+import {
+  listCategoriesController,
+  getCategoryController,
+  createCategoryController,
+  updateCategoryController,
+  updateCategoryStatusController,
+  deleteCategoryController,
+  listSubcategoriesController,
+  getSubcategoryController,
+  createSubcategoryController,
+  updateSubcategoryController,
+  updateSubcategoryStatusController,
+  deleteSubcategoryController,
+  listPlansController,
+  getPlanController,
+  createPlanController,
+  updatePlanController,
+  updatePlanStatusController,
+  deletePlanController,
+  customerCategoriesController,
+  customerCategoryController,
+  customerSubcategoryController,
+  customerPlanController,
+} from '../controllers/amcCatalog.controller.js';
 import { requireApprovedContractor } from '../../construction/middleware/contractorGuard.middleware.js';
 
 // The booking engine is Construction's. These routes are the AMC-scoped front door to it:
@@ -91,7 +116,19 @@ const onlyAmcSegment = (req, _res, next) => {
   next();
 };
 
+// ---------- Customer: the catalogue (Category -> Service -> Plan) ----------
+// Browsing is behind the module kill-switch, like every other way a NEW booking starts.
+
+// The wording around the catalogue (banner, steps, footer note), set in AMC settings.
+router.get('/content', ...customerAuth, getAmcContentController);
+router.get('/categories', ...customerAuth, customerCategoriesController);
+router.get('/categories/:slug', ...customerAuth, customerCategoryController);
+router.get('/services/:slug', ...customerAuth, customerSubcategoryController);
+router.get('/plans/:id', ...customerAuth, customerPlanController);
+
 // ---------- Customer ----------
+// Legacy catalogue. Superseded by /categories above; kept so a booking made before the
+// new catalogue shipped can still be opened and followed.
 
 router.get('/packages', ...customerAuth, getCustomerPackagesController);
 router.post('/package-requests', ...customerAuth, createAmcRequestController);
@@ -118,7 +155,36 @@ router.post('/contractor/visits/:id/complete', ...contractorLiveAuth, completeCo
 router.get('/contractor/cash-requests', ...contractorLiveAuth, listContractorCashController);
 router.post('/contractor/cash-requests/:id/confirm', ...contractorLiveAuth, confirmContractorCashController);
 
-// ---------- Admin: service catalogue ----------
+// ---------- Admin: the catalogue ----------
+// Categories (Home AMC, Onsite AMC, IT AMC) -> services (RO repair ...) -> plans
+// (Silver / Gold / Diamond). All three sit behind the one `amc::catalog` permission,
+// because an office that may price a plan may name the thing it prices.
+
+router.get('/admin/categories', ...adminAuth, checkPermission('amc::catalog', 'view'), listCategoriesController);
+router.post('/admin/categories', ...adminAuth, checkPermission('amc::catalog', 'create'), createCategoryController);
+router.get('/admin/categories/:id', ...adminAuth, checkPermission('amc::catalog', 'view'), getCategoryController);
+router.patch('/admin/categories/:id', ...adminAuth, checkPermission('amc::catalog', 'edit'), updateCategoryController);
+router.patch('/admin/categories/:id/status', ...adminAuth, checkPermission('amc::catalog', 'edit'), updateCategoryStatusController);
+router.delete('/admin/categories/:id', ...adminAuth, checkPermission('amc::catalog', 'delete'), deleteCategoryController);
+
+router.get('/admin/subcategories', ...adminAuth, checkPermission('amc::catalog', 'view'), listSubcategoriesController);
+router.post('/admin/subcategories', ...adminAuth, checkPermission('amc::catalog', 'create'), createSubcategoryController);
+router.get('/admin/subcategories/:id', ...adminAuth, checkPermission('amc::catalog', 'view'), getSubcategoryController);
+router.patch('/admin/subcategories/:id', ...adminAuth, checkPermission('amc::catalog', 'edit'), updateSubcategoryController);
+router.patch('/admin/subcategories/:id/status', ...adminAuth, checkPermission('amc::catalog', 'edit'), updateSubcategoryStatusController);
+router.delete('/admin/subcategories/:id', ...adminAuth, checkPermission('amc::catalog', 'delete'), deleteSubcategoryController);
+
+router.get('/admin/plans', ...adminAuth, checkPermission('amc::catalog', 'view'), listPlansController);
+router.post('/admin/plans', ...adminAuth, checkPermission('amc::catalog', 'create'), createPlanController);
+router.get('/admin/plans/:id', ...adminAuth, checkPermission('amc::catalog', 'view'), getPlanController);
+router.patch('/admin/plans/:id', ...adminAuth, checkPermission('amc::catalog', 'edit'), updatePlanController);
+router.patch('/admin/plans/:id/status', ...adminAuth, checkPermission('amc::catalog', 'edit'), updatePlanStatusController);
+router.delete('/admin/plans/:id', ...adminAuth, checkPermission('amc::catalog', 'delete'), deletePlanController);
+
+// ---------- Admin: legacy rate-card catalogue ----------
+// Replaced by the category/service/plan routes above. Left mounted so the office can
+// still read the plans that live AMC contracts were sold under and that the room-wise
+// quotation prices from; no new booking reaches these.
 
 router.get('/admin/services', ...adminAuth, checkPermission('amc::catalog', 'view'), listServicesController);
 router.post('/admin/services', ...adminAuth, checkPermission('amc::catalog', 'create'), createServiceController);

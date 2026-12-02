@@ -10,6 +10,7 @@ import { getSettings, updateSettings } from '../../construction/services/setting
 import { getAmcDashboard } from '../services/amcDashboard.service.js';
 import { contractorSummary } from '../services/amcPayout.service.js';
 import { DEFAULT_AMC_TERMS } from '../services/amcQuote.service.js';
+import { DEFAULT_AMC_CONTENT, resolveContent, getCustomerContent } from '../services/amcContent.service.js';
 import * as packageRequests from '../../construction/services/packageRequest.service.js';
 import * as visits from '../../construction/services/packageVisit.service.js';
 import { PackageRequest } from '../../construction/models/packageRequest.model.js';
@@ -282,8 +283,63 @@ const settingsView = async () => {
       validDays: Number(amc.quoteValidDays) || 7,
       terms: amc.defaultTerms || '',
     },
+    // Resolved (saved over defaults), so the form always opens on what customers actually see.
+    content: resolveContent(amc),
     builtInTerms: DEFAULT_AMC_TERMS,
+    builtInContent: DEFAULT_AMC_CONTENT,
   };
+};
+
+/** The AMC copy the customer app reads. Falls back to the built-in text field by field. */
+export const getAmcContentController = wrap(async (_req, res) => {
+  return sendResponse(res, 200, 'AMC content', { content: await getCustomerContent() });
+});
+
+const CONTENT_LIMITS = {
+  homeSubtitle: 160,
+  bannerEyebrow: 40,
+  bannerTitle: 160,
+  bannerSubtitle: 300,
+  stepsTitle: 80,
+  serviceFooterNote: 400,
+};
+
+/**
+ * Clean the customer-facing copy. Over-long text is REFUSED rather than silently
+ * truncated — a half-sentence on the customer's banner is worse than being told to
+ * shorten it. An empty string means "use the built-in text", which is how the office
+ * resets one field without clearing the rest.
+ */
+const cleanContent = (input = {}) => {
+  const out = {};
+  for (const [key, max] of Object.entries(CONTENT_LIMITS)) {
+    if (input[key] === undefined) continue;
+    const value = String(input[key]).trim();
+    if (value.length > max) throw new ValidationError(`${key} is too long (${max} characters at most)`);
+    out[key] = value;
+  }
+  if (input.badges !== undefined) {
+    if (!Array.isArray(input.badges)) throw new ValidationError('Badges must be a list');
+    const badges = input.badges.map((b) => String(b || '').trim()).filter(Boolean);
+    if (badges.length > 6) throw new ValidationError('At most 6 badges');
+    if (badges.some((b) => b.length > 40)) throw new ValidationError('Each badge is 40 characters at most');
+    out.badges = badges;
+  }
+  if (input.steps !== undefined) {
+    if (!Array.isArray(input.steps)) throw new ValidationError('Steps must be a list');
+    const steps = input.steps
+      .map((s) => ({
+        icon: String(s?.icon || 'wrench').trim().slice(0, 40) || 'wrench',
+        title: String(s?.title || '').trim(),
+        text: String(s?.text || '').trim(),
+      }))
+      .filter((s) => s.title);
+    if (steps.length > 8) throw new ValidationError('At most 8 steps');
+    if (steps.some((s) => s.title.length > 80)) throw new ValidationError('A step title is 80 characters at most');
+    if (steps.some((s) => s.text.length > 240)) throw new ValidationError('A step description is 240 characters at most');
+    out.steps = steps;
+  }
+  return out;
 };
 
 export const getAmcSettingsController = wrap(async (_req, res) => {
@@ -295,7 +351,7 @@ export const getAmcSettingsController = wrap(async (_req, res) => {
  * the quotation defaults are AMC's own. Saved together so the page has a single Save.
  */
 export const updateAmcSettingsController = wrap(async (req, res) => {
-  const { dispatch = {}, quotation = {}, cash = {}, payout = {} } = req.body || {};
+  const { dispatch = {}, quotation = {}, cash = {}, payout = {}, content } = req.body || {};
   const patch = { matching: {}, amc: {} };
   if (dispatch.radiusKm !== undefined) patch.matching.dispatchRadiusKm = num(dispatch.radiusKm, 'Dispatch radius', 1, 500);
   if (dispatch.waitHours !== undefined) patch.amc.dispatchWaitHours = num(dispatch.waitHours, 'Waiting time', 1, 168, { int: true });
@@ -320,6 +376,9 @@ export const updateAmcSettingsController = wrap(async (req, res) => {
     if (terms.length > 3000) throw new ValidationError('The terms are too long (3000 characters at most)');
     patch.amc.defaultTerms = terms;
   }
+  // Saved whole: the page sends every field it owns, so a merge would strand old text
+  // for anything the office cleared.
+  if (content !== undefined) patch.amc.content = cleanContent(content);
   await updateSettings(patch, req.user);
   return sendResponse(res, 200, 'Settings saved', await settingsView());
 });

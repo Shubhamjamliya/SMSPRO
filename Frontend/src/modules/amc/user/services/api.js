@@ -9,7 +9,24 @@ const unwrap = (response) => response?.data?.data ?? response?.data ?? response;
  * and quotation calls match `constructionApi`, which lets the shared pages run on either.
  */
 const amcApi = {
-  /** Plans the office has published, each with the services it covers. */
+  // ---------- The catalogue: Category -> Service -> Plan ----------
+  /** Categories for the AMC home screen: Home AMC, Onsite AMC, IT AMC. */
+  getCategories: async () => unwrap(await axiosInstance.get('/amc/categories'))?.categories || [],
+  /** One category and the services inside it. Takes a slug or an id. */
+  getCategory: async (slug) => unwrap(await axiosInstance.get(`/amc/categories/${slug}`)),
+  /** One service: what the cover includes, and every plan that can be bought. */
+  getService: async (slug, params = {}) =>
+    unwrap(await axiosInstance.get(`/amc/services/${slug}`, { params })),
+  /** One plan, for the booking screen. */
+  getPlan: async (id) => unwrap(await axiosInstance.get(`/amc/plans/${id}`))?.plan,
+
+  /**
+   * The wording around the catalogue — banner, trust badges, "how it works", footer note.
+   * Admin-editable under AMC Settings; the server resolves saved text over its own defaults.
+   */
+  getContent: async () => unwrap(await axiosInstance.get('/amc/content'))?.content || null,
+
+  /** Legacy catalogue — superseded by the categories above. */
   getPackages: async () => unwrap(await axiosInstance.get('/amc/packages'))?.packages || [],
 
   /** Book a plan. Resolves to `{ request, razorpay }` — `razorpay` is the visiting-fee checkout, or null for a free visit. */

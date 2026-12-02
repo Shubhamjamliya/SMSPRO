@@ -50,12 +50,15 @@ export const amcAdminSidebarMenu = [
     ],
   },
   {
+    // Read top-down the way the catalogue nests: a category holds services, a service holds plans.
     type: "section",
     title: "Catalogue",
     permissionKey: "catalog",
     items: [
-      { type: "link", label: "Plans", icon: "Package", path: "/admin/amc/packages", permissionKey: "list" },
-      { type: "link", label: "Services", icon: "ClipboardList", path: "/admin/amc/services", permissionKey: "list" },
+      // Icon keys must exist in AdminSidebar's `iconMap`, or the item falls back to a fork and knife.
+      { type: "link", label: "Categories", icon: "LayoutGrid", path: "/admin/amc/categories", permissionKey: "list" },
+      { type: "link", label: "Services", icon: "FolderTree", path: "/admin/amc/services", permissionKey: "list" },
+      { type: "link", label: "Plans", icon: "Package", path: "/admin/amc/plans", permissionKey: "list" },
     ],
   },
   {

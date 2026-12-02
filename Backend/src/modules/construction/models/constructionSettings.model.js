@@ -81,6 +81,38 @@ const constructionSettingsSchema = new mongoose.Schema(
       quoteValidDays: { type: Number, default: 7, min: 1, max: 90 },
       /** The contract terms prefilled on every quotation. Empty = the built-in text. */
       defaultTerms: { type: String, default: '', trim: true, maxlength: 3000 },
+      /**
+       * The wording on the customer's AMC screens: banner, trust badges, the
+       * "how it works" steps and the footer note. Stored sparsely — anything the
+       * office has not set falls back to the built-in copy (see amcContent.service.js),
+       * so improving a default reaches platforms that never customised it.
+       */
+      content: {
+        type: new mongoose.Schema(
+          {
+            homeSubtitle: { type: String, trim: true, maxlength: 160 },
+            bannerEyebrow: { type: String, trim: true, maxlength: 40 },
+            bannerTitle: { type: String, trim: true, maxlength: 160 },
+            bannerSubtitle: { type: String, trim: true, maxlength: 300 },
+            badges: { type: [String], default: undefined },
+            stepsTitle: { type: String, trim: true, maxlength: 80 },
+            steps: {
+              type: [new mongoose.Schema(
+                {
+                  icon: { type: String, trim: true, maxlength: 40, default: 'wrench' },
+                  title: { type: String, trim: true, maxlength: 80 },
+                  text: { type: String, trim: true, maxlength: 240 },
+                },
+                { _id: false },
+              )],
+              default: undefined,
+            },
+            serviceFooterNote: { type: String, trim: true, maxlength: 400 },
+          },
+          { _id: false },
+        ),
+        default: undefined,
+      },
     },
 
     // ---------- Commission (BRD §13 · the platform's revenue model) ----------
