@@ -4,28 +4,6 @@ import * as walletService from '../services/wallet.service.js';
 import { validatePurchaseSubscriptionDto, validateVerifyPurchaseDto } from '../validators/subscription.validator.js';
 import { sendResponse } from '../../../../utils/response.js';
 
-import http from 'http';
-
-function reportDebug(event, data) {
-    const payload = JSON.stringify({
-        sessionId: 'topup-500-crash',
-        runId: 'pre',
-        timestamp: new Date().toISOString(),
-        event,
-        data
-    });
-    const req = http.request('http://127.0.0.1:7778/event', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Content-Length': Buffer.byteLength(payload)
-        }
-    });
-    req.on('error', () => {});
-    req.write(payload);
-    req.end();
-}
-
 export async function getPlansController(req, res, next) {
     try {
         const { userType } = req.query;
@@ -40,16 +18,8 @@ export async function createTopupOrderController(req, res, next) {
     try {
         const { userId, role: userType } = req.user;
         const { amount } = req.body;
-        
-        // #region debug-point trace-controller
-        reportDebug('controller-reached', { userId, userType, amount, body: req.body, user: req.user });
-        // #endregion
 
         const data = await walletService.createTopupOrder(userId, userType, amount);
-        
-        // #region debug-point trace-controller-success
-        reportDebug('service-success', { data });
-        // #endregion
 
         return sendResponse(res, 200, 'Topup order created', data.razorpay);
     } catch (err) {
