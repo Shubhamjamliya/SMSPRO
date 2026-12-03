@@ -79,7 +79,7 @@ const GlobalCheckoutPage = lazy(() => import('../modules/Food/pages/user/cart/Ch
 const GlobalSelectAddressPage = lazy(() => import('../modules/Food/pages/user/cart/SelectAddress'))
 const GlobalAddressSelectorPage = lazy(() => import('../modules/Food/pages/user/cart/AddressSelectorPage'))
 // The single customer profile, reached from the service picker (Food keeps its own inside /food/user).
-const GlobalProfilePage = lazy(() => import('../modules/common/pages/GlobalProfile'))
+import GlobalProfilePage from '../modules/common/pages/GlobalProfile'
 // The profile sub-pages read the customer through Food's ProfileProvider, which the Food layout
 // used to supply; they now live outside it, so they bring their own.
 const ProfileScope = ({ children }) => <ProfileProvider>{children}</ProfileProvider>

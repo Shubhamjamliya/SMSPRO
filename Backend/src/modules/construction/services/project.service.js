@@ -129,6 +129,7 @@ export const createProjectFromPackageContract = async (packageRequestId) => {
       {
         name: 'Advance',
         percentage: round2((advance / agreedValue) * 100),
+        amount: advance,
         description: 'Booking advance',
       },
       {
@@ -136,6 +137,7 @@ export const createProjectFromPackageContract = async (packageRequestId) => {
         // percentages always sum to exactly 100 regardless of rounding.
         name: 'Balance on completion',
         percentage: round2(100 - round2((advance / agreedValue) * 100)),
+        amount: round2(agreedValue - advance),
         description: 'Remaining balance on completion',
       },
     ]
@@ -181,9 +183,12 @@ const buildStages = async (project, proposedStages) => {
 
   stages.forEach((stage, index) => {
     const isLast = index === stages.length - 1;
+    const explicitAmount = stage.amount != null && Number.isFinite(Number(stage.amount))
+      ? round2(stage.amount)
+      : null;
     const amount = isLast
       ? round2(project.agreedValue - allocated)
-      : round2((project.agreedValue * Number(stage.percentage)) / 100);
+      : (explicitAmount !== null ? explicitAmount : round2((project.agreedValue * Number(stage.percentage)) / 100));
     allocated = round2(allocated + amount);
 
     rows.push({

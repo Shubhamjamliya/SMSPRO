@@ -233,7 +233,7 @@ export default function SiteVisitDetail() {
                 <HardHat className="h-5 w-5" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-extrabold text-slate-900">{request.contractor.name}</p>
+                <p className="line-clamp-2 text-sm font-extrabold leading-snug text-slate-900">{request.contractor.name}</p>
                 {request.contractor.owner ? (
                   <p className="truncate text-xs font-medium text-slate-500">{request.contractor.owner}</p>
                 ) : null}

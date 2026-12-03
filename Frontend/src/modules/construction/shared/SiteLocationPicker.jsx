@@ -273,7 +273,7 @@ export default function SiteLocationPicker({ value, onPick, onAvailability, disa
           type="button"
           onClick={useMyLocation}
           disabled={disabled || status !== "ready" || busy}
-          className="absolute bottom-2 left-2 rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-gray-800 shadow ring-1 ring-gray-300 hover:bg-gray-50 disabled:opacity-50"
+          className="absolute right-2 top-2 rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-gray-800 shadow ring-1 ring-gray-300 hover:bg-gray-50 disabled:opacity-50"
         >
           Use my current location
         </button>

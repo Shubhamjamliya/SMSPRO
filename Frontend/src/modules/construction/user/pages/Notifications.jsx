@@ -191,11 +191,11 @@ export default function ConstructionNotifications() {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0">
+                        <div className="flex items-start gap-1.5 min-w-0">
                           {!item.read && (
-                            <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" aria-label="Unread" />
+                            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-500" aria-label="Unread" />
                           )}
-                          <h2 className="truncate text-sm font-extrabold text-slate-900">
+                          <h2 className="line-clamp-2 text-sm font-extrabold leading-snug text-slate-900">
                             {item.title}
                           </h2>
                         </div>

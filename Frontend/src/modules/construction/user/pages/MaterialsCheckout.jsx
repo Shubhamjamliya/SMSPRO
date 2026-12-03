@@ -274,9 +274,9 @@ export default function MaterialsCheckout() {
         <form onSubmit={handleSubmit} className="mt-5 space-y-5">
           <div className="divide-y divide-gray-200 rounded-md border border-gray-200">
             {cartLines.map(({ material, qty }) => (
-              <div key={material._id} className="flex items-center gap-3 p-3">
+              <div key={material._id} className="flex flex-col gap-2.5 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-gray-900">{material.name}</p>
+                  <p className="text-sm font-medium text-gray-900">{material.name}</p>
                   <p className="text-xs text-gray-500">
                     {[material.brand, material.category].filter(Boolean).join(" · ")} · {rupees(material.price)} {material.unit}
                   </p>
@@ -286,7 +286,7 @@ export default function MaterialsCheckout() {
                     <p className="mt-0.5 text-xs font-semibold text-red-600">Minimum {material.minOrderQty}</p>
                   ) : null}
                 </div>
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex shrink-0 items-center justify-end gap-1.5">
                   <button
                     type="button"
                     onClick={() => step(material, -1)}

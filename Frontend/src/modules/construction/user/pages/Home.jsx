@@ -29,17 +29,23 @@ import { fullMoney, PROJECT_STATUS_LABEL } from "../../shared/format";
 import { toDisplayPackage } from "../../shared/packageTheme";
 import useModuleBackHandler from "@/modules/common/hooks/useModuleBackHandler";
 
-/** Shown in place of the package cards while they load, or when admin has added none. */
-function PackagesEmpty({ loading, label }) {
+/** Shown in place of the package cards while they load, when search matches none, or when admin has added none. */
+function PackagesEmpty({ loading, label, searching = false }) {
   return (
     <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-xs">
       <Building2 className="mx-auto h-10 w-10 text-slate-300 mb-2" />
       <p className="text-sm font-bold text-slate-800">
-        {loading ? "Loading packages…" : `No ${label} packages are available right now`}
+        {loading
+          ? "Loading packages…"
+          : searching
+            ? `No ${label} packages match your search`
+            : `No ${label} packages are available right now`}
       </p>
       {!loading && (
         <p className="text-xs text-slate-500 mt-1">
-          Please check back soon, or send us an enquiry and we will help you directly.
+          {searching
+            ? "Try a different word, or clear the search."
+            : "Please check back soon, or send us an enquiry and we will help you directly."}
         </p>
       )}
     </div>
@@ -343,7 +349,7 @@ export default function ConstructionHome({ serviceType = null }) {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search packages, villas, interiors, steel..."
+                placeholder="Search packages, villas, steel..."
                 className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-xs text-slate-900 outline-none placeholder:text-slate-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 transition-all font-medium shadow-2xs"
               />
               {query && (
@@ -361,7 +367,7 @@ export default function ConstructionHome({ serviceType = null }) {
 
         {/* ── Main Content Area ──────────────────────────────────────────── */}
         {!selectedServiceType && (
-          <section className="px-4 pt-4 pb-6 space-y-4">
+          <section className="px-4 pt-3 pb-6 space-y-3.5">
             <BannerCarousel />
 
             <div className="flex items-end justify-between gap-3">
@@ -692,13 +698,13 @@ export default function ConstructionHome({ serviceType = null }) {
                       transition={{ duration: 0.16 }}
                       className="space-y-3"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <h3 className="text-base font-black text-slate-900 flex items-center gap-1.5">
+                          <h3 className="text-base font-black text-slate-900 flex items-center gap-1.5 leading-snug">
                             <HomeIcon className="w-4 h-4 shrink-0 text-amber-600" />
-                            <span className="truncate">Residential Packages</span>
+                            <span>Residential Packages</span>
                           </h3>
-                          <p className="text-[11.5px] text-slate-500 font-medium truncate">
+                          <p className="text-[11.5px] text-slate-500 font-medium">
                             Houses, villas &amp; turnkey builds
                           </p>
                         </div>
@@ -718,7 +724,7 @@ export default function ConstructionHome({ serviceType = null }) {
                       {/* Tier Cards List in App View */}
                       <div className="grid grid-cols-1 gap-3">
                         {filteredPackages.residential.length === 0 && (
-                          <PackagesEmpty loading={packagesLoading} label="residential" />
+                          <PackagesEmpty loading={packagesLoading} label="residential" searching={Boolean(query.trim())} />
                         )}
                         {filteredPackages.residential.map((pkg) => {
                           const IconComponent = pkg.icon;
@@ -811,7 +817,7 @@ export default function ConstructionHome({ serviceType = null }) {
                       {/* Commercial Cards List in App View */}
                       <div className="grid grid-cols-1 gap-3">
                         {filteredPackages.commercial.length === 0 && (
-                          <PackagesEmpty loading={packagesLoading} label="commercial" />
+                          <PackagesEmpty loading={packagesLoading} label="commercial" searching={Boolean(query.trim())} />
                         )}
                         {filteredPackages.commercial.map((comm) => {
                           const IconComp = comm.icon;
@@ -827,8 +833,8 @@ export default function ConstructionHome({ serviceType = null }) {
                                       <IconComp className="w-4.5 h-4.5 stroke-[2]" />
                                     </div>
                                     <div className="min-w-0">
-                                      <h4 className="text-[15px] font-extrabold text-slate-900 leading-tight truncate">{comm.name}</h4>
-                                      <p className="text-[11.5px] text-slate-500 font-medium truncate">{comm.tagline}</p>
+                                      <h4 className="text-[15px] font-extrabold text-slate-900 leading-tight line-clamp-2">{comm.name}</h4>
+                                      <p className="text-[11.5px] text-slate-500 font-medium line-clamp-2 mt-0.5">{comm.tagline}</p>
                                     </div>
                                   </div>
                                   <span className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${comm.badgeColor}`}>
