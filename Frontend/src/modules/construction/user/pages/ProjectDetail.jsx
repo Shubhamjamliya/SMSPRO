@@ -573,12 +573,12 @@ function ProjectMenu({ project, stages, cashRequests, unread, missingDocs, openD
           <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}>
             <Icon className="h-5 w-5" />
           </span>
-          <span className="min-w-0">
-            <span className="text-sm font-extrabold text-slate-900">{label}</span>
-            <span className="mt-0.5 block truncate text-xs text-slate-500">{caption}</span>
+          <span className="w-full min-w-0 pr-5">
+            <span className="block text-sm font-extrabold text-slate-900">{label}</span>
+            <span className="mt-0.5 block break-words text-xs leading-snug text-slate-500">{caption}</span>
           </span>
           {pending > 0 && (
-            <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white shadow-sm ring-2 ring-white">
+            <span className="absolute right-2.5 top-2.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white shadow-sm">
               {pending > 99 ? "99+" : pending}
             </span>
           )}
@@ -736,29 +736,38 @@ function PayNowCard({ project, schedule, busy, onPay }) {
           : "Pay by UPI, card or netbanking. The amount is held by the platform for this project and released to the contractor only as work is approved."}
       </p>
 
-      <div className="flex gap-2">
-        <input
-          type="number"
-          inputMode="decimal"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          max={current.remaining}
-          min={1}
-          className="min-w-0 flex-1 rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-blue-500 font-bold text-slate-900 shadow-2xs"
-          placeholder="Amount"
-        />
-        <button
-          type="button"
-          disabled={!valid || busy}
-          onClick={() => onPay(value, mode)}
-          className={`rounded-xl px-4 py-2.5 text-xs font-black shadow-2xs transition-all ${
-            mode === "cash"
-              ? "bg-amber-500 text-slate-950 hover:bg-amber-400"
-              : "bg-slate-900 text-white hover:bg-slate-800"
-          } disabled:opacity-50`}
-        >
-          {busy ? "Processing…" : mode === "cash" ? "Raise Cash Request" : `Pay ${fullMoney(value)} Online`}
-        </button>
+      <div className="space-y-2">
+        <label htmlFor="pay-amount-input" className="block text-[10px] font-extrabold uppercase text-slate-400">
+          Amount to pay (₹)
+        </label>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 items-center rounded-xl border border-blue-200 bg-white px-3 shadow-2xs focus-within:border-blue-500">
+            <span className="mr-1.5 text-xs font-extrabold text-slate-400">₹</span>
+            <input
+              id="pay-amount-input"
+              type="number"
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              max={current.remaining}
+              min={1}
+              className="w-full min-w-0 bg-transparent py-2.5 text-xs font-bold text-slate-900 outline-none"
+              placeholder="Amount"
+            />
+          </div>
+          <button
+            type="button"
+            disabled={!valid || busy}
+            onClick={() => onPay(value, mode)}
+            className={`w-full rounded-xl px-4 py-2.5 text-xs font-black shadow-2xs transition-all sm:w-auto ${
+              mode === "cash"
+                ? "bg-amber-500 text-slate-950 hover:bg-amber-400"
+                : "bg-slate-900 text-white hover:bg-slate-800"
+            } disabled:opacity-50`}
+          >
+            {busy ? "Processing…" : mode === "cash" ? "Raise Cash Request" : `Pay ${fullMoney(value)} Online`}
+          </button>
+        </div>
       </div>
 
       {!valid && amount !== "" && (
@@ -789,7 +798,7 @@ function PaymentPlanList({ schedule }) {
                 {i.status === "paid" ? "✓" : i.index}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-extrabold text-slate-900">
+                <p className="text-sm font-extrabold leading-snug text-slate-900">
                   {i.isAdvance ? "Advance" : `Installment ${i.index}`}
                   <span className="font-semibold text-slate-500"> · {i.label}</span>
                 </p>
@@ -799,7 +808,7 @@ function PaymentPlanList({ schedule }) {
                   </p>
                 )}
                 {i.note && i.status !== "due" && (
-                  <p className="truncate text-[11px] font-medium text-slate-400">{i.note}</p>
+                  <p className="line-clamp-2 text-[11px] font-medium text-slate-400">{i.note}</p>
                 )}
               </div>
               <div className="shrink-0 text-right">

@@ -170,6 +170,12 @@ export default function MyProjects() {
                 (s) => s.status === "completed_pending_approval"
               );
               const progressPct = Math.round(Number(p.progressPercentage) || 0);
+              const agreed = p.agreedValue ?? p.agreedTotal;
+              const released = p.releasedAmount ?? p.financials?.totalReleased ?? 0;
+              const inEscrow = p.financials?.totalHeld ?? Math.max(
+                0,
+                (Number(p.fundedAmount) || 0) - (Number(released) || 0) - (Number(p.refundedAmount) || 0),
+              );
 
               return (
                 <li key={p._id}>
@@ -178,9 +184,9 @@ export default function MyProjects() {
                     onClick={() => navigate(flavor.projectPath(p._id))}
                     className="group flex w-full flex-col gap-3.5 rounded-xl border border-slate-200 bg-white p-4 text-left shadow-2xs hover:border-amber-400/80 transition-all active:scale-[0.99]"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-base font-black text-slate-900 group-hover:text-amber-700 transition-colors">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-base font-black leading-snug text-slate-900 group-hover:text-amber-700 transition-colors">
                           {p.title || p.serviceId?.name || "Construction Work"}
                         </p>
                         <p className="mt-0.5 font-mono text-[11px] font-bold text-slate-400">
@@ -210,15 +216,15 @@ export default function MyProjects() {
                     <div className="flex items-center justify-between border-t border-slate-100 pt-3.5 text-xs font-semibold text-slate-600">
                       <div>
                         <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Agreed Value</span>
-                        <span className="font-extrabold text-slate-900">{fullMoney(p.agreedTotal)}</span>
+                        <span className="font-extrabold text-slate-900">{fullMoney(agreed)}</span>
                       </div>
                       <div>
                         <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Released</span>
-                        <span className="font-extrabold text-emerald-600">{fullMoney(p.financials?.totalReleased)}</span>
+                        <span className="font-extrabold text-emerald-600">{fullMoney(released)}</span>
                       </div>
                       <div>
                         <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">In Escrow</span>
-                        <span className="font-extrabold text-amber-700">{fullMoney(p.financials?.totalHeld)}</span>
+                        <span className="font-extrabold text-amber-700">{fullMoney(inEscrow)}</span>
                       </div>
                     </div>
 

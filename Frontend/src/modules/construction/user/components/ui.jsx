@@ -29,7 +29,13 @@ export function ConstructionPageShell({
 
   return (
     <AppMobileFrame bgClassName="bg-slate-50">
-      <div className={cn("w-full flex-1 flex flex-col justify-between", showBottomNav ? "pb-24" : "pb-6", className)}>
+      <div
+        className={cn(
+          "w-full flex-1 flex flex-col justify-between",
+          showBottomNav ? (showServiceSwitcher ? "pb-36" : "pb-24") : "pb-6",
+          className,
+        )}
+      >
         <div className="w-full">
           {showServiceSwitcher ? (
             <div className="sticky top-0 z-50 w-full bg-white">
@@ -45,7 +51,15 @@ export function ConstructionPageShell({
           {children}
         </div>
 
-        {showBottomNav ? <ConstructionBottomNav /> : null}
+        {showBottomNav ? (
+          <>
+            <div
+              aria-hidden="true"
+              className="md:hidden pointer-events-none fixed inset-x-0 bottom-0 z-[490] h-20 bg-gradient-to-t from-slate-50 via-slate-50/85 to-transparent"
+            />
+            <ConstructionBottomNav />
+          </>
+        ) : null}
       </div>
       <FloatingServiceSwitcher />
     </AppMobileFrame>

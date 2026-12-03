@@ -24,6 +24,7 @@ import { ProfileProvider, useProfile } from "@food/context/ProfileContext";
 import { authAPI, userAPI } from "@food/api";
 import DeliveryPartnerRequest from "@/modules/common/components/DeliveryPartnerRequest";
 import ModuleBottomNav from "@/modules/common/components/ModuleBottomNav";
+import ConstructionBottomNav from "@/modules/construction/user/components/BottomNav";
 import { firebaseAuth } from "@food/firebase";
 import { clearModuleAuth } from "@food/utils/auth";
 import { clearAuthState } from "@/app/slices/authSlice";
@@ -414,7 +415,8 @@ function GlobalProfileContent() {
   });
 
   return (
-    <AnimatedPage className="min-h-screen bg-[#f5f5f5] dark:bg-[#0a0a0a]">
+    <>
+      <AnimatedPage className="min-h-screen bg-[#f5f5f5] dark:bg-[#0a0a0a]">
       <div className="mx-auto w-full max-w-[650px] pb-28">
         {/* Sticky Header: Back Arrow + Title */}
         <header className="sticky top-0 z-40 flex items-center gap-2.5 border-b border-slate-200/80 bg-white/90 px-4 py-2.5 backdrop-blur-md dark:border-gray-800 dark:bg-[#111]/90">
@@ -559,7 +561,6 @@ function GlobalProfileContent() {
       </div>
 
       <DeliveryPartnerRequest ref={deliveryRef} userProfile={userProfile} />
-      <ModuleBottomNav active="account" />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent className="max-w-sm">
@@ -611,7 +612,18 @@ function GlobalProfileContent() {
           </div>
         </DialogContent>
       </Dialog>
-    </AnimatedPage>
+      </AnimatedPage>
+
+      <div
+        aria-hidden="true"
+        className="md:hidden pointer-events-none fixed inset-x-0 bottom-0 z-[490] h-20 bg-gradient-to-t from-[#f5f5f5] via-[#f5f5f5]/85 to-transparent dark:from-[#0a0a0a] dark:via-[#0a0a0a]/85"
+      />
+      {sourceGroup?.source === "construction" || sourceGroup?.source === "amc" ? (
+        <ConstructionBottomNav />
+      ) : (
+        <ModuleBottomNav active="account" />
+      )}
+    </>
   );
 }
 
