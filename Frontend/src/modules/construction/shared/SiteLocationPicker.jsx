@@ -189,6 +189,26 @@ export default function SiteLocationPicker({ value, onPick, onAvailability, disa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (inputRef.current && !inputRef.current.value && value?.address) {
+      inputRef.current.value = value.address;
+    }
+  }, [value?.address]);
+
+  useEffect(() => {
+    if (status !== "ready" || markerRef.current) return;
+    const lat = Number(value?.lat);
+    const lng = Number(value?.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return;
+    placeAt(lat, lng, {
+      address: value?.address || "",
+      city: "",
+      area: "",
+      state: "",
+      pincode: "",
+    });
+  }, [status, value?.lat, value?.lng, value?.address, placeAt]);
+
   const useMyLocation = () => {
     if (!navigator.geolocation) {
       toast.error("This device cannot share its location. Search for the address instead.");

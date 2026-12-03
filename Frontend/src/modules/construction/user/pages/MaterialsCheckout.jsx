@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Minus, Plus, X } from "lucide-react";
-import { useLocation as useAppLocation } from "@food/hooks/useLocation";
 import constructionApi from "../services/api";
 import { ConstructionPageShell, ConstructionPageHeader } from "../components/ui";
 import SiteLocationPicker from "../../shared/SiteLocationPicker";
 import { fullMoney } from "../../shared/format";
 import { loadMaterialCart, saveMaterialCart, clearMaterialCart } from "../materialCart";
 import { pathForServiceType } from "../serviceTypes";
+import { useCustomerAutofill } from "../useCustomerAutofill";
 
 const MATERIALS_PATH = pathForServiceType("material-services");
 
@@ -34,7 +34,6 @@ const rupees = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
  */
 export default function MaterialsCheckout() {
   const navigate = useNavigate();
-  const { location } = useAppLocation();
 
   const [materials, setMaterials] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -86,11 +85,7 @@ export default function MaterialsCheckout() {
     };
   }, []);
 
-  useEffect(() => {
-    if (location?.city) {
-      setCustomerInfo((c) => (c.city ? c : { ...c, city: location.city }));
-    }
-  }, [location?.city]);
+  useCustomerAutofill(setCustomerInfo);
 
   const byId = useMemo(() => new Map(materials.map((m) => [m._id, m])), [materials]);
   const cartLines = Object.entries(cart)

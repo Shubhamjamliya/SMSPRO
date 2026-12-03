@@ -1,13 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useDispatch } from "react-redux";
-import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
-  AlertTriangle, ArrowLeft, Car, ChevronRight, ClipboardList, FileText, Gift, HardHat, Heart,
-  HelpCircle, Info, Package, Power, ReceiptText, Scale, ShieldCheck, ShoppingBasket, Ticket,
-  User, Wallet, Wrench, UtensilsCrossed, Briefcase, Truck, MapPin, Sparkles, Bell, Lock,
-  BookOpen, Phone, CalendarClock, BadgePercent, Siren, Users, Star, Settings, Layers, Building2, Leaf,
+  AlertTriangle, ArrowLeft, CalendarClock, Car, ChevronDown, ChevronRight, ClipboardList, FileText, Gift, HardHat, Heart,
+  HelpCircle, Info, Layers, LayoutGrid, Lock, MapPin, Package, Phone, Power, ReceiptText, Scale,
+  Settings, ShieldCheck, ShoppingBasket, Siren, Sparkles, Star, Ticket, Truck, Users,
+  UtensilsCrossed, Wallet, Wrench, Briefcase, Bell, BookOpen, BadgePercent, Building2, Leaf,
 } from "lucide-react";
 import { useOpenAddressSelector } from "@/modules/common/hooks/useOpenAddressSelector";
 import AnimatedPage from "@food/components/user/AnimatedPage";
@@ -156,15 +155,6 @@ const ACTIVITY_GROUPS = [
 
 const groupForSource = (source) => ACTIVITY_GROUPS.find((group) => group.source === source) || null;
 
-/** Shared account pages remember the source so their back arrow returns here with it. */
-const accountLinks = (fromQuery) => [
-  { label: "Your profile", icon: User, to: `/profile/edit${fromQuery}` },
-  { label: "Wallet", icon: Wallet, to: "/food/user/wallet" },
-  { label: "Coupons & offers", icon: Ticket, to: `/profile/coupons${fromQuery}` },
-  { label: "Favourites", icon: Heart, to: `/profile/favorites${fromQuery}` },
-  { label: "Refer & earn", icon: Gift, to: "/food/user/profile/refer-earn" },
-];
-
 const HELP_LINKS = [
   { label: "Help & support", icon: HelpCircle, to: "/profile/support" },
   { label: "Report a safety emergency", icon: AlertTriangle, to: "/food/user/profile/report-safety-emergency" },
@@ -179,48 +169,118 @@ const LEGAL_LINKS = [
   { label: "Shipping policy", icon: Scale, to: "/profile/shipping" },
 ];
 
-/** One row, drawn exactly as the Food profile draws its options. */
-function OptionRow({ icon: Icon, label, to, onClick, busy, danger }) {
-  const body = (
-    <motion.div whileHover={{ x: 4, scale: 1.01 }} transition={{ duration: 0.2, type: "spring", stiffness: 300 }}>
-      <Card
-        className="bg-white dark:bg-[#1a1a1a] py-0 rounded-xl shadow-sm border-0 dark:border-gray-800 cursor-pointer"
-        onClick={onClick}
-      >
-        <CardContent className="p-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <motion.div
-              className={`${danger ? "bg-rose-50 dark:bg-rose-950/30" : "bg-gray-100 dark:bg-gray-800"} rounded-full p-2`}
-              whileHover={{ rotate: 15, scale: 1.1 }}
-              transition={{ duration: 0.3 }}
-            >
-              <Icon
-                className={`h-5 w-5 ${danger ? "text-rose-600 dark:text-rose-400" : "text-gray-700 dark:text-gray-300"} ${busy ? "animate-pulse" : ""}`}
-              />
-            </motion.div>
-            <span className={`text-base font-medium ${danger ? "text-rose-600 dark:text-rose-400" : "text-gray-900 dark:text-white"}`}>
-              {label}
-            </span>
-          </div>
-          <motion.div whileHover={{ x: 4 }} transition={{ duration: 0.2 }}>
-            <ChevronRight className="h-5 w-5 text-gray-400 dark:text-gray-500" />
-          </motion.div>
-        </CardContent>
-      </Card>
-    </motion.div>
+/** One row inside a grouped profile card. */
+function OptionRow({ icon: Icon, label, to, onClick, busy, danger, nested = false }) {
+  const row = (
+    <div
+      onClick={onClick}
+      className={`group flex cursor-pointer items-center justify-between transition-colors hover:bg-slate-50/90 dark:hover:bg-gray-800/50 active:bg-slate-100/80 ${
+        nested ? "px-3 py-2" : "px-3.5 py-2.5"
+      }`}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <div
+          className={`flex shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-105 ${
+            nested ? "h-7 w-7" : "h-8 w-8"
+          } ${
+            danger ? "bg-rose-50 dark:bg-rose-950/30" : "bg-slate-100 dark:bg-gray-800"
+          }`}
+        >
+          <Icon
+            className={`${nested ? "h-3.5 w-3.5" : "h-4 w-4"} ${
+              danger ? "text-rose-600 dark:text-rose-400" : "text-slate-700 dark:text-gray-300"
+            } ${busy ? "animate-pulse" : ""}`}
+          />
+        </div>
+        <span
+          className={`truncate ${nested ? "text-[13px]" : "text-sm"} font-medium ${
+            danger ? "text-rose-600 dark:text-rose-400" : "text-slate-900 dark:text-white"
+          }`}
+        >
+          {label}
+        </span>
+      </div>
+      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 dark:text-gray-500" />
+    </div>
   );
-  return to ? <Link to={to} className="block">{body}</Link> : body;
+  return to ? <Link to={to} className="block">{row}</Link> : row;
+}
+
+/** Expandable row inside a grouped card for secondary sections and policies. */
+function AccordionRow({ icon: Icon, label, badge, open, onToggle, children }) {
+  return (
+    <div className={open ? "bg-amber-50/45 dark:bg-amber-950/15" : ""}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className={`flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-left transition-colors ${
+          open
+            ? "bg-amber-50/80 dark:bg-amber-950/25"
+            : "hover:bg-slate-50/80 dark:hover:bg-gray-800/50"
+        }`}
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <div
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-colors ${
+              open
+                ? "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
+                : "bg-slate-100 text-slate-700 dark:bg-gray-800 dark:text-gray-300"
+            }`}
+          >
+            <Icon className="h-4 w-4" />
+          </div>
+          <span
+            className={`truncate text-sm ${
+              open
+                ? "font-bold text-slate-950 dark:text-white"
+                : "font-medium text-slate-900 dark:text-white"
+            }`}
+          >
+            {label}
+          </span>
+          {badge != null ? (
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                open
+                  ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                  : "bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-gray-400"
+              }`}
+            >
+              {badge}
+            </span>
+          ) : null}
+        </div>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+            open
+              ? "rotate-180 text-amber-700 dark:text-amber-300"
+              : "text-slate-400 dark:text-gray-500"
+          }`}
+        />
+      </button>
+      {open ? (
+        <div className="px-2.5 pb-2.5 pt-1">
+          <div className="overflow-hidden rounded-xl border border-amber-200/80 bg-white shadow-2xs divide-y divide-slate-100 dark:border-amber-900/50 dark:bg-[#161616] dark:divide-gray-800">
+            {children}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function Group({ title, children }) {
   return (
-    <div className="mb-3">
+    <div className="mb-3.5">
       {title ? (
-        <p className="mb-2 mt-4 px-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        <p className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
           {title}
         </p>
       ) : null}
-      <div className="space-y-2">{children}</div>
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs divide-y divide-slate-100 dark:border-gray-800 dark:bg-[#1a1a1a] dark:divide-gray-800/80">
+        {children}
+      </div>
     </div>
   );
 }
@@ -248,13 +308,25 @@ function GlobalProfileContent() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [openSections, setOpenSections] = useState({});
   const deliveryRef = useRef(null);
 
+  const toggleSection = (key) => {
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
   const groups = useMemo(() => {
-    const enabled = ACTIVITY_GROUPS.filter((group) => modules?.[group.moduleKey] !== false);
-    if (!sourceGroup) return enabled;
-    return [...enabled.filter((g) => g === sourceGroup), ...enabled.filter((g) => g !== sourceGroup)];
-  }, [modules, sourceGroup]);
+    return ACTIVITY_GROUPS.filter((group) => modules?.[group.moduleKey] !== false);
+  }, [modules]);
+
+  const activeGroup = useMemo(
+    () => (sourceGroup ? groups.find((g) => g.source === sourceGroup.source) || null : null),
+    [groups, sourceGroup],
+  );
+  const otherGroups = useMemo(
+    () => (activeGroup ? groups.filter((g) => g.source !== activeGroup.source) : groups),
+    [activeGroup, groups],
+  );
 
   const avatarInitial =
     userProfile?.name?.charAt(0)?.toUpperCase() || userProfile?.phone?.charAt(1)?.toUpperCase() || "U";
@@ -319,73 +391,150 @@ function GlobalProfileContent() {
     }
   };
 
+  const otherServiceNodes = otherGroups.map((group) => {
+    const GroupIcon = group.links[0]?.icon || LayoutGrid;
+    const count = group.links.length + (group.vegMode ? 1 : 0);
+    return (
+      <AccordionRow
+        key={group.moduleKey}
+        icon={GroupIcon}
+        label={group.title}
+        badge={count}
+        open={Boolean(openSections[group.moduleKey])}
+        onToggle={() => toggleSection(group.moduleKey)}
+      >
+        {group.links.map((item) => (
+          <OptionRow key={item.label} {...item} nested />
+        ))}
+        {group.vegMode ? (
+          <OptionRow icon={Leaf} label={`Veg mode: ${vegMode ? "ON" : "OFF"}`} onClick={toggleVegMode} nested />
+        ) : null}
+      </AccordionRow>
+    );
+  });
+
   return (
     <AnimatedPage className="min-h-screen bg-[#f5f5f5] dark:bg-[#0a0a0a]">
-      <div className="max-w-md md:max-w-2xl lg:max-w-4xl xl:max-w-5xl mx-auto px-4 sm:px-6 md:px-8 lg:px-10 xl:px-12 py-4 sm:py-6 md:py-8 lg:py-10 pb-32 sm:pb-32">
-        {/* Header: Back Arrow */}
-        <div className="flex items-center mb-4">
+      <div className="mx-auto w-full max-w-[650px] pb-28">
+        {/* Sticky Header: Back Arrow + Title */}
+        <header className="sticky top-0 z-40 flex items-center gap-2.5 border-b border-slate-200/80 bg-white/90 px-4 py-2.5 backdrop-blur-md dark:border-gray-800 dark:bg-[#111]/90">
           <Link to={backPath}>
-            <Button variant="ghost" size="icon" className="h-8 w-8 p-0">
+            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full p-0">
               <ArrowLeft className="h-5 w-5 text-black dark:text-white" />
             </Button>
           </Link>
-        </div>
+          <h1 className="text-base font-bold text-slate-900 dark:text-white">Account</h1>
+        </header>
 
+        <div className="px-4 pt-3">
         {/* Profile Info Card */}
-        <Card className="bg-white dark:bg-[#1a1a1a] rounded-2xl py-0 pt-1 shadow-sm mb-0 border-0 dark:border-gray-800 overflow-hidden">
-          <CardContent className="p-4 py-0 pt-2">
-            <div className="flex items-start gap-4 mb-4">
-              <motion.div whileHover={{ scale: 1.1, rotate: 5 }} transition={{ duration: 0.3, type: "spring", stiffness: 300 }}>
-                <Avatar className="h-16 w-16 bg-primary-orange/10 border-0">
-                  {avatarSrc && <AvatarImage src={avatarSrc} alt={displayName} />}
-                  <AvatarFallback className="bg-primary-orange/10 text-primary-orange text-2xl font-semibold">
-                    {avatarInitial}
-                  </AvatarFallback>
-                </Avatar>
-              </motion.div>
-              <div className="flex-1 pt-1">
-                <h2 className="text-xl font-bold text-black dark:text-white mb-1">{displayName}</h2>
-                {hasValidEmail && <p className="text-sm text-black dark:text-gray-300 mb-1">{userProfile.email}</p>}
+        <Card className="mb-3 overflow-hidden rounded-2xl border border-slate-200/80 bg-white py-0 shadow-xs dark:border-gray-800 dark:bg-[#1a1a1a]">
+          <CardContent className="p-3.5">
+            <div className="flex items-center gap-3.5">
+              <Avatar className="h-12 w-12 shrink-0 border-0 bg-primary-orange/10">
+                {avatarSrc && <AvatarImage src={avatarSrc} alt={displayName} />}
+                <AvatarFallback className="bg-primary-orange/10 text-lg font-bold text-primary-orange">
+                  {avatarInitial}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 flex-1">
+                <h2 className="truncate text-base font-bold leading-tight text-slate-900 dark:text-white">{displayName}</h2>
+                {hasValidEmail && (
+                  <p className="mt-0.5 truncate text-xs text-slate-600 dark:text-gray-300">{userProfile.email}</p>
+                )}
                 {userProfile?.phone && (
-                  <p className={`text-sm ${hasValidEmail ? "text-gray-600 dark:text-gray-400" : "text-black dark:text-white"} mb-3`}>
+                  <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-gray-400">
                     {userProfile.phone}
                   </p>
                 )}
                 {!hasValidEmail && !userProfile?.phone && (
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">Not available</p>
+                  <p className="mt-0.5 text-xs text-slate-400 dark:text-gray-500">Not available</p>
                 )}
               </div>
+              <Link
+                to={`/profile/edit${fromQuery}`}
+                className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+              >
+                Edit
+              </Link>
             </div>
           </CardContent>
         </Card>
 
-        <Group>
-          {accountLinks(fromQuery).map((item) => <OptionRow key={item.label} {...item} />)}
-          <OptionRow
-            icon={MapPin}
-            label="Saved addresses"
-            onClick={() => openAddressSelector({ from: `/profile${fromQuery}` })}
-          />
-        </Group>
+        {/* Compact Quick-Action Bar */}
+        <div className="mb-3.5 grid grid-cols-4 gap-2">
+          {[
+            { label: "Wallet", icon: Wallet, to: "/food/user/wallet" },
+            { label: "Coupons", icon: Ticket, to: `/profile/coupons${fromQuery}` },
+            { label: "Favourites", icon: Heart, to: `/profile/favorites${fromQuery}` },
+            {
+              label: "Addresses",
+              icon: MapPin,
+              onClick: () => openAddressSelector({ from: `/profile${fromQuery}` }),
+            },
+          ].map(({ label, icon: Icon, to, onClick }) => {
+            const tile = (
+              <div
+                onClick={onClick}
+                className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white px-2 py-2.5 text-center shadow-xs transition-colors hover:bg-slate-50 dark:border-gray-800 dark:bg-[#1a1a1a] dark:hover:bg-gray-800/60"
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-gray-800 dark:text-gray-300">
+                  <Icon className="h-4 w-4" />
+                </div>
+                <span className="truncate text-[11px] font-semibold text-slate-800 dark:text-gray-200">{label}</span>
+              </div>
+            );
+            return to ? <Link key={label} to={to} className="block min-w-0">{tile}</Link> : <div key={label} className="min-w-0">{tile}</div>;
+          })}
+        </div>
 
-        {groups.map((group) => (
-          <Group key={group.moduleKey} title={group.title}>
-            {group.links.map((item) => <OptionRow key={item.label} {...item} />)}
-            {group.vegMode ? (
+        {/* Active Service (expanded when opened from a specific module) */}
+        {activeGroup ? (
+          <Group title={activeGroup.title}>
+            {activeGroup.links.map((item) => <OptionRow key={item.label} {...item} />)}
+            {activeGroup.vegMode ? (
               <OptionRow icon={Leaf} label={`Veg mode: ${vegMode ? "ON" : "OFF"}`} onClick={toggleVegMode} />
             ) : null}
           </Group>
-        ))}
+        ) : null}
 
-        <Group title="Help & safety">
+        {/* Other Services (collapsed by default so the page stays compact) */}
+        {otherGroups.length > 0 ? (
+          <Group title={activeGroup ? "More" : "Services"}>
+            <OptionRow icon={Gift} label="Refer & earn" to="/food/user/profile/refer-earn" />
+            {activeGroup ? (
+              <AccordionRow
+                icon={LayoutGrid}
+                label="Other services"
+                badge={otherGroups.length}
+                open={Boolean(openSections.otherServices)}
+                onToggle={() => toggleSection("otherServices")}
+              >
+                {otherServiceNodes}
+              </AccordionRow>
+            ) : (
+              otherServiceNodes
+            )}
+          </Group>
+        ) : (
+          <Group>
+            <OptionRow icon={Gift} label="Refer & earn" to="/food/user/profile/refer-earn" />
+          </Group>
+        )}
+
+        <Group title="Help & legal">
           {HELP_LINKS.map((item) => <OptionRow key={item.label} {...item} to={withFrom(item.to)} />)}
-        </Group>
-
-        <Group title="Legal">
-          {LEGAL_LINKS.map((item) => <OptionRow key={item.label} {...item} to={withFrom(item.to)} />)}
-        </Group>
-
-        <Group title="Partner with us">
+          <AccordionRow
+            icon={Scale}
+            label="Legal & policies"
+            badge={LEGAL_LINKS.length}
+            open={Boolean(openSections.legal)}
+            onToggle={() => toggleSection("legal")}
+          >
+            {LEGAL_LINKS.map((item) => (
+              <OptionRow key={item.label} {...item} to={withFrom(item.to)} nested />
+            ))}
+          </AccordionRow>
           <OptionRow icon={Truck} label="Become as a Delivery Boy" onClick={() => deliveryRef.current?.start()} />
         </Group>
 
@@ -406,6 +555,7 @@ function GlobalProfileContent() {
             />
           )}
         </Group>
+        </div>
       </div>
 
       <DeliveryPartnerRequest ref={deliveryRef} userProfile={userProfile} />

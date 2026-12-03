@@ -181,6 +181,9 @@ export default function HomeHeader({
    *  opt-in so modules that don't pass it (Food/Taxi/Porter/Quick) render exactly
    *  as before. */
   walletBalance,
+  /** When set, tapping the bell navigates directly to this path instead of
+   *  opening the header popover dropdown. */
+  notificationsPath,
 }) {
   const navigate = useNavigate();
   const { openLocationSelector } = useLocationSelector();
@@ -307,8 +310,9 @@ export default function HomeHeader({
     );
   }, [broadcastNotifications, notifications]);
 
-  const unreadCount =
-    notifications.filter((item) => !item.read).length + broadcastUnreadCount;
+  const unreadCount = notificationsPath
+    ? broadcastUnreadCount
+    : notifications.filter((item) => !item.read).length + broadcastUnreadCount;
 
   const removeNotification = (id, source) => {
     if (source === "broadcast") {
@@ -481,74 +485,87 @@ export default function HomeHeader({
               ) : null}
             </Link>
 
-            {/* Notification Popover Button */}
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  className={cn(chromeBtnClass, "relative")}
-                  aria-label="Open notifications"
-                >
-                  <Bell style={{ width: 18, height: 18 }} strokeWidth={2} />
-                  {unreadCount > 0 && (
-                    <span className="absolute top-1.5 right-1.5 h-2 w-2 bg-[#FF6A00] rounded-full border border-white dark:border-gray-800" />
-                  )}
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="w-80 p-0 overflow-hidden border-none shadow-2xl rounded-2xl mt-2 z-[200]" align="end">
-                <div className="bg-white">
-                  <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-gray-50">
-                    <h3 className="font-bold text-gray-900 flex items-center gap-2">
-                      Notifications
-                      {unreadCount > 0 && (
-                        <Badge variant="secondary" className="bg-red-100 text-red-600 border-none text-[10px] h-4">
-                          {unreadCount} New
-                        </Badge>
-                      )}
-                    </h3>
-                    <Link to="/food/user/notifications" className="text-xs font-bold text-red-600">
-                      {mergedNotifications.length > 0 ? "View All" : ""}
-                    </Link>
-                  </div>
-                  <div className="max-h-96 overflow-y-auto custom-scrollbar">
-                    {mergedNotifications.length > 0 ? (
-                      mergedNotifications.slice(0, 5).map((item, index) => (
-                        <div key={item.id || `notif-${index}`} className="p-4 flex items-start gap-3 border-b border-gray-50 last:border-0">
-                          <div className="mt-1 p-2 rounded-full bg-red-100 text-red-600">
-                            <Bell className="h-4 w-4" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between gap-2 mb-0.5">
-                              <span className="text-sm font-bold text-gray-900 truncate">{item.title}</span>
-                              <div className="flex items-center gap-1">
-                                <span className="text-[10px] text-gray-400 whitespace-nowrap">{item.time}</span>
-                                <button
-                                  type="button"
-                                  onClick={(event) => {
-                                    event.preventDefault();
-                                    event.stopPropagation();
-                                    removeNotification(item.id, item.source);
-                                  }}
-                                  className="rounded-full p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors border-0 bg-transparent"
-                                >
-                                  <X className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
-                            </div>
-                            <p className="text-xs text-gray-500 line-clamp-2 leading-relaxed">{item.message}</p>
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="p-8 text-center flex flex-col items-center gap-2">
-                        <BellOff className="h-10 w-10 text-gray-300" />
-                        <p className="text-xs text-gray-400 font-medium">All caught up!</p>
-                      </div>
+            {/* Notification Button: dedicated route when notificationsPath is set, otherwise popover */}
+            {notificationsPath ? (
+              <Link
+                to={notificationsPath}
+                className={cn(chromeBtnClass, "relative")}
+                aria-label="Open notifications"
+              >
+                <Bell style={{ width: 18, height: 18 }} strokeWidth={2} />
+                {unreadCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 h-2 w-2 bg-[#FF6A00] rounded-full border border-white dark:border-gray-800" />
+                )}
+              </Link>
+            ) : (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    className={cn(chromeBtnClass, "relative")}
+                    aria-label="Open notifications"
+                  >
+                    <Bell style={{ width: 18, height: 18 }} strokeWidth={2} />
+                    {unreadCount > 0 && (
+                      <span className="absolute top-1.5 right-1.5 h-2 w-2 bg-[#FF6A00] rounded-full border border-white dark:border-gray-800" />
                     )}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-80 p-0 overflow-hidden border-none shadow-2xl rounded-2xl mt-2 z-[200]" align="end">
+                  <div className="bg-white">
+                    <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-gray-50">
+                      <h3 className="font-bold text-gray-900 flex items-center gap-2">
+                        Notifications
+                        {unreadCount > 0 && (
+                          <Badge variant="secondary" className="bg-red-100 text-red-600 border-none text-[10px] h-4">
+                            {unreadCount} New
+                          </Badge>
+                        )}
+                      </h3>
+                      <Link to="/food/user/notifications" className="text-xs font-bold text-red-600">
+                        {mergedNotifications.length > 0 ? "View All" : ""}
+                      </Link>
+                    </div>
+                    <div className="max-h-96 overflow-y-auto custom-scrollbar">
+                      {mergedNotifications.length > 0 ? (
+                        mergedNotifications.slice(0, 5).map((item, index) => (
+                          <div key={item.id || `notif-${index}`} className="p-4 flex items-start gap-3 border-b border-gray-50 last:border-0">
+                            <div className="mt-1 p-2 rounded-full bg-red-100 text-red-600">
+                              <Bell className="h-4 w-4" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2 mb-0.5">
+                                <span className="text-sm font-bold text-gray-900 truncate">{item.title}</span>
+                                <div className="flex items-center gap-1">
+                                  <span className="text-[10px] text-gray-400 whitespace-nowrap">{item.time}</span>
+                                  <button
+                                    type="button"
+                                    onClick={(event) => {
+                                      event.preventDefault();
+                                      event.stopPropagation();
+                                      removeNotification(item.id, item.source);
+                                    }}
+                                    className="rounded-full p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors border-0 bg-transparent"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                              <p className="text-xs text-gray-500 line-clamp-2 leading-relaxed">{item.message}</p>
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="p-8 text-center flex flex-col items-center gap-2">
+                          <BellOff className="h-10 w-10 text-gray-300" />
+                          <p className="text-xs text-gray-400 font-medium">All caught up!</p>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </PopoverContent>
-            </Popover>
+                </PopoverContent>
+              </Popover>
+            )}
 
           </div>
         </div>

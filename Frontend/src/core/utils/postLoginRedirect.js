@@ -23,6 +23,9 @@ const AUTH_PATH_PREFIXES = [
   "/food/restaurant/forgot-password",
   "/food/delivery/auth",
   "/food/delivery/login",
+  "/contractor/login",
+  "/contractor/register",
+  "/contractor/status",
 ]
 
 /** Build pathname + search + hash from a string or React Router location-like object. */

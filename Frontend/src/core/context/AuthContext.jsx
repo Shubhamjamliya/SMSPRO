@@ -40,10 +40,11 @@ export const AuthProvider = ({ children }) => {
         if (path.startsWith('/seller')) return 'seller';
         if (path.startsWith('/admin')) return 'admin';
         if (path.startsWith('/delivery')) return 'delivery';
-        // The Home Service provider app signs in with its own provider token (own API client),
-        // so there is no SMSPRO customer profile to load there — asking /auth/me with a stale
-        // customer token only produced 401s and a redirect loop.
+        // The Home Service provider and Construction contractor apps sign in with their own
+        // module tokens (own API clients), so there is no SMSPRO customer profile to load
+        // there — asking /auth/me with a stale customer token only produced 401s and redirects.
         if (path.startsWith('/service-provider')) return 'service_provider';
+        if (path.startsWith('/contractor')) return 'contractor';
         return 'customer';
     };
 
@@ -257,6 +258,7 @@ export const AuthProvider = ({ children }) => {
         if (path.startsWith('/admin')) window.location.href = MODULE_LOGIN_PATHS.admin;
         else if (path.startsWith('/seller')) window.location.href = '/all/vendorapps';
         else if (path.startsWith('/delivery')) window.location.href = MODULE_LOGIN_PATHS.delivery;
+        else if (path.startsWith('/contractor')) window.location.href = MODULE_LOGIN_PATHS.contractor;
         else window.location.href = MODULE_LOGIN_PATHS.user;
     };
 

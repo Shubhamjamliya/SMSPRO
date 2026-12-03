@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { useLocation as useAppLocation } from "@food/hooks/useLocation";
 import { initRazorpayPayment } from "@food/utils/razorpay";
 import constructionApi from "../services/api";
 import { ConstructionPageShell, ConstructionPageHeader } from "../components/ui";
 import SiteLocationPicker from "../../shared/SiteLocationPicker";
 import { pathForServiceType } from "../serviceTypes";
+import { useCustomerAutofill } from "../useCustomerAutofill";
 
 const BUDGET_FRIENDLY_PATH = pathForServiceType("budget-friendly");
 
@@ -56,7 +56,6 @@ const rupees = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
 export default function BudgetServiceBooking() {
   const { serviceId } = useParams();
   const navigate = useNavigate();
-  const { location } = useAppLocation();
 
   const [allServices, setAllServices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -117,11 +116,7 @@ export default function BudgetServiceBooking() {
     setService(allServices.find((s) => s._id === serviceId) || null);
   }, [loading, allServices, serviceId]);
 
-  useEffect(() => {
-    if (location?.city) {
-      setCustomerInfo((c) => (c.city ? c : { ...c, city: location.city }));
-    }
-  }, [location?.city]);
+  useCustomerAutofill(setCustomerInfo);
 
   const handlePick = (place) => {
     setCustomerInfo((c) => ({
