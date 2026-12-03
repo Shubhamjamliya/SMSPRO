@@ -124,16 +124,16 @@ export default function ProjectWorkspace() {
         project.customerId?.phone,
       ].filter(Boolean).join(" · ")}
       onBack={() => (section ? goTo(null) : navigate("/contractor/projects"))}
-      action={
+    >
+      <div className="mb-3 flex items-center justify-between gap-2">
         <span
-          className={`rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ${
+          className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ${
             PROJECT_STATUS_TONE[project.status] || "bg-gray-100 text-gray-600 ring-gray-200"
           }`}
         >
           {PROJECT_STATUS_LABEL[project.status] || project.status}
         </span>
-      }
-    >
+      </div>
       {!section && (
         <ProjectMenu
           project={project}
@@ -323,12 +323,12 @@ function ProjectMenu({ project, stages, unread, missingDocs, openDisputes, onOpe
           <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}>
             <Icon className="h-5 w-5" />
           </span>
-          <span className="min-w-0">
-            <span className="text-sm font-bold text-gray-900">{label}</span>
-            <span className="mt-0.5 block truncate text-xs text-gray-500">{caption}</span>
+          <span className="w-full min-w-0 pr-5">
+            <span className="block text-sm font-bold text-gray-900">{label}</span>
+            <span className="mt-0.5 block break-words text-xs leading-snug text-gray-500">{caption}</span>
           </span>
           {pending > 0 && (
-            <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white shadow-sm ring-2 ring-white">
+            <span className="absolute right-2.5 top-2.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white shadow-sm">
               {pending > 99 ? "99+" : pending}
             </span>
           )}

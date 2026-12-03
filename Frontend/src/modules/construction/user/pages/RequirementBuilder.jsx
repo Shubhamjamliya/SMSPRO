@@ -357,7 +357,7 @@ ${customerInfo.notes ? `*Notes:* ${customerInfo.notes}` : ""}`;
             <button
               type="button"
               onClick={() => navigate(`/construction/site-visits/${sent.id}`)}
-              className={`${primaryButton} mt-5`}
+              className={`${primaryButton} mt-5 w-full`}
             >
               Track my site visit
             </button>

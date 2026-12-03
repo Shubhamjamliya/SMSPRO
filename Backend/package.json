@@ -35,7 +35,8 @@
     "migrate:construction-transparency": "node scripts/phase6-ensure-transparency-indexes.js",
     "repair:partial-indexes": "node scripts/repair-partial-unique-indexes.js",
     "demo:construction": "node scripts/seed-construction-demo.js",
-    "demo:construction-clean": "node scripts/seed-construction-demo.js --clean"
+    "demo:construction-clean": "node scripts/seed-construction-demo.js --clean",
+    "test:construction-booking": "node scripts/verify-construction-booking-flows.js"
   },
   "keywords": [],
   "author": "",
