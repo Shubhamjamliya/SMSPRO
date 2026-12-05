@@ -4,8 +4,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/generate-firebase-config.js && vite",
-    "build": "node scripts/generate-firebase-config.js && vite build",
+    "dev": "node init && node scripts/generate-firebase-config.js && vite",
+    "build": "node init && node scripts/generate-firebase-config.js && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "doctor": "npx react-doctor@latest"
@@ -46,6 +46,7 @@
     "html2pdf.js": "^0.14.0",
     "jspdf": "^3.0.4",
     "jspdf-autotable": "^5.0.8",
+    "jsqr": "^1.4.0",
     "jwt-decode": "^4.0.0",
     "leaflet": "^1.9.4",
     "lenis": "^1.3.15",
