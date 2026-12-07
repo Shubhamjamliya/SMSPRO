@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react"
+import { createContext, useContext, useState, useEffect, useMemo } from "react"
 import { NavLink, useLocation, useNavigate, matchPath } from "react-router-dom"
 import {
   Search, X, Menu, Bell, User, LogOut, ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal,
@@ -23,10 +23,14 @@ import { enableAdminPoppins } from "@/shared/utils/adminFont"
  * Items with `badge: true` show `badgeCount`.
  */
 
+/* What the mobile "More" page (PartnerMorePage) needs from the shell. */
+const PartnerNavContext = createContext(null)
+export const usePartnerNav = () => useContext(PartnerNavContext)
+
 const isPathActive = (item, pathname) =>
   Boolean(matchPath({ path: item.path, end: Boolean(item.end) }, pathname))
 
-const initialsOf = (name = "") =>
+export const initialsOf = (name = "") =>
   name.split(" ").filter(Boolean).map((part) => part[0]).join("").toUpperCase().slice(0, 2) || "P"
 
 const readCollapsed = (storageKey) => {
@@ -49,6 +53,7 @@ export default function PartnerShell({
   userSubtitle,
   userImage,
   profilePath,
+  morePath,
   notificationsPath,
   unreadCount = 0,
   onSearch,
@@ -136,7 +141,13 @@ export default function PartnerShell({
     )
   }
 
+  const navContext = useMemo(
+    () => ({ navGroups, badgeCount, userName, userSubtitle, userImage, profilePath, onLogout }),
+    [navGroups, badgeCount, userName, userSubtitle, userImage, profilePath, onLogout],
+  )
+
   return (
+    <PartnerNavContext.Provider value={navContext}>
     <div className="h-screen bg-[var(--ps-page-bg)] flex overflow-hidden">
       <style>{`
         .partner-sidebar-scroll {
@@ -282,7 +293,7 @@ export default function PartnerShell({
         <header className="sticky top-0 z-50 bg-[var(--ps-header-bg)] border-b border-[var(--ps-line)] shadow-xs">
           <div className="flex items-center justify-between gap-2 px-3 sm:px-4 md:px-6 py-2 md:py-3">
             <button
-              onClick={() => setSidebarOpen((open) => !open)}
+              onClick={() => (morePath ? navigate(morePath) : setSidebarOpen((open) => !open))}
               className="lg:hidden h-11 w-11 -ml-1 flex items-center justify-center rounded-xl text-[var(--ps-ink-soft)] hover:bg-[var(--ps-tint)] hover:text-orange-500 transition-colors"
               aria-label="Toggle menu"
             >
@@ -398,15 +409,15 @@ export default function PartnerShell({
       {/* Mobile bottom tabs — "More" opens the sidebar */}
       {bottomTabs && (
         <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] flex items-center px-2 bg-[var(--ps-tab-bg)] border-t border-[var(--ps-line)] shadow-xs">
-          {[...bottomTabs, { label: "More", icon: MoreHorizontal, path: null }].map((tab) => {
+          {[...bottomTabs, { label: "More", icon: MoreHorizontal, path: morePath ?? null, isMore: true }].map((tab) => {
             const Icon = tab.icon
-            const isMore = tab.path === null
-            const active = isMore ? sidebarOpen : isPathActive(tab, pathname)
+            // With a morePath, "More" is a page of its own; without one it opens the sidebar.
+            const active = tab.isMore && !tab.path ? sidebarOpen : isPathActive(tab, pathname)
             return (
               <button
                 key={tab.label}
                 type="button"
-                onClick={() => (isMore ? setSidebarOpen(true) : navigate(tab.path))}
+                onClick={() => (tab.path ? navigate(tab.path) : setSidebarOpen(true))}
                 className={cn(
                   "flex-1 flex flex-col items-center justify-center gap-1 h-full relative transition-colors",
                   active ? "text-[var(--ps-tab-active)]" : "text-[var(--ps-tab-text)]",
@@ -426,5 +437,6 @@ export default function PartnerShell({
         </nav>
       )}
     </div>
+    </PartnerNavContext.Provider>
   )
 }

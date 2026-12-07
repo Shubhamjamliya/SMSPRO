@@ -19,7 +19,7 @@ const BASE = "/food/restaurant"
 const QUICK_GROUPS = [
   {
     label: "Operations",
-    color: "#7E3FA6", // jamun, the panel brand (hex: alpha is appended below)
+    color: "#9E7620", // gold, the panel brand (hex: alpha is appended below)
     items: [
       { label: "Live Orders", icon: ShoppingBag, path: "live-orders", badgeKey: "pending" },
       { label: "All Orders", icon: ClipboardList, path: "orders/all" },
@@ -69,7 +69,7 @@ const QUICK_GROUPS = [
 const STATUS_CONFIG = {
   pending: { label: "Pending", color: "text-amber-600", bg: "bg-amber-50 dark:bg-amber-900/20", border: "border-amber-200 dark:border-amber-800/40" },
   confirmed: { label: "Confirmed", color: "text-blue-600", bg: "bg-blue-50 dark:bg-blue-900/20", border: "border-blue-200 dark:border-blue-800/40" },
-  preparing: { label: "Preparing", color: "text-orange-600", bg: "bg-orange-50 dark:bg-orange-900/20", border: "border-orange-200 dark:border-orange-800/40" },
+  preparing: { label: "Preparing", color: "text-sky-600", bg: "bg-sky-50 dark:bg-sky-900/20", border: "border-sky-200 dark:border-sky-800/40" },
   ready: { label: "Ready", color: "text-teal-600", bg: "bg-teal-50 dark:bg-teal-900/20", border: "border-teal-200 dark:border-teal-800/40" },
   out_for_delivery: { label: "Out", color: "text-cyan-600", bg: "bg-cyan-50 dark:bg-cyan-900/20", border: "border-cyan-200 dark:border-cyan-800/40" },
   delivered: { label: "Delivered", color: "text-green-600", bg: "bg-green-50 dark:bg-green-900/20", border: "border-green-200 dark:border-green-800/40" },
@@ -146,7 +146,7 @@ function getMonthRange(reference = new Date()) {
 /* ─── Stat card — hero card in solid brand orange, the other three each
    get a full soft-color wash in their own signature color (not just a
    tinted icon chip), so the row reads as genuinely colorful at a glance. ── */
-function StatCard({ label, value, sub, icon: Icon, loading, tone = "default", tint = "#7E3FA6" }) {
+function StatCard({ label, value, sub, icon: Icon, loading, tone = "default", tint = "#9E7620" }) {
   const isHero = tone === "hero"
   return (
     <div

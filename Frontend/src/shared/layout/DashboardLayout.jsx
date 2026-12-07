@@ -437,6 +437,7 @@ const DashboardLayout = ({ children, title }) => {
                 userSubtitle={user?.shopInfo?.zoneName || user?.email || user?.phone}
                 userImage={user?.shopInfo?.shopImage}
                 profilePath="/seller/profile"
+                morePath="/seller/more"
                 notificationsPath="/seller/notifications"
                 unreadCount={unreadCount}
                 onSearch={(q) => navigate(`/seller/products?q=${encodeURIComponent(q)}`)}

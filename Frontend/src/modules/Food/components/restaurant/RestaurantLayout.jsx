@@ -222,6 +222,7 @@ export default function RestaurantLayout() {
           userSubtitle={restaurantData?.location?.city}
           userImage={restaurantData?.profileImage?.url}
           profilePath={`${BASE}/profile`}
+          morePath={`${BASE}/more`}
           notificationsPath={`${BASE}/notifications`}
           unreadCount={unreadCount}
           headerExtra={statusPill}

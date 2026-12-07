@@ -1,6 +1,6 @@
 /**
  * Switches a partner panel (restaurant, seller) to its own look. The tokens live in
- * modules/Food/styles/restaurant-theme.css and modules/seller/styles/seller-theme.css.
+ * shared/styles/partner-theme.css.
  *
  * Same shape as shared/utils/adminFont.js:
  *   - the font stylesheet is added to <head> the first time a partner page opens,

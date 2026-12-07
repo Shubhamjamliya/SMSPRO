@@ -4,11 +4,7 @@
 @import "./design-system.css";
 /* Home Service colour tokens (all namespaced hs-*) */
 @import "../../modules/homeService/styles/theme.css";
-/* Restaurant panel tokens (scoped to html.restaurant-theme) */
-@import "../../modules/Food/styles/restaurant-theme.css";
-/* Seller panel tokens (scoped to html.seller-theme) */
-@import "../../modules/seller/styles/seller-theme.css";
-/* Partner panel type, shared by restaurant + seller */
+/* Restaurant + seller panel theme (scoped to html.restaurant-theme / html.seller-theme) */
 @import "./partner-theme.css";
 
 @custom-variant dark (&:is(.dark *));
@@ -58,7 +54,7 @@
   --sidebar-ring: #FF6A00;
 
   /* PartnerShell chrome (seller + restaurant). These are the shell's own look;
-     the restaurant panel re-points them in modules/Food/styles/restaurant-theme.css. */
+     the restaurant and seller panels re-point them in shared/styles/partner-theme.css. */
   --ps-page-bg: #EDE8E0;
   --ps-main-bg: #ffffffcc;
   --ps-sidebar-bg: #000000;
