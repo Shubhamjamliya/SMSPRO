@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 import { usePartnerNav, initialsOf } from "./PartnerShell"
 
 /*
- * The mobile "More" page for partner panels (restaurant, seller): every section
+ * The mobile "More" page (bento tiles, after the Tifora restaurant panel) for partner panels (restaurant, seller): every section
  * of the sidebar as a grid of cards, three to a row, grouped the way the sidebar
  * groups them. Reached from the "More" tab and the header menu button.
  * It reads the nav from PartnerShell, so it must render inside one.
@@ -21,7 +21,7 @@ export default function PartnerMorePage() {
       <button
         type="button"
         onClick={() => profilePath && navigate(profilePath)}
-        className="mb-6 flex w-full items-center gap-3 rounded-2xl border border-[var(--ps-line)] bg-white p-3.5 text-left"
+        className="partner-card mb-6 flex w-full items-center gap-3 bg-white p-4 text-left"
       >
         <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-orange-400 bg-neutral-100">
           {userImage ? (
@@ -40,7 +40,7 @@ export default function PartnerMorePage() {
       <div className="space-y-6">
         {navGroups.map((group) => (
           <section key={group.label}>
-            <h2 className="mb-2.5 px-1 text-sm font-bold text-neutral-900">{group.label}</h2>
+            <h2 className="mb-3 px-1 text-base font-black text-neutral-900">{group.label}</h2>
             <div className="grid grid-cols-3 gap-2.5">
               {group.items.map((item) => {
                 const Icon = item.icon
@@ -52,9 +52,9 @@ export default function PartnerMorePage() {
                     end={item.end}
                     className={({ isActive }) =>
                       cn(
-                        "relative flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-2xl border bg-white px-1.5 py-3 text-center transition-colors active:scale-[0.97]",
+                        "partner-card relative flex min-h-[96px] flex-col items-center justify-center gap-2 bg-white px-1.5 py-3 text-center transition-transform active:scale-[0.97]",
                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500",
-                        isActive ? "border-orange-400 bg-orange-50" : "border-[var(--ps-line)] hover:border-orange-300",
+                        isActive && "bg-orange-50 outline outline-2 outline-orange-400",
                       )
                     }
                   >
@@ -79,7 +79,7 @@ export default function PartnerMorePage() {
         <button
           type="button"
           onClick={onLogout}
-          className="mt-8 flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-red-200 bg-white text-sm font-semibold text-red-600 active:bg-red-50"
+          className="partner-card mt-8 flex h-12 w-full items-center justify-center gap-2 bg-white text-sm font-semibold text-red-600 active:bg-red-50"
         >
           <LogOut className="h-4 w-4" />
           Logout

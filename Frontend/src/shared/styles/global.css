@@ -52,26 +52,6 @@
   --sidebar-accent-foreground: #FFFFFF;
   --sidebar-border: #E2E8F0;
   --sidebar-ring: #FF6A00;
-
-  /* PartnerShell chrome (seller + restaurant). These are the shell's own look;
-     the restaurant and seller panels re-point them in shared/styles/partner-theme.css. */
-  --ps-page-bg: #EDE8E0;
-  --ps-main-bg: #ffffffcc;
-  --ps-sidebar-bg: #000000;
-  --ps-sidebar-line: #262626;
-  --ps-sidebar-hover: #111111;
-  --ps-sidebar-text: #D1D5DB;
-  --ps-sidebar-active-bg: #FFF3EB;
-  --ps-sidebar-active-text: #FF6A00;
-  --ps-header-bg: #ffffffcc;
-  --ps-line: #EDE8E0;
-  --ps-ink-soft: #5C5247;
-  --ps-ink-faint: #9E8F7E;
-  --ps-tint: #FFF3EB;
-  --ps-tab-bg: #FFFFFF;
-  --ps-tab-text: #5C5247;
-  --ps-tab-active: #FF6A00;
-  --ps-tab-mark: #FF6A00;
 }
 
 @theme inline {

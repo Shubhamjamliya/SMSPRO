@@ -40,7 +40,7 @@ export default function RestaurantPageShell({
 
       {showDefaultHeader && (
         <div
-          className={`${stickyHeader ? "sticky top-0 z-30" : ""} border-b border-gray-100 dark:border-gray-800 bg-white/95 dark:bg-[#111]/95 backdrop-blur supports-[backdrop-filter]:backdrop-blur`}
+          className={`${stickyHeader ? "sticky top-0 z-30" : ""} bg-gray-100/90 dark:bg-[#111]/95 backdrop-blur supports-[backdrop-filter]:backdrop-blur`}
         >
           <div className={`${widthClass} mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-3`}>
             <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -48,7 +48,7 @@ export default function RestaurantPageShell({
                 <button
                   type="button"
                   onClick={onBack}
-                  className="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                  className="shadow-sm ring-1 ring-gray-200 flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-400 hover:text-orange-600 transition-colors"
                   aria-label={backLabel}
                 >
                   <ChevronLeft className="w-5 h-5" />
@@ -56,12 +56,12 @@ export default function RestaurantPageShell({
               ) : null}
               <div className="min-w-0">
                 {title ? (
-                  <h1 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white truncate">
+                  <h1 className="text-lg md:text-2xl font-black text-gray-900 dark:text-white truncate">
                     {title}
                   </h1>
                 ) : null}
                 {subtitle ? (
-                  <p className="text-xs sm:text-sm text-gray-400 dark:text-gray-500 mt-0.5 truncate">
+                  <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-500 mt-0.5 truncate">
                     {subtitle}
                   </p>
                 ) : null}
@@ -88,5 +88,6 @@ export default function RestaurantPageShell({
   )
 }
 
+// Bento card look is defined in shared/styles/partner-theme.css (.partner-card).
 export const RESTAURANT_CARD_CLASS =
-  "rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-[#111]"
+  "partner-card rounded-[1.25rem] border border-transparent dark:border-gray-800 bg-white dark:bg-[#111]"

@@ -60,25 +60,6 @@ html:is(.restaurant-theme, .seller-theme) {
   --primary-hover: var(--app-orange-600);
   --ring: var(--app-orange-500);
 
-  /* PartnerShell chrome (the shell's own defaults live in global.css). */
-  --ps-page-bg: #F5F5F5;
-  --ps-main-bg: #FAFAFA;
-  --ps-sidebar-bg: #000000;
-  --ps-sidebar-line: #262626;
-  --ps-sidebar-hover: #161616;
-  --ps-sidebar-text: #D4D4D4;
-  --ps-sidebar-active-bg: var(--app-orange-100);
-  --ps-sidebar-active-text: var(--app-orange-700);
-  --ps-header-bg: #FFFFFF;
-  --ps-line: #E5E5E5;
-  --ps-ink-soft: #525252;
-  --ps-ink-faint: #A3A3A3;
-  --ps-tint: var(--app-orange-50);
-  --ps-tab-bg: #000000;
-  --ps-tab-text: #A3A3A3;
-  --ps-tab-active: var(--app-orange-300);
-  --ps-tab-mark: var(--app-orange-400);
-
   font-family: var(--app-font-body, 'Figtree', system-ui, -apple-system, sans-serif);
   font-variant-numeric: tabular-nums;
 }
@@ -99,4 +80,18 @@ html:is(.restaurant-theme, .seller-theme) :is(.font-sans, .font-poppins, .font-o
     font-family: var(--app-font-heading, 'Bricolage Grotesque', 'Figtree', sans-serif);
     letter-spacing: -0.01em;
   }
+}
+
+/* Bento cards (after the Tifora restaurant panel): white, large radius, a hairline
+   edge and a soft lift. Seller pages get it through the shared Card's `glass-card`
+   class; restaurant pages through RESTAURANT_CARD_CLASS.
+   Unlayered on purpose, so it evens out the mix of rounded-*/shadow-* that pages
+   pass to Card. Backgrounds are left alone (gradient hero cards keep theirs). */
+html:is(.restaurant-theme, .seller-theme) .glass-card,
+html:is(.restaurant-theme, .seller-theme) .partner-card {
+  border-radius: 1.25rem;
+  box-shadow:
+    0 0 0 1px #ECECEC,
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    0 8px 24px -10px rgba(0, 0, 0, 0.08);
 }

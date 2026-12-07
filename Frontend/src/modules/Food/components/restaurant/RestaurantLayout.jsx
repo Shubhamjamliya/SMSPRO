@@ -196,14 +196,14 @@ export default function RestaurantLayout() {
   const statusPill = (
     <button
       onClick={() => navigate(`${BASE}/status`)}
-      className={`flex items-center gap-1.5 h-11 px-3.5 rounded-full border text-xs font-semibold transition-colors flex-shrink-0 ${
+      className={`mr-0.5 flex h-9 flex-shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-bold text-white transition-colors ${
         status === "Online"
-          ? "bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
-          : "bg-white text-gray-600 border-gray-200 hover:bg-orange-50"
+          ? "border-white/20 bg-white/20 hover:bg-white/25"
+          : "border-white/10 bg-white/10 text-white/80 hover:bg-white/15"
       }`}
     >
-      <span className={`w-2 h-2 rounded-full ${status === "Online" ? "bg-green-500" : "bg-gray-400"}`} />
-      <span className="whitespace-nowrap">{status === "Online" ? "Accepting orders" : "Offline"}</span>
+      <span className={`h-2 w-2 shrink-0 rounded-full ${status === "Online" ? "bg-green-400" : "bg-gray-400"}`} />
+      <span className="whitespace-nowrap">{status === "Online" ? "Online" : "Offline"}</span>
     </button>
   )
 
