@@ -370,7 +370,7 @@ export default function OrdersPage() {
       case 'preparing':
         return "bg-blue-100 text-blue-700"
       case 'ready':
-        return "bg-teal-100 text-teal-700"
+        return "bg-emerald-100 text-emerald-700"
       case 'out_for_delivery':
         return "bg-indigo-100 text-indigo-700"
       case 'delivered':

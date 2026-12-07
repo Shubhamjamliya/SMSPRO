@@ -712,7 +712,7 @@ const ProductManagement = () => {
                     : stat.bg.includes("emerald")
                       ? "#ecfdf5"
                       : stat.bg.includes("amber")
-                        ? "#fffbeb"
+                        ? "#FBF7EC"
                         : "#fff1f2"
                 }>
                 <div className="flex items-center gap-2 sm:gap-3 p-3 sm:p-4 relative z-10">

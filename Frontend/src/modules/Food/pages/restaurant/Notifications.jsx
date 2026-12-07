@@ -24,7 +24,7 @@ const getStatusLabel = (s = "") => STATUS_LABEL[String(s).toLowerCase()] || "Ord
 const STATUS_COLOR = {
   confirmed:        "bg-blue-100 text-blue-700",
   preparing:        "bg-sky-100 text-sky-700",
-  ready:            "bg-teal-100 text-teal-700",
+  ready:            "bg-emerald-100 text-emerald-700",
   out_for_delivery: "bg-cyan-100 text-cyan-700",
   delivered:        "bg-green-100 text-green-700",
   cancelled:        "bg-red-100 text-red-700",

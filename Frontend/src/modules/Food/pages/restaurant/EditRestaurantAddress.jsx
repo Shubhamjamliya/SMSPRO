@@ -264,10 +264,10 @@ export default function EditRestaurantAddress() {
 
         const polygon = new google.maps.Polygon({
           paths: path,
-          strokeColor: "#3b82f6",
+          strokeColor: "#9E7620",
           strokeOpacity: 0.6,
           strokeWeight: 2,
-          fillColor: "#3b82f6",
+          fillColor: "#9E7620",
           fillOpacity: 0.15,
           map: map
         })

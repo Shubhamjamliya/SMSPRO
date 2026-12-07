@@ -29,7 +29,7 @@ const QUICK_GROUPS = [
   },
   {
     label: "Menu & catalog",
-    color: "#10B981",
+    color: "#171717",
     items: [
       { label: "Menu", icon: UtensilsCrossed, path: "menu-categories" },
       { label: "Inventory", icon: Package, path: "inventory" },
@@ -38,7 +38,7 @@ const QUICK_GROUPS = [
   },
   {
     label: "Outlet",
-    color: "#3B82F6",
+    color: "#9E7620",
     items: [
       { label: "Outlet Info", icon: Store, path: "outlet-info" },
       { label: "Timings", icon: Clock, path: "outlet-timings" },
@@ -47,7 +47,7 @@ const QUICK_GROUPS = [
   },
   {
     label: "Finance & growth",
-    color: "#8B5CF6",
+    color: "#171717",
     items: [
       { label: "Finance Hub", icon: Wallet, path: "hub-finance" },
       { label: "Withdrawals", icon: ArrowDownToLine, path: "withdrawal-history" },
@@ -56,7 +56,7 @@ const QUICK_GROUPS = [
   },
   {
     label: "Feedback",
-    color: "#EC4899",
+    color: "#9E7620",
     items: [
       { label: "Ratings", icon: Star, path: "ratings-reviews" },
       { label: "Dish Ratings", icon: ChefHat, path: "dish-ratings" },
@@ -70,7 +70,7 @@ const STATUS_CONFIG = {
   pending: { label: "Pending", color: "text-amber-600", bg: "bg-amber-50 dark:bg-amber-900/20", border: "border-amber-200 dark:border-amber-800/40" },
   confirmed: { label: "Confirmed", color: "text-blue-600", bg: "bg-blue-50 dark:bg-blue-900/20", border: "border-blue-200 dark:border-blue-800/40" },
   preparing: { label: "Preparing", color: "text-sky-600", bg: "bg-sky-50 dark:bg-sky-900/20", border: "border-sky-200 dark:border-sky-800/40" },
-  ready: { label: "Ready", color: "text-teal-600", bg: "bg-teal-50 dark:bg-teal-900/20", border: "border-teal-200 dark:border-teal-800/40" },
+  ready: { label: "Ready", color: "text-emerald-600", bg: "bg-emerald-50 dark:bg-emerald-900/20", border: "border-emerald-200 dark:border-emerald-800/40" },
   out_for_delivery: { label: "Out", color: "text-cyan-600", bg: "bg-cyan-50 dark:bg-cyan-900/20", border: "border-cyan-200 dark:border-cyan-800/40" },
   delivered: { label: "Delivered", color: "text-green-600", bg: "bg-green-50 dark:bg-green-900/20", border: "border-green-200 dark:border-green-800/40" },
   completed: { label: "Completed", color: "text-green-600", bg: "bg-green-50 dark:bg-green-900/20", border: "border-green-200 dark:border-green-800/40" },
@@ -407,19 +407,19 @@ export default function Dashboard() {
               loading={statsLoading}
             />
             <StatCard
-              label="Orders" icon={ShoppingBag} tint="#3B82F6"
+              label="Orders" icon={ShoppingBag} tint="#171717"
               value={stats.monthlyOrders ?? "—"}
               sub={stats.monthLabel || "This month"}
               loading={statsLoading}
             />
             <StatCard
-              label="Pending" icon={AlertCircle} tint="#F59E0B"
+              label="Pending" icon={AlertCircle} tint="#9E7620"
               value={stats.pending ?? "—"}
               sub="Need action"
               loading={statsLoading}
             />
             <StatCard
-              label="Completed" icon={CheckCircle2} tint="#10B981"
+              label="Completed" icon={CheckCircle2} tint="#171717"
               value={stats.completed ?? "—"}
               sub={stats.monthLabel ? `Delivered · ${stats.monthLabel}` : "Delivered this month"}
               loading={statsLoading}

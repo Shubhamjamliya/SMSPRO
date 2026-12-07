@@ -308,9 +308,9 @@ const Analytics = () => {
                 stat.bg.includes("emerald")
                   ? "#ecfdf5"
                   : stat.bg.includes("orange")
-                    ? "#eef2ff"
+                    ? "#FBF7EC"
                     : stat.bg.includes("amber")
-                      ? "#fffbeb"
+                      ? "#FBF7EC"
                       : "#fff1f2"
               }>
               <div className="p-6 relative z-10 flex items-start justify-between">
