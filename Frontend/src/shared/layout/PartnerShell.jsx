@@ -108,15 +108,15 @@ export default function PartnerShell({
         className={cn(
           "relative flex items-center gap-2.5 px-3 py-2 rounded-lg transition-all duration-300 ease-out text-sm text-left group",
           active
-            ? "bg-[#FFF3EB] text-[#FF6A00] border border-[#FFF3EB]/30 font-semibold shadow-xs"
-            : "text-gray-300 hover:bg-[#111111]",
+            ? "bg-[var(--ps-sidebar-active-bg)] text-[var(--ps-sidebar-active-text)] border border-[var(--ps-sidebar-active-bg)]/30 font-semibold shadow-xs"
+            : "text-[var(--ps-sidebar-text)] hover:bg-[var(--ps-sidebar-hover)]",
           collapsed && "justify-center px-2",
         )}
       >
         <Icon
           className={cn(
             "w-4 h-4 shrink-0 transition-all duration-300",
-            active ? "text-[#FF6A00] scale-110" : "text-gray-300",
+            active ? "text-[var(--ps-sidebar-active-text)] scale-110" : "text-[var(--ps-sidebar-text)]",
           )}
         />
         {!collapsed && (
@@ -137,7 +137,7 @@ export default function PartnerShell({
   }
 
   return (
-    <div className="h-screen bg-[#EDE8E0] flex overflow-hidden">
+    <div className="h-screen bg-[var(--ps-page-bg)] flex overflow-hidden">
       <style>{`
         .partner-sidebar-scroll {
           font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
@@ -158,14 +158,14 @@ export default function PartnerShell({
       {/* ── Sidebar ── */}
       <aside
         className={cn(
-          "bg-black text-slate-50 border-r border-[#262626] h-screen fixed left-0 top-0 z-[100] flex flex-col overflow-hidden shadow-xs",
+          "bg-[var(--ps-sidebar-bg)] text-slate-50 border-r border-[var(--ps-sidebar-line)] h-screen fixed left-0 top-0 z-[100] flex flex-col overflow-hidden shadow-xs",
           "transform transition-all duration-300 ease-in-out lg:translate-x-0",
           sidebarOpen ? "translate-x-0" : "-translate-x-full",
           collapsed ? "w-20" : "w-80",
         )}
       >
         {/* Logo + panel label + menu search */}
-        <div className="shrink-0 px-3 py-3 border-b border-[#262626]">
+        <div className="shrink-0 px-3 py-3 border-b border-[var(--ps-sidebar-line)]">
           <div className="flex items-center justify-between mb-3">
             {!collapsed ? (
               <div className="w-48 h-16 rounded-lg flex items-center justify-start pl-2">
@@ -189,7 +189,7 @@ export default function PartnerShell({
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setIsCollapsed((prev) => !prev)}
-                className="hidden lg:block text-gray-300 hover:text-white transition-all duration-200 hover:scale-110 p-1.5 rounded-lg hover:bg-[#111111]"
+                className="hidden lg:block text-gray-300 hover:text-white transition-all duration-200 hover:scale-110 p-1.5 rounded-lg hover:bg-[var(--ps-sidebar-hover)]"
                 title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               >
                 {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -216,7 +216,7 @@ export default function PartnerShell({
                   value={menuQuery}
                   onChange={(e) => setMenuQuery(e.target.value)}
                   className={cn(
-                    "w-full pl-9 py-2 bg-[#111111] border border-[#262626] rounded-lg text-sm text-slate-50 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/40 focus:border-[#FF6A00]/40 transition-all duration-200",
+                    "w-full pl-9 py-2 bg-[var(--ps-sidebar-hover)] border border-[var(--ps-sidebar-line)] rounded-lg text-sm text-slate-50 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500/40 transition-all duration-200",
                     menuQuery ? "pr-9" : "pr-3",
                   )}
                 />
@@ -243,7 +243,7 @@ export default function PartnerShell({
             </div>
           ) : (
             filteredGroups.map((group, index) => (
-              <div key={group.label} className={index > 0 ? "mt-2 pt-2 border-t border-[#262626]" : ""}>
+              <div key={group.label} className={index > 0 ? "mt-2 pt-2 border-t border-[var(--ps-sidebar-line)]" : ""}>
                 {!collapsed && (
                   <div className="px-3 py-1 mb-1">
                     <span className="text-gray-300 font-bold text-[10px] uppercase tracking-wider">{group.label}</span>
@@ -256,12 +256,12 @@ export default function PartnerShell({
         </nav>
 
         {/* Logout */}
-        <div className="shrink-0 border-t border-[#262626] p-3">
+        <div className="shrink-0 border-t border-[var(--ps-sidebar-line)] p-3">
           <button
             onClick={onLogout}
             title={collapsed ? "Logout" : undefined}
             className={cn(
-              "w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-semibold text-gray-300 hover:bg-[#111111] hover:text-red-400 transition-colors",
+              "w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-semibold text-[var(--ps-sidebar-text)] hover:bg-[var(--ps-sidebar-hover)] hover:text-red-400 transition-colors",
               collapsed && "justify-center px-2",
             )}
           >
@@ -279,11 +279,11 @@ export default function PartnerShell({
         )}
       >
         {/* Navbar */}
-        <header className="sticky top-0 z-50 bg-[#ffffffcc] border-b border-[#EDE8E0] shadow-xs">
-          <div className="flex items-center justify-between gap-2 px-4 md:px-6 py-3">
+        <header className="sticky top-0 z-50 bg-[var(--ps-header-bg)] border-b border-[var(--ps-line)] shadow-xs">
+          <div className="flex items-center justify-between gap-2 px-3 sm:px-4 md:px-6 py-2 md:py-3">
             <button
               onClick={() => setSidebarOpen((open) => !open)}
-              className="lg:hidden p-2 -ml-2 rounded-md text-[#5C5247] hover:bg-[#FFF3EB] hover:text-[#FF6A00] transition-colors"
+              className="lg:hidden h-11 w-11 -ml-1 flex items-center justify-center rounded-xl text-[var(--ps-ink-soft)] hover:bg-[var(--ps-tint)] hover:text-orange-500 transition-colors"
               aria-label="Toggle menu"
             >
               <Menu className="w-5 h-5" />
@@ -291,14 +291,14 @@ export default function PartnerShell({
 
             {onSearch ? (
               <form onSubmit={submitSearch} className="flex-1 flex justify-center max-w-md mx-2 md:mx-8">
-                <label className="flex items-center gap-2 w-full px-4 py-2 rounded-full bg-white border border-[#EDE8E0] focus-within:border-[#FF6A00]/50 transition-colors">
-                  <Search className="w-4 h-4 shrink-0 text-[#9E8F7E]" />
+                <label className="flex items-center gap-2 w-full px-4 py-2 rounded-full bg-white border border-[var(--ps-line)] focus-within:border-orange-500/50 transition-colors">
+                  <Search className="w-4 h-4 shrink-0 text-[var(--ps-ink-faint)]" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={searchPlaceholder}
-                    className="flex-1 min-w-0 bg-transparent text-sm text-[#1A1A1A] placeholder:text-[#9E8F7E] outline-none"
+                    className="flex-1 min-w-0 bg-transparent text-sm text-[#1A1A1A] placeholder:text-[var(--ps-ink-faint)] outline-none"
                   />
                 </label>
               </form>
@@ -313,12 +313,12 @@ export default function PartnerShell({
                 <button
                   type="button"
                   onClick={() => navigate(notificationsPath)}
-                  className="relative h-11 w-11 rounded-full border border-[#EDE8E0] bg-white flex items-center justify-center hover:bg-[#FFF3EB] transition-colors group"
+                  className="relative h-11 w-11 rounded-full border border-[var(--ps-line)] bg-white flex items-center justify-center hover:bg-[var(--ps-tint)] transition-colors group"
                   aria-label="Notifications"
                 >
-                  <Bell className="w-5 h-5 text-[#5C5247] group-hover:text-[#FF6A00]" />
+                  <Bell className="w-5 h-5 text-[var(--ps-ink-soft)] group-hover:text-orange-500" />
                   {unreadCount > 0 && (
-                    <span className="absolute top-2 right-2 min-w-4 h-4 rounded-full bg-[#FF6A00] text-white text-[10px] font-bold flex items-center justify-center px-1">
+                    <span className="absolute top-2 right-2 min-w-4 h-4 rounded-full bg-orange-500 text-white text-[10px] font-bold flex items-center justify-center px-1">
                       {unreadCount > 9 ? "9+" : unreadCount}
                     </span>
                   )}
@@ -327,7 +327,7 @@ export default function PartnerShell({
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <div className="flex items-center gap-2 pl-3 border-l border-[#EDE8E0] cursor-pointer hover:bg-[#FFF3EB]/80 rounded-md px-2 py-1 transition-colors">
+                  <div className="flex items-center gap-2 pl-2 md:pl-3 border-l border-[var(--ps-line)] cursor-pointer hover:bg-[var(--ps-tint)]/80 rounded-md px-1.5 md:px-2 py-1 transition-colors">
                     <div className="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center overflow-hidden border border-neutral-300 shrink-0">
                       {userImage ? (
                         <img src={userImage} alt={userName} className="w-full h-full object-cover" />
@@ -344,9 +344,9 @@ export default function PartnerShell({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="end"
-                  className="w-64 bg-white border border-[#EDE8E0] rounded-lg shadow-lg z-50 text-neutral-900"
+                  className="w-64 bg-white border border-[var(--ps-line)] rounded-lg shadow-lg z-50 text-neutral-900"
                 >
-                  <div className="p-4 border-b border-[#EDE8E0]">
+                  <div className="p-4 border-b border-[var(--ps-line)]">
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 rounded-full bg-neutral-100 flex items-center justify-center overflow-hidden border border-neutral-300 shrink-0">
                         {userImage ? (
@@ -363,16 +363,16 @@ export default function PartnerShell({
                   </div>
                   <DropdownMenuGroup>
                     <DropdownMenuItem
-                      className="cursor-pointer hover:bg-[#FFF3EB] hover:text-[#FF6A00] focus:bg-[#FFF3EB] focus:text-[#FF6A00]"
+                      className="cursor-pointer hover:bg-[var(--ps-tint)] hover:text-orange-500 focus:bg-[var(--ps-tint)] focus:text-orange-500"
                       onClick={() => navigate(profilePath)}
                     >
                       <User className="mr-2 w-4 h-4" />
                       <span>Profile</span>
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
-                  <DropdownMenuSeparator className="bg-[#EDE8E0]" />
+                  <DropdownMenuSeparator className="bg-[var(--ps-line)]" />
                   <DropdownMenuItem
-                    className="cursor-pointer hover:bg-[#FFF3EB] hover:text-[#FF6A00] focus:bg-[#FFF3EB] focus:text-[#FF6A00]"
+                    className="cursor-pointer hover:bg-[var(--ps-tint)] hover:text-orange-500 focus:bg-[var(--ps-tint)] focus:text-orange-500"
                     onClick={onLogout}
                   >
                     <LogOut className="mr-2 w-4 h-4" />
@@ -387,8 +387,8 @@ export default function PartnerShell({
         {/* Page content */}
         <main
           className={cn(
-            "flex-1 min-h-0 w-full max-w-full overflow-x-hidden overflow-y-auto bg-[#ffffffcc]",
-            bottomTabs && "pb-16 lg:pb-0",
+            "flex-1 min-h-0 w-full max-w-full overflow-x-hidden overflow-y-auto bg-[var(--ps-main-bg)]",
+            bottomTabs && "pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0",
           )}
         >
           {children}
@@ -397,7 +397,7 @@ export default function PartnerShell({
 
       {/* Mobile bottom tabs — "More" opens the sidebar */}
       {bottomTabs && (
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 flex items-center px-2 bg-white border-t border-[#EDE8E0] shadow-xs">
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] flex items-center px-2 bg-[var(--ps-tab-bg)] border-t border-[var(--ps-line)] shadow-xs">
           {[...bottomTabs, { label: "More", icon: MoreHorizontal, path: null }].map((tab) => {
             const Icon = tab.icon
             const isMore = tab.path === null
@@ -409,17 +409,17 @@ export default function PartnerShell({
                 onClick={() => (isMore ? setSidebarOpen(true) : navigate(tab.path))}
                 className={cn(
                   "flex-1 flex flex-col items-center justify-center gap-1 h-full relative transition-colors",
-                  active ? "text-[#FF6A00]" : "text-[#5C5247]",
+                  active ? "text-[var(--ps-tab-active)]" : "text-[var(--ps-tab-text)]",
                 )}
               >
                 <div className="relative">
                   <Icon className="w-5 h-5" />
                   {tab.badge && badgeCount > 0 && (
-                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-600 border-2 border-white" />
+                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-600 border-2 border-[var(--ps-tab-bg)]" />
                   )}
                 </div>
                 <span className="text-[10px] font-semibold leading-none">{tab.label}</span>
-                {active && <span className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-0.5 rounded-full bg-[#FF6A00]" />}
+                {active && <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-1 rounded-b-full bg-[var(--ps-tab-mark)]" />}
               </button>
             )
           })}

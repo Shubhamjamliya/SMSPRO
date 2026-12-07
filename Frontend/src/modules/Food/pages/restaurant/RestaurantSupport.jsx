@@ -33,7 +33,7 @@ const getStatusStyle = (status) => {
   return "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/30"
 }
 
-const inputCls = "w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 px-3.5 py-2.5 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-600 focus:outline-none focus:border-[#FF6A00] focus:ring-1 focus:ring-[#FF6A00]/30 transition-colors"
+const inputCls = "w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 px-3.5 py-2.5 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-600 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/30 transition-colors"
 
 export default function RestaurantSupport() {
   const goBack = useRestaurantBackNavigation()
@@ -99,7 +99,7 @@ export default function RestaurantSupport() {
       actions={(
         <button
           onClick={() => setShowForm(v => !v)}
-          className="flex items-center gap-1.5 px-3.5 py-2 bg-[#FF6A00] text-white text-xs font-bold rounded-xl"
+          className="flex items-center gap-1.5 px-3.5 py-2 bg-orange-500 text-white text-xs font-bold rounded-xl"
         >
           <MessageSquarePlus className="w-3.5 h-3.5" strokeWidth={2.5} />
           New Ticket
@@ -147,7 +147,7 @@ export default function RestaurantSupport() {
 
             <button
               type="submit" disabled={submitting}
-              className="w-full h-11 bg-[#FF6A00] hover:bg-[#e05e00] disabled:opacity-60 text-white font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-2"
+              className="w-full h-11 bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-2"
             >
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" strokeWidth={2.5} />}
               Submit Ticket

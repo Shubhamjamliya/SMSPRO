@@ -146,8 +146,8 @@ export default function WalletPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#f6e9dc] flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-[#ff8100] animate-spin" />
+      <div className="min-h-screen bg-orange-100 flex items-center justify-center">
+        <Loader2 className="w-10 h-10 text-orange-500 animate-spin" />
       </div>
     )
   }
@@ -169,7 +169,7 @@ export default function WalletPage() {
     : [500, 1000, 2000]
 
   return (
-    <div className="min-h-screen bg-[#f6e9dc] overflow-x-hidden">
+    <div className="min-h-screen bg-orange-100 overflow-x-hidden">
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 py-6 pb-24 md:pb-6 overflow-x-visible">
         {/* Title */}
@@ -179,7 +179,7 @@ export default function WalletPage() {
           </h1>
           <Button
             variant="outline"
-            className="border-[#ff8100] text-[#ff8100] hidden md:flex"
+            className="border-orange-500 text-orange-500 hidden md:flex"
             onClick={() => navigate('/food/restaurant/business-plan')}
           >
             Manage Plans
@@ -374,7 +374,7 @@ export default function WalletPage() {
         footer={
           <Button
             disabled={submittingRecharge || (isLowBalance && parseFloat(rechargeAmount) < requiredRecharge)}
-            className="w-full h-14 bg-[#FF6A00] hover:bg-[#e05e00] text-white rounded-2xl font-black text-lg shadow-xl disabled:opacity-50"
+            className="w-full h-14 bg-orange-500 hover:bg-orange-600 text-white rounded-2xl font-black text-lg shadow-xl disabled:opacity-50"
             onClick={handleRecharge}
           >
             {submittingRecharge ? <Loader2 className="animate-spin mr-2" /> : 'Proceed to Payment'}
@@ -406,7 +406,7 @@ export default function WalletPage() {
               type="number"
               value={rechargeAmount}
               onChange={(e) => setRechargeAmount(e.target.value)}
-              className="pl-8 h-14 text-xl font-black border-2 border-gray-100 dark:border-gray-700 focus:border-[#FF6A00] rounded-2xl"
+              className="pl-8 h-14 text-xl font-black border-2 border-gray-100 dark:border-gray-700 focus:border-orange-500 rounded-2xl"
               placeholder={isLowBalance ? `Min ₹${requiredRecharge}` : "Min ₹100"}
             />
           </div>
@@ -423,7 +423,7 @@ export default function WalletPage() {
             <button
               key={amt}
               onClick={() => setRechargeAmount(amt.toString())}
-              className="py-3 rounded-xl text-sm font-bold border-2 border-gray-100 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-[#FF6A00] hover:text-[#FF6A00] transition-all"
+              className="py-3 rounded-xl text-sm font-bold border-2 border-gray-100 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-orange-500 hover:text-orange-500 transition-all"
             >
               ₹{amt}
             </button>

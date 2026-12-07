@@ -44,7 +44,7 @@ export default function AdDetailsPage() {
   const adData = null
 
   return (
-    <div className="min-h-screen bg-[#f6e9dc] overflow-x-hidden pb-24 md:pb-6">
+    <div className="min-h-screen bg-orange-100 overflow-x-hidden pb-24 md:pb-6">
       {/* Header */}
       <div className="bg-white border-b border-gray-200 px-4 py-3 sticky top-0 z-50 flex items-center gap-3">
         <button
@@ -102,7 +102,7 @@ export default function AdDetailsPage() {
                   {/* Ads Created */}
                   <div className="flex items-start gap-3">
                     <div className="flex-shrink-0 mt-0.5">
-                      <Calendar className="w-5 h-5 text-[#ff8100]" />
+                      <Calendar className="w-5 h-5 text-orange-500" />
                     </div>
                     <div className="flex-1">
                       <p className="text-xs text-gray-500 mb-0.5">Ads Created</p>
@@ -113,7 +113,7 @@ export default function AdDetailsPage() {
                   {/* Duration */}
                   <div className="flex items-start gap-3">
                     <div className="flex-shrink-0 mt-0.5">
-                      <Calendar className="w-5 h-5 text-[#ff8100]" />
+                      <Calendar className="w-5 h-5 text-orange-500" />
                     </div>
                     <div className="flex-1">
                       <p className="text-xs text-gray-500 mb-0.5">Duration</p>
@@ -126,7 +126,7 @@ export default function AdDetailsPage() {
                   {/* Ads Details */}
                   <div className="flex items-start gap-3">
                     <div className="flex-shrink-0 mt-0.5">
-                      <Megaphone className="w-5 h-5 text-[#ff8100]" />
+                      <Megaphone className="w-5 h-5 text-orange-500" />
                     </div>
                     <div className="flex-1">
                       <p className="text-xs text-gray-500 mb-0.5">Ads Details</p>
@@ -137,7 +137,7 @@ export default function AdDetailsPage() {
                   {/* Payment Status */}
                   <div className="flex items-start gap-3">
                     <div className="flex-shrink-0 mt-0.5">
-                      <IndianRupee className="w-5 h-5 text-[#ff8100]" />
+                      <IndianRupee className="w-5 h-5 text-orange-500" />
                     </div>
                     <div className="flex-1">
                       <p className="text-xs text-gray-500 mb-0.5">Payment Status</p>
@@ -230,7 +230,7 @@ export default function AdDetailsPage() {
             }
           }}
           disabled={!adData}
-          className="w-full bg-[#ff8100] hover:bg-[#e67300] text-white font-semibold py-3 rounded-lg flex items-center justify-center gap-2"
+          className="w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 rounded-lg flex items-center justify-center gap-2"
         >
           <Edit className="w-5 h-5" />
           <span>Edit Ads</span>

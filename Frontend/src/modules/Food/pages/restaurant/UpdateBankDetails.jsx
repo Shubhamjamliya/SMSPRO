@@ -193,7 +193,7 @@ export default function UpdateBankDetails() {
     `w-full px-4 py-3 border rounded-xl focus:outline-none focus:ring-2 text-base transition-colors bg-white dark:bg-[#111] text-gray-900 dark:text-white ${
       errors[key]
         ? "border-red-500 focus:ring-red-500 focus:border-red-500"
-        : "border-gray-200 dark:border-gray-700 focus:ring-[#FF6A00]/30 focus:border-[#FF6A00]"
+        : "border-gray-200 dark:border-gray-700 focus:ring-orange-500/30 focus:border-orange-500"
     }`
 
   return (
@@ -356,7 +356,7 @@ export default function UpdateBankDetails() {
             <button
               type="submit"
               disabled={saving || uploadingQr}
-              className="w-full bg-[#FF6A00] hover:bg-[#e05e00] disabled:bg-[#FF6A00]/50 disabled:cursor-not-allowed text-white font-bold py-4 rounded-xl text-base transition-colors"
+              className="w-full bg-orange-500 hover:bg-orange-600 disabled:bg-orange-500/50 disabled:cursor-not-allowed text-white font-bold py-4 rounded-xl text-base transition-colors"
             >
               {saving
                 ? "Submitting..."

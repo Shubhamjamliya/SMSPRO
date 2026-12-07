@@ -95,7 +95,7 @@ export default function CreateCouponsPage() {
         <button
           type="button"
           onClick={() => navigate("/food/restaurant/coupon/new")}
-          className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#FF6A00] to-[#FF8533] hover:from-[#e05e00] hover:to-[#FF6A00] px-6 py-2.5 text-sm font-semibold text-white transition-all shadow-lg shadow-[#FF6A00]/25 hover:shadow-xl hover:shadow-[#FF6A00]/40 transform hover:-translate-y-0.5"
+          className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-orange-400 hover:from-orange-600 hover:to-orange-500 px-6 py-2.5 text-sm font-semibold text-white transition-all shadow-lg shadow-orange-500/25 hover:shadow-xl hover:shadow-orange-500/40 transform hover:-translate-y-0.5"
         >
           <Plus className="h-5 w-5" />
           Create New Coupon
@@ -128,9 +128,9 @@ export default function CreateCouponsPage() {
               <motion.div
                 key={coupon._id || coupon.id}
                 layout
-                className={`${PANEL_CARD} flex flex-col justify-between group hover:border-[#FF6A00]/50 transition-colors relative overflow-hidden`}
+                className={`${PANEL_CARD} flex flex-col justify-between group hover:border-orange-500/50 transition-colors relative overflow-hidden`}
               >
-                <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-[#FF6A00]/10 to-transparent rounded-bl-full -z-10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-orange-500/10 to-transparent rounded-bl-full -z-10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                     <span className="text-sm font-extrabold text-slate-950 dark:text-white tracking-wider bg-slate-100 dark:bg-gray-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-gray-700">
@@ -153,7 +153,7 @@ export default function CreateCouponsPage() {
                     <p className="text-base font-bold text-slate-950 dark:text-white truncate">
                       {coupon.couponName || "Coupon"}
                     </p>
-                    <p className="text-lg font-extrabold text-[#FF6A00]">
+                    <p className="text-lg font-extrabold text-orange-500">
                       {coupon.discountType === "percentage" ? `${coupon.discountValue}% OFF` : `₹${coupon.discountValue} FLAT OFF`}
                     </p>
                     <div className="text-xs sm:text-sm text-slate-500 dark:text-gray-400 mt-2 space-y-1">

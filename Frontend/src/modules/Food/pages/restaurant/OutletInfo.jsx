@@ -568,7 +568,7 @@ export default function OutletInfo() {
                 className="absolute -bottom-1 -right-1 bg-white p-2 rounded-full shadow-md hover:bg-gray-50 transition-colors border border-gray-100"
                 title="Edit photo"
               >
-                <Pencil className="w-4 h-4 text-[#FF6A00]" />
+                <Pencil className="w-4 h-4 text-orange-500" />
               </button>
               <input
                 ref={profileImageInputRef}
@@ -584,7 +584,7 @@ export default function OutletInfo() {
                 {restaurantName || "Restaurant Name"}
               </h2>
               <div className="flex items-center gap-2 mt-1">
-                <div className="h-1 w-8 bg-[#FF6A00] rounded-full" />
+                <div className="h-1 w-8 bg-orange-500 rounded-full" />
                 <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">
                   Information
                 </p>
@@ -608,7 +608,7 @@ export default function OutletInfo() {
                   <p className="text-sm font-bold text-gray-900 dark:text-white">{restaurantName || "N/A"}</p>
                 </div>
                 <button onClick={handleOpenEditDialog} className="p-2 hover:bg-gray-50 rounded-full transition-colors">
-                  <Pencil className="w-4 h-4 text-[#FF6A00]" />
+                  <Pencil className="w-4 h-4 text-orange-500" />
                 </button>
               </div>
               
@@ -623,7 +623,7 @@ export default function OutletInfo() {
                   </div>
                 </div>
                 <button onClick={handleOpenFoodTypeDialog} className="p-2 hover:bg-gray-50 rounded-full transition-colors">
-                  <Pencil className="w-4 h-4 text-[#FF6A00]" />
+                  <Pencil className="w-4 h-4 text-orange-500" />
                 </button>
               </div>
             </div>
@@ -652,7 +652,7 @@ export default function OutletInfo() {
                   ) : null}
                 </div>
                 <button onClick={() => navigate("/food/restaurant/edit-address")} className="p-2 hover:bg-gray-50 rounded-full transition-colors">
-                  <Pencil className="w-4 h-4 text-[#FF6A00]" />
+                  <Pencil className="w-4 h-4 text-orange-500" />
                 </button>
               </div>
 
@@ -662,7 +662,7 @@ export default function OutletInfo() {
                   <p className="text-sm font-bold text-gray-800 dark:text-gray-200">{primaryPhone || "Not provided"}</p>
                 </div>
                 <button onClick={handleOpenPhoneDialog} className="p-2 hover:bg-gray-50 rounded-full transition-colors">
-                  <Pencil className="w-4 h-4 text-[#FF6A00]" />
+                  <Pencil className="w-4 h-4 text-orange-500" />
                 </button>
               </div>
             </div>
@@ -678,7 +678,7 @@ export default function OutletInfo() {
                   <p className="text-sm font-bold text-gray-800 dark:text-gray-200">{restaurantData?.ownerName || "Not provided"}</p>
                 </div>
                 <button onClick={() => navigate("/food/restaurant/edit-owner")} className="p-2 hover:bg-gray-50 rounded-full transition-colors">
-                  <Pencil className="w-4 h-4 text-[#FF6A00]" />
+                  <Pencil className="w-4 h-4 text-orange-500" />
                 </button>
               </div>
               
@@ -709,7 +709,7 @@ export default function OutletInfo() {
                   ) : null}
                 </div>
                 <button onClick={() => navigate("/food/restaurant/fssai")} className="p-2 hover:bg-gray-50 rounded-full transition-colors">
-                  <Pencil className="w-4 h-4 text-[#FF6A00]" />
+                  <Pencil className="w-4 h-4 text-orange-500" />
                 </button>
               </div>
 
@@ -761,7 +761,7 @@ export default function OutletInfo() {
                   ) : null}
                 </div>
                 <button onClick={() => navigate("/food/restaurant/update-bank-details")} className="p-2 hover:bg-gray-50 rounded-full transition-colors">
-                  <Pencil className="w-4 h-4 text-[#FF6A00]" />
+                  <Pencil className="w-4 h-4 text-orange-500" />
                 </button>
               </div>
 
@@ -785,7 +785,7 @@ export default function OutletInfo() {
           <div className="p-4"><Input value={editNameValue} onChange={(e) => setEditNameValue(e.target.value)} placeholder="Enter restaurant name" className="w-full" /></div>
           <DialogFooter className="p-4 bg-gray-50 flex flex-row gap-3">
             <Button variant="outline" onClick={() => setShowEditNameDialog(false)}>Cancel</Button>
-            <Button onClick={handleSaveName} disabled={!editNameValue.trim()} className="bg-[#FF6A00] text-white">Save</Button>
+            <Button onClick={handleSaveName} disabled={!editNameValue.trim()} className="bg-orange-500 text-white">Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -810,7 +810,7 @@ export default function OutletInfo() {
             <Button 
               onClick={handleSavePhone} 
               disabled={!editPhoneValue.trim() || editPhoneValue.length !== 10} 
-              className="bg-[#FF6A00] hover:bg-[#e05e00] text-white"
+              className="bg-orange-500 hover:bg-orange-600 text-white"
             >
               Save
             </Button>
@@ -852,7 +852,7 @@ export default function OutletInfo() {
           </div>
           <DialogFooter className="p-4 bg-white flex flex-col gap-2 sm:flex-col">
             <Button 
-              className="w-full bg-[#FF6A00] hover:bg-[#e05e00] text-white rounded-full py-6 text-base font-semibold"
+              className="w-full bg-orange-500 hover:bg-orange-600 text-white rounded-full py-6 text-base font-semibold"
               onClick={() => {
                 setShowExpiryAlert(false)
                 navigate("/food/restaurant/fssai/update")
@@ -910,7 +910,7 @@ export default function OutletInfo() {
                   name="foodType" 
                   checked={editFoodTypeValue === false} 
                   onChange={() => setEditFoodTypeValue(false)}
-                  className="w-4 h-4 text-[#FF6A00] focus:ring-[#FF6A00] border-gray-300"
+                  className="w-4 h-4 text-orange-500 focus:ring-orange-500 border-gray-300"
                 />
               </label>
             </div>

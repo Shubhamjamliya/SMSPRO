@@ -4,6 +4,12 @@
 @import "./design-system.css";
 /* Home Service colour tokens (all namespaced hs-*) */
 @import "../../modules/homeService/styles/theme.css";
+/* Restaurant panel tokens (scoped to html.restaurant-theme) */
+@import "../../modules/Food/styles/restaurant-theme.css";
+/* Seller panel tokens (scoped to html.seller-theme) */
+@import "../../modules/seller/styles/seller-theme.css";
+/* Partner panel type, shared by restaurant + seller */
+@import "./partner-theme.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -50,6 +56,26 @@
   --sidebar-accent-foreground: #FFFFFF;
   --sidebar-border: #E2E8F0;
   --sidebar-ring: #FF6A00;
+
+  /* PartnerShell chrome (seller + restaurant). These are the shell's own look;
+     the restaurant panel re-points them in modules/Food/styles/restaurant-theme.css. */
+  --ps-page-bg: #EDE8E0;
+  --ps-main-bg: #ffffffcc;
+  --ps-sidebar-bg: #000000;
+  --ps-sidebar-line: #262626;
+  --ps-sidebar-hover: #111111;
+  --ps-sidebar-text: #D1D5DB;
+  --ps-sidebar-active-bg: #FFF3EB;
+  --ps-sidebar-active-text: #FF6A00;
+  --ps-header-bg: #ffffffcc;
+  --ps-line: #EDE8E0;
+  --ps-ink-soft: #5C5247;
+  --ps-ink-faint: #9E8F7E;
+  --ps-tint: #FFF3EB;
+  --ps-tab-bg: #FFFFFF;
+  --ps-tab-text: #5C5247;
+  --ps-tab-active: #FF6A00;
+  --ps-tab-mark: #FF6A00;
 }
 
 @theme inline {
@@ -138,7 +164,7 @@
 
   --color-page-bg: #FFFFFF;
   --color-primary-orange: #FF6A00;
-  --color-primary-hover: #E85D04;
+  --color-primary-hover: var(--primary-hover);
   --color-primary-dark: #C74D00;
   --font-poppins: var(--font-poppins);
   --font-outfit: var(--font-outfit);

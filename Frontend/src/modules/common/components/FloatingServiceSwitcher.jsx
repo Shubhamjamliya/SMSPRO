@@ -14,6 +14,7 @@ import {
   LayoutGrid,
   Zap,
   ShieldCheck,
+  CalendarCheck,
 } from "lucide-react";
 import { useEnabledModules } from "../hooks/useEnabledModules";
 import { rememberUserModulePath } from "../utils/enabledModules";
@@ -106,6 +107,16 @@ const MODULE_ITEMS = [
     iconBg: "bg-gradient-to-br from-stone-800 to-stone-950 text-amber-300 shadow-stone-900/20",
     badge: "Private alerts",
   },
+  {
+    id: "amc",
+    moduleKey: "amc",
+    title: "AMC",
+    tagline: "Yearly maintenance plans",
+    path: "/amc",
+    icon: CalendarCheck,
+    iconBg: "bg-gradient-to-br from-violet-600 to-purple-600 text-white shadow-violet-600/20",
+    badge: "Annual cover",
+  },
 ];
 
 // Exact list of Service Home Pages where this floating switcher should appear
@@ -118,6 +129,7 @@ const SERVICE_HOME_PATHS = new Set([
   "/services",
   "/construction",
   "/security",
+  "/amc",
 ]);
 
 export default function FloatingServiceSwitcher() {

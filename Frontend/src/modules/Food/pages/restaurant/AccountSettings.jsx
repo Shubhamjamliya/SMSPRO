@@ -99,7 +99,7 @@ function ProfileTab({ restaurantData, loadingRestaurant, onLogout, isLoggingOut 
             </div>
             <button
               onClick={() => navigate("/food/restaurant/onboarding?step=1")}
-              className="absolute -bottom-1 -right-1 w-7 h-7 bg-[#FF6A00] rounded-full flex items-center justify-center shadow-sm"
+              className="absolute -bottom-1 -right-1 w-7 h-7 bg-orange-500 rounded-full flex items-center justify-center shadow-sm"
             >
               <Edit className="w-3.5 h-3.5 text-white" strokeWidth={2.5} />
             </button>
@@ -107,8 +107,8 @@ function ProfileTab({ restaurantData, loadingRestaurant, onLogout, isLoggingOut 
           <div className="flex-1 min-w-0">
             <h2 className="text-base font-bold text-gray-900 dark:text-white truncate">{userData.name}</h2>
             <div className="flex items-center gap-1.5 mt-1 mb-2">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#FF6A00]" strokeWidth={2} />
-              <span className="text-[11px] font-bold text-[#FF6A00] uppercase tracking-wider">{userData.role}</span>
+              <ShieldCheck className="w-3.5 h-3.5 text-orange-500" strokeWidth={2} />
+              <span className="text-[11px] font-bold text-orange-500 uppercase tracking-wider">{userData.role}</span>
             </div>
             <div className="space-y-0.5">
               {userData.phone && (
@@ -270,7 +270,7 @@ function EditOwnerTab({ onHasChanges }) {
           <div className="w-24 h-24 bg-gray-200 dark:bg-gray-800 rounded-full overflow-hidden flex items-center justify-center">
             {loading ? <User className="w-12 h-12 text-gray-400" /> : formData.photo ? <OptimizedImage src={formData.photo} alt="Owner" className="w-full h-full object-cover" /> : <User className="w-12 h-12 text-gray-400" />}
           </div>
-          <button onClick={() => isFlutterBridgeAvailable() ? setIsPhotoPickerOpen(true) : fileInputRef.current?.click()} disabled={loading || saving} className="text-[#FF6A00] text-sm font-medium hover:text-[#e05e00] transition-colors disabled:opacity-50">
+          <button onClick={() => isFlutterBridgeAvailable() ? setIsPhotoPickerOpen(true) : fileInputRef.current?.click()} disabled={loading || saving} className="text-orange-500 text-sm font-medium hover:text-orange-600 transition-colors disabled:opacity-50">
             Edit photo
           </button>
           <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={e => handlePhotoSelect(e.target.files?.[0])} disabled={loading || saving} />
@@ -291,11 +291,11 @@ function EditOwnerTab({ onHasChanges }) {
                   value={loading ? "Loading…" : formData[field]}
                   onChange={e => editable && handleInput(field, e.target.value)}
                   placeholder={`Enter ${label.toLowerCase()}`}
-                  className={`w-full ${editable ? "pr-9 focus:border-[#FF6A00] focus:ring-[#FF6A00]" : ""} dark:bg-[#1a1a1a] dark:border-gray-700 dark:text-white`}
+                  className={`w-full ${editable ? "pr-9 focus:border-orange-500 focus:ring-orange-500" : ""} dark:bg-[#1a1a1a] dark:border-gray-700 dark:text-white`}
                   readOnly={!editable}
                   disabled={loading || saving}
                 />
-                {editable && <Edit className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#FF6A00]" />}
+                {editable && <Edit className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-orange-500" />}
               </div>
             </div>
           ))}
@@ -305,7 +305,7 @@ function EditOwnerTab({ onHasChanges }) {
         <Button
           onClick={handleSave}
           disabled={!hasChanges || loading || saving}
-          className={`w-full h-12 text-sm font-bold rounded-2xl ${hasChanges && !loading && !saving ? "bg-[#FF6A00] hover:bg-[#e05e00] text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-400 cursor-not-allowed"} transition-colors`}
+          className={`w-full h-12 text-sm font-bold rounded-2xl ${hasChanges && !loading && !saving ? "bg-orange-500 hover:bg-orange-600 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-400 cursor-not-allowed"} transition-colors`}
         >
           {saving ? "Saving…" : "Save changes"}
         </Button>
@@ -550,7 +550,7 @@ function FssaiTab() {
               value={fssaiNumber}
               onChange={(e) => setFssaiNumber(e.target.value.replace(/\D/g, "").slice(0, 14))}
               placeholder="14-digit FSSAI number"
-              className="w-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/30 focus:border-[#FF6A00]"
+              className="w-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
             />
             <p className="text-[10px] text-gray-400 mt-1">Exactly 14 digits required</p>
           </div>
@@ -562,7 +562,7 @@ function FssaiTab() {
               value={fssaiExpiry}
               min={todayStr}
               onChange={(e) => setFssaiExpiry(e.target.value)}
-              className="w-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/30 focus:border-[#FF6A00]"
+              className="w-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-white rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
             />
           </div>
 
@@ -582,7 +582,7 @@ function FssaiTab() {
                   <p className="text-xs text-gray-500">
                     {uploadedFile ? uploadedFile.name : "Current license document"}
                   </p>
-                  <p className="text-[10px] text-[#FF6A00] font-medium">Tap to change document</p>
+                  <p className="text-[10px] text-orange-500 font-medium">Tap to change document</p>
                 </div>
               ) : (
                 <>
@@ -612,7 +612,7 @@ function FssaiTab() {
         </div>
 
         <div className="bg-white dark:bg-[#111] rounded-2xl border border-gray-100 dark:border-gray-800 p-4 flex items-start gap-3">
-          <ShieldCheck className="w-5 h-5 text-[#FF6A00] flex-shrink-0 mt-0.5" strokeWidth={2} />
+          <ShieldCheck className="w-5 h-5 text-orange-500 flex-shrink-0 mt-0.5" strokeWidth={2} />
           <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
             FSSAI changes require admin approval. Your current approved license stays live until the new details are approved.
           </p>
@@ -621,7 +621,7 @@ function FssaiTab() {
         <button
           type="submit"
           disabled={saving || uploading}
-          className="w-full h-12 bg-[#FF6A00] hover:bg-[#e05e00] disabled:opacity-50 text-white font-semibold text-sm rounded-2xl active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+          className="w-full h-12 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold text-sm rounded-2xl active:scale-[0.98] transition-all flex items-center justify-center gap-2"
         >
           {(saving || uploading) && <Loader2 className="w-4 h-4 animate-spin" />}
           {saving || uploading
@@ -703,7 +703,7 @@ function ReferEarnTab() {
   return (
     <div className="py-5 space-y-4">
       {/* Hero */}
-      <div className="bg-gradient-to-br from-[#FF6A00] to-[#e05e00] rounded-2xl p-5 text-white">
+      <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl p-5 text-white">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">
             <Gift className="w-5 h-5 text-white" strokeWidth={2} />
@@ -714,7 +714,7 @@ function ReferEarnTab() {
           </div>
         </div>
         <p className="text-sm text-orange-100 mb-4 leading-relaxed">Invite restaurants to join {companyName} and earn ₹{stats.rewardAmount} when they get approved!</p>
-        <button onClick={handleShare} disabled={!referralLink} className="w-full h-11 bg-white text-[#FF6A00] font-bold text-sm rounded-xl disabled:opacity-50 flex items-center justify-center gap-2 active:scale-[0.98] transition-all">
+        <button onClick={handleShare} disabled={!referralLink} className="w-full h-11 bg-white text-orange-500 font-bold text-sm rounded-xl disabled:opacity-50 flex items-center justify-center gap-2 active:scale-[0.98] transition-all">
           <Share2 className="w-4 h-4" strokeWidth={2.5} /> Share Referral Link
         </button>
       </div>
@@ -727,7 +727,7 @@ function ReferEarnTab() {
           { icon: Wallet,      label: "Earned",   value: `₹${stats.totalReferralEarnings}` },
         ].map(({ icon: Icon, label, value }) => (
           <div key={label} className="bg-white dark:bg-[#111] rounded-2xl border border-gray-100 dark:border-gray-800 p-3 text-center">
-            <Icon className="w-4 h-4 text-[#FF6A00] mx-auto mb-1.5" strokeWidth={2} />
+            <Icon className="w-4 h-4 text-orange-500 mx-auto mb-1.5" strokeWidth={2} />
             <p className="text-xs text-gray-400 dark:text-gray-500">{label}</p>
             <p className="text-lg font-bold text-gray-900 dark:text-white mt-0.5">{value}</p>
           </div>
@@ -840,7 +840,7 @@ export default function AccountSettings() {
             onClick={() => switchTab(id)}
             className={`flex items-center gap-1.5 px-4 py-3.5 text-xs font-bold whitespace-nowrap border-b-2 transition-all flex-shrink-0 ${
               active
-                ? "border-[#FF6A00] text-[#FF6A00]"
+                ? "border-orange-500 text-orange-500"
                 : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
             }`}
           >

@@ -49,8 +49,8 @@ export default function ManageOutlets() {
                 onClick={() => handleClick(opt)}
                 className={`w-full flex items-center gap-4 px-4 py-3.5 hover:bg-gray-50 dark:hover:bg-gray-800/40 active:bg-gray-100 transition-colors text-left ${!isLast ? "border-b border-gray-50 dark:border-gray-800/60" : ""}`}
               >
-                <div className="w-9 h-9 rounded-xl bg-[#FF6A00]/10 flex items-center justify-center flex-shrink-0">
-                  <Icon className="w-4.5 h-4.5 text-[#FF6A00]" style={{ width: 18, height: 18 }} strokeWidth={2} />
+                <div className="w-9 h-9 rounded-xl bg-orange-500/10 flex items-center justify-center flex-shrink-0">
+                  <Icon className="w-4.5 h-4.5 text-orange-500" style={{ width: 18, height: 18 }} strokeWidth={2} />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-gray-900 dark:text-white">{opt.label}</p>

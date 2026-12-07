@@ -256,13 +256,13 @@ export default function RestaurantStatus() {
         {/* Today's slot card */}
         <div className="bg-white dark:bg-[#111] rounded-2xl border border-gray-100 dark:border-gray-800 overflow-hidden">
           <div className="flex items-center gap-3 px-4 py-3.5 border-b border-gray-50 dark:border-gray-800/60">
-            <div className="w-8 h-8 rounded-xl bg-[#FF6A00]/10 flex items-center justify-center flex-shrink-0">
-              <Clock className="w-4 h-4 text-[#FF6A00]" strokeWidth={2} />
+            <div className="w-8 h-8 rounded-xl bg-orange-500/10 flex items-center justify-center flex-shrink-0">
+              <Clock className="w-4 h-4 text-orange-500" strokeWidth={2} />
             </div>
             <p className="text-sm font-semibold text-gray-900 dark:text-white flex-1">Today's delivery slot</p>
             <button
               onClick={() => navigate("/food/restaurant/outlet-timings")}
-              className="text-xs font-semibold text-[#FF6A00] flex items-center gap-0.5 hover:underline"
+              className="text-xs font-semibold text-orange-500 flex items-center gap-0.5 hover:underline"
             >
               Edit <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -335,14 +335,14 @@ export default function RestaurantStatus() {
             onClick={() => navigate("/food/restaurant/outlet-timings")}
             className="flex items-center gap-3 bg-white dark:bg-[#111] border border-gray-100 dark:border-gray-800 rounded-2xl px-4 py-3.5 hover:border-gray-200 dark:hover:border-gray-700 transition-colors"
           >
-            <Calendar className="w-4 h-4 text-[#FF6A00] flex-shrink-0" strokeWidth={2} />
+            <Calendar className="w-4 h-4 text-orange-500 flex-shrink-0" strokeWidth={2} />
             <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">Timings</span>
           </button>
           <button
             onClick={() => navigate("/food/restaurant/outlet-info")}
             className="flex items-center gap-3 bg-white dark:bg-[#111] border border-gray-100 dark:border-gray-800 rounded-2xl px-4 py-3.5 hover:border-gray-200 dark:hover:border-gray-700 transition-colors"
           >
-            <MapPin className="w-4 h-4 text-[#FF6A00] flex-shrink-0" strokeWidth={2} />
+            <MapPin className="w-4 h-4 text-orange-500 flex-shrink-0" strokeWidth={2} />
             <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">Outlet Info</span>
           </button>
         </div>
@@ -361,7 +361,7 @@ export default function RestaurantStatus() {
           </DialogHeader>
           <DialogFooter className="flex-col gap-2 mt-2">
             <Button onClick={() => setShowOutletClosedDialog(false)} variant="outline" className="w-full rounded-xl h-11">Cancel</Button>
-            <Button onClick={() => { setShowOutletClosedDialog(false); navigate("/food/restaurant/outlet-timings") }} className="w-full rounded-xl h-11 bg-[#FF6A00] hover:bg-[#e05e00] text-white border-0">
+            <Button onClick={() => { setShowOutletClosedDialog(false); navigate("/food/restaurant/outlet-timings") }} className="w-full rounded-xl h-11 bg-orange-500 hover:bg-orange-600 text-white border-0">
               Update Timings
             </Button>
           </DialogFooter>
@@ -381,7 +381,7 @@ export default function RestaurantStatus() {
           </DialogHeader>
           <DialogFooter className="flex-col gap-2 mt-2">
             <Button onClick={() => setShowOutsideTimingsDialog(false)} variant="outline" className="w-full rounded-xl h-11">Cancel</Button>
-            <Button onClick={() => { setShowOutsideTimingsDialog(false); navigate("/food/restaurant/outlet-timings") }} className="w-full rounded-xl h-11 bg-[#FF6A00] hover:bg-[#e05e00] text-white border-0">
+            <Button onClick={() => { setShowOutsideTimingsDialog(false); navigate("/food/restaurant/outlet-timings") }} className="w-full rounded-xl h-11 bg-orange-500 hover:bg-orange-600 text-white border-0">
               Change Timings
             </Button>
           </DialogFooter>
@@ -421,7 +421,7 @@ export default function RestaurantStatus() {
           </DialogHeader>
           <DialogFooter className="flex-col gap-2 mt-2">
             <Button onClick={() => { setShowLowBalanceModal(false); setPendingToggle(false) }} variant="outline" className="w-full rounded-xl h-11">Cancel</Button>
-            <Button onClick={() => { setShowLowBalanceModal(false); setPendingToggle(false); navigate("/food/restaurant/wallet") }} className="w-full rounded-xl h-11 bg-[#FF6A00] hover:bg-[#e05e00] text-white border-0">
+            <Button onClick={() => { setShowLowBalanceModal(false); setPendingToggle(false); navigate("/food/restaurant/wallet") }} className="w-full rounded-xl h-11 bg-orange-500 hover:bg-orange-600 text-white border-0">
               Recharge Wallet
             </Button>
           </DialogFooter>

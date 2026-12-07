@@ -120,7 +120,7 @@ export default function RestaurantProfilePage() {
               </div>
               <button
                 onClick={() => navigate("/food/restaurant/onboarding?step=1")}
-                className="absolute -bottom-1 -right-1 w-7 h-7 bg-[#FF6A00] rounded-full flex items-center justify-center shadow-sm"
+                className="absolute -bottom-1 -right-1 w-7 h-7 bg-orange-500 rounded-full flex items-center justify-center shadow-sm"
               >
                 <Edit className="w-3.5 h-3.5 text-white" strokeWidth={2.5} />
               </button>
@@ -128,8 +128,8 @@ export default function RestaurantProfilePage() {
             <div className="flex-1 min-w-0">
               <h2 className="text-base font-bold text-gray-900 dark:text-white truncate">{userData.name}</h2>
               <div className="flex items-center gap-1.5 mt-1 mb-2">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#FF6A00]" strokeWidth={2} />
-                <span className="text-[11px] font-bold text-[#FF6A00] uppercase tracking-wider">{userData.role}</span>
+                <ShieldCheck className="w-3.5 h-3.5 text-orange-500" strokeWidth={2} />
+                <span className="text-[11px] font-bold text-orange-500 uppercase tracking-wider">{userData.role}</span>
               </div>
               <div className="space-y-0.5">
                 {userData.phone && (

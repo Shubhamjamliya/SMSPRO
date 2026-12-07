@@ -24,7 +24,7 @@ const getStatusLabel = (s = "") => STATUS_LABEL[String(s).toLowerCase()] || "Ord
 const STATUS_COLOR = {
   confirmed:        "bg-blue-100 text-blue-700",
   preparing:        "bg-orange-100 text-orange-700",
-  ready:            "bg-purple-100 text-purple-700",
+  ready:            "bg-teal-100 text-teal-700",
   out_for_delivery: "bg-cyan-100 text-cyan-700",
   delivered:        "bg-green-100 text-green-700",
   cancelled:        "bg-red-100 text-red-700",
@@ -156,7 +156,7 @@ export default function Notifications() {
                   onClick={() => isBroadcast && !item.read ? markBroadcastAsRead(item.id) : undefined}
                   className={`bg-white dark:bg-[#111] rounded-2xl border transition-colors ${
                     isBroadcast && !item.read
-                      ? "border-[#FF6A00]/30 dark:border-[#FF6A00]/20 cursor-pointer"
+                      ? "border-orange-500/30 dark:border-orange-500/20 cursor-pointer"
                       : "border-gray-100 dark:border-gray-800"
                   }`}
                 >
@@ -164,11 +164,11 @@ export default function Notifications() {
                     {/* Icon */}
                     <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 ${
                       isBroadcast
-                        ? "bg-[#FF6A00]/10 dark:bg-[#FF6A00]/10"
+                        ? "bg-orange-500/10 dark:bg-orange-500/10"
                         : "bg-blue-50 dark:bg-blue-900/20"
                     }`}>
                       {isBroadcast
-                        ? <Megaphone className="w-4 h-4 text-[#FF6A00]" strokeWidth={2} />
+                        ? <Megaphone className="w-4 h-4 text-orange-500" strokeWidth={2} />
                         : <ShoppingBag className="w-4 h-4 text-blue-600 dark:text-blue-400" strokeWidth={2} />
                       }
                     </div>
@@ -207,7 +207,7 @@ export default function Notifications() {
                   </div>
 
                   {isBroadcast && !item.read && (
-                    <div className="h-0.5 bg-gradient-to-r from-[#FF6A00]/40 via-[#FF6A00]/20 to-transparent rounded-b-2xl" />
+                    <div className="h-0.5 bg-gradient-to-r from-orange-500/40 via-orange-500/20 to-transparent rounded-b-2xl" />
                   )}
                 </div>
               )

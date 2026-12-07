@@ -37,8 +37,8 @@ export default function RushHour() {
 
       <div className="flex-1 max-w-lg mx-auto w-full px-4 py-5 space-y-5">
         {/* Info banner */}
-        <div className="bg-[#FF6A00]/5 dark:bg-[#FF6A00]/10 border border-[#FF6A00]/20 rounded-2xl p-4 flex items-start gap-3">
-          <div className="w-10 h-10 bg-[#FF6A00] rounded-xl flex items-center justify-center flex-shrink-0">
+        <div className="bg-orange-500/5 dark:bg-orange-500/10 border border-orange-500/20 rounded-2xl p-4 flex items-start gap-3">
+          <div className="w-10 h-10 bg-orange-500 rounded-xl flex items-center justify-center flex-shrink-0">
             <Zap className="w-5 h-5 text-white" strokeWidth={2.5} fill="white" />
           </div>
           <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed pt-0.5">
@@ -55,7 +55,7 @@ export default function RushHour() {
             {BENEFITS.map(({ icon: Icon, text }, i) => (
               <div key={i} className="flex items-center gap-3 px-4 py-3">
                 <div className="w-8 h-8 rounded-lg bg-gray-50 dark:bg-gray-800 flex items-center justify-center flex-shrink-0">
-                  <Icon className="w-4 h-4 text-[#FF6A00]" strokeWidth={2} />
+                  <Icon className="w-4 h-4 text-orange-500" strokeWidth={2} />
                 </div>
                 <p className="text-sm text-gray-700 dark:text-gray-300">{text}</p>
               </div>
@@ -77,16 +77,16 @@ export default function RushHour() {
                   onClick={() => setSelectedTime(opt.value)}
                   className={`flex flex-col items-start p-3.5 rounded-xl border text-left transition-all duration-150 ${
                     active
-                      ? "bg-[#FF6A00]/5 border-[#FF6A00] dark:border-[#FF6A00]/60"
+                      ? "bg-orange-500/5 border-orange-500 dark:border-orange-500/60"
                       : "bg-gray-50 dark:bg-gray-800/40 border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700"
                   }`}
                 >
-                  <span className={`text-sm font-bold ${active ? "text-[#FF6A00]" : "text-gray-900 dark:text-white"}`}>
+                  <span className={`text-sm font-bold ${active ? "text-orange-500" : "text-gray-900 dark:text-white"}`}>
                     {opt.label}
                   </span>
                   <span className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{opt.desc}</span>
                   {active && (
-                    <span className="mt-2 text-[10px] font-semibold text-[#FF6A00] bg-[#FF6A00]/10 px-2 py-0.5 rounded-full">
+                    <span className="mt-2 text-[10px] font-semibold text-orange-500 bg-orange-500/10 px-2 py-0.5 rounded-full">
                       Selected
                     </span>
                   )}
@@ -101,7 +101,7 @@ export default function RushHour() {
       <div className="bg-white dark:bg-[#111] border-t border-gray-100 dark:border-gray-800 px-4 py-4">
         <button
           onClick={handleConfirm}
-          className="w-full h-12 bg-[#FF6A00] hover:bg-[#e05e00] text-white font-semibold text-sm rounded-2xl active:scale-[0.98] transition-all"
+          className="w-full h-12 bg-orange-500 hover:bg-orange-600 text-white font-semibold text-sm rounded-2xl active:scale-[0.98] transition-all"
         >
           Confirm Rush Hour · {TIME_OPTIONS.find(o => o.value === selectedTime)?.label}
         </button>

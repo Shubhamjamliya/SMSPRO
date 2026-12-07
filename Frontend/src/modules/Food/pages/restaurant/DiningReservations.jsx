@@ -418,7 +418,7 @@ export default function DiningReservations() {
                     placeholder="Search guests…"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full sm:w-64 pl-10 pr-4 py-2.5 bg-gray-100 dark:bg-gray-800 border border-transparent rounded-xl text-sm font-medium focus:bg-white dark:focus:bg-gray-800 focus:border-[#FF6A00]/30 outline-none dark:text-white"
+                    className="w-full sm:w-64 pl-10 pr-4 py-2.5 bg-gray-100 dark:bg-gray-800 border border-transparent rounded-xl text-sm font-medium focus:bg-white dark:focus:bg-gray-800 focus:border-orange-500/30 outline-none dark:text-white"
                 />
             </div>
             <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-xl">
@@ -445,7 +445,7 @@ export default function DiningReservations() {
                 {/* Stats */}
                 <div className="grid grid-cols-3 gap-3 mb-6">
                     {[
-                      { label: "Total", value: bookings.length, color: "text-[#FF6A00]", bg: "bg-[#FF6A00]/10", Icon: Users },
+                      { label: "Total", value: bookings.length, color: "text-orange-500", bg: "bg-orange-500/10", Icon: Users },
                       { label: "Active", value: bookings.filter(b => ['confirmed','accepted','checked-in'].includes(String(b.status||'').toLowerCase())).length, color: "text-green-600 dark:text-green-400", bg: "bg-green-50 dark:bg-green-900/20", Icon: CheckCircle2 },
                       { label: "Today", value: bookings.filter(b => new Date(b.date).toDateString() === new Date().toDateString()).length, color: "text-blue-600 dark:text-blue-400", bg: "bg-blue-50 dark:bg-blue-900/20", Icon: Clock4 },
                     ].map(({ label, value, color, bg, Icon }) => (
@@ -463,11 +463,11 @@ export default function DiningReservations() {
                     <div className="flex items-center gap-2 rounded-xl bg-white dark:bg-[#111] border border-gray-100 dark:border-gray-800 p-1">
                         <button
                             onClick={() => setActiveSection("reservations")}
-                            className={`flex-1 px-3 py-2 text-xs font-semibold rounded-lg transition-colors ${activeSection === "reservations" ? "bg-[#FF6A00] text-white" : "text-gray-500 dark:text-gray-400"}`}
+                            className={`flex-1 px-3 py-2 text-xs font-semibold rounded-lg transition-colors ${activeSection === "reservations" ? "bg-orange-500 text-white" : "text-gray-500 dark:text-gray-400"}`}
                         >Reservations</button>
                         <button
                             onClick={() => setActiveSection("media")}
-                            className={`flex-1 px-3 py-2 text-xs font-semibold rounded-lg transition-colors ${activeSection === "media" ? "bg-[#FF6A00] text-white" : "text-gray-500 dark:text-gray-400"}`}
+                            className={`flex-1 px-3 py-2 text-xs font-semibold rounded-lg transition-colors ${activeSection === "media" ? "bg-orange-500 text-white" : "text-gray-500 dark:text-gray-400"}`}
                         >Photos & Menu</button>
                     </div>
                 </div>
@@ -1036,7 +1036,7 @@ export default function DiningReservations() {
                         <motion.div 
                             initial={{ opacity: 0, scale: 0.9 }}
                             animate={{ opacity: 1, scale: 1 }}
-                            className="bg-white rounded-3xl p-16 text-center border border-slate-100 shadow-sm"
+                            className="bg-white rounded-3xl p-8 sm:p-16 text-center border border-slate-100 shadow-sm"
                         >
                             <div className="bg-slate-50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
                                 <Calendar className="w-10 h-10 text-slate-300" />

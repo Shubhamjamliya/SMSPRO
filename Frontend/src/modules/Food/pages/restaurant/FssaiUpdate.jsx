@@ -162,7 +162,7 @@ export default function FssaiUpdate() {
     return (
       <RestaurantPageShell hideHeader maxWidth="lg">
         <div className="flex flex-col items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 text-[#FF6A00] animate-spin mb-2" />
+          <Loader2 className="w-8 h-8 text-orange-500 animate-spin mb-2" />
           <p className="text-sm text-gray-500">Loading current details...</p>
         </div>
       </RestaurantPageShell>
@@ -199,7 +199,7 @@ export default function FssaiUpdate() {
             value={fssaiNumber}
             onChange={(e) => setFssaiNumber(e.target.value.replace(/\D/g, "").slice(0, 14))}
             placeholder="14-digit registration number"
-            className="w-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111] text-gray-900 dark:text-white rounded-xl px-3 py-2.5 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/30 focus:border-[#FF6A00]"
+            className="w-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111] text-gray-900 dark:text-white rounded-xl px-3 py-2.5 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
           />
           <p className="text-[10px] text-gray-500 mt-1">Exactly 14 digits required</p>
         </div>
@@ -213,7 +213,7 @@ export default function FssaiUpdate() {
             value={fssaiExpiry}
             min={new Date().toISOString().split("T")[0]}
             onChange={(e) => setFssaiExpiry(e.target.value)}
-            className="w-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111] text-gray-900 dark:text-white rounded-xl px-3 py-2.5 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/30 focus:border-[#FF6A00]"
+            className="w-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111] text-gray-900 dark:text-white rounded-xl px-3 py-2.5 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
           />
         </div>
 
@@ -265,7 +265,7 @@ export default function FssaiUpdate() {
           form="fssai-form"
           className={`w-full py-3 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-2 ${
             fssaiNumber
-              ? "bg-[#FF6A00] hover:bg-[#e05e00] text-white"
+              ? "bg-orange-500 hover:bg-orange-600 text-white"
               : "bg-gray-200 dark:bg-gray-800 text-gray-500 cursor-not-allowed"
           }`}
           disabled={!fssaiNumber || loading}

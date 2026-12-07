@@ -199,7 +199,7 @@ function getStatusClasses(status) {
       return "bg-sky-50 text-sky-700 border-sky-100 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-900/50"
     case "OUT FOR DELIVERY":
     case "PICKED UP":
-      return "bg-violet-50 text-violet-700 border-violet-100 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-900/50"
+      return "bg-indigo-50 text-indigo-700 border-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-900/50"
     default:
       return "bg-gray-50 text-gray-700 border-gray-100 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700"
   }
@@ -229,7 +229,7 @@ function OrderCard({ order, onOpen, onCopy }) {
     <button
       type="button"
       onClick={onOpen}
-      className={`${RESTAURANT_CARD_CLASS} w-full text-left p-3.5 sm:p-4 transition-all hover:border-[#FF6A00]/30 hover:shadow-sm active:scale-[0.99]`}
+      className={`${RESTAURANT_CARD_CLASS} w-full text-left p-3.5 sm:p-4 transition-all hover:border-orange-500/30 hover:shadow-sm active:scale-[0.99]`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1.5">
@@ -776,7 +776,7 @@ export default function AllOrdersPage() {
               placeholder="Search order ID or customer"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#FF6A00] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#FF6A00]/30 dark:border-gray-700 dark:bg-[#0c0c0c] dark:text-white"
+              className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-1 focus:ring-orange-500/30 dark:border-gray-700 dark:bg-[#0c0c0c] dark:text-white"
             />
           </div>
 
@@ -800,14 +800,14 @@ export default function AllOrdersPage() {
               onClick={() => setShowFilterPopup(true)}
               className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors ${
                 hasActiveFilters
-                  ? "border-[#FF6A00] bg-[#FF6A00]/10 text-[#FF6A00]"
+                  ? "border-orange-500 bg-orange-500/10 text-orange-500"
                   : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-[#0c0c0c] dark:text-gray-300"
               }`}
               aria-label="Filters"
             >
               <Filter className="h-5 w-5" />
               {hasActiveFilters ? (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FF6A00] px-1 text-[10px] font-bold text-white">
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-bold text-white">
                   {activeFilterCount}
                 </span>
               ) : null}
@@ -825,7 +825,7 @@ export default function AllOrdersPage() {
                 onClick={() => setQuickStatus(chip.id)}
                 className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
                   active
-                    ? "border-[#FF6A00] bg-[#FF6A00] text-white"
+                    ? "border-orange-500 bg-orange-500 text-white"
                     : "border-gray-200 bg-white text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:bg-[#0c0c0c] dark:text-gray-300"
                 }`}
               >
@@ -845,7 +845,7 @@ export default function AllOrdersPage() {
             <button
               type="button"
               onClick={handleClearFilters}
-              className="font-bold text-[#FF6A00] hover:underline"
+              className="font-bold text-orange-500 hover:underline"
             >
               Clear filters
             </button>
@@ -869,7 +869,7 @@ export default function AllOrdersPage() {
         </div>
       ) : filteredOrders.length === 0 ? (
         <div className={`${RESTAURANT_CARD_CLASS} flex flex-col items-center gap-3 px-6 py-14 text-center`}>
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-[#FF6A00] dark:bg-orange-950/30">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-orange-500 dark:bg-orange-950/30">
             <ClipboardList className="h-7 w-7" />
           </div>
           <div>
@@ -1003,7 +1003,7 @@ export default function AllOrdersPage() {
                   className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
                     currentPage === 1
                       ? "cursor-not-allowed bg-gray-100 text-gray-300 dark:bg-gray-800 dark:text-gray-600"
-                      : "bg-[#FF6A00] text-white"
+                      : "bg-orange-500 text-white"
                   }`}
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -1020,7 +1020,7 @@ export default function AllOrdersPage() {
                         onClick={() => setCurrentPage(p)}
                         className={`h-9 min-w-9 rounded-xl px-2 text-sm font-bold transition-colors ${
                           currentPage === p
-                            ? "bg-[#FF6A00] text-white"
+                            ? "bg-orange-500 text-white"
                             : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
                         }`}
                       >
@@ -1036,7 +1036,7 @@ export default function AllOrdersPage() {
                   className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
                     currentPage === totalPages
                       ? "cursor-not-allowed bg-gray-100 text-gray-300 dark:bg-gray-800 dark:text-gray-600"
-                      : "bg-[#FF6A00] text-white"
+                      : "bg-orange-500 text-white"
                   }`}
                 >
                   <span className="hidden sm:inline">Next</span>
@@ -1064,14 +1064,14 @@ export default function AllOrdersPage() {
                 onClick={() => handleDateRangeSelect(option)}
                 className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left transition-colors ${
                   isSelected
-                    ? "border-[#FF6A00] bg-[#FF6A00]/5"
+                    ? "border-orange-500 bg-orange-500/5"
                     : "border-gray-100 bg-gray-50 hover:border-gray-200 dark:border-gray-800 dark:bg-gray-900/40 dark:hover:border-gray-700"
                 }`}
               >
                 <div>
                   <p
                     className={`text-sm font-semibold capitalize ${
-                      isSelected ? "text-[#FF6A00]" : "text-gray-900 dark:text-white"
+                      isSelected ? "text-orange-500" : "text-gray-900 dark:text-white"
                     }`}
                   >
                     {option.label}
@@ -1096,7 +1096,7 @@ export default function AllOrdersPage() {
                   )}
                 </div>
                 {isSelected ? (
-                  <span className="text-xs font-bold text-[#FF6A00]">Selected</span>
+                  <span className="text-xs font-bold text-orange-500">Selected</span>
                 ) : (
                   <ChevronDown className="h-4 w-4 text-gray-300" />
                 )}
@@ -1152,7 +1152,7 @@ export default function AllOrdersPage() {
             <button
               type="button"
               onClick={() => setShowFilterPopup(false)}
-              className="flex-1 rounded-xl bg-[#FF6A00] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#e85f00] lg:min-w-36 lg:flex-none lg:px-6"
+              className="flex-1 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 lg:min-w-36 lg:flex-none lg:px-6"
             >
               Apply{hasActiveFilters ? ` (${activeFilterCount})` : ""}
             </button>
@@ -1171,7 +1171,7 @@ export default function AllOrdersPage() {
                 }}
                 className={`w-full border-b border-gray-100 px-3 py-3 text-left text-xs transition-colors lg:px-4 lg:py-3.5 lg:text-sm dark:border-gray-800 ${
                   activeFilterCategory === category.id
-                    ? "border-l-[3px] border-l-[#FF6A00] bg-white font-bold text-gray-900 dark:bg-[#141414] dark:text-white"
+                    ? "border-l-[3px] border-l-orange-500 bg-white font-bold text-gray-900 dark:bg-[#141414] dark:text-white"
                     : "text-gray-500 hover:bg-white/70 dark:text-gray-400 dark:hover:bg-gray-900"
                 }`}
               >
@@ -1189,7 +1189,7 @@ export default function AllOrdersPage() {
                   placeholder="Search filters"
                   value={filterSearch}
                   onChange={(e) => setFilterSearch(e.target.value)}
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#FF6A00] focus:outline-none dark:border-gray-700 dark:bg-[#0c0c0c] dark:text-white"
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-orange-500 focus:outline-none dark:border-gray-700 dark:bg-[#0c0c0c] dark:text-white"
                 />
               </div>
             </div>
@@ -1209,7 +1209,7 @@ export default function AllOrdersPage() {
                         type="checkbox"
                         checked={checked}
                         onChange={() => handleFilterToggle(option)}
-                        className="h-4 w-4 rounded border-gray-300 text-[#FF6A00] focus:ring-[#FF6A00]"
+                        className="h-4 w-4 rounded border-gray-300 text-orange-500 focus:ring-orange-500"
                       />
                       <span className="text-sm text-gray-800 dark:text-gray-200">{option.label}</span>
                     </label>

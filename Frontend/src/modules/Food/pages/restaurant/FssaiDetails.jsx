@@ -72,8 +72,8 @@ export default function FssaiDetails() {
         <div className="bg-white dark:bg-[#111] rounded-2xl border border-gray-100 dark:border-gray-800 overflow-hidden">
           {/* Registration number */}
           <div className="px-4 py-4 flex items-center gap-3 border-b border-gray-50 dark:border-gray-800/60">
-            <div className="w-9 h-9 bg-[#FF6A00]/10 rounded-xl flex items-center justify-center flex-shrink-0">
-              <Hash className="w-4.5 h-4.5 text-[#FF6A00]" style={{ width: 18, height: 18 }} strokeWidth={2} />
+            <div className="w-9 h-9 bg-orange-500/10 rounded-xl flex items-center justify-center flex-shrink-0">
+              <Hash className="w-4.5 h-4.5 text-orange-500" style={{ width: 18, height: 18 }} strokeWidth={2} />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-xs text-gray-400 dark:text-gray-500">Registration number</p>
@@ -121,7 +121,7 @@ export default function FssaiDetails() {
 
         {/* Compliance note */}
         <div className="bg-white dark:bg-[#111] rounded-2xl border border-gray-100 dark:border-gray-800 p-4 flex items-start gap-3">
-          <ShieldCheck className="w-5 h-5 text-[#FF6A00] flex-shrink-0 mt-0.5" strokeWidth={2} />
+          <ShieldCheck className="w-5 h-5 text-orange-500 flex-shrink-0 mt-0.5" strokeWidth={2} />
           <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
             FSSAI registration is mandatory for all food businesses in India. Keep your license up to date to continue receiving orders.
           </p>
@@ -132,7 +132,7 @@ export default function FssaiDetails() {
       <div className="bg-white dark:bg-[#111] border-t border-gray-100 dark:border-gray-800 px-4 py-4">
         <button
           onClick={() => navigate("/food/restaurant/fssai/update")}
-          className="w-full h-12 bg-[#FF6A00] hover:bg-[#e05e00] text-white font-semibold text-sm rounded-2xl active:scale-[0.98] transition-all"
+          className="w-full h-12 bg-orange-500 hover:bg-orange-600 text-white font-semibold text-sm rounded-2xl active:scale-[0.98] transition-all"
         >
           {hasFssai ? "Update FSSAI license" : "Add FSSAI license"}
         </button>

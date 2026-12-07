@@ -73,7 +73,7 @@ export default function ShareFeedback() {
           <p className="text-xs font-bold text-gray-400 dark:text-gray-600 uppercase tracking-widest mb-4 text-center">
             How would you rate us? (0–10)
           </p>
-          <div className="grid grid-cols-11 gap-1">
+          <div className="grid grid-cols-6 sm:grid-cols-11 gap-1.5 sm:gap-1">
             {Array.from({ length: 11 }, (_, i) => i).map((num) => {
               const isActive = rating === num
               return (
@@ -84,7 +84,7 @@ export default function ShareFeedback() {
                   whileTap={{ scale: 0.85 }}
                   className={`aspect-square rounded-xl text-sm font-bold transition-colors ${
                     isActive
-                      ? "bg-[#FF6A00] text-white"
+                      ? "bg-orange-500 text-white"
                       : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
                   }`}
                 >
@@ -106,7 +106,7 @@ export default function ShareFeedback() {
             className="text-center"
           >
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              You selected <span className="font-bold text-[#FF6A00]">{rating}/10</span>
+              You selected <span className="font-bold text-orange-500">{rating}/10</span>
             </p>
           </motion.div>
         )}
@@ -116,7 +116,7 @@ export default function ShareFeedback() {
         <button
           onClick={handleContinue}
           disabled={rating === null || isSubmitting}
-          className="w-full h-12 bg-[#FF6A00] hover:bg-[#e05e00] disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:text-gray-400 text-white font-semibold text-sm rounded-2xl active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+          className="w-full h-12 bg-orange-500 hover:bg-orange-600 disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:text-gray-400 text-white font-semibold text-sm rounded-2xl active:scale-[0.98] transition-all flex items-center justify-center gap-2"
         >
           {isSubmitting
             ? <><span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" /> Submitting…</>
@@ -142,7 +142,7 @@ export default function ShareFeedback() {
           </p>
           <button
             onClick={() => { setShowThanks(false); goBack() }}
-            className="w-full h-12 bg-[#FF6A00] text-white font-semibold text-sm rounded-2xl"
+            className="w-full h-12 bg-orange-500 text-white font-semibold text-sm rounded-2xl"
           >
             Done
           </button>

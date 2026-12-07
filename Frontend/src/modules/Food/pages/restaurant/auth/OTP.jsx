@@ -319,7 +319,7 @@ export default function RestaurantOTP() {
           <div className="mb-10 w-full max-w-sm">
             <button
               onClick={() => navigate("/food/restaurant/login")}
-              className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-[#FF6A00] transition-colors mb-8 group"
+              className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-orange-500 transition-colors mb-8 group"
             >
               <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" strokeWidth={2} />
               Back to login
@@ -327,7 +327,7 @@ export default function RestaurantOTP() {
             {logoUrl ? (
               <img src={logoUrl} alt={companyName} className="h-12 w-auto object-contain mb-6 rounded-xl" />
             ) : (
-              <div className="w-12 h-12 bg-[#FF6A00] rounded-2xl flex items-center justify-center mb-6">
+              <div className="w-12 h-12 bg-orange-500 rounded-2xl flex items-center justify-center mb-6">
                 <ShieldCheck className="w-6 h-6 text-white" strokeWidth={2} />
               </div>
             )}
@@ -356,13 +356,13 @@ export default function RestaurantOTP() {
                   onFocus={() => setFocusedIndex(index)}
                   onBlur={() => setFocusedIndex(null)}
                   disabled={isLoading}
-                  className={`w-[68px] h-[72px] sm:w-[76px] sm:h-[80px] rounded-2xl text-center text-2xl font-bold border-2 outline-none transition-all duration-150 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white caret-[#FF6A00] ${
+                  className={`w-[68px] h-[72px] sm:w-[76px] sm:h-[80px] rounded-2xl text-center text-2xl font-bold border-2 outline-none transition-all duration-150 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white caret-orange-500 ${
                     error
                       ? "border-red-400 dark:border-red-600 bg-red-50 dark:bg-red-950/20"
                       : focusedIndex === index
-                      ? "border-[#FF6A00] ring-4 ring-[#FF6A00]/10 bg-white dark:bg-gray-800"
+                      ? "border-orange-500 ring-4 ring-orange-500/10 bg-white dark:bg-gray-800"
                       : digit
-                      ? "border-[#FF6A00]/40 dark:border-[#FF6A00]/30"
+                      ? "border-orange-500/40 dark:border-orange-500/30"
                       : "border-gray-200 dark:border-gray-800"
                   }`}
                 />
@@ -381,7 +381,7 @@ export default function RestaurantOTP() {
               disabled={isLoading || !isOtpComplete}
               className={`w-full rounded-2xl font-semibold text-sm tracking-wide transition-all duration-200 border-0 flex items-center justify-center gap-2 ${
                 isOtpComplete && !isLoading
-                  ? "bg-[#FF6A00] hover:bg-[#e05e00] text-white shadow-lg shadow-[#FF6A00]/25 active:scale-[0.98]"
+                  ? "bg-orange-500 hover:bg-orange-600 text-white shadow-lg shadow-orange-500/25 active:scale-[0.98]"
                   : "bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-600 cursor-not-allowed"
               }`}
               style={{ height: 52 }}
@@ -400,17 +400,17 @@ export default function RestaurantOTP() {
             <div className="flex justify-center">
               {resendTimer > 0 ? (
                 <div className="flex items-center gap-2 bg-gray-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-800 px-4 py-2 rounded-full">
-                  <Timer className="w-3.5 h-3.5 text-[#FF6A00]" strokeWidth={2} />
+                  <Timer className="w-3.5 h-3.5 text-orange-500" strokeWidth={2} />
                   <span className="text-xs text-gray-400 dark:text-gray-500">
                     Resend in{" "}
-                    <span className="text-[#FF6A00] font-bold tabular-nums">{resendTimer}s</span>
+                    <span className="text-orange-500 font-bold tabular-nums">{resendTimer}s</span>
                   </span>
                 </div>
               ) : (
                 <button
                   onClick={handleResend}
                   disabled={isLoading}
-                  className="flex items-center gap-2 text-[#FF6A00] font-semibold text-sm bg-transparent border-0 p-0 cursor-pointer hover:underline"
+                  className="flex items-center gap-2 text-orange-500 font-semibold text-sm bg-transparent border-0 p-0 cursor-pointer hover:underline"
                 >
                   <RefreshCw className="w-3.5 h-3.5" strokeWidth={2} />
                   Resend code

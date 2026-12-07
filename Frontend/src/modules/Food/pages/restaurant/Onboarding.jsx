@@ -2372,7 +2372,7 @@ export default function RestaurantOnboarding() {
                 setStep1({ ...step1, restaurantName: val })
               }}
               maxLength={50}
-              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.restaurantName ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-600 focus-visible:ring-[#FF6A00]`}
+              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.restaurantName ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-600 focus-visible:ring-orange-500`}
               placeholder="Customers will see this name"
               disabled={!isEditing}
             />
@@ -2429,7 +2429,7 @@ export default function RestaurantOnboarding() {
                 setStep1({ ...step1, ownerName: val })
               }}
               maxLength={50}
-              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.ownerName ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-600 focus-visible:ring-[#FF6A00]`}
+              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.ownerName ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-600 focus-visible:ring-orange-500`}
               placeholder="Owner full name"
               disabled={!isEditing}
             />
@@ -2449,7 +2449,7 @@ export default function RestaurantOnboarding() {
                   ownerEmail: String(e.target.value || "").trim().toLowerCase(),
                 }))
               }
-              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.ownerEmail ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-600 focus-visible:ring-[#FF6A00]`}
+              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.ownerEmail ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-600 focus-visible:ring-orange-500`}
               placeholder="owner@example.com"
               inputMode="email"
               pattern={OWNER_EMAIL_REGEX.source}
@@ -2480,7 +2480,7 @@ export default function RestaurantOnboarding() {
               }}
               maxLength={10}
               inputMode="numeric"
-              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.ownerPhone ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-600 focus-visible:ring-[#FF6A00]`}
+              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.ownerPhone ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-600 focus-visible:ring-orange-500`}
               placeholder="Owner phone number (10 digits)"
               disabled={!isEditing}
             />
@@ -2536,7 +2536,7 @@ export default function RestaurantOnboarding() {
               <select
                 value={step1.zoneId || ""}
                 onChange={(e) => setStep1({ ...step1, zoneId: e.target.value })}
-                className={`mt-1.5 w-full h-11 rounded-xl border ${fieldErrors.zoneId ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} bg-white dark:bg-gray-950 px-3 text-sm text-gray-900 dark:text-white focus:border-[#FF6A00] focus:ring-2 focus:ring-[#FF6A00]/10 outline-none transition-all`}
+                className={`mt-1.5 w-full h-11 rounded-xl border ${fieldErrors.zoneId ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} bg-white dark:bg-gray-950 px-3 text-sm text-gray-900 dark:text-white focus:border-orange-500 focus:ring-2 focus:ring-orange-500/10 outline-none transition-all`}
                 disabled={zonesLoading || !isEditing}
               >
                 <option value="" className="text-gray-400">{zonesLoading ? "Loading zones..." : "Select a zone"}</option>
@@ -2562,7 +2562,7 @@ export default function RestaurantOnboarding() {
               <Label className="text-xs font-bold text-gray-700 dark:text-gray-300">Search Location</Label>
               <Input
                 ref={locationSearchInputRef}
-                className="mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border-gray-200 dark:border-gray-800 text-sm focus-visible:ring-[#FF6A00] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border-gray-200 dark:border-gray-800 text-sm focus-visible:ring-orange-500 disabled:opacity-50 disabled:cursor-not-allowed"
                 placeholder={step1.zoneId ? "Start typing your restaurant address..." : "Please select a Service Zone first"}
                 disabled={!step1.zoneId || !isEditing}
                 onChange={(e) => {
@@ -2612,7 +2612,7 @@ export default function RestaurantOnboarding() {
                       location: { ...step1.location, addressLine1: e.target.value },
                     })
                   }
-                  className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.addressLine1 ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-[#FF6A00]`}
+                  className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.addressLine1 ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-orange-500`}
                   placeholder="Shop no. / building no."
                 />
                 {fieldErrors.addressLine1 && (
@@ -2629,7 +2629,7 @@ export default function RestaurantOnboarding() {
                       location: { ...step1.location, addressLine2: e.target.value },
                     })
                   }
-                  className="mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border-gray-200 dark:border-gray-800 text-sm focus-visible:ring-[#FF6A00]"
+                  className="mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border-gray-200 dark:border-gray-800 text-sm focus-visible:ring-orange-500"
                   placeholder="Floor / tower / wing"
                 />
               </div>
@@ -2643,7 +2643,7 @@ export default function RestaurantOnboarding() {
                       location: { ...step1.location, landmark: e.target.value },
                     })
                   }
-                  className="mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border-gray-200 dark:border-gray-800 text-sm focus-visible:ring-[#FF6A00]"
+                  className="mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border-gray-200 dark:border-gray-800 text-sm focus-visible:ring-orange-500"
                   placeholder="e.g., Near City Mall"
                 />
               </div>
@@ -2657,7 +2657,7 @@ export default function RestaurantOnboarding() {
                       location: { ...step1.location, area: e.target.value },
                     })
                   }
-                  className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.area ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-[#FF6A00]`}
+                  className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.area ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-orange-500`}
                   placeholder="e.g., Koramangala, Sector 4"
                 />
                 {fieldErrors.area && (
@@ -2674,7 +2674,7 @@ export default function RestaurantOnboarding() {
                       location: { ...step1.location, city: e.target.value.replace(/[^A-Za-z ]/g, "") },
                     })
                   }
-                  className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.city ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-[#FF6A00]`}
+                  className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.city ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-orange-500`}
                   placeholder="e.g., Bengaluru"
                 />
                 {fieldErrors.city && (
@@ -2692,7 +2692,7 @@ export default function RestaurantOnboarding() {
                         location: { ...step1.location, state: e.target.value.replace(/[^A-Za-z ]/g, "") },
                       })
                     }
-                    className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.state ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-[#FF6A00]`}
+                    className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.state ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-orange-500`}
                     placeholder="e.g., Karnataka"
                   />
                   {fieldErrors.state && (
@@ -2709,7 +2709,7 @@ export default function RestaurantOnboarding() {
                         location: { ...step1.location, pincode: e.target.value.replace(/\D/g, "").slice(0, 6) },
                       })
                     }
-                    className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.pincode ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-[#FF6A00]`}
+                    className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.pincode ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-orange-500`}
                     placeholder="6-digit pincode"
                     inputMode="numeric"
                     maxLength={6}
@@ -2917,9 +2917,9 @@ export default function RestaurantOnboarding() {
         {/* Menu images */}
         <div className="space-y-3">
           <Label className="text-xs font-bold text-gray-700 dark:text-gray-300">Menu Images</Label>
-          <div className="mt-1 border-2 border-dashed border-gray-200 dark:border-gray-800 hover:border-[#FF6A00]/50 dark:hover:border-[#FF6A00]/50 rounded-2xl bg-gray-50/40 dark:bg-gray-950/40 p-6 flex flex-col items-center justify-center text-center gap-3 transition-colors duration-300">
+          <div className="mt-1 border-2 border-dashed border-gray-200 dark:border-gray-800 hover:border-orange-500/50 dark:hover:border-orange-500/50 rounded-2xl bg-gray-50/40 dark:bg-gray-950/40 p-6 flex flex-col items-center justify-center text-center gap-3 transition-colors duration-300">
             <div className="h-12 w-12 rounded-2xl bg-white dark:bg-gray-900 shadow-md flex items-center justify-center border border-gray-100 dark:border-gray-800">
-              <ImageIcon className="w-6 h-6 text-[#FF6A00]" />
+              <ImageIcon className="w-6 h-6 text-orange-500" />
             </div>
             <div className="flex flex-col">
               <span className="text-sm font-bold text-gray-900 dark:text-white">Upload Menu Images</span>
@@ -3175,8 +3175,8 @@ export default function RestaurantOnboarding() {
                 }}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors border ${
                   isSelected 
-                    ? "bg-[#FF6A00] text-white border-[#FF6A00]" 
-                    : "bg-gray-50 dark:bg-gray-900 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-800 hover:border-[#FF6A00] hover:text-[#FF6A00]"
+                    ? "bg-orange-500 text-white border-orange-500" 
+                    : "bg-gray-50 dark:bg-gray-900 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-800 hover:border-orange-500 hover:text-orange-500"
                 }`}
               >
                 {cuisine}
@@ -3214,7 +3214,7 @@ export default function RestaurantOnboarding() {
                       newTimings[index].isOpen = e.target.checked;
                       setStep2({ ...step2, dayTimings: newTimings });
                     }}
-                    className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FF6A00] rounded focus:ring-[#FF6A00]"
+                    className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-orange-500 rounded focus:ring-orange-500"
                   />
                   <span className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-white w-9 sm:w-10">{dt.day}</span>
                   <span className={`text-[10px] sm:text-xs ${dt.isOpen ? "text-green-600" : "text-gray-400"} font-medium ml-1.5 sm:ml-2`}>
@@ -3274,7 +3274,7 @@ export default function RestaurantOnboarding() {
                   .slice(0, 10)
                 setStep3({ ...step3, panNumber: normalized })
               }}
-              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.panNumber ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-600 focus-visible:ring-[#FF6A00]`}
+              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.panNumber ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-600 focus-visible:ring-orange-500`}
               placeholder="e.g., ABCDE1234F"
             />
             {fieldErrors.panNumber && (
@@ -3291,7 +3291,7 @@ export default function RestaurantOnboarding() {
                   nameOnPan: e.target.value.replace(/[^A-Za-z ]/g, ""),
                 })
               }
-              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.nameOnPan ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-600 focus-visible:ring-[#FF6A00]`}
+              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.nameOnPan ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-600 focus-visible:ring-orange-500`}
               placeholder="As printed on PAN card"
             />
             {fieldErrors.nameOnPan && (
@@ -3427,7 +3427,7 @@ export default function RestaurantOnboarding() {
                       gstNumber: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 15),
                     })
                   }
-                  className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.gstNumber ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-[#FF6A00]`}
+                  className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.gstNumber ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-orange-500`}
                   placeholder="15-digit GSTIN"
                 />
                 {fieldErrors.gstNumber && (
@@ -3444,7 +3444,7 @@ export default function RestaurantOnboarding() {
                       gstLegalName: e.target.value.replace(/[^A-Za-z ]/g, ""),
                     })
                   }
-                  className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.gstLegalName ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-[#FF6A00]`}
+                  className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.gstLegalName ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-orange-500`}
                   placeholder="As registered in GST certificate"
                 />
                 {fieldErrors.gstLegalName && (
@@ -3458,7 +3458,7 @@ export default function RestaurantOnboarding() {
               <Input
                 value={step3.gstAddress || ""}
                 onChange={(e) => setStep3({ ...step3, gstAddress: e.target.value })}
-                className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.gstAddress ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-[#FF6A00]`}
+                className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.gstAddress ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-orange-500`}
                 placeholder="Full address as in GST certificate"
               />
               {fieldErrors.gstAddress && (
@@ -3562,7 +3562,7 @@ export default function RestaurantOnboarding() {
               onChange={(e) =>
                 setStep3({ ...step3, fssaiNumber: e.target.value.replace(/\D/g, "").slice(0, 14) })
               }
-              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.fssaiNumber ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-[#FF6A00]`}
+              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.fssaiNumber ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-orange-500`}
               placeholder="14-digit FSSAI number"
             />
             {fieldErrors.fssaiNumber && (
@@ -3605,7 +3605,7 @@ export default function RestaurantOnboarding() {
                     }}
                     initialFocus
                     classNames={{
-                      today: "bg-transparent text-[#FF6A00] font-bold border-none",
+                      today: "bg-transparent text-orange-500 font-bold border-none",
                     }}
                   />
                 </div>
@@ -3711,7 +3711,7 @@ export default function RestaurantOnboarding() {
               onChange={(e) =>
                 setStep3({ ...step3, accountNumber: e.target.value.replace(/\D/g, "").slice(0, 18) })
               }
-              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.accountNumber ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-[#FF6A00]`}
+              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.accountNumber ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-orange-500`}
               placeholder="Account number"
             />
             {fieldErrors.accountNumber && (
@@ -3728,7 +3728,7 @@ export default function RestaurantOnboarding() {
                   confirmAccountNumber: e.target.value.replace(/\D/g, "").slice(0, 18),
                 })
               }
-              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.confirmAccountNumber ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-[#FF6A00]`}
+              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.confirmAccountNumber ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-orange-500`}
               placeholder="Re-enter account number"
             />
             {fieldErrors.confirmAccountNumber && (
@@ -3748,7 +3748,7 @@ export default function RestaurantOnboarding() {
                   ifscCode: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 11),
                 })
               }
-              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.ifscCode ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-[#FF6A00]`}
+              className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.ifscCode ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-orange-500`}
               placeholder="e.g., SBIN0001234"
             />
             {fieldErrors.ifscCode && (
@@ -3785,7 +3785,7 @@ export default function RestaurantOnboarding() {
                 accountHolderName: e.target.value.replace(/[^A-Za-z ]/g, ""),
               })
             }
-            className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.accountHolderName ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-[#FF6A00]`}
+            className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.accountHolderName ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-orange-500`}
             placeholder="As matching with bank records"
           />
           {fieldErrors.accountHolderName && (
@@ -3813,7 +3813,7 @@ export default function RestaurantOnboarding() {
                 value={step4.estimatedDeliveryTime || ""}
                 onValueChange={(value) => setStep4({ ...step4, estimatedDeliveryTime: value })}
               >
-                <SelectTrigger className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.estimatedDeliveryTime ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus:ring-[#FF6A00]`}>
+                <SelectTrigger className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.estimatedDeliveryTime ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus:ring-orange-500`}>
                   <SelectValue placeholder="Select estimated timing" />
                 </SelectTrigger>
                 <SelectContent className="bg-white dark:bg-[#151515] border-gray-100 dark:border-gray-800 rounded-xl">
@@ -3846,7 +3846,7 @@ export default function RestaurantOnboarding() {
                   })
                 }
                 maxLength={30}
-                className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.featuredDish ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-[#FF6A00]`}
+                className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.featuredDish ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-orange-500`}
                 placeholder="e.g., Butter Chicken Special"
               />
               <div className="flex justify-between mt-1">
@@ -3868,7 +3868,7 @@ export default function RestaurantOnboarding() {
                   setStep4({ ...step4, offer: val });
                 }}
                 maxLength={50}
-                className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.offer ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-[#FF6A00]`}
+                className={`mt-1.5 h-11 rounded-xl bg-white dark:bg-gray-950 border ${fieldErrors.offer ? 'border-red-500' : 'border-gray-200 dark:border-gray-800'} text-sm focus-visible:ring-orange-500`}
                 placeholder="e.g., Flat 50 Rs. OFF on Order Above Rs.199"
               />
               <div className="flex justify-between mt-1.5">
@@ -3940,7 +3940,7 @@ export default function RestaurantOnboarding() {
                 )}
                 {/* Offer overlay */}
                 {step4.offer && (
-                  <div className="absolute bottom-3 left-3 bg-gradient-to-r from-[#FF6A00] to-[#E85D04] text-white text-[10px] font-black px-3.5 py-1.5 rounded-full uppercase tracking-widest shadow-md">
+                  <div className="absolute bottom-3 left-3 bg-gradient-to-r from-orange-500 to-orange-600 text-white text-[10px] font-black px-3.5 py-1.5 rounded-full uppercase tracking-widest shadow-md">
                     {step4.offer}
                   </div>
                 )}
@@ -3960,7 +3960,7 @@ export default function RestaurantOnboarding() {
 
                 <div className="flex items-center gap-2 text-xs font-bold text-gray-500 dark:text-gray-400">
                   <div className="flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-[#FF6A00]" />
+                    <Clock className="w-3.5 h-3.5 text-orange-500" />
                     <span>{step4.estimatedDeliveryTime || "30-40 mins"}</span>
                   </div>
                   <span>•</span>
@@ -4023,7 +4023,7 @@ export default function RestaurantOnboarding() {
                 onClick={() => setIsEditing(true)}
                 variant="outline"
                 size="sm"
-                className="text-xs bg-orange-50 border-orange-200 text-[#FF6A00] hover:bg-orange-100 dark:bg-orange-950/20 dark:border-orange-900/40 dark:text-orange-400 flex items-center gap-1.5 rounded-xl font-bold h-9 px-4"
+                className="text-xs bg-orange-50 border-orange-200 text-orange-500 hover:bg-orange-100 dark:bg-orange-950/20 dark:border-orange-900/40 dark:text-orange-400 flex items-center gap-1.5 rounded-xl font-bold h-9 px-4"
                 title="Edit Details"
               >
                 <Sparkles className="w-3.5 h-3.5" />
@@ -4083,15 +4083,15 @@ export default function RestaurantOnboarding() {
                       disabled={!isCompleted}
                       className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm border-2 transition-all duration-300 ${
                         isCompleted
-                          ? "bg-gradient-to-r from-[#FF6A00] to-[#E85D04] border-transparent text-white shadow-md shadow-[#FF6A00]/20 cursor-pointer"
+                          ? "bg-gradient-to-r from-orange-500 to-orange-600 border-transparent text-white shadow-md shadow-orange-500/20 cursor-pointer"
                           : isActive
-                          ? "border-[#FF6A00] bg-white dark:bg-gray-950 text-[#FF6A00] shadow-[0_0_15px_rgba(255,106,0,0.15)]"
+                          ? "border-orange-500 bg-white dark:bg-gray-950 text-orange-500 shadow-[0_0_15px_color-mix(in_srgb,var(--color-orange-500)_15%,transparent)]"
                           : "border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 text-gray-400"
                       }`}
                     >
                       {isCompleted ? "✓" : stepNum}
                     </button>
-                    <span className={`text-[11px] font-extrabold uppercase mt-2 tracking-wider ${isActive ? "text-[#FF6A00]" : "text-gray-500 dark:text-gray-400"}`}>
+                    <span className={`text-[11px] font-extrabold uppercase mt-2 tracking-wider ${isActive ? "text-orange-500" : "text-gray-500 dark:text-gray-400"}`}>
                       {item.label}
                     </span>
                     <span className="text-[9px] font-medium text-gray-450 dark:text-gray-550 mt-0.5">
@@ -4103,7 +4103,7 @@ export default function RestaurantOnboarding() {
               {/* Connecting Progress Line behind */}
               <div className="absolute top-5 left-[12%] right-[12%] h-0.5 bg-gray-150 dark:bg-gray-800 -z-0">
                 <div 
-                  className="h-full bg-gradient-to-r from-[#FF6A00] to-[#E85D04] transition-all duration-500" 
+                  className="h-full bg-gradient-to-r from-orange-500 to-orange-600 transition-all duration-500" 
                   style={{ width: `${((step - 1) / 3) * 100}%` }}
                 />
               </div>
@@ -4112,7 +4112,7 @@ export default function RestaurantOnboarding() {
             {/* Mobile Stepper */}
             <div className="sm:hidden flex flex-col gap-2">
               <div className="flex justify-between items-center text-xs">
-                <span className="font-extrabold uppercase text-[#FF6A00] tracking-wider">
+                <span className="font-extrabold uppercase text-orange-500 tracking-wider">
                   {step === 1 ? "Basic Info" : step === 2 ? "Operational" : step === 3 ? "Verification" : "Display Info"}
                 </span>
                 <span className="text-gray-500 dark:text-gray-400 font-bold">
@@ -4121,7 +4121,7 @@ export default function RestaurantOnboarding() {
               </div>
               <div className="w-full h-1.5 bg-gray-100 dark:bg-gray-900 rounded-full overflow-hidden">
                 <div 
-                  className="h-full bg-gradient-to-r from-[#FF6A00] to-[#E85D04] rounded-full transition-all duration-500"
+                  className="h-full bg-gradient-to-r from-orange-500 to-orange-600 rounded-full transition-all duration-500"
                   style={{ width: `${(step / 4) * 100}%` }}
                 />
               </div>
@@ -4143,7 +4143,7 @@ export default function RestaurantOnboarding() {
         >
           {loading ? (
             <div className="max-w-4xl mx-auto py-12 flex flex-col items-center justify-center gap-3">
-              <div className="w-8 h-8 border-4 border-[#FF6A00] border-t-transparent rounded-full animate-spin" />
+              <div className="w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full animate-spin" />
               <p className="text-sm font-bold text-gray-500">Loading your profile...</p>
             </div>
           ) : (
@@ -4181,7 +4181,7 @@ export default function RestaurantOnboarding() {
             <Button
               onClick={handleNext}
               disabled={saving || (step === 4 && !isEditing)}
-              className={`text-sm font-bold bg-gradient-to-r from-[#FF6A00] to-[#E85D04] hover:from-[#E85D04] hover:to-[#C74D00] text-white shadow-lg shadow-[#FF6A00]/20 rounded-xl px-7 transform active:scale-95 transition-all duration-350 border-0 ${
+              className={`text-sm font-bold bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-[#C74D00] text-white shadow-lg shadow-orange-500/20 rounded-xl px-7 transform active:scale-95 transition-all duration-350 border-0 ${
                 (step === 4 && !isEditing) ? "opacity-50 cursor-not-allowed" : ""
               }`}
             >

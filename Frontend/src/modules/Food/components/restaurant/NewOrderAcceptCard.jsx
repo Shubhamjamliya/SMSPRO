@@ -11,8 +11,9 @@ import {
 import { getRestaurantCookingNote } from "@food/utils/orderCookingNote";
 
 /** Just Order restaurant brand orange */
-const THEME = "#FF6A00";
-const THEME_RGB = "255, 106, 0";
+// Panel brand token, so the card follows the restaurant theme (and any admin App Theme).
+const THEME = "var(--color-orange-500)";
+const themeAlpha = (alpha) => `color-mix(in srgb, ${THEME} ${Math.round(alpha * 100)}%, transparent)`;
 
 const getRestaurantVisibleItems = (items = []) => {
   const normalizedItems = Array.isArray(items) ? items : [];
@@ -236,15 +237,15 @@ export default function NewOrderAcceptCard({
         borderColor: THEME,
         borderWidth: "2px",
         borderTopWidth: "5px",
-        boxShadow: `0 0 0 4px rgba(${THEME_RGB}, 0.12), 0 10px 28px -8px rgba(${THEME_RGB}, 0.35)`,
-        background: `linear-gradient(180deg, rgba(${THEME_RGB}, 0.06) 0%, #ffffff 42%)`,
+        boxShadow: `0 0 0 4px ${themeAlpha(0.12)}, 0 10px 28px -8px ${themeAlpha(0.35)}`,
+        background: `linear-gradient(180deg, ${themeAlpha(0.06)} 0%, #ffffff 42%)`,
       }}
     >
       <div
         className="px-5 py-4 border-b flex items-center justify-between gap-3"
         style={{
-          borderColor: `rgba(${THEME_RGB}, 0.18)`,
-          backgroundColor: `rgba(${THEME_RGB}, 0.08)`,
+          borderColor: `${themeAlpha(0.18)}`,
+          backgroundColor: `${themeAlpha(0.08)}`,
         }}
       >
         <div className="min-w-0">
@@ -275,8 +276,8 @@ export default function NewOrderAcceptCard({
           <div
             className="hidden md:flex flex-col items-end px-3 py-1.5 rounded-xl border mr-1"
             style={{
-              borderColor: `rgba(${THEME_RGB}, 0.25)`,
-              backgroundColor: `rgba(${THEME_RGB}, 0.08)`,
+              borderColor: `${themeAlpha(0.25)}`,
+              backgroundColor: `${themeAlpha(0.08)}`,
             }}
           >
             <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">
@@ -354,8 +355,8 @@ export default function NewOrderAcceptCard({
             <div
               className="mt-3 rounded-[16px] border px-3.5 py-3"
               style={{
-                borderColor: `rgba(${THEME_RGB}, 0.25)`,
-                backgroundColor: `rgba(${THEME_RGB}, 0.08)`,
+                borderColor: `${themeAlpha(0.25)}`,
+                backgroundColor: `${themeAlpha(0.08)}`,
               }}
             >
               <p
@@ -435,7 +436,7 @@ export default function NewOrderAcceptCard({
                 type="button"
                 onClick={() => void handleAccept()}
                 disabled={isAcceptingOrder}
-                className="w-full h-12 rounded-2xl bg-[#FF6A00] hover:bg-[#E85D04] text-white font-black text-[14px] uppercase tracking-widest shadow-[0_8px_20px_rgba(255,106,0,0.3)] active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center"
+                className="w-full h-12 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-black text-[14px] uppercase tracking-widest shadow-[0_8px_20px_color-mix(in_srgb,var(--color-orange-500)_30%,transparent)] active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center"
               >
                 {isAcceptingOrder
                   ? "Accepting..."
@@ -484,7 +485,7 @@ export default function NewOrderAcceptCard({
 
             <motion.button
               type="button"
-              className="absolute left-1.5 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-[12px] bg-[#FF6A00] text-white shadow-lg active:scale-95 transition-transform"
+              className="absolute left-1.5 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-[12px] bg-orange-500 text-white shadow-lg active:scale-95 transition-transform"
               style={{
                 x: (() => {
                   const { maxTravel } = getSliderMetrics();

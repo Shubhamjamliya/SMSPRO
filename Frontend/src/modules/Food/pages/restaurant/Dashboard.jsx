@@ -19,7 +19,7 @@ const BASE = "/food/restaurant"
 const QUICK_GROUPS = [
   {
     label: "Operations",
-    color: "#FF6A00",
+    color: "#7E3FA6", // jamun, the panel brand (hex: alpha is appended below)
     items: [
       { label: "Live Orders", icon: ShoppingBag, path: "live-orders", badgeKey: "pending" },
       { label: "All Orders", icon: ClipboardList, path: "orders/all" },
@@ -70,7 +70,7 @@ const STATUS_CONFIG = {
   pending: { label: "Pending", color: "text-amber-600", bg: "bg-amber-50 dark:bg-amber-900/20", border: "border-amber-200 dark:border-amber-800/40" },
   confirmed: { label: "Confirmed", color: "text-blue-600", bg: "bg-blue-50 dark:bg-blue-900/20", border: "border-blue-200 dark:border-blue-800/40" },
   preparing: { label: "Preparing", color: "text-orange-600", bg: "bg-orange-50 dark:bg-orange-900/20", border: "border-orange-200 dark:border-orange-800/40" },
-  ready: { label: "Ready", color: "text-purple-600", bg: "bg-purple-50 dark:bg-purple-900/20", border: "border-purple-200 dark:border-purple-800/40" },
+  ready: { label: "Ready", color: "text-teal-600", bg: "bg-teal-50 dark:bg-teal-900/20", border: "border-teal-200 dark:border-teal-800/40" },
   out_for_delivery: { label: "Out", color: "text-cyan-600", bg: "bg-cyan-50 dark:bg-cyan-900/20", border: "border-cyan-200 dark:border-cyan-800/40" },
   delivered: { label: "Delivered", color: "text-green-600", bg: "bg-green-50 dark:bg-green-900/20", border: "border-green-200 dark:border-green-800/40" },
   completed: { label: "Completed", color: "text-green-600", bg: "bg-green-50 dark:bg-green-900/20", border: "border-green-200 dark:border-green-800/40" },
@@ -146,12 +146,12 @@ function getMonthRange(reference = new Date()) {
 /* ─── Stat card — hero card in solid brand orange, the other three each
    get a full soft-color wash in their own signature color (not just a
    tinted icon chip), so the row reads as genuinely colorful at a glance. ── */
-function StatCard({ label, value, sub, icon: Icon, loading, tone = "default", tint = "#FF6A00" }) {
+function StatCard({ label, value, sub, icon: Icon, loading, tone = "default", tint = "#7E3FA6" }) {
   const isHero = tone === "hero"
   return (
     <div
       className={`relative overflow-hidden rounded-2xl border p-4 flex flex-col gap-3 transition-shadow duration-200 ${isHero
-          ? "bg-[#FF6A00] border-[#FF6A00] shadow-[0_14px_28px_-14px_rgba(255,106,0,0.5)]"
+          ? "bg-orange-500 border-orange-500 shadow-[0_14px_28px_-14px_color-mix(in_srgb,var(--color-orange-500)_50%,transparent)]"
           : "dark:border-gray-800 hover:shadow-[0_14px_26px_-14px_rgba(16,24,40,0.22)]"
         }`}
       style={!isHero ? { background: `linear-gradient(165deg, ${tint}20, ${tint}09)`, borderColor: `${tint}38` } : undefined}
@@ -201,7 +201,7 @@ function OrderRow({ order, onClick }) {
       onClick={onClick}
       className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors text-left"
     >
-      <div className="w-8 h-8 rounded-full bg-[#FF6A00]/10 flex items-center justify-center text-xs font-bold text-[#FF6A00] flex-shrink-0">
+      <div className="w-8 h-8 rounded-full bg-orange-500/10 flex items-center justify-center text-xs font-bold text-orange-500 flex-shrink-0">
         {name.charAt(0).toUpperCase()}
       </div>
       <div className="flex-1 min-w-0">
@@ -440,7 +440,7 @@ export default function Dashboard() {
                 <h2 className="text-sm font-bold text-gray-900 dark:text-white">Recent orders</h2>
                 <button
                   onClick={() => navigate(`${BASE}/orders/all`)}
-                  className="flex items-center gap-1 text-xs font-semibold text-[#FF6A00] hover:underline"
+                  className="flex items-center gap-1 text-xs font-semibold text-orange-500 hover:underline"
                 >
                   View all <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -476,15 +476,15 @@ export default function Dashboard() {
             <div
               className={`rounded-2xl p-4 border ${status === "Online"
                   ? "bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-800/30"
-                  : "bg-[#FF6A00]/5 dark:bg-[#FF6A00]/10 border-[#FF6A00]/20"
+                  : "bg-orange-500/5 dark:bg-orange-500/10 border-orange-500/20"
                 }`}
             >
               <div className="flex items-center gap-3 mb-3">
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${status === "Online" ? "bg-green-100 dark:bg-green-900/30" : "bg-[#FF6A00]/10"
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${status === "Online" ? "bg-green-100 dark:bg-green-900/30" : "bg-orange-500/10"
                   }`}>
                   {status === "Online"
                     ? <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400" />
-                    : <XCircle className="w-5 h-5 text-[#FF6A00]" />
+                    : <XCircle className="w-5 h-5 text-orange-500" />
                   }
                 </div>
                 <div>
@@ -500,7 +500,7 @@ export default function Dashboard() {
                 onClick={() => navigate(`${BASE}/status`)}
                 className={`w-full h-9 rounded-xl text-sm font-semibold transition-colors ${status === "Online"
                     ? "bg-green-600 hover:bg-green-700 text-white"
-                    : "bg-[#FF6A00] hover:bg-[#e05e00] text-white"
+                    : "bg-orange-500 hover:bg-orange-600 text-white"
                   }`}
               >
                 {status === "Online" ? "Manage status" : "Go online"}
@@ -527,7 +527,7 @@ export default function Dashboard() {
                   <Icon className="w-4 h-4 text-gray-400 dark:text-gray-500 flex-shrink-0" strokeWidth={1.8} />
                   <span className="flex-1 text-sm font-medium text-gray-700 dark:text-gray-300 text-left">{label}</span>
                   {badge > 0 && (
-                    <span className="text-[10px] font-bold bg-[#FF6A00] text-white rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                    <span className="text-[10px] font-bold bg-orange-500 text-white rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
                       {badge}
                     </span>
                   )}
@@ -542,7 +542,7 @@ export default function Dashboard() {
                 <p className="text-sm font-bold text-gray-900 dark:text-white">Finance</p>
                 <button
                   onClick={() => navigate(`${BASE}/hub-finance`)}
-                  className="text-xs font-semibold text-[#FF6A00] hover:underline"
+                  className="text-xs font-semibold text-orange-500 hover:underline"
                 >
                   View
                 </button>
@@ -557,7 +557,7 @@ export default function Dashboard() {
                   onClick={() => navigate(`${BASE}/${path}`)}
                   className="w-full flex items-center gap-3 py-2 hover:opacity-70 transition-opacity"
                 >
-                  <Icon className="w-4 h-4 text-[#FF6A00] flex-shrink-0" strokeWidth={1.8} />
+                  <Icon className="w-4 h-4 text-orange-500 flex-shrink-0" strokeWidth={1.8} />
                   <span className="text-sm text-gray-600 dark:text-gray-400 text-left flex-1">{label}</span>
                   <ChevronRight className="w-3.5 h-3.5 text-gray-300 dark:text-gray-600" />
                 </button>

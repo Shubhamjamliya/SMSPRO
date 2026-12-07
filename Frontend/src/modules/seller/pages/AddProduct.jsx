@@ -473,7 +473,7 @@ const AddProduct = () => {
           {/* Card 1: Single Add */}
           <div
             onClick={() => setAddMethod("single")}
-            className="bg-white p-8 rounded-3xl border border-slate-100 shadow-lg hover:shadow-xl hover:border-primary/20 transition-all cursor-pointer group flex flex-col items-center text-center space-y-4"
+            className="bg-white p-5 sm:p-8 rounded-3xl border border-slate-100 shadow-lg hover:shadow-xl hover:border-primary/20 transition-all cursor-pointer group flex flex-col items-center text-center space-y-4"
           >
             <div className="p-4 bg-primary/5 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all">
               <HiOutlineCube className="h-8 w-8" />
@@ -490,7 +490,7 @@ const AddProduct = () => {
           {/* Card 2: Bulk Upload */}
           <div
             onClick={() => setAddMethod("bulk")}
-            className="bg-white p-8 rounded-3xl border border-slate-100 shadow-lg hover:shadow-xl hover:border-primary/20 transition-all cursor-pointer group flex flex-col items-center text-center space-y-4"
+            className="bg-white p-5 sm:p-8 rounded-3xl border border-slate-100 shadow-lg hover:shadow-xl hover:border-primary/20 transition-all cursor-pointer group flex flex-col items-center text-center space-y-4"
           >
             <div className="p-4 bg-primary/5 text-primary rounded-2xl group-hover:bg-primary group-hover:text-white transition-all">
               <HiOutlineSquaresPlus className="h-8 w-8" />
@@ -521,7 +521,7 @@ const AddProduct = () => {
           </Button>
         </div>
 
-        <div className="bg-white rounded-3xl shadow-xl border border-slate-100 p-8 space-y-6">
+        <div className="bg-white rounded-3xl shadow-xl border border-slate-100 p-5 sm:p-8 space-y-6">
           <div className="space-y-1">
             <h3 className="text-lg font-bold text-slate-900">Bulk Product Upload</h3>
             <p className="text-sm text-slate-500 font-medium">
@@ -548,7 +548,7 @@ const AddProduct = () => {
             </div>
 
             {/* Drag & Drop selector */}
-            <div className="border-2 border-dashed border-slate-200 bg-slate-50/50 rounded-2xl p-8 flex flex-col items-center justify-center text-center hover:border-primary hover:bg-primary/5 transition-all relative">
+            <div className="border-2 border-dashed border-slate-200 bg-slate-50/50 rounded-2xl p-5 sm:p-8 flex flex-col items-center justify-center text-center hover:border-primary hover:bg-primary/5 transition-all relative">
               <input
                 type="file"
                 accept=".csv"
@@ -634,7 +634,7 @@ const AddProduct = () => {
             {/* Uploading loading overlay modal */}
             {isUploading && (
               <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-in fade-in duration-200">
-                <div className="bg-white rounded-3xl p-8 max-w-md w-full text-center space-y-6 shadow-2xl border border-slate-100 scale-in duration-200">
+                <div className="bg-white rounded-3xl p-5 sm:p-8 max-w-md w-full text-center space-y-6 shadow-2xl border border-slate-100 scale-in duration-200">
                   <div className="flex justify-center">
                     <div className="relative flex items-center justify-center animate-bounce">
                       <div className="w-16 h-16 border-4 border-primary/20 border-t-orange-500 rounded-full animate-spin"></div>
@@ -661,7 +661,7 @@ const AddProduct = () => {
             {/* Validation errors overlay modal */}
             {validationErrors.length > 0 && (
               <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-in fade-in duration-200">
-                <div className="bg-white rounded-3xl p-8 max-w-2xl w-full text-left space-y-6 shadow-2xl border border-slate-100 flex flex-col max-h-[85vh]">
+                <div className="bg-white rounded-3xl p-5 sm:p-8 max-w-2xl w-full text-left space-y-6 shadow-2xl border border-slate-100 flex flex-col max-h-[85vh]">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-4 shrink-0">
                     <div className="flex items-center gap-3">
                       <div className="p-2.5 bg-rose-50 text-rose-500 rounded-2xl text-xl">
@@ -708,7 +708,7 @@ const AddProduct = () => {
             {/* Critical server error overlay modal */}
             {criticalError && (
               <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-in fade-in duration-200">
-                <div className="bg-white rounded-3xl p-8 max-w-md w-full text-center space-y-6 shadow-2xl border border-slate-100">
+                <div className="bg-white rounded-3xl p-5 sm:p-8 max-w-md w-full text-center space-y-6 shadow-2xl border border-slate-100">
                   <div className="flex justify-center">
                     <div className="p-4 bg-rose-50 text-rose-500 rounded-full">
                       <span className="text-3xl">🚫</span>
@@ -804,7 +804,7 @@ const AddProduct = () => {
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 p-8 overflow-y-auto">
+        <div className="flex-1 p-5 sm:p-8 overflow-y-auto">
           {modalTab === "general" && (
             <div className="space-y-6 animate-in fade-in slide-in-from-right-2 duration-300">
 

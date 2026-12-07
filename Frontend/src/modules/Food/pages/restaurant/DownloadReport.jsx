@@ -69,12 +69,12 @@ export default function DownloadReport() {
                   className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors"
                 >
                   <div className={`w-4.5 h-4.5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
-                    active ? "border-[#FF6A00] bg-[#FF6A00]" : "border-gray-300 dark:border-gray-600"
+                    active ? "border-orange-500 bg-orange-500" : "border-gray-300 dark:border-gray-600"
                   }`} style={{ width: 18, height: 18 }}>
                     {active && <div className="w-2 h-2 rounded-full bg-white" />}
                   </div>
                   <div className="text-left">
-                    <p className={`text-sm font-semibold ${active ? "text-[#FF6A00]" : "text-gray-900 dark:text-white"}`}>{opt.label}</p>
+                    <p className={`text-sm font-semibold ${active ? "text-orange-500" : "text-gray-900 dark:text-white"}`}>{opt.label}</p>
                     <p className="text-xs text-gray-400 dark:text-gray-500">{opt.desc}</p>
                   </div>
                 </button>
@@ -95,7 +95,7 @@ export default function DownloadReport() {
                   onClick={() => setViewType(t.id)}
                   className={`py-2.5 rounded-xl text-sm font-semibold transition-colors ${
                     active
-                      ? "bg-[#FF6A00] text-white"
+                      ? "bg-orange-500 text-white"
                       : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
                   }`}
                 >
@@ -119,11 +119,11 @@ export default function DownloadReport() {
                   className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors"
                 >
                   <div className={`w-4.5 h-4.5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
-                    active ? "border-[#FF6A00] bg-[#FF6A00]" : "border-gray-300 dark:border-gray-600"
+                    active ? "border-orange-500 bg-orange-500" : "border-gray-300 dark:border-gray-600"
                   }`} style={{ width: 18, height: 18 }}>
                     {active && <div className="w-2 h-2 rounded-full bg-white" />}
                   </div>
-                  <p className={`text-sm font-semibold ${active ? "text-[#FF6A00]" : "text-gray-900 dark:text-white"}`}>{opt.label}</p>
+                  <p className={`text-sm font-semibold ${active ? "text-orange-500" : "text-gray-900 dark:text-white"}`}>{opt.label}</p>
                 </button>
               )
             })}
@@ -135,7 +135,7 @@ export default function DownloadReport() {
         <button
           onClick={handleSend}
           disabled={sending}
-          className="w-full h-12 bg-[#FF6A00] hover:bg-[#e05e00] disabled:bg-gray-200 dark:disabled:bg-gray-800 disabled:text-gray-400 text-white font-semibold text-sm rounded-2xl active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+          className="w-full h-12 bg-orange-500 hover:bg-orange-600 disabled:bg-gray-200 dark:disabled:bg-gray-800 disabled:text-gray-400 text-white font-semibold text-sm rounded-2xl active:scale-[0.98] transition-all flex items-center justify-center gap-2"
         >
           {sending ? (
             <><span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" /> Sending…</>

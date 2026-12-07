@@ -1856,7 +1856,7 @@ export default function Inventory() {
           <motion.button
             onClick={() => setActiveTab("all-items")}
             className={`relative overflow-hidden rounded-[24px] border px-4 py-3 text-sm font-semibold whitespace-nowrap ${activeTab === "all-items"
-              ? "border-[#FF6A00] text-white shadow-[0_18px_32px_-24px_rgba(73,171,20,0.8)]"
+              ? "border-orange-500 text-white shadow-[0_18px_32px_-24px_rgba(73,171,20,0.8)]"
               : "border-white/80 bg-white/80 text-slate-700 shadow-[0_16px_40px_-34px_rgba(15,23,42,0.45)]"
               }`}
             animate={{
@@ -1867,7 +1867,7 @@ export default function Inventory() {
             {activeTab === "all-items" && (
               <motion.div
                 layoutId="activeTabBackground"
-                className="absolute inset-0 rounded-[24px] bg-[#FF6A00] -z-10"
+                className="absolute inset-0 rounded-[24px] bg-orange-500 -z-10"
                 initial={false}
                 transition={{
                   type: "spring",
@@ -1878,7 +1878,7 @@ export default function Inventory() {
             )}
             <span className="relative z-10 flex items-center justify-center gap-2">
               <span>All items</span>
-              <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${activeTab === "all-items" ? "bg-white text-[#FF6A00]" : "bg-slate-100 text-slate-600"
+              <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${activeTab === "all-items" ? "bg-white text-orange-500" : "bg-slate-100 text-slate-600"
                 }`}>
                 {totalItems}
               </span>
@@ -1888,7 +1888,7 @@ export default function Inventory() {
           <motion.button
             onClick={() => setActiveTab("add-ons")}
             className={`relative overflow-hidden rounded-[24px] border px-4 py-3 text-sm font-semibold whitespace-nowrap ${activeTab === "add-ons"
-              ? "border-[#FF6A00] text-white shadow-[0_18px_32px_-24px_rgba(73,171,20,0.8)]"
+              ? "border-orange-500 text-white shadow-[0_18px_32px_-24px_rgba(73,171,20,0.8)]"
               : "border-white/80 bg-white/80 text-slate-700 shadow-[0_16px_40px_-34px_rgba(15,23,42,0.45)]"
               }`}
             animate={{
@@ -1899,7 +1899,7 @@ export default function Inventory() {
             {activeTab === "add-ons" && (
               <motion.div
                 layoutId="activeTabBackground"
-                className="absolute inset-0 rounded-[24px] bg-[#FF6A00] -z-10"
+                className="absolute inset-0 rounded-[24px] bg-orange-500 -z-10"
                 initial={false}
                 transition={{
                   type: "spring",
@@ -1981,7 +1981,7 @@ export default function Inventory() {
                 <SlidersHorizontal className="w-4 h-4 text-slate-700" />
                 <span>Filters</span>
                 {selectedFilter !== "all" && (
-                  <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#FF6A00]" />
+                  <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-orange-500" />
                 )}
               </button>
 
@@ -2003,7 +2003,7 @@ export default function Inventory() {
                     type="button"
                     onClick={() => setSelectedFilter(option.value)}
                     className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${isActive
-                      ? "border-[#FF6A00] bg-[#FF6A00] text-white shadow-[0_14px_28px_-24px_rgba(255, 106, 0,0.5)]"
+                      ? "border-orange-500 bg-orange-500 text-white shadow-[0_14px_28px_-24px_color-mix(in_srgb,var(--color-orange-500)_50%,transparent)]"
                       : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-white"
                       }`}
                   >
@@ -2057,7 +2057,7 @@ export default function Inventory() {
                             value="Veg"
                             checked={addonFoodType === "Veg"}
                             onChange={(e) => setAddonFoodType(e.target.value)}
-                            className="w-4 h-4 text-[#FF6A00] border-gray-300 focus:ring-[#FF6A00]"
+                            className="w-4 h-4 text-orange-500 border-gray-300 focus:ring-orange-500"
                           />
                           <div className="flex items-center gap-1.5">
                             <span className="flex items-center justify-center w-4 h-4 rounded-sm border border-green-600">
@@ -2073,7 +2073,7 @@ export default function Inventory() {
                             value="Non-Veg"
                             checked={addonFoodType === "Non-Veg"}
                             onChange={(e) => setAddonFoodType(e.target.value)}
-                            className="w-4 h-4 text-[#FF6A00] border-gray-300 focus:ring-[#FF6A00]"
+                            className="w-4 h-4 text-orange-500 border-gray-300 focus:ring-orange-500"
                           />
                           <div className="flex items-center gap-1.5">
                             <span className="flex items-center justify-center w-4 h-4 rounded-sm border border-red-600">
@@ -2145,7 +2145,7 @@ export default function Inventory() {
                         type="button"
                         onClick={handleSaveAddon}
                         disabled={savingAddon}
-                        className="px-4 py-2 bg-[#FF6A00] text-white rounded-md text-sm font-medium hover:bg-[#E64D02] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                        className="px-4 py-2 bg-orange-500 text-white rounded-md text-sm font-medium hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                       >
                         {savingAddon && <Loader2 className="h-4 w-4 animate-spin" />}
                         <span>{savingAddon ? "Saving..." : "Submit for approval"}</span>
@@ -2237,7 +2237,7 @@ export default function Inventory() {
                               onCheckedChange={(checked) =>
                                 handleAddonToggle(addon.id, checked)
                               }
-                              className="data-[state=checked]:bg-[#FF6A00]"
+                              className="data-[state=checked]:bg-orange-500"
                             />
                           </div>
                         </div>
@@ -2337,7 +2337,7 @@ export default function Inventory() {
                           onCheckedChange={(checked) =>
                             handleToggleChange("category", category.id, null, checked)
                           }
-                          className="data-[state=checked]:bg-[#FF6A00]"
+                          className="data-[state=checked]:bg-orange-500"
                         />
                       </div>
 
@@ -2458,7 +2458,7 @@ export default function Inventory() {
                                       onCheckedChange={(checked) =>
                                         handleToggleChange("item", category.id, item.id, checked)
                                       }
-                                      className="data-[state=checked]:bg-[#FF6A00]"
+                                      className="data-[state=checked]:bg-orange-500"
                                     />
                                   </div>
                                 </div>
@@ -2555,7 +2555,7 @@ export default function Inventory() {
                 </div>
                 <button
                   onClick={handleFilterApply}
-                  className="flex-1 py-2.5 px-4 rounded-xl font-semibold bg-[#FF6A00] text-white hover:bg-[#e65f00] shadow-sm transition-colors text-sm sm:w-1/2"
+                  className="flex-1 py-2.5 px-4 rounded-xl font-semibold bg-orange-500 text-white hover:bg-orange-600 shadow-sm transition-colors text-sm sm:w-1/2"
                 >
                   Apply Filters
                 </button>
@@ -2805,7 +2805,7 @@ export default function Inventory() {
               setIsAddAddonOpen(true)
               window.scrollTo({ top: 0, behavior: "smooth" })
             }}
-            className="rounded-full bg-[#FF6A00] px-5 py-3 text-sm font-semibold text-white shadow-[0_22px_40px_-24px_rgba(73,171,20,0.6)]"
+            className="rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-white shadow-[0_22px_40px_-24px_rgba(73,171,20,0.6)]"
           >
             + Add add-on
           </motion.button>
@@ -2819,7 +2819,7 @@ export default function Inventory() {
                 },
               })
             }}
-            className="rounded-full bg-[#FF6A00] px-5 py-3 text-sm font-semibold text-white shadow-[0_22px_40px_-24px_rgba(73,171,20,0.6)]"
+            className="rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-white shadow-[0_22px_40px_-24px_rgba(73,171,20,0.6)]"
           >
             + Add item
           </motion.button>

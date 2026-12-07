@@ -570,7 +570,47 @@ const Dashboard = () => {
             <ArrowUpRight className="h-4 w-4" />
           </button>
         }>
-        <div className="overflow-x-auto">
+        {/* Mobile: tap an order to open it */}
+        <div className="md:hidden divide-y divide-slate-100">
+          {safeOrders.slice(0, 5).map((order) => (
+            <button
+              key={order.orderId}
+              type="button"
+              onClick={() => {
+                setSelectedOrder(normalizeOrderForModal(order));
+                setIsOrderModalOpen(true);
+              }}
+              className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-50">
+              <div className="h-9 w-9 shrink-0 rounded-full bg-slate-100 flex items-center justify-center text-xs font-semibold text-slate-600">
+                {order.customer?.name
+                  ?.split(" ")
+                  .map((n) => n[0])
+                  .join("") || "C"}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-sm font-semibold text-slate-900">{order.customer?.name || "Customer"}</p>
+                  <p className="shrink-0 text-sm font-semibold text-slate-900">₹{resolveSellerReceivable(order).toFixed(2)}</p>
+                </div>
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <p className="truncate text-xs text-slate-500">
+                    {order.orderId} · {new Date(order.createdAt).toLocaleDateString()}
+                  </p>
+                  <Badge variant={getStatusColor(order.status)} className="shrink-0 capitalize">
+                    {order.status}
+                  </Badge>
+                </div>
+                {Number(order.returnSummary?.sellerDeductedAmount || 0) > 0 ? (
+                  <p className="mt-1 text-xs font-bold text-rose-600">
+                    -₹{Number(order.returnSummary.sellerDeductedAmount).toFixed(2)} refunded
+                  </p>
+                ) : null}
+              </div>
+            </button>
+          ))}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="ds-table">
             <thead className="ds-table-header">
               <tr>

@@ -353,7 +353,7 @@ export default function EditOwner() {
             <button
               onClick={handlePhotoClick}
               disabled={loading || saving}
-              className="text-[#FF6A00] text-sm font-medium hover:text-[#e05e00] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="text-orange-500 text-sm font-medium hover:text-orange-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Edit photo
             </button>
@@ -381,7 +381,7 @@ export default function EditOwner() {
                   className="w-full pr-10"
                   disabled={loading || saving}
                 />
-                <Edit className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#FF6A00]" />
+                <Edit className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-orange-500" />
               </div>
             </div>
 
@@ -410,7 +410,7 @@ export default function EditOwner() {
                   className="w-full pr-10 focus-visible:border-black focus-visible:ring-0"
                   disabled={loading || saving}
                 />
-                <Edit className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#FF6A00]" />
+                <Edit className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-orange-500" />
               </div>
             </div>
           </div>
@@ -469,7 +469,7 @@ export default function EditOwner() {
             disabled={!hasChanges || loading || saving}
             className={`w-full py-3 ${
               hasChanges && !loading && !saving
-                ? "bg-[#FF6A00] hover:bg-[#e05e00] text-white"
+                ? "bg-orange-500 hover:bg-orange-600 text-white"
                 : "bg-gray-200 dark:bg-gray-800 text-gray-500 cursor-not-allowed"
             } transition-colors`}
           >

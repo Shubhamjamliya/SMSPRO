@@ -90,7 +90,7 @@ export default function CouponListPage() {
   })
 
   return (
-    <div className="min-h-screen bg-[#f6e9dc] overflow-x-hidden pb-24 md:pb-6">
+    <div className="min-h-screen bg-orange-100 overflow-x-hidden pb-24 md:pb-6">
       {/* Header */}
       <div className="bg-white border-b border-gray-200 px-4 py-3 sticky top-0 z-50 flex items-center gap-3">
         <button 
@@ -128,7 +128,7 @@ export default function CouponListPage() {
                     className="p-1.5 bg-red-100 hover:bg-red-200 rounded transition-colors"
                     data-menu-id={coupon.id}
                   >
-                    <MoreVertical className="w-4 h-4 text-[#ff8100]" />
+                    <MoreVertical className="w-4 h-4 text-orange-500" />
                   </motion.button>
                   
                   {/* Context Menu */}
@@ -186,7 +186,7 @@ export default function CouponListPage() {
                   {/* Left Section */}
                   <div className="flex-1 p-4 flex flex-col items-center justify-center bg-gradient-to-br from-red-50 to-red-100/50">
                     <div className="mb-3">
-                      <div className="w-16 h-16 bg-[#ff8100] rounded-full flex items-center justify-center shadow-md">
+                      <div className="w-16 h-16 bg-orange-500 rounded-full flex items-center justify-center shadow-md">
                         <Flame className="w-8 h-8 text-white" />
                       </div>
                     </div>
@@ -220,9 +220,9 @@ export default function CouponListPage() {
                   {/* Perforated Line */}
                   <div className="relative w-8 flex-shrink-0">
                     <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 border-l-2 border-dashed border-gray-300"></div>
-                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 bg-[#f6e9dc] rounded-full border-2 border-gray-300"></div>
-                    <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-2 h-2 bg-[#f6e9dc] rounded-full border border-gray-300"></div>
-                    <div className="absolute bottom-1/4 left-1/2 -translate-x-1/2 w-2 h-2 bg-[#f6e9dc] rounded-full border border-gray-300"></div>
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 bg-orange-100 rounded-full border-2 border-gray-300"></div>
+                    <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-2 h-2 bg-orange-100 rounded-full border border-gray-300"></div>
+                    <div className="absolute bottom-1/4 left-1/2 -translate-x-1/2 w-2 h-2 bg-orange-100 rounded-full border border-gray-300"></div>
                   </div>
 
                   {/* Right Section */}
@@ -275,7 +275,7 @@ export default function CouponListPage() {
         {/* Loading State */}
         {isLoading && (
           <div className="flex items-center justify-center py-12">
-            <Loader2 className="w-8 h-8 text-[#ff8100] animate-spin" />
+            <Loader2 className="w-8 h-8 text-orange-500 animate-spin" />
           </div>
         )}
       </div>
@@ -290,7 +290,7 @@ export default function CouponListPage() {
         onClick={() => {
           navigate("/food/restaurant/coupon/new")
         }}
-        className="fixed bottom-20 md:bottom-6 right-4 md:right-6 w-14 h-14 bg-[#ff8100] hover:bg-[#e67300] text-white rounded-full shadow-lg flex items-center justify-center z-40 transition-colors"
+        className="fixed bottom-20 md:bottom-6 right-4 md:right-6 w-14 h-14 bg-orange-500 hover:bg-orange-600 text-white rounded-full shadow-lg flex items-center justify-center z-40 transition-colors"
       >
         <Plus className="w-6 h-6" />
       </motion.button>

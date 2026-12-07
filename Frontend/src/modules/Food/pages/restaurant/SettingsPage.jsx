@@ -100,7 +100,7 @@ export default function SettingsPage() {
   ]
 
   return (
-    <div className="min-h-screen bg-[#f6e9dc] overflow-x-hidden pb-24 md:pb-6">
+    <div className="min-h-screen bg-orange-100 overflow-x-hidden pb-24 md:pb-6">
       {/* Header */}
       <div className="bg-white border-b border-gray-200 px-4 py-3 sticky top-0 z-50 flex items-center gap-3">
         <button 
@@ -150,12 +150,12 @@ export default function SettingsPage() {
                             <div className={`flex-shrink-0 p-1.5 rounded-lg ${
                               item.isDestructive
                                 ? "bg-red-100"
-                                : "bg-[#ff8100]/10"
+                                : "bg-orange-500/10"
                             }`}>
                               <item.icon className={`w-4 h-4 ${
                                 item.isDestructive
                                   ? "text-red-600"
-                                  : "text-[#ff8100]"
+                                  : "text-orange-500"
                               }`} />
                             </div>
                             <span className="text-sm font-medium flex-1 text-left">
@@ -173,7 +173,7 @@ export default function SettingsPage() {
                                 }
                               }}
                               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                                item.toggleValue ? "bg-[#ff8100]" : "bg-gray-300"
+                                item.toggleValue ? "bg-orange-500" : "bg-gray-300"
                               }`}
                             >
                               <span
@@ -202,12 +202,12 @@ export default function SettingsPage() {
                             <div className={`flex-shrink-0 p-1.5 rounded-lg ${
                               item.isDestructive
                                 ? "bg-red-100"
-                                : "bg-[#ff8100]/10"
+                                : "bg-orange-500/10"
                             }`}>
                               <item.icon className={`w-4 h-4 ${
                                 item.isDestructive
                                   ? "text-red-600"
-                                  : "text-[#ff8100]"
+                                  : "text-orange-500"
                               }`} />
                             </div>
                             <span className="text-sm font-medium flex-1 text-left">

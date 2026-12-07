@@ -650,7 +650,7 @@ const ProductManagement = () => {
             <ShimmerButton
               onClick={() => navigate("/seller/products/add")}
               className="w-full justify-center sm:w-auto px-6 py-2.5 rounded-lg text-xs font-bold shadow-xl flex items-center space-x-2 text-white"
-              background="#FF6A00">
+              background="var(--color-orange-500)">
               <HiOutlinePlus className="h-4 w-4 mr-2" />
               <span>ADD NEW PRODUCT</span>
             </ShimmerButton>
@@ -708,7 +708,7 @@ const ProductManagement = () => {
                 className="border-none shadow-sm ring-1 ring-slate-100 p-0 overflow-hidden group bg-white"
                 gradientColor={
                   stat.bg.includes("orange")
-                    ? "#FFF3EB"
+                    ? "var(--color-orange-50)"
                     : stat.bg.includes("emerald")
                       ? "#ecfdf5"
                       : stat.bg.includes("amber")
@@ -1066,7 +1066,7 @@ const ProductManagement = () => {
                 </div>
 
                 {/* Modal Content Area */}
-                <div className="flex-1 p-8 overflow-y-auto">
+                <div className="flex-1 p-5 sm:p-8 overflow-y-auto">
                   {modalTab === "general" && (
                     <div className="space-y-6 animate-in fade-in slide-in-from-right-2 duration-300">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

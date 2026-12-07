@@ -325,7 +325,7 @@ export default function VerificationPending() {
           </div>
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-orange-50 dark:bg-orange-950/30 flex items-center justify-center flex-shrink-0">
-              <Mail className="h-3.5 w-3.5 text-[#FF6A00]" strokeWidth={2} />
+              <Mail className="h-3.5 w-3.5 text-orange-500" strokeWidth={2} />
             </div>
             <div>
               <p className="text-xs text-gray-400 dark:text-gray-500">Email & in-app notification</p>
@@ -342,7 +342,7 @@ export default function VerificationPending() {
         </div>
 
         <Button
-          className="w-full h-12 rounded-xl bg-[#FF6A00] hover:bg-[#e05e00] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#FF6A00]/20 border-0"
+          className="w-full h-12 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-orange-500/20 border-0"
           onClick={() => {
             navigate("/food/restaurant/login", { replace: true })
           }}
@@ -355,7 +355,7 @@ export default function VerificationPending() {
           Need help?{" "}
           <a
             href="mailto:support@smspro.in"
-            className="text-[#FF6A00] font-medium hover:underline"
+            className="text-orange-500 font-medium hover:underline"
           >
             Contact support
           </a>

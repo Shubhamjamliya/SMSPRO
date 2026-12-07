@@ -22,6 +22,7 @@ import {
 } from "@common/utils/businessSettings"
 import loginBg from "@food/assets/loginbanner.png";
 import BackToVendorAppsButton from "@common/components/BackToVendorAppsButton";
+import { enablePartnerTheme, SELLER_THEME } from "@/shared/theme/partnerTheme";
 
 const DEFAULT_COUNTRY_CODE = "+91";
 
@@ -48,6 +49,9 @@ export default function SellerAuth() {
       location.state.from.startsWith("/seller")
       ? location.state.from
       : "/seller";
+
+  // Sign-in is routed outside SellerRoutes, so it switches the seller theme on itself.
+  useEffect(() => enablePartnerTheme(SELLER_THEME), []);
 
   const maskedPhone = useMemo(() => {
     if (phone.length < 4) return `${DEFAULT_COUNTRY_CODE} ${phone}`;
@@ -293,7 +297,7 @@ export default function SellerAuth() {
         {/* Orange half-circle text block attached to the left with animation */}
         <div className="absolute inset-0 flex items-center text-white pointer-events-none">
           <div
-            className="bg-[#FF6A00]/80 rounded-r-full py-10 xl:py-20 pl-10 xl:pl-14 pr-10 xl:pr-20 max-w-[70%] shadow-xl backdrop-blur-[1px]"
+            className="bg-orange-500/80 rounded-r-full py-10 xl:py-20 pl-10 xl:pl-14 pr-10 xl:pr-20 max-w-[70%] shadow-xl backdrop-blur-[1px]"
             style={{ animation: "slideInLeft 0.8s ease-out both" }}
           >
             <h1 className="text-3xl xl:text-4xl font-extrabold mb-4 tracking-wide leading-tight">
@@ -312,7 +316,7 @@ export default function SellerAuth() {
       <div className="w-full lg:w-1/2 h-screen flex flex-col overflow-y-auto overscroll-contain bg-white">
 
         {/* Curved Header Background - Mobile Only */}
-        <div className="relative h-[260px] sm:h-[300px] w-full bg-[#FF6A00] overflow-hidden lg:hidden">
+        <div className="relative h-[260px] sm:h-[300px] w-full bg-orange-500 overflow-hidden lg:hidden">
           {/* Abstract Circles like in the image */}
           <div className="absolute -top-10 -left-10 w-48 h-48 rounded-full bg-white/10" />
           <div className="absolute top-20 -right-10 w-64 h-64 rounded-full bg-white/10" />
@@ -324,7 +328,7 @@ export default function SellerAuth() {
           {step === "otp" && (
             <button
               onClick={() => { setStep("phone"); setOtp(["", "", "", ""]); setOtpPhone(""); }}
-              className="absolute top-10 sm:top-12 left-6 sm:left-8 p-2.5 sm:p-3 bg-white shadow-xl rounded-full text-[#FF6A00] hover:scale-110 active:scale-95 transition-all"
+              className="absolute top-10 sm:top-12 left-6 sm:left-8 p-2.5 sm:p-3 bg-white shadow-xl rounded-full text-orange-500 hover:scale-110 active:scale-95 transition-all"
             >
               <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
@@ -336,7 +340,7 @@ export default function SellerAuth() {
           <div className="hidden lg:flex px-8 pt-8 items-center justify-start">
             <button
               onClick={() => { setStep("phone"); setOtp(["", "", "", ""]); setOtpPhone(""); }}
-              className="p-2.5 bg-slate-50 border border-slate-200 shadow-sm rounded-full text-[#FF6A00] hover:scale-110 active:scale-95 transition-all"
+              className="p-2.5 bg-slate-50 border border-slate-200 shadow-sm rounded-full text-orange-500 hover:scale-110 active:scale-95 transition-all"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
@@ -354,7 +358,7 @@ export default function SellerAuth() {
           ) : (
             <div className="w-28 h-28 sm:w-32 sm:h-32 bg-white rounded-full shadow-xl flex items-center justify-center border-4 border-slate-50 mb-4 sm:mb-6 overflow-hidden lg:shadow-md lg:border-2">
               <div className="text-center">
-                <div className="w-16 h-16 bg-[#FF6A00] rounded-2xl mx-auto flex items-center justify-center transform rotate-12 shadow-lg mb-1">
+                <div className="w-16 h-16 bg-orange-500 rounded-2xl mx-auto flex items-center justify-center transform rotate-12 shadow-lg mb-1">
                   <ShieldCheck className="w-8 h-8 text-white -rotate-12" />
                 </div>
               </div>
@@ -381,7 +385,7 @@ export default function SellerAuth() {
                     Registered Mobile Number
                   </label>
 
-                  <div className="flex items-center gap-2 h-16 bg-slate-50 border border-slate-100 rounded-[32px] px-6 focus-within:border-[#FF6A00]/30 focus-within:ring-4 focus-within:ring-[#FF6A00]/5 transition-all overflow-hidden">
+                  <div className="flex items-center gap-2 h-16 bg-slate-50 border border-slate-100 rounded-[32px] px-6 focus-within:border-orange-500/30 focus-within:ring-4 focus-within:ring-orange-500/5 transition-all overflow-hidden">
                     <div className="flex items-center gap-1.5">
                       <span className="font-bold text-slate-900 text-lg">{DEFAULT_COUNTRY_CODE}</span>
                     </div>
@@ -395,7 +399,7 @@ export default function SellerAuth() {
                       placeholder="Mobile number"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                      className="min-w-0 flex-1 h-12 bg-transparent border-0 outline-none ring-0 shadow-none focus:border-0 focus:outline-none focus:ring-0 focus:shadow-none text-left text-lg font-bold leading-none tracking-[0.02em] text-slate-900 placeholder-slate-300 caret-[#FF6A00] px-2"
+                      className="min-w-0 flex-1 h-12 bg-transparent border-0 outline-none ring-0 shadow-none focus:border-0 focus:outline-none focus:ring-0 focus:shadow-none text-left text-lg font-bold leading-none tracking-[0.02em] text-slate-900 placeholder-slate-300 caret-orange-500 px-2"
                       style={{ WebkitTextFillColor: "#0f172a", opacity: 1 }}
                     />
                   </div>
@@ -405,7 +409,7 @@ export default function SellerAuth() {
                   onClick={handleSendOtp}
                   disabled={!isPhoneValid || isLoading}
                   className={`w-full h-14 sm:h-16 rounded-[32px] font-black text-base sm:text-lg tracking-widest uppercase transition-all duration-300 ${isPhoneValid && !isLoading
-                    ? "bg-[#FF6A00] hover:bg-[#d5581e] text-white shadow-lg shadow-[#FF6A00]/20 transform active:scale-[0.98]"
+                    ? "bg-orange-500 hover:bg-orange-600 text-white shadow-lg shadow-orange-500/20 transform active:scale-[0.98]"
                     : "bg-slate-100 text-slate-400 cursor-not-allowed"
                     }`}
                 >
@@ -432,7 +436,7 @@ export default function SellerAuth() {
                       onBlur={() => setFocusedIndex(null)}
                       disabled={isLoading}
                       className={`w-10 h-14 sm:w-12 sm:h-16 bg-slate-50 border-2 rounded-2xl text-center text-2xl font-black text-slate-900 focus:outline-none transition-all duration-300 ${focusedIndex === index
-                        ? "border-[#FF6A00] ring-4 ring-[#FF6A00]/10 shadow-lg bg-white"
+                        ? "border-orange-500 ring-4 ring-orange-500/10 shadow-lg bg-white"
                         : "border-slate-100"
                         }`}
                     />
@@ -443,7 +447,7 @@ export default function SellerAuth() {
                   onClick={() => handleVerifyOtp()}
                   disabled={isLoading || otp.join("").length < 4}
                   className={`w-full h-14 sm:h-16 rounded-[32px] font-black text-base sm:text-lg tracking-widest uppercase transition-all duration-300 ${otp.join("").length >= 4 && !isLoading
-                    ? "bg-[#FF6A00] hover:bg-[#d5581e] text-white shadow-lg shadow-[#FF6A00]/20 transform active:scale-[0.98]"
+                    ? "bg-orange-500 hover:bg-orange-600 text-white shadow-lg shadow-orange-500/20 transform active:scale-[0.98]"
                     : "bg-slate-100 text-slate-400 cursor-not-allowed"
                     }`}
                 >
@@ -458,7 +462,7 @@ export default function SellerAuth() {
                 <button
                   type="button"
                   onClick={() => navigate("/seller/terms")}
-                  className="bg-transparent border-0 p-0 text-[#FF6A00] font-bold hover:underline cursor-pointer"
+                  className="bg-transparent border-0 p-0 text-orange-500 font-bold hover:underline cursor-pointer"
                 >
                   Terms & Conditions
                 </button>
@@ -515,7 +519,7 @@ export default function SellerAuth() {
                   setRejectionModalData({ isOpen: false, reason: "", userPayload: null });
                   navigate("/seller/onboarding", { replace: true });
                 }}
-                className="w-full h-14 bg-gradient-to-r from-primary to-[#E85D04] hover:from-[#E85D04] hover:to-primary text-white rounded-2xl font-black text-sm tracking-widest uppercase shadow-lg shadow-primary/20 active:scale-[0.98] transition-all"
+                className="w-full h-14 bg-gradient-to-r from-primary to-orange-600 hover:from-orange-600 hover:to-primary text-white rounded-2xl font-black text-sm tracking-widest uppercase shadow-lg shadow-primary/20 active:scale-[0.98] transition-all"
               >
                 Edit & Re-apply
               </button>

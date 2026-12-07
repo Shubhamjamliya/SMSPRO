@@ -226,8 +226,8 @@ export default function DeliverySettings() {
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
           <div className="bg-white dark:bg-[#111] rounded-2xl border border-gray-100 dark:border-gray-800 p-4">
               <div className="flex items-center gap-3 mb-5">
-                <div className="w-10 h-10 bg-[#FF6A00]/10 rounded-xl flex items-center justify-center">
-                  <Truck className="w-5 h-5 text-[#FF6A00]" />
+                <div className="w-10 h-10 bg-orange-500/10 rounded-xl flex items-center justify-center">
+                  <Truck className="w-5 h-5 text-orange-500" />
                 </div>
                 <div>
                   <h2 className="text-sm font-bold text-gray-900 dark:text-white">Delivery Status</h2>

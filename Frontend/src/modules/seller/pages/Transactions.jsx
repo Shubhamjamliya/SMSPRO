@@ -271,8 +271,85 @@ const Transactions = () => {
             </div>
           </div>
 
-          {/* Table */}
-          <div className="overflow-x-auto">
+          {/* Mobile: one card per transaction */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {filteredTransactions.length === 0 ? (
+              <p className="px-4 py-12 text-center text-slate-600 text-sm font-medium">
+                {ledger.length === 0 ? "No transactions yet." : "No matches for your search or filter."}
+              </p>
+            ) : paginatedTransactions.map((txn, idx) => {
+              const amount = Number(txn.amount ?? 0);
+              return (
+                <div
+                  key={txn.id || txn.ref || txn.reference || `txn-m-${idx}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    setSelectedTxn(txn);
+                    setIsDetailModalOpen(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      setSelectedTxn(txn);
+                      setIsDetailModalOpen(true);
+                    }
+                  }}
+                  className="flex items-start gap-3 px-4 py-3.5 active:bg-slate-50 cursor-pointer">
+                  <div
+                    className={cn(
+                      "h-10 w-10 shrink-0 rounded-lg flex items-center justify-center",
+                      amount > 0 ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600",
+                    )}>
+                    {amount > 0 ? <HiOutlineArrowDownLeft className="h-5 w-5" /> : <HiOutlineArrowUpRight className="h-5 w-5" />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-black text-slate-900">{txn.id ?? txn.ref ?? "—"}</p>
+                        <p className="truncate text-xs font-semibold text-slate-600">
+                          {txn.type ?? "—"}{txn.customer ? ` · ${txn.customer}` : ""}
+                        </p>
+                      </div>
+                      <p className={cn("shrink-0 text-sm font-black", amount > 0 ? "text-emerald-600" : "text-rose-600")}>
+                        {amount > 0 ? "+" : ""}₹{Math.abs(amount).toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Badge
+                          variant={
+                            txn.status === "Settled"
+                              ? "success"
+                              : txn.status === "Pending" || txn.status === "Processing"
+                                ? "warning"
+                                : "default"
+                          }
+                          className="shrink-0 text-[10px] font-black px-2 py-0.5 rounded-lg">
+                          {txn.status}
+                        </Badge>
+                        <span className="truncate text-[11px] font-semibold text-slate-500">
+                          {txn.date ?? (txn.createdAt ? new Date(txn.createdAt).toLocaleDateString() : "—")}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Download receipt"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDownloadReceipt(txn);
+                        }}
+                        className="h-9 w-9 shrink-0 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-100">
+                        <HiOutlineArrowDownTray className="h-5 w-5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Table (tablet and up) */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left min-w-[720px]">
               <thead>
                 <tr className="bg-slate-50/50 border-b border-slate-100">

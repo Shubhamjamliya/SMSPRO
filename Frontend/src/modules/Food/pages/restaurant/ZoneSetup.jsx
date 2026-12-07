@@ -606,13 +606,13 @@ export default function ZoneSetup() {
                 value={locationSearch}
                 onChange={(e) => setLocationSearch(e.target.value)}
                 placeholder="Search for your restaurant location..."
-                className="w-full pl-10 pr-4 py-2 border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1a1a1a] text-gray-900 dark:text-white rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/30 focus:border-[#FF6A00]"
+                className="w-full pl-10 pr-4 py-2 border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1a1a1a] text-gray-900 dark:text-white rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
               />
             </div>
             <button
               onClick={handleSaveLocation}
               disabled={!selectedLocation || saving}
-              className="flex items-center gap-2 px-6 py-2 bg-[#FF6A00] hover:bg-[#e05e00] text-white rounded-xl transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 px-6 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
             >
               {saving ? (
                 <>
@@ -656,7 +656,7 @@ export default function ZoneSetup() {
           {mapLoading && (
             <div className="absolute inset-0 bg-white dark:bg-[#111] flex items-center justify-center z-10">
               <div className="text-center">
-                <Loader2 className="w-8 h-8 animate-spin text-[#FF6A00] mx-auto mb-2" />
+                <Loader2 className="w-8 h-8 animate-spin text-orange-500 mx-auto mb-2" />
                 <p className="text-gray-600">Loading map...</p>
                 <p className="text-xs text-gray-400 mt-2">If this takes too long, please refresh the page</p>
               </div>
@@ -667,7 +667,7 @@ export default function ZoneSetup() {
       {/* Loading Overlay */}
       {saving && (
         <div className="fixed inset-0 bg-black/50 z-[9999] flex items-center justify-center backdrop-blur-sm">
-          <div className="bg-white p-8 rounded-2xl shadow-2xl flex flex-col items-center">
+          <div className="bg-white p-5 sm:p-8 rounded-2xl shadow-2xl flex flex-col items-center">
             <Loader2 className="w-12 h-12 text-red-500 animate-spin mb-4" />
             <p className="text-gray-900 font-bold text-lg">Saving Location...</p>
             <p className="text-gray-500 text-sm">Please wait while we update your details</p>

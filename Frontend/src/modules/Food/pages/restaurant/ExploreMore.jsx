@@ -838,7 +838,7 @@ export default function ExploreMore() {
                     navigate(item.route)
                   }
                 }}
-                className="w-full flex items-center justify-center p-5 bg-white dark:bg-[#111] rounded-2xl border border-gray-100 dark:border-gray-800 hover:border-[#FF6A00]/30 transition-colors duration-200 min-h-[90px]"
+                className="w-full flex items-center justify-center p-5 bg-white dark:bg-[#111] rounded-2xl border border-gray-100 dark:border-gray-800 hover:border-orange-500/30 transition-colors duration-200 min-h-[90px]"
               >
                 <div className="relative flex items-center justify-center">
                   {item.customIcon ? (
@@ -846,7 +846,7 @@ export default function ExploreMore() {
                       <span className="text-lg font-bold text-gray-900">hp</span>
                     </div>
                   ) : (
-                    <IconComponent className="w-7 h-7 text-[#FF6A00]" strokeWidth={1.5} />
+                    <IconComponent className="w-7 h-7 text-orange-500" strokeWidth={1.5} />
                   )}
                   {item.badge && (
                     <motion.span
@@ -911,8 +911,8 @@ export default function ExploreMore() {
         >
           <div className="bg-white dark:bg-[#111] rounded-2xl border border-gray-100 dark:border-gray-800 p-4 mb-6">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-[#FF6A00]/10 rounded-xl flex items-center justify-center shrink-0">
-                <Store className="w-5 h-5 text-[#FF6A00]" />
+              <div className="w-10 h-10 bg-orange-500/10 rounded-xl flex items-center justify-center shrink-0">
+                <Store className="w-5 h-5 text-orange-500" />
               </div>
               <div className="flex-1 min-w-0">
                 <h2 className="text-sm font-bold text-gray-900 dark:text-white truncate">
@@ -1084,7 +1084,7 @@ export default function ExploreMore() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     autoFocus
-                    className="w-full px-4 py-2 pr-10 bg-gray-100 dark:bg-gray-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/30 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400"
+                    className="w-full px-4 py-2 pr-10 bg-gray-100 dark:bg-gray-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/30 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400"
                   />
                   {searchQuery && (
                     <button

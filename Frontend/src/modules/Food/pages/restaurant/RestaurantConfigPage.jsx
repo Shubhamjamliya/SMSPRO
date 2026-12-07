@@ -139,8 +139,8 @@ export default function RestaurantConfigPage() {
       type="button"
       whileTap={{ scale: 0.95 }}
       onClick={() => onChange(!enabled)}
-      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#ff8100] focus:ring-offset-2 ${
-        enabled ? "bg-[#ff8100]" : "bg-gray-300"
+      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 ${
+        enabled ? "bg-orange-500" : "bg-gray-300"
       }`}
     >
       <motion.span
@@ -374,7 +374,7 @@ export default function RestaurantConfigPage() {
                       type="checkbox"
                       checked={foodType.veg}
                       onChange={(e) => setFoodType({ ...foodType, veg: e.target.checked })}
-                      className="w-4 h-4 text-[#ff8100] border-gray-300 rounded focus:ring-[#ff8100]"
+                      className="w-4 h-4 text-orange-500 border-gray-300 rounded focus:ring-orange-500"
                     />
                     <span className="text-sm md:text-base text-gray-700">Veg</span>
                   </label>
@@ -383,7 +383,7 @@ export default function RestaurantConfigPage() {
                       type="checkbox"
                       checked={foodType.nonVeg}
                       onChange={(e) => setFoodType({ ...foodType, nonVeg: e.target.checked })}
-                      className="w-4 h-4 text-[#ff8100] border-gray-300 rounded focus:ring-[#ff8100]"
+                      className="w-4 h-4 text-orange-500 border-gray-300 rounded focus:ring-orange-500"
                     />
                     <span className="text-sm md:text-base text-gray-700">Non-Veg</span>
                   </label>
@@ -493,7 +493,7 @@ export default function RestaurantConfigPage() {
                 // Handle update logic here
                 debugLog("Settings updated")
               }}
-              className="w-full bg-[#ff8100] hover:bg-[#e67300] text-white font-semibold py-3 md:py-4 rounded-lg text-base md:text-lg"
+              className="w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 md:py-4 rounded-lg text-base md:text-lg"
             >
               Update
             </Button>

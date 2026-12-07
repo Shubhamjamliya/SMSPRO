@@ -72,7 +72,7 @@ function OrderActionsBar({
                   onClick={() => setPrepMinutes(mins)}
                   className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
                     Number(prepMinutes) === mins
-                      ? "border-[#FF6A00] bg-[#FF6A00] text-white"
+                      ? "border-orange-500 bg-orange-500 text-white"
                       : "border-gray-200 bg-white text-gray-600 hover:border-gray-300 dark:border-gray-700 dark:bg-[#0c0c0c] dark:text-gray-300"
                   }`}
                 >
@@ -137,7 +137,7 @@ function OrderActionsBar({
               type="button"
               disabled={busyAction === "accept"}
               onClick={onAccept}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF6A00] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#e85f00] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-orange-600 disabled:opacity-50"
             >
               {busyAction === "accept" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
               Accept order
@@ -174,7 +174,7 @@ function RejectModal({ open, reason, setReason, busy, onClose, onConfirm }) {
               onClick={() => setReason(item)}
               className={`w-full rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
                 reason === item
-                  ? "border-[#FF6A00] bg-[#FF6A00]/5 text-[#FF6A00]"
+                  ? "border-orange-500 bg-orange-500/5 text-orange-500"
                   : "border-gray-100 text-gray-700 hover:border-gray-200 dark:border-gray-800 dark:text-gray-200"
               }`}
             >
@@ -385,7 +385,7 @@ export default function OrderDetails() {
           <button
             type="button"
             onClick={loadOrder}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#FF6A00] px-4 py-2.5 text-sm font-bold text-white"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white"
           >
             <RefreshCw className="h-4 w-4" />
             Try again

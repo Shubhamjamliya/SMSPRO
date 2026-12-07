@@ -514,7 +514,7 @@ export default function EditRestaurantAddress() {
             <button
               onClick={handleUpdateClick}
               disabled={loading || saving}
-              className={`w-full bg-[#FF6A00] hover:bg-[#e05e00] text-white font-semibold py-4 text-base rounded-xl flex items-center justify-center gap-2 transition-colors ${loading || saving ? "opacity-70 cursor-not-allowed" : ""}`}
+              className={`w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-4 text-base rounded-xl flex items-center justify-center gap-2 transition-colors ${loading || saving ? "opacity-70 cursor-not-allowed" : ""}`}
             >
               {(loading || saving) ? (
                 <>
@@ -535,7 +535,7 @@ export default function EditRestaurantAddress() {
       {/* Loading Overlay */}
       {saving && (
         <div className="fixed inset-0 bg-black/50 z-[9999] flex items-center justify-center backdrop-blur-sm">
-          <div className="bg-white p-8 rounded-2xl shadow-2xl flex flex-col items-center">
+          <div className="bg-white p-5 sm:p-8 rounded-2xl shadow-2xl flex flex-col items-center">
             <Loader2 className="w-12 h-12 text-black animate-spin mb-4" />
             <p className="text-gray-900 font-bold text-lg">Updating Location...</p>
             <p className="text-gray-500 text-sm">Please wait while we update your details</p>

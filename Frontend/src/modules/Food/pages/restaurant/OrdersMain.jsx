@@ -378,8 +378,8 @@ function CompletedOrders({ onSelectOrder, refreshToken = 0 }) {
                       </div>
 
                       <div className="flex flex-col items-end gap-1">
-                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium border border-[#FF6A00]/40 text-[#FF6A00]">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#FF6A00]" />
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium border border-orange-500/40 text-orange-500">
+                          <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
                           Delivered
                         </span>
                         <span className="text-[11px] text-gray-500 text-right">
@@ -729,7 +729,7 @@ function TableBookings() {
                 </div>
                 <span
                   className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${booking.status === "confirmed"
-                    ? "bg-[#FF6A00] text-white"
+                    ? "bg-orange-500 text-white"
                     : booking.status === "pending"
                       ? "bg-[#FFF9E7] text-[#D97706]"
                       : booking.status === "checked-in"
@@ -795,7 +795,7 @@ function TableBookings() {
                 {String(booking.status || "").toLowerCase() === "pending" && (
                   <button
                     onClick={() => handleUpdateStatus(booking._id, "confirmed")}
-                    className="flex-1 bg-[#FF6A00] text-white py-3 rounded-2xl text-[13px] font-bold hover:bg-[#E64D02] transition-all active:scale-[0.98] shadow-sm shadow-[#FF6A00]/10 uppercase tracking-wide">
+                    className="flex-1 bg-orange-500 text-white py-3 rounded-2xl text-[13px] font-bold hover:bg-orange-600 transition-all active:scale-[0.98] shadow-sm shadow-orange-500/10 uppercase tracking-wide">
                     Accept
                   </button>
                 )}
@@ -1541,7 +1541,7 @@ export default function OrdersMain() {
                 {isActive && (
                   <motion.div
                     layoutId="activeFilterBackground"
-                    className="absolute inset-0 bg-[#FF6A00] rounded-full -z-10"
+                    className="absolute inset-0 bg-orange-500 rounded-full -z-10"
                     initial={false}
                     transition={{
                       type: "spring",
@@ -1748,7 +1748,7 @@ export default function OrdersMain() {
                       String(selectedOrder.status).toLowerCase() ===
                         "ready_for_pickup"
                         ? "border-green-500 text-green-600"
-                        : "border-[#FF6A00]/40 text-[#FF6A00]"
+                        : "border-orange-500/40 text-orange-500"
                     }`}
                   >
                     <span
@@ -1757,7 +1757,7 @@ export default function OrdersMain() {
                         String(selectedOrder.status).toLowerCase() ===
                           "ready_for_pickup"
                           ? "bg-green-500"
-                          : "bg-[#FF6A00]"
+                          : "bg-orange-500"
                       }`}
                     />
                     {String(selectedOrder.status || "")
@@ -1800,8 +1800,8 @@ export default function OrdersMain() {
               </div>
 
               {selectedOrder.note?.trim() ? (
-                <div className="mb-3 rounded-xl border border-[#FF6A00]/20 bg-[#FFF3EB] px-3 py-2.5">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-[#FF6A00] mb-1">
+                <div className="mb-3 rounded-xl border border-orange-500/20 bg-orange-50 px-3 py-2.5">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-orange-500 mb-1">
                     Cooking Requests
                   </p>
                   <p className="text-xs text-gray-800 italic">
@@ -1941,8 +1941,8 @@ export default function OrdersMain() {
             </div>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-6 text-center min-h-[320px]">
-              <div className="w-20 h-20 bg-[#FFF3EB] rounded-full flex items-center justify-center mb-6 border border-[#FF6A00]/15">
-                <Inbox className="w-8 h-8 text-[#FF6A00]/50" strokeWidth={1.5} />
+              <div className="w-20 h-20 bg-orange-50 rounded-full flex items-center justify-center mb-6 border border-orange-500/15">
+                <Inbox className="w-8 h-8 text-orange-500/50" strokeWidth={1.5} />
               </div>
               <h3 className="text-lg font-bold text-gray-900 mb-2">
                 No order selected
@@ -2088,7 +2088,7 @@ export default function OrdersMain() {
                         onClick={() => setRejectReason(reason)}
                         className={`w-full text-left px-4 py-3 rounded-lg border-2 transition-colors ${
                           rejectReason === reason
-                            ? "border-[#FF6A00] bg-[#FFF3EB]"
+                            ? "border-orange-500 bg-orange-50"
                             : "border-gray-200 hover:border-gray-300"
                         }`}
                       >
@@ -2096,7 +2096,7 @@ export default function OrdersMain() {
                           <div
                             className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
                               rejectReason === reason
-                                ? "border-[#FF6A00] bg-[#FF6A00]"
+                                ? "border-orange-500 bg-orange-500"
                                 : "border-gray-300"
                             }`}
                           >
@@ -2119,7 +2119,7 @@ export default function OrdersMain() {
                           <span
                             className={`text-sm font-medium ${
                               rejectReason === reason
-                                ? "text-[#E85D04]"
+                                ? "text-orange-600"
                                 : "text-gray-700"
                             }`}
                           >
@@ -2143,7 +2143,7 @@ export default function OrdersMain() {
                     type="button"
                     onClick={handleRejectConfirm}
                     disabled={!rejectReason}
-                    className="flex-1 px-4 py-2.5 rounded-xl bg-[#FF6A00] text-white font-semibold text-sm hover:bg-[#E85D04] disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex-1 px-4 py-2.5 rounded-xl bg-orange-500 text-white font-semibold text-sm hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Confirm Decline
                   </button>
@@ -2238,7 +2238,7 @@ const OrderCard = memo(function OrderCard({
     <div
       className={`w-full bg-white rounded-xl px-3.5 py-3 mb-2.5 border shadow-sm transition-all cursor-pointer ${
         isSelected
-          ? "border-[#FF6A00] shadow-md ring-2 ring-[#FF6A00]/15"
+          ? "border-orange-500 shadow-md ring-2 ring-orange-500/15"
           : "border-gray-100 hover:border-gray-200 hover:shadow-md"
       }`}
       onClick={handleCardSelect}
@@ -2340,7 +2340,7 @@ const OrderCard = memo(function OrderCard({
                 type="button"
                 onClick={() => onMarkReady({ orderId, mongoId, customerName })}
                 disabled={isMarkingReady}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-[#FF6A00] hover:bg-red-600 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-sm"
+                className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-orange-500 hover:bg-red-600 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-sm"
               >
                 {isMarkingReady ? "Marking..." : "Mark Ready"}
               </button>

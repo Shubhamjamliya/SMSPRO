@@ -157,7 +157,7 @@ export default function LiveOrderDetailsModal({
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
               {loading ? (
                 <div className="flex flex-col items-center justify-center gap-3 py-16 text-gray-400">
-                  <Loader2 className="h-7 w-7 animate-spin text-[#FF6A00]" />
+                  <Loader2 className="h-7 w-7 animate-spin text-orange-500" />
                   <p className="text-sm">Loading order…</p>
                 </div>
               ) : error ? (

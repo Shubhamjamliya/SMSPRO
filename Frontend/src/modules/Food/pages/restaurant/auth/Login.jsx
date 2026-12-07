@@ -96,7 +96,7 @@ export default function RestaurantLogin() {
 
   return (
     <div
-      className="relative min-h-screen w-full overflow-hidden bg-[#FFF1F1] flex flex-col"
+      className="relative min-h-screen w-full overflow-hidden bg-orange-50 flex flex-col"
       style={{ paddingBottom: keyboardInset ? `${keyboardInset}px` : undefined }}
     >
       {!keyboardInset && <BackToVendorAppsButton />}
@@ -104,20 +104,20 @@ export default function RestaurantLogin() {
       {/* ── Hero image (admin banner or default kitchen photo) ── */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[62vh] min-h-[380px]">
         <img src={bannerUrl} alt="" className="w-full h-full object-cover object-right" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#FFF1F1] via-[#FFF1F1]/85 to-[#FFF1F1]/10" />
-        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#FFF1F1] to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-orange-50 via-orange-50/85 to-orange-50/10" />
+        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-orange-50 to-transparent" />
       </div>
-      {/* Bottom red wave */}
+      {/* Bottom brand wave */}
       <svg aria-hidden="true" className="pointer-events-none absolute bottom-0 inset-x-0 w-full h-40" viewBox="0 0 400 160" preserveAspectRatio="none">
-        <path d="M0 90 C 110 40, 250 150, 400 70 L400 160 L0 160 Z" fill="#D7141F" fillOpacity="0.9" />
-        <path d="M0 115 C 130 70, 260 165, 400 105 L400 160 L0 160 Z" fill="#A50E17" />
+        <path d="M0 90 C 110 40, 250 150, 400 70 L400 160 L0 160 Z" className="fill-orange-500" fillOpacity="0.9" />
+        <path d="M0 115 C 130 70, 260 165, 400 105 L400 160 L0 160 Z" className="fill-orange-700" />
       </svg>
 
       {/* ── Hero copy ── */}
       <div className={`relative z-10 w-full max-w-md mx-auto px-6 ${keyboardInset ? "pt-6 pb-4" : "pt-16 pb-8"}`}>
         <div className="flex flex-col items-start">
           <BrandLogo companyName={companyName} className="w-14 h-14" />
-          <BrandWordmark name={companyName} className="mt-1 text-lg" accentClass="text-[#D7141F]" />
+          <BrandWordmark name={companyName} className="mt-1 text-lg" accentClass="text-orange-500" />
         </div>
 
         {!keyboardInset && (
@@ -125,7 +125,7 @@ export default function RestaurantLogin() {
             <h2 className="mt-6 text-[34px] leading-[1.05] font-extrabold tracking-tight text-slate-900">
               Grow Your
               <br />
-              <span className="text-[#D7141F]">Restaurant</span>
+              <span className="text-orange-500">Restaurant</span>
               <br />
               with Us
             </h2>
@@ -135,7 +135,7 @@ export default function RestaurantLogin() {
             <div className="mt-5 flex gap-2.5">
               {[Store, ChefHat, TrendingUp].map((Icon, i) => (
                 <span key={i} className="w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center">
-                  <Icon className="w-5 h-5 text-[#D7141F]" />
+                  <Icon className="w-5 h-5 text-orange-500" />
                 </span>
               ))}
             </div>

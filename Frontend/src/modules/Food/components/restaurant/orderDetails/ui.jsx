@@ -18,7 +18,7 @@ export const SectionCard = memo(function SectionCard({
         <div className="flex items-start justify-between gap-3 border-b border-gray-50 px-4 py-3 sm:px-5 dark:border-gray-800/80">
           <div className="min-w-0 flex items-start gap-2.5">
             {Icon ? (
-              <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#FF6A00] dark:bg-orange-950/30">
+              <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-500 dark:bg-orange-950/30">
                 <Icon className="h-4 w-4" />
               </span>
             ) : null}
@@ -113,7 +113,7 @@ export function CopyButton({ value, onCopied }) {
 
 export function TimelineIcon({ state }) {
   if (state === "done" || state === "current") {
-    return <CheckCircle2 className={`h-4.5 w-4.5 ${state === "current" ? "text-[#FF6A00]" : "text-emerald-500"}`} />
+    return <CheckCircle2 className={`h-4.5 w-4.5 ${state === "current" ? "text-orange-500" : "text-emerald-500"}`} />
   }
   if (state === "skipped") {
     return <XCircle className="h-4.5 w-4.5 text-gray-300" />

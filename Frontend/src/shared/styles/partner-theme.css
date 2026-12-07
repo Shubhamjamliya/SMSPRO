@@ -1,0 +1,29 @@
+/* ==========================================================================
+   PARTNER PANEL TYPE — restaurant + seller
+   ==========================================================================
+   Both partner panels share one type system; each keeps its own colours
+   (modules/Food/styles/restaurant-theme.css, modules/seller/styles/seller-theme.css).
+   The class is put on <html> by enablePartnerTheme() (shared/theme/partnerTheme.js).
+
+   Figtree for reading, Bricolage Grotesque for page and card headings. Digits are
+   tabular so order totals and stock counts line up in lists. An admin App Theme
+   font (--app-font-*) still wins.
+*/
+html:is(.restaurant-theme, .seller-theme),
+html:is(.restaurant-theme, .seller-theme).admin-poppins {
+  font-family: var(--app-font-body, 'Figtree', system-ui, -apple-system, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Utilities and libraries that would otherwise set their own font. */
+html:is(.restaurant-theme, .seller-theme) :is(.font-sans, .font-poppins, .font-outfit, [data-sonner-toaster], [data-sonner-toast]) {
+  font-family: inherit;
+}
+
+/* Base layer, so an explicit font class on a heading still wins. */
+@layer base {
+  html:is(.restaurant-theme, .seller-theme) :is(h1, h2, h3) {
+    font-family: var(--app-font-heading, 'Bricolage Grotesque', 'Figtree', sans-serif);
+    letter-spacing: -0.01em;
+  }
+}

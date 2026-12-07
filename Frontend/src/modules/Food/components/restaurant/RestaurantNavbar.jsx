@@ -379,17 +379,17 @@ export default function RestaurantNavbar({
           <button
             onClick={handleStatusClick}
             className={`flex items-center gap-1.5 px-2 py-1 border rounded-full hover:opacity-80 transition-all ${status === "Online"
-                ? "bg-[#FF6A00]/10 border-[#FF6A00]/30"
+                ? "bg-orange-500/10 border-orange-500/30"
                 : "bg-gray-100 border-gray-300"
               }`}
           >
-            <span className={`w-1.5 h-1.5 rounded-full ${status === "Online" ? "bg-[#FF6A00]" : "bg-gray-500"
+            <span className={`w-1.5 h-1.5 rounded-full ${status === "Online" ? "bg-orange-500" : "bg-gray-500"
               }`}></span>
-            <span className={`text-sm font-medium ${status === "Online" ? "text-[#FF6A00]" : "text-gray-700"
+            <span className={`text-sm font-medium ${status === "Online" ? "text-orange-500" : "text-gray-700"
               }`}>
               {status}
             </span>
-            <ChevronRight className={`w-4 h-4 ${status === "Online" ? "text-[#FF6A00]" : "text-gray-700"
+            <ChevronRight className={`w-4 h-4 ${status === "Online" ? "text-orange-500" : "text-gray-700"
               }`} />
           </button>
         )}
