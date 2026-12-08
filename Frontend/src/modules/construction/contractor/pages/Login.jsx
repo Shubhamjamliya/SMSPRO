@@ -3,6 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { HardHat, ArrowLeft } from "lucide-react";
 import contractorApi from "../services/contractorApi";
+import { getOtpLength } from "@/core/firebase/phoneOtp";
+
+// 6 digits when Firebase sends the OTP; otherwise the backend code (4+).
+const MIN_OTP = getOtpLength(4);
 import BackToVendorAppsButton from "@common/components/BackToVendorAppsButton";
 import { registerWebPushForCurrentModule } from "@/modules/Food/utils/firebaseMessaging";
 import {
@@ -68,7 +72,7 @@ export default function ContractorLogin() {
 
   const verify = async (e) => {
     e?.preventDefault();
-    if (otp.trim().length < 4) {
+    if (otp.trim().length < MIN_OTP) {
       toast.error("Enter the OTP you received");
       return;
     }
@@ -188,7 +192,7 @@ export default function ContractorLogin() {
 
               <button
                 type="submit"
-                disabled={busy || otp.length < 4}
+                disabled={busy || otp.length < MIN_OTP}
                 className="w-full rounded-xl bg-orange-500 py-3.5 text-[15px] font-semibold text-white transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400"
               >
                 {busy ? "Verifying…" : "Verify and continue"}

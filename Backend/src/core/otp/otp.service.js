@@ -4,6 +4,7 @@ import { FoodOtp } from './otp.model.js';
 import { config } from '../../config/env.js';
 import { logger } from '../../utils/logger.js';
 import { ValidationError } from '../auth/errors.js';
+import { isFirebaseOtpEnabled, verifyFirebasePhoneToken } from './firebasePhoneOtp.js';
 
 const generateOtpCode = () => {
     const code = crypto.randomInt(1000, 9999);
@@ -97,6 +98,10 @@ const sendSmsViaIndiaHub = async (phone, otp) => {
 };
 
 export const createOrUpdateOtp = async (phone, options = {}) => {
+    // Phone OTP is sent by Firebase from the app; nothing to generate or send here.
+    if (!String(phone || '').includes('@') && isFirebaseOtpEnabled()) {
+        return null;
+    }
     const forceRandom = options?.forceRandom === true;
     const phoneCandidates = getPhoneCandidates(phone);
     const normalizedPhone = normalizePhoneForOtp(phone) || String(phone || '').trim();
@@ -176,7 +181,15 @@ export const createOrUpdateOtp = async (phone, options = {}) => {
     return otp;
 };
 
-export const verifyOtp = async (phone, otp) => {
+/**
+ * @param {string} phone
+ * @param {string} otp  the typed code (email OTP, or phone OTP without Firebase)
+ * @param {{ firebaseToken?: string }} [options]  Firebase ID token for phone OTP
+ */
+export const verifyOtp = async (phone, otp, options = {}) => {
+    if (!String(phone || '').includes('@') && isFirebaseOtpEnabled()) {
+        return verifyFirebasePhoneToken(phone, options?.firebaseToken);
+    }
     const phoneCandidates = getPhoneCandidates(phone);
     const record = await FoodOtp.findOne({ phone: { $in: phoneCandidates } });
     if (!record) {

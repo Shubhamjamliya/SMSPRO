@@ -3,6 +3,7 @@ const { getRedis, isRedisConnected } = require('../services/redisService');
 const Token = require('../models/Token'); // Fallback model
 const { TOKEN_TYPES } = require('./constants'); // Need to ensure constants file is reachable or define types here
 const { DEFAULT_OTP, isDefaultOtpEnabled, isOtpBypassPhone, isGlobalOtpBypass, normalisePhone } = require('./otpMode');
+const { isFirebaseOtpOn, getFirebaseVerifiedPhone, getFirebaseOtpError } = require('./firebaseOtpContext');
 
 // Constants if not imported
 const OTP_EXPIRY = parseInt(process.env.OTP_EXPIRY_SECONDS) || 300;
@@ -100,6 +101,16 @@ const storeOTP = async (phone, otpHash) => {
 const verifyOTP = async (phone, plainOtp) => {
   const cleanPhone = normalisePhone(phone);
   console.log(`[OTP] Verifying OTP for phone: ${cleanPhone}`);
+
+  // Phone OTP through Firebase: the request's Firebase token was checked by
+  // firebaseOtpMiddleware; only that verified number passes. No fixed/default OTPs.
+  if (isFirebaseOtpOn()) {
+    const verified = getFirebaseVerifiedPhone();
+    if (verified && verified === String(cleanPhone).replace(/\D/g, '').slice(-10)) {
+      return { success: true };
+    }
+    return { success: false, message: getFirebaseOtpError() || 'Verify the OTP sent to your phone first' };
+  }
 
   // Fixed development OTP, everywhere, when explicitly enabled outside production.
   if (isDefaultOtpEnabled() && plainOtp === DEFAULT_OTP) {

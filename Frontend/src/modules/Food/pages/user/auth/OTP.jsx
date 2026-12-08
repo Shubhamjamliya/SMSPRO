@@ -10,11 +10,14 @@ import {
   resolvePostLoginRedirect,
   clearPostLoginRedirect,
 } from "@core/utils/postLoginRedirect"
+import { getOtpLength } from "@/core/firebase/phoneOtp"
+import loginBanner from "@food/assets/loginbanner.png"
 
 export default function OTP() {
   const navigate = useNavigate()
   const location = useLocation()
-  const [otp, setOtp] = useState(["", "", "", ""]) // exactly 4 digits
+  // Phone OTP comes from Firebase (6 digits); email OTP stays 4 digits.
+  const [otp, setOtp] = useState(() => Array(getOtpLength(4)).fill(""))
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
@@ -30,6 +33,12 @@ export default function OTP() {
   const [activePlatform, setActivePlatform] = useState("web")
   const inputRefs = useRef([])
   const submittingRef = useRef(false)
+  const otpLength = contactType === "email" ? 4 : getOtpLength(4)
+
+  // Box count follows the contact type once it is known.
+  useEffect(() => {
+    setOtp((prev) => (prev.length === otpLength ? prev : Array(otpLength).fill("")))
+  }, [otpLength])
 
   const postLoginPath = () => {
     const target = resolvePostLoginRedirect({
@@ -100,7 +109,7 @@ export default function OTP() {
   }, [showNameInput])
 
   const handleChange = (index, value) => {
-    // Only allow digits; OTP is exactly 4 digits
+    // Only allow digits
     if (value && !/^\d$/.test(value)) {
       return
     }
@@ -110,14 +119,14 @@ export default function OTP() {
     setOtp(newOtp)
     setError("")
 
-    // Auto-focus next input (4 boxes only)
-    if (value && index < 3) {
+    // Auto-focus next input
+    if (value && index < otpLength - 1) {
       inputRefs.current[index + 1]?.focus()
     }
 
-    // Auto-submit when all 4 digits are entered
-    if (!showNameInput && newOtp.slice(0, 4).every((digit) => digit !== "")) {
-      handleVerify(newOtp.slice(0, 4).join(""))
+    // Auto-submit when every digit is entered
+    if (!showNameInput && newOtp.slice(0, otpLength).every((digit) => digit !== "")) {
+      handleVerify(newOtp.slice(0, otpLength).join(""))
     }
   }
 
@@ -137,20 +146,20 @@ export default function OTP() {
         setOtp(newOtp)
       }
     }
-    // Handle paste (4 digits only)
+    // Handle paste
     if (e.key === "v" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault()
       navigator.clipboard.readText().then((text) => {
-        const digits = text.replace(/\D/g, "").slice(0, 4).split("")
+        const digits = text.replace(/\D/g, "").slice(0, otpLength).split("")
         const newOtp = [...otp]
         digits.forEach((digit, i) => {
-          if (i < 4) newOtp[i] = digit
+          if (i < otpLength) newOtp[i] = digit
         })
         setOtp(newOtp)
-        if (!showNameInput && digits.length === 4) {
-          handleVerify(newOtp.slice(0, 4).join(""))
+        if (!showNameInput && digits.length === otpLength) {
+          handleVerify(newOtp.slice(0, otpLength).join(""))
         } else {
-          inputRefs.current[Math.min(digits.length, 3)]?.focus()
+          inputRefs.current[Math.min(digits.length, otpLength - 1)]?.focus()
         }
       })
     }
@@ -159,16 +168,16 @@ export default function OTP() {
   const handlePaste = (e) => {
     e.preventDefault()
     const pastedData = e.clipboardData.getData("text")
-    const digits = pastedData.replace(/\D/g, "").slice(0, 4).split("")
+    const digits = pastedData.replace(/\D/g, "").slice(0, otpLength).split("")
     const newOtp = [...otp]
     digits.forEach((digit, i) => {
-      if (i < 4) newOtp[i] = digit
+      if (i < otpLength) newOtp[i] = digit
     })
     setOtp(newOtp)
-    if (!showNameInput && digits.length === 4) {
-      handleVerify(newOtp.slice(0, 4).join(""))
+    if (!showNameInput && digits.length === otpLength) {
+      handleVerify(newOtp.slice(0, otpLength).join(""))
     } else {
-      inputRefs.current[Math.min(digits.length, 3)]?.focus()
+      inputRefs.current[Math.min(digits.length, otpLength - 1)]?.focus()
     }
   }
 
@@ -177,9 +186,9 @@ export default function OTP() {
     if (submittingRef.current) return
 
     const code = (otpValue || otp.join("")).replace(/\D/g, "")
-    const code4 = code.slice(0, 4)
-    if (code4.length !== 4) {
-      setError("OTP must be exactly 4 digits")
+    const code4 = code.slice(0, otpLength)
+    if (code4.length !== otpLength) {
+      setError(`OTP must be exactly ${otpLength} digits`)
       return
     }
 
@@ -410,7 +419,7 @@ export default function OTP() {
       })
     }, 1000)
 
-    setOtp(["", "", "", ""])
+    setOtp(Array(otpLength).fill(""))
     setShowNameInput(false)
     setName("")
     setNameError("")
@@ -468,7 +477,7 @@ export default function OTP() {
               <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs mx-auto">
                 {showNameInput
                   ? "We're excited to have you join us! Please tell us your full name to get started."
-                  : `We've sent a 4-digit code to ${contactInfo}`}
+                  : `We've sent a ${otpLength}-digit code to ${contactInfo}`}
               </p>
             </div>
           </div>
@@ -476,7 +485,7 @@ export default function OTP() {
           {/* OTP Input Fields */}
           {!showNameInput && (
             <div className="space-y-6">
-              <div className="flex justify-between gap-3 sm:gap-4 max-w-[280px] mx-auto">
+              <div className={`flex justify-between mx-auto ${otpLength > 4 ? "gap-2 sm:gap-3 max-w-[340px]" : "gap-3 sm:gap-4 max-w-[280px]"}`}>
                 {otp.map((digit, index) => (
                   <input
                     key={index}
@@ -490,8 +499,8 @@ export default function OTP() {
                     onKeyDown={(e) => handleKeyDown(index, e)}
                     onPaste={index === 0 ? handlePaste : undefined}
                     disabled={isLoading}
-                    aria-label={`OTP digit ${index + 1} of 4`}
-                    className="w-12 h-12 sm:w-14 sm:h-14 text-center text-xl font-bold border-2 border-gray-200 dark:border-gray-700 rounded-xl focus:border-[#EB590E] focus:ring-1 focus:ring-[#EB590E] bg-white dark:bg-[#2a2a2a] text-gray-900 dark:text-white transition-all outline-none"
+                    aria-label={`OTP digit ${index + 1} of ${otpLength}`}
+                    className="w-11 h-12 sm:w-14 sm:h-14 min-w-0 flex-1 max-w-14 text-center text-xl font-bold border-2 border-gray-200 dark:border-gray-700 rounded-xl focus:border-[#EB590E] focus:ring-1 focus:ring-[#EB590E] bg-white dark:bg-[#2a2a2a] text-gray-900 dark:text-white transition-all outline-none"
                   />
                 ))}
               </div>

@@ -11,7 +11,8 @@ const admin = require('firebase-admin');
  * instance), and every push below goes through that app — one Firebase for the whole
  * platform. Readiness is checked lazily because SMSPRO may initialise after this file loads.
  */
-const isFirebaseReady = () => admin.apps.length > 0;
+// Only the default app counts; the named "otp" app (core/otp/firebasePhoneOtp.js) cannot send pushes.
+const isFirebaseReady = () => admin.apps.some((app) => app?.name === '[DEFAULT]');
 const getFirebaseInitError = () => (isFirebaseReady() ? null : 'SMSPRO Firebase is not initialised');
 
 // Logged at most once per process so a dead Firebase config cannot flood the log.

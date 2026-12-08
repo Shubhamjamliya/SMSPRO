@@ -53,6 +53,12 @@ export const config = {
     otpRateLimit: Number(process.env.OTP_RATE_LIMIT || 3),
     otpRateWindow: Number(process.env.OTP_RATE_WINDOW || 600),
     useDefaultOtp: process.env.USE_DEFAULT_OTP === 'true',
+    // Phone OTP through Firebase (core/otp/firebasePhoneOtp.js). On only when
+    // FIREBASE_OTP_ENABLED=true and the project id is set; otherwise SMS India Hub.
+    // Keep it in step with VITE_FIREBASE_OTP_ENABLED in Frontend/.env.
+    firebaseOtpProjectId: process.env.FIREBASE_OTP_PROJECT_ID,
+    firebaseOtpEnabled:
+        process.env.FIREBASE_OTP_ENABLED === 'true' && Boolean(process.env.FIREBASE_OTP_PROJECT_ID),
 
     // SMS India Hub
     smsIndiaHubUsername: process.env.SMS_INDIA_HUB_USERNAME,

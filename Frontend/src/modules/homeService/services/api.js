@@ -4,6 +4,7 @@ import smsproApi from '@core/api/axios';
 import { apiCache } from '../utils/apiCache';
 import { currentInnerPath, goTo } from '../lib/router';
 import { hsLocal, hsSession } from '../lib/storage';
+import { isFirebaseOtpEnabled, sendPhoneOtp, confirmPhoneOtp } from '@/core/firebase/phoneOtp';
 
 /**
  * Home Service API client.
@@ -125,8 +126,37 @@ const toSmsproConfig = (config = {}) => {
   return { ...config, url: `${HS_PREFIX}${url.startsWith('/') ? '' : '/'}${url}` };
 };
 
-const route = (config = {}) =>
+const send = (config = {}) =>
   isProviderRequest(config.url) ? providerApi.request(config) : smsproApi.request(toSmsproConfig(config));
+
+/*
+ * Phone OTP through Firebase (core/firebase/phoneOtp.js) for customer / provider logins.
+ * After a send-otp call succeeds, Firebase sends the SMS. Any later auth call that carries
+ * the typed code (verify-login, login, register…) also gets the Firebase ID token as
+ * `firebaseToken`; the backend checks it (home-service/utils/firebaseOtpContext.js).
+ */
+const OTP_SEND_URL = /\/(users|vendors|workers)\/auth\/(register\/)?send-otp$/;
+const OTP_AUTH_URL = /\/(users|vendors|workers)\/auth\//;
+
+const route = async (config = {}) => {
+  const url = String(config.url || '');
+  const isPost = String(config.method || 'get').toLowerCase() === 'post';
+  if (!isPost || !isFirebaseOtpEnabled() || !OTP_AUTH_URL.test(url)) return send(config);
+
+  const data = config.data && !(config.data instanceof FormData) ? config.data : null;
+  const phone = data?.phone;
+
+  if (OTP_SEND_URL.test(url)) {
+    const response = await send(config);
+    if (phone) await sendPhoneOtp(phone);
+    return response;
+  }
+  if (phone && data?.otp) {
+    const firebaseToken = await confirmPhoneOtp(phone, data.otp);
+    return send({ ...config, data: { ...data, firebaseToken } });
+  }
+  return send(config);
+};
 
 /** axios-instance-shaped facade used by every Home Service screen/service. */
 function api(configOrUrl, maybeConfig) {

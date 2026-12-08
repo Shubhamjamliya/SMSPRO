@@ -1,12 +1,24 @@
 import axiosInstance from '@core/api/axios';
+import { isFirebaseOtpEnabled, sendPhoneOtp, confirmPhoneOtp } from '@/core/firebase/phoneOtp';
 
 const unwrap = (response) => response?.data?.data ?? response?.data ?? response;
 const BASE = '/construction/contractor';
 
 const contractorApi = {
   // ---------- Auth (BRD W1) ----------
-  requestOtp: async (phone) => unwrap(await axiosInstance.post(`${BASE}/auth/request-otp`, { phone })),
-  verifyOtp: async (payload) => unwrap(await axiosInstance.post(`${BASE}/auth/verify-otp`, payload)),
+  // Phone OTP through Firebase (core/firebase/phoneOtp.js): the backend checks the
+  // account first, Firebase sends the SMS, and verify posts the Firebase ID token.
+  requestOtp: async (phone) => {
+    const result = unwrap(await axiosInstance.post(`${BASE}/auth/request-otp`, { phone }));
+    if (isFirebaseOtpEnabled()) await sendPhoneOtp(phone);
+    return result;
+  },
+  verifyOtp: async (payload) => {
+    if (!isFirebaseOtpEnabled()) return unwrap(await axiosInstance.post(`${BASE}/auth/verify-otp`, payload));
+    const { otp, ...rest } = payload || {};
+    const firebaseToken = await confirmPhoneOtp(payload?.phone, otp);
+    return unwrap(await axiosInstance.post(`${BASE}/auth/verify-otp`, { ...rest, firebaseToken }));
+  },
   getMe: async () => unwrap(await axiosInstance.get(`${BASE}/auth/me`))?.contractor,
 
   // ---------- Registration (BRD W1–W4) ----------

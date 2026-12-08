@@ -1,5 +1,9 @@
 const express = require('express');
 const router = express.Router();
+const { firebaseOtpMiddleware } = require('../../utils/firebaseOtpContext');
+
+// Phone OTP through Firebase: checks `firebaseToken` before any OTP verification below.
+router.use(firebaseOtpMiddleware);
 const { body } = require('express-validator');
 const {
   sendOTP,

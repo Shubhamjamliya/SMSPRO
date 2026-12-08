@@ -37,8 +37,8 @@ export const requestOtpController = asyncHandler(async (req, res, next) => {
 
 export const verifyOtpController = asyncHandler(async (req, res, next) => {
   try {
-    const { phone, otp, fcmToken } = req.body || {};
-    const result = await auth.verifyContractorOtpAndLogin(phone, otp, fcmToken);
+    const { phone, otp, fcmToken, firebaseToken } = req.body || {};
+    const result = await auth.verifyContractorOtpAndLogin(phone, otp, fcmToken, firebaseToken);
     return sendResponse(res, 200, 'Signed in', result);
   } catch (error) {
     return handle(error, res, next);

@@ -23,6 +23,11 @@ import {
 import loginBg from "@food/assets/loginbanner.png";
 import BackToVendorAppsButton from "@common/components/BackToVendorAppsButton";
 import { enablePartnerTheme, SELLER_THEME } from "@/shared/theme/partnerTheme";
+import { getOtpLength } from "@/core/firebase/phoneOtp";
+
+// 6 digits when Firebase sends the OTP, 4 otherwise.
+const OTP_LEN = getOtpLength(4);
+const emptyOtp = () => Array(OTP_LEN).fill("");
 
 const DEFAULT_COUNTRY_CODE = "+91";
 
@@ -35,7 +40,7 @@ export default function SellerAuth() {
   const [step, setStep] = useState("phone");
   const [isLoading, setIsLoading] = useState(false);
   const [phone, setPhone] = useState("");
-  const [otp, setOtp] = useState(["", "", "", ""]);
+  const [otp, setOtp] = useState(emptyOtp);
   const [otpPhone, setOtpPhone] = useState("");
   const [focusedIndex, setFocusedIndex] = useState(null);
   const inputRefs = useRef([]);
@@ -139,7 +144,7 @@ export default function SellerAuth() {
 
       toast.success("OTP sent to your seller number.");
       setOtpPhone(resolvedPhone);
-      setOtp(["", "", "", ""]);
+      setOtp(emptyOtp());
 
       setStep("otp");
       setTimeout(() => {
@@ -153,9 +158,9 @@ export default function SellerAuth() {
   };
 
   const handleVerifyOtp = async (otpValue = null) => {
-    const code = otpValue || otp.join("").replace(/\D/g, "").slice(0, 4);
-    if (code.length < 4) {
-      toast.error("Enter the 4-digit OTP you received");
+    const code = otpValue || otp.join("").replace(/\D/g, "").slice(0, OTP_LEN);
+    if (code.length < OTP_LEN) {
+      toast.error(`Enter the ${OTP_LEN}-digit OTP you received`);
       return;
     }
 
@@ -224,7 +229,7 @@ export default function SellerAuth() {
       );
     } catch (error) {
       toast.error(error?.response?.data?.message || error?.message || "OTP verification failed");
-      setOtp(["", "", "", ""]);
+      setOtp(emptyOtp());
     } finally {
       setIsLoading(false);
     }
@@ -239,11 +244,11 @@ export default function SellerAuth() {
     newOtp[index] = value;
     setOtp(newOtp);
 
-    if (value && index < 3) {
+    if (value && index < OTP_LEN - 1) {
       inputRefs.current[index + 1]?.focus();
     }
 
-    if (newOtp.every((digit) => digit !== "") && newOtp.length === 4) {
+    if (newOtp.every((digit) => digit !== "") && newOtp.length === OTP_LEN) {
       handleVerifyOtp(newOtp.join(""));
     }
   };
@@ -266,15 +271,15 @@ export default function SellerAuth() {
   const handleOtpPaste = (e) => {
     e.preventDefault();
     const pastedData = e.clipboardData.getData("text");
-    const digits = pastedData.replace(/\D/g, "").slice(0, 4).split("");
-    const newOtp = ["", "", "", ""];
+    const digits = pastedData.replace(/\D/g, "").slice(0, OTP_LEN).split("");
+    const newOtp = emptyOtp();
     digits.forEach((digit, i) => {
-      if (i < 4) {
+      if (i < OTP_LEN) {
         newOtp[i] = digit;
       }
     });
     setOtp(newOtp);
-    if (digits.length === 4) {
+    if (digits.length === OTP_LEN) {
       handleVerifyOtp(newOtp.join(""));
     } else {
       inputRefs.current[digits.length]?.focus();
@@ -327,7 +332,7 @@ export default function SellerAuth() {
           {/* Back Button (Mobile) */}
           {step === "otp" && (
             <button
-              onClick={() => { setStep("phone"); setOtp(["", "", "", ""]); setOtpPhone(""); }}
+              onClick={() => { setStep("phone"); setOtp(emptyOtp()); setOtpPhone(""); }}
               className="absolute top-10 sm:top-12 left-6 sm:left-8 p-2.5 sm:p-3 bg-white shadow-xl rounded-full text-orange-500 hover:scale-110 active:scale-95 transition-all"
             >
               <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -339,7 +344,7 @@ export default function SellerAuth() {
         {step === "otp" ? (
           <div className="hidden lg:flex px-8 pt-8 items-center justify-start">
             <button
-              onClick={() => { setStep("phone"); setOtp(["", "", "", ""]); setOtpPhone(""); }}
+              onClick={() => { setStep("phone"); setOtp(emptyOtp()); setOtpPhone(""); }}
               className="p-2.5 bg-slate-50 border border-slate-200 shadow-sm rounded-full text-orange-500 hover:scale-110 active:scale-95 transition-all"
             >
               <ArrowLeft className="w-5 h-5" />
@@ -445,8 +450,8 @@ export default function SellerAuth() {
 
                 <Button
                   onClick={() => handleVerifyOtp()}
-                  disabled={isLoading || otp.join("").length < 4}
-                  className={`w-full h-14 sm:h-16 rounded-[32px] font-black text-base sm:text-lg tracking-widest uppercase transition-all duration-300 ${otp.join("").length >= 4 && !isLoading
+                  disabled={isLoading || otp.join("").length < OTP_LEN}
+                  className={`w-full h-14 sm:h-16 rounded-[32px] font-black text-base sm:text-lg tracking-widest uppercase transition-all duration-300 ${otp.join("").length >= OTP_LEN && !isLoading
                     ? "bg-orange-500 hover:bg-orange-600 text-white shadow-lg shadow-orange-500/20 transform active:scale-[0.98]"
                     : "bg-slate-100 text-slate-400 cursor-not-allowed"
                     }`}

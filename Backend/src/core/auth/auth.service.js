@@ -122,8 +122,9 @@ export const verifyUserOtpAndLogin = async (
   fcmToken,
   platform,
   name,
+  firebaseToken,
 ) => {
-  const result = await verifyOtp(phone, otp);
+  const result = await verifyOtp(phone, otp, { firebaseToken });
 
   if (!result.valid) {
     throw new AuthError(result.reason || "OTP verification failed");
@@ -390,8 +391,8 @@ export const requestRestaurantOtp = async (phone) => {
   return shouldExposeOtp ? { otp } : {};
 };
 
-export const verifyRestaurantOtpAndLogin = async (phone, otp, fcmToken, platform) => {
-  const result = await verifyOtp(phone, otp);
+export const verifyRestaurantOtpAndLogin = async (phone, otp, fcmToken, platform, firebaseToken) => {
+  const result = await verifyOtp(phone, otp, { firebaseToken });
   if (!result.valid) {
     throw new AuthError(result.reason || "OTP verification failed");
   }
@@ -553,8 +554,8 @@ const normalizePhoneForDelivery = (phone) => {
   return digits.slice(-10) || null;
 };
 
-export const verifyDeliveryOtpAndLogin = async (phone, otp, fcmToken, platform) => {
-  const result = await verifyOtp(phone, otp);
+export const verifyDeliveryOtpAndLogin = async (phone, otp, fcmToken, platform, firebaseToken) => {
+  const result = await verifyOtp(phone, otp, { firebaseToken });
   if (!result.valid) {
     throw new AuthError(result.reason || "OTP verification failed");
   }

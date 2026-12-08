@@ -181,16 +181,16 @@ export const requestContractorOtp = async (phone) => {
  * registration flow starts immediately after OTP instead of asking for details
  * twice. The draft is always tied to the shared FoodUser for that phone.
  */
-export const verifyContractorOtpAndLogin = async (phone, otp, fcmToken) => {
+export const verifyContractorOtpAndLogin = async (phone, otp, fcmToken, firebaseToken) => {
   await assertAnyModuleEnabled([CONSTRUCTION_MODULE_KEY, 'amc']);
 
   const last10 = normalizePhoneDigits(phone);
   if (!last10 || last10.length < 10) {
     throw new ValidationError('Enter a valid 10-digit mobile number');
   }
-  if (!otp) throw new ValidationError('OTP is required');
+  if (!otp && !firebaseToken) throw new ValidationError('OTP is required');
 
-  const result = await verifyOtp(last10, otp);
+  const result = await verifyOtp(last10, otp, { firebaseToken });
   if (!result.valid) {
     throw new AuthError(result.reason || 'OTP verification failed');
   }

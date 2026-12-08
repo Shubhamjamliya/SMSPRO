@@ -47,7 +47,7 @@ export const requestUserOtpController = async (req, res, next) => {
 
 export const verifyUserOtpController = async (req, res, next) => {
   try {
-    const { phone, otp, ref, fcmToken, platform, name } = validateUserOtpVerifyDto(
+    const { phone, otp, ref, fcmToken, platform, name, firebaseToken } = validateUserOtpVerifyDto(
       req.body,
     );
     const result = await verifyUserOtpAndLogin(
@@ -57,6 +57,7 @@ export const verifyUserOtpController = async (req, res, next) => {
       fcmToken,
       platform,
       name,
+      firebaseToken,
     );
     return sendResponse(res, 200, "Login successful", result);
   } catch (error) {
@@ -108,8 +109,8 @@ export const requestRestaurantOtpController = async (req, res, next) => {
 
 export const verifyRestaurantOtpController = async (req, res, next) => {
   try {
-    const { phone, otp, fcmToken, platform } = validateRestaurantOtpVerifyDto(req.body);
-    const result = await verifyRestaurantOtpAndLogin(phone, otp, fcmToken, platform);
+    const { phone, otp, fcmToken, platform, firebaseToken } = validateRestaurantOtpVerifyDto(req.body);
+    const result = await verifyRestaurantOtpAndLogin(phone, otp, fcmToken, platform, firebaseToken);
     return sendResponse(res, 200, "Login successful", result);
   } catch (error) {
     next(error);
@@ -131,8 +132,8 @@ export const requestDeliveryOtpController = async (req, res, next) => {
 
 export const verifyDeliveryOtpController = async (req, res, next) => {
   try {
-    const { phone, otp, fcmToken, platform } = validateDeliveryOtpVerifyDto(req.body);
-    const result = await verifyDeliveryOtpAndLogin(phone, otp, fcmToken, platform);
+    const { phone, otp, fcmToken, platform, firebaseToken } = validateDeliveryOtpVerifyDto(req.body);
+    const result = await verifyDeliveryOtpAndLogin(phone, otp, fcmToken, platform, firebaseToken);
     return sendResponse(res, 200, "Login successful", result);
   } catch (error) {
     next(error);

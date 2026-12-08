@@ -16,6 +16,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { authAPI, userAPI } from "@food/api"
+import { getOtpLength } from "@/core/firebase/phoneOtp"
 import { isModuleAuthenticated, setAuthData } from "@food/utils/auth"
 import { loadBusinessSettings, getCompanyName, setAppType } from "@common/utils/businessSettings"
 import { useEnabledModules } from "@common/hooks/useEnabledModules"
@@ -141,6 +142,9 @@ function ServiceGrid({ tiles, onTileClick, gridRef }) {
     </div>
   )
 }
+
+// 6 digits when Firebase sends the OTP, 4 otherwise.
+const OTP_LEN = getOtpLength(4)
 
 export default function UnifiedOTPFastLogin() {
   const RESEND_COOLDOWN_SECONDS = 60
@@ -290,9 +294,9 @@ export default function UnifiedOTPFastLogin() {
   const handleVerifyOTP = async (e) => {
     e.preventDefault()
     const identifier = getIdentifier()
-    const otpDigits = String(otp).replace(/\D/g, "").slice(0, 4)
-    if (otpDigits.length !== 4) {
-      toast.error("Please enter the 4-digit OTP")
+    const otpDigits = String(otp).replace(/\D/g, "").slice(0, OTP_LEN)
+    if (otpDigits.length !== OTP_LEN) {
+      toast.error(`Please enter the ${OTP_LEN}-digit OTP`)
       return
     }
     if (submitting.current) return
@@ -653,8 +657,8 @@ export default function UnifiedOTPFastLogin() {
                   </div>
 
                   <div className="space-y-4">
-                    <div className="flex justify-center gap-3">
-                      {[0, 1, 2, 3].map((index) => (
+                    <div className={`flex justify-center ${OTP_LEN > 4 ? "gap-2" : "gap-3"}`}>
+                      {Array.from({ length: OTP_LEN }, (_, index) => index).map((index) => (
                         <input
                           key={index}
                           id={`otp-${index}`}
@@ -668,11 +672,11 @@ export default function UnifiedOTPFastLogin() {
                             if (!val) return;
                             const newOtp = otp.split("");
                             newOtp[index] = val;
-                            const combined = newOtp.join("").slice(0, 4);
+                            const combined = newOtp.join("").slice(0, OTP_LEN);
                             setOtp(combined);
 
                             // Focus next
-                            if (index < 3 && val) {
+                            if (index < OTP_LEN - 1 && val) {
                               document.getElementById(`otp-${index + 1}`)?.focus();
                             }
                           }}
@@ -689,13 +693,13 @@ export default function UnifiedOTPFastLogin() {
                           }}
                           onPaste={(e) => {
                             e.preventDefault();
-                            const pasteData = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 4);
+                            const pasteData = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, OTP_LEN);
                             if (pasteData) {
                               setOtp(pasteData);
-                              document.getElementById(`otp-${Math.min(pasteData.length, 3)}`)?.focus();
+                              document.getElementById(`otp-${Math.min(pasteData.length, OTP_LEN - 1)}`)?.focus();
                             }
                           }}
-                          className="w-14 h-14 sm:w-16 sm:h-16 text-center text-2xl sm:text-3xl font-extrabold bg-white border rounded-2xl outline-none transition-all focus:ring-4 focus:ring-[rgba(201,160,74,0.18)]"
+                          className={`${OTP_LEN > 4 ? "min-w-0 flex-1 max-w-[52px] h-14 text-xl sm:text-2xl" : "w-14 h-14 sm:w-16 sm:h-16 text-2xl sm:text-3xl"} text-center font-extrabold bg-white border rounded-2xl outline-none transition-all focus:ring-4 focus:ring-[rgba(201,160,74,0.18)]`}
                           style={{ borderColor: "rgba(201,160,74,0.45)", color: INK, caretColor: GOLD_DEEP }}
                           placeholder="-"
                         />

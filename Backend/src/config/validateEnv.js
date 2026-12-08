@@ -108,7 +108,9 @@ export const validateConfig = () => {
         // boots with real SMS — because an operator who sets it has already decided
         // that reachable-but-insecure beats a hard outage. The hole is still real, so
         // it is logged on every boot and kept greppable.
-        if (config.useDefaultOtp) {
+        // With Firebase phone OTP (FIREBASE_OTP_ENABLED) neither the fixed OTP nor
+        // SMS India Hub is used for phones, so the two checks below do not apply.
+        if (config.useDefaultOtp && !config.firebaseOtpEnabled) {
             warnings.push(
                 'SECURITY: USE_DEFAULT_OTP=true in production — every OTP is "1234" and any account can be ' +
                 'accessed with any phone number. Set USE_DEFAULT_OTP=false once SMS delivery works.',
@@ -120,7 +122,7 @@ export const validateConfig = () => {
         // BOTH the API key and sender id are set — otherwise it logs the OTP and
         // returns, so logins fail silently with no SMS and no error. Boot is the only
         // place that is visible before users start reporting it.
-        if (!config.useDefaultOtp) {
+        if (!config.useDefaultOtp && !config.firebaseOtpEnabled) {
             const smsGaps = [
                 ['SMS_INDIA_HUB_API_KEY', config.smsApiKey],
                 ['SMS_INDIA_HUB_SENDER_ID', config.smsSenderId],
