@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import AnimatedPage from "@food/components/user/AnimatedPage"
 import { authAPI } from "@food/api"
 import { useCompanyName } from "@food/hooks/useCompanyName"
-import { PhoneLoginCard, UserLoginBackdrop, UserLoginHero } from "@common/components/auth/BrandLogin"
+import { LoginShell, PhoneLoginCard } from "@common/components/auth/BrandLogin"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -107,12 +107,8 @@ export default function SignIn() {
   }
 
   return (
-    <AnimatedPage className="relative min-h-screen w-full overflow-hidden bg-gradient-to-b from-[#FFF6EA] via-[#FFF1E2] to-[#FFE6CC] flex flex-col">
-      <UserLoginBackdrop />
-      <UserLoginHero companyName={companyName} />
-
-      {/* ── Login card ── */}
-      <div className="relative z-10 flex-1 w-full max-w-md mx-auto px-5">
+    <AnimatedPage>
+      <LoginShell companyName={companyName}>
         <PhoneLoginCard
           theme="user"
           subtitle="Sign in to your account"
@@ -123,13 +119,8 @@ export default function SignIn() {
           loading={isLoading}
           termsTo="/profile/terms"
           privacyTo="/profile/privacy"
-          showTopBar
         />
-      </div>
-
-      <p className="relative z-10 text-center text-[11px] text-white py-5 tracking-[0.3em] uppercase">
-        © {new Date().getFullYear()} {companyName}
-      </p>
+      </LoginShell>
     </AnimatedPage>
   )
 }

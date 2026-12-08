@@ -20,18 +20,18 @@ import { getOtpLength } from "@/core/firebase/phoneOtp"
 import { isModuleAuthenticated, setAuthData } from "@food/utils/auth"
 import { loadBusinessSettings, getCompanyName, setAppType } from "@common/utils/businessSettings"
 import { useEnabledModules } from "@common/hooks/useEnabledModules"
+import { LoginBackdrop } from "@common/components/auth/BrandLogin"
 import {
   resolvePostLoginRedirect,
   clearPostLoginRedirect,
   rememberPostLoginRedirect,
 } from "@core/utils/postLoginRedirect"
 
-/* Shared app palette (same tokens as the service picker / super-app home). */
-const INK = "var(--app-text, #1C1A17)"
-const INK_SOFT = "var(--app-muted, #6B635A)"
-const PAPER = "var(--app-bg, #FBF8F3)"
-const GOLD = "var(--app-primary, #C9A04A)"
-const GOLD_DEEP = "var(--app-accent, #A97E2C)"
+/* Copper palette shared by every login screen (see common/components/auth/BrandLogin). */
+const INK = "#1C1A17"
+const INK_SOFT = "#6B635A"
+const GOLD = "#E8732C"
+const GOLD_DEEP = "#D2611F"
 const SERIF = "'Manrope', 'Inter', sans-serif"
 
 /* The service tiles shown above the login card, in the order of the home screen. */
@@ -45,25 +45,6 @@ const SERVICE_TILES = [
   { moduleKey: "porter", label: "Shipping", Icon: PackagePlus },
 ]
 
-/* Soft gold ribbons in the corners + the city skyline behind the hero. */
-function LoginBackdrop() {
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-      <svg className="absolute -top-px inset-x-0 w-full h-40" viewBox="0 0 400 160" preserveAspectRatio="none">
-        <path d="M0 0 H400 V34 C300 92, 150 10, 0 78 Z" fill={GOLD} fillOpacity="0.16" />
-        <path d="M0 0 H400 V14 C290 70, 150 -6, 0 56 Z" fill={GOLD_DEEP} fillOpacity="0.22" />
-      </svg>
-      <img
-        src="/city_skyline_footer.png"
-        alt=""
-        className="absolute top-20 right-0 w-[320px] max-w-none opacity-[0.18] mix-blend-multiply"
-      />
-      <div className="absolute top-[34%] -left-24 w-64 h-64 rounded-full blur-3xl" style={{ background: "rgba(201,160,74,0.18)" }} />
-      <div className="absolute bottom-[18%] -right-20 w-56 h-56 rounded-full blur-3xl" style={{ background: "rgba(201,160,74,0.16)" }} />
-    </div>
-  )
-}
-
 /* Logo, wordmark and the "Services" chip. */
 function LoginHeader({ companyName, onServicesClick }) {
   return (
@@ -76,19 +57,19 @@ function LoginHeader({ companyName, onServicesClick }) {
       <div className="min-w-0 flex-1">
         <h1
           className="text-[22px] font-extrabold uppercase tracking-[0.12em] leading-none truncate"
-          style={{ fontFamily: SERIF, color: INK }}
+          style={{ fontFamily: SERIF, color: "#fff" }}
         >
           {companyName || "SMSPRO"}
         </h1>
-        <p className="mt-1 text-[11px] font-medium" style={{ color: INK_SOFT }}>
+        <p className="mt-1 text-[11px] font-medium text-white/60">
           Powered by SMS Pro Venture
         </p>
       </div>
       <button
         type="button"
         onClick={onServicesClick}
-        className="flex items-center gap-1.5 rounded-full border bg-white/70 px-3.5 py-2 text-xs font-bold transition-colors hover:bg-white"
-        style={{ borderColor: GOLD, color: INK }}
+        className="flex items-center gap-1.5 rounded-full border bg-white/10 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-white/20"
+        style={{ borderColor: GOLD }}
       >
         <LayoutGrid className="w-3.5 h-3.5" strokeWidth={2.5} />
         Services
@@ -101,15 +82,15 @@ function LoginHeader({ companyName, onServicesClick }) {
 function LoginHero() {
   return (
     <div className="relative z-10 w-full max-w-md mx-auto px-5 pt-7">
-      <h2 className="text-[38px] leading-[1.02] font-extrabold tracking-tight" style={{ fontFamily: SERIF, color: INK }}>
+      <h2 className="text-[38px] leading-[1.02] font-extrabold tracking-tight" style={{ fontFamily: SERIF, color: "#fff" }}>
         Smart Services.
         <br />
-        <span style={{ color: GOLD_DEEP }}>Simpler Life.</span>
+        <span style={{ color: GOLD }}>Simpler Life.</span>
       </h2>
       <svg className="mt-2 w-40 h-3" viewBox="0 0 160 12" fill="none" aria-hidden="true">
         <path d="M2 9 C 46 1, 110 1, 158 6" stroke={GOLD} strokeWidth="3" strokeLinecap="round" />
       </svg>
-      <p className="mt-3 max-w-[17rem] text-sm leading-relaxed" style={{ color: INK_SOFT }}>
+      <p className="mt-3 max-w-[17rem] text-sm leading-relaxed text-white/65">
         All your essential services in one powerful platform.
       </p>
     </div>
@@ -126,15 +107,15 @@ function ServiceGrid({ tiles, onTileClick, gridRef }) {
           key={moduleKey}
           type="button"
           onClick={onTileClick}
-          className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-white/80 px-2 py-4 shadow-[0_10px_24px_-18px_rgba(28,26,23,0.55)] ring-1 ring-black/5 backdrop-blur-sm transition-transform active:scale-[0.97] hover:bg-white"
+          className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-white/5 px-2 py-4 ring-1 ring-white/10 backdrop-blur-sm transition-transform active:scale-[0.97] hover:bg-white/10"
         >
           <span
             className="flex h-10 w-10 items-center justify-center rounded-xl"
-            style={{ background: "rgba(201,160,74,0.14)", color: GOLD_DEEP }}
+            style={{ background: "rgba(232,115,44,0.18)", color: "#F3A06A" }}
           >
             <Icon className="h-5 w-5" strokeWidth={2} />
           </span>
-          <span className="text-[11px] font-bold leading-tight text-center" style={{ color: INK }}>
+          <span className="text-[11px] font-bold leading-tight text-center text-white">
             {label}
           </span>
         </button>
@@ -476,9 +457,9 @@ export default function UnifiedOTPFastLogin() {
   return (
     <div
       className="relative min-h-screen w-full overflow-hidden font-sans flex flex-col"
-      style={{ background: PAPER, color: INK }}
+      style={{ background: "#140b07", color: "#fff" }}
     >
-      <LoginBackdrop />
+      <LoginBackdrop tiles={false} />
 
       <LoginHeader companyName={companyName} onServicesClick={onStepOne ? scrollToServices : focusPhoneInput} />
 
@@ -492,12 +473,11 @@ export default function UnifiedOTPFastLogin() {
       {/* ── Login card ── */}
       <div className="relative z-10 flex-1 w-full max-w-md mx-auto px-5 pt-7 pb-8">
         <div
-          className="relative w-full rounded-[28px] bg-white/90 backdrop-blur-xl px-6 pt-8 pb-7 sm:px-8 shadow-[0_24px_60px_-24px_rgba(28,26,23,0.45)]"
-          style={{ border: "1px solid rgba(201,160,74,0.45)" }}
+          className="relative w-full rounded-[28px] bg-white/90 backdrop-blur-xl border border-white/70 px-6 pt-8 pb-7 sm:px-8 shadow-[0_24px_60px_-20px_rgba(60,20,0,0.35)]"
         >
           <span
             className="absolute top-3 left-1/2 -translate-x-1/2 h-1 w-14 rounded-full"
-            style={{ background: `linear-gradient(90deg, ${GOLD}, ${GOLD_DEEP})` }}
+            style={{ background: "linear-gradient(90deg, #F08A3E, #B9471A)" }}
           />
 
           {(step === 2 || showNameInput) && (
@@ -514,14 +494,12 @@ export default function UnifiedOTPFastLogin() {
 
           <div className="text-center mb-7">
             <div className="flex items-center justify-center gap-3">
-              <span className="h-px w-8" style={{ background: GOLD }} />
               <h2
                 className="text-[26px] sm:text-[30px] font-extrabold tracking-tight leading-tight"
                 style={{ fontFamily: SERIF, color: INK }}
               >
                 {step === 1 ? "Welcome Back!" : showNameInput ? "Create Account" : "Verify OTP"}
               </h2>
-              <span className="h-px w-8" style={{ background: GOLD }} />
             </div>
             <p className="mt-1.5 text-sm" style={{ color: INK_SOFT }}>
               {step === 1
@@ -546,12 +524,12 @@ export default function UnifiedOTPFastLogin() {
                   className={`flex items-center h-14 rounded-2xl bg-white border transition-all duration-200 focus-within:ring-4 ${
                     phoneError
                       ? "border-red-400 ring-4 ring-red-100"
-                      : "focus-within:ring-[rgba(201,160,74,0.18)]"
+                      : "focus-within:ring-[rgba(232,115,44,0.18)]"
                   }`}
-                  style={phoneError ? undefined : { borderColor: "rgba(201,160,74,0.45)" }}
+                  style={phoneError ? undefined : { borderColor: "rgba(232,115,44,0.45)" }}
                 >
                   <span className="pl-4 pr-3 text-[15px] font-semibold" style={{ color: INK }}>+91</span>
-                  <span className="w-px h-6" style={{ background: "rgba(201,160,74,0.45)" }} />
+                  <span className="w-px h-6" style={{ background: "rgba(232,115,44,0.45)" }} />
                   <input
                     id="user-login-phone"
                     ref={phoneInputRef}
@@ -578,7 +556,7 @@ export default function UnifiedOTPFastLogin() {
               ) : showNameInput ? (
                 <div className="space-y-5">
                   {/* Unified verified block */}
-                  <div className="flex items-center justify-between p-4 rounded-xl" style={{ background: "rgba(201,160,74,0.08)", border: "1px solid rgba(201,160,74,0.35)" }}>
+                  <div className="flex items-center justify-between p-4 rounded-xl" style={{ background: "rgba(232,115,44,0.08)", border: "1px solid rgba(232,115,44,0.35)" }}>
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 bg-emerald-500/10 rounded-lg flex items-center justify-center text-emerald-600">
                         <ShieldCheck className="w-5 h-5" />
@@ -604,9 +582,9 @@ export default function UnifiedOTPFastLogin() {
                     <label className="text-xs font-bold uppercase tracking-wider" style={{ color: INK_SOFT }}>Your Full Name</label>
                     <div
                       className={`flex items-center gap-3 h-14 bg-white border rounded-2xl px-4 transition-all duration-200 focus-within:ring-4 ${
-                        nameError ? "border-red-500 ring-2 ring-red-100" : "focus-within:ring-[rgba(201,160,74,0.18)]"
+                        nameError ? "border-red-500 ring-2 ring-red-100" : "focus-within:ring-[rgba(232,115,44,0.18)]"
                       }`}
-                      style={nameError ? undefined : { borderColor: "rgba(201,160,74,0.45)" }}
+                      style={nameError ? undefined : { borderColor: "rgba(232,115,44,0.45)" }}
                     >
                       <input
                         type="text"
@@ -634,9 +612,9 @@ export default function UnifiedOTPFastLogin() {
               ) : (
                 <div className="space-y-5">
                   {/* OTP info block */}
-                  <div className="flex items-center justify-between p-4 rounded-xl" style={{ background: "rgba(201,160,74,0.08)", border: "1px solid rgba(201,160,74,0.35)" }}>
+                  <div className="flex items-center justify-between p-4 rounded-xl" style={{ background: "rgba(232,115,44,0.08)", border: "1px solid rgba(232,115,44,0.35)" }}>
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ background: "rgba(201,160,74,0.16)", color: GOLD_DEEP }}>
+                      <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ background: "rgba(232,115,44,0.16)", color: GOLD_DEEP }}>
                         <ShieldCheck className="w-5 h-5" />
                       </div>
                       <div>
@@ -699,8 +677,8 @@ export default function UnifiedOTPFastLogin() {
                               document.getElementById(`otp-${Math.min(pasteData.length, OTP_LEN - 1)}`)?.focus();
                             }
                           }}
-                          className={`${OTP_LEN > 4 ? "min-w-0 flex-1 max-w-[52px] h-14 text-xl sm:text-2xl" : "w-14 h-14 sm:w-16 sm:h-16 text-2xl sm:text-3xl"} text-center font-extrabold bg-white border rounded-2xl outline-none transition-all focus:ring-4 focus:ring-[rgba(201,160,74,0.18)]`}
-                          style={{ borderColor: "rgba(201,160,74,0.45)", color: INK, caretColor: GOLD_DEEP }}
+                          className={`${OTP_LEN > 4 ? "min-w-0 flex-1 max-w-[52px] h-14 text-xl sm:text-2xl" : "w-14 h-14 sm:w-16 sm:h-16 text-2xl sm:text-3xl"} text-center font-extrabold bg-white border rounded-2xl outline-none transition-all focus:ring-4 focus:ring-[rgba(232,115,44,0.18)]`}
+                          style={{ borderColor: "rgba(232,115,44,0.45)", color: INK, caretColor: GOLD_DEEP }}
                           placeholder="-"
                         />
                       ))}
@@ -730,13 +708,9 @@ export default function UnifiedOTPFastLogin() {
               <button
                 type="submit"
                 disabled={loading}
-                className={`w-full h-[54px] rounded-full flex items-center justify-center gap-2 text-white font-bold text-[16px] transition-all duration-200 shadow-[0_16px_30px_-14px_rgba(28,26,23,0.8)] ${
-                  loading ? "opacity-60 cursor-not-allowed" : "hover:brightness-110 active:scale-[0.98]"
+                className={`w-full h-[52px] rounded-2xl flex items-center justify-center gap-2 text-white font-semibold text-[15px] transition-all duration-200 bg-gradient-to-r from-[#F08A3E] via-[#E06A26] to-[#B9471A] shadow-[0_12px_28px_-10px_rgba(224,106,38,0.75)] ${
+                  loading ? "opacity-60 cursor-not-allowed" : "hover:brightness-105 active:scale-[0.98]"
                 }`}
-                style={{
-                  background: "linear-gradient(90deg, #262220 0%, #14110F 50%, #262220 100%)",
-                  border: `1px solid ${GOLD}`,
-                }}
               >
                 {loading ? (
                   <>
@@ -766,7 +740,7 @@ export default function UnifiedOTPFastLogin() {
       </div>
 
       {/* ── Dark footer band ── */}
-      <footer className="relative z-10 w-full" style={{ background: "linear-gradient(180deg, #1C1A17 0%, #0F0D0C 100%)" }}>
+      <footer className="relative z-10 w-full">
         <p className="pt-5 text-center text-[15px] leading-tight text-white/90" style={{ fontFamily: SERIF }}>
           Your Trusted Partner
           <br />
