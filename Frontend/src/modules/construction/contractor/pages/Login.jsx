@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { HardHat, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import contractorApi from "../services/contractorApi";
 import { getOtpLength } from "@/core/firebase/phoneOtp";
 
 // 6 digits when Firebase sends the OTP; otherwise the backend code (4+).
 const MIN_OTP = getOtpLength(4);
 import BackToVendorAppsButton from "@common/components/BackToVendorAppsButton";
+import { LoginShell, LoginCard, LOGIN_LABEL, LOGIN_FIELD, LOGIN_INPUT, LOGIN_BUTTON } from "@common/components/auth/BrandLogin";
+import { useCompanyName } from "@food/hooks/useCompanyName";
 import { registerWebPushForCurrentModule } from "@/modules/Food/utils/firebaseMessaging";
 import {
   setContractorAuth,
@@ -28,6 +30,7 @@ export const landingPathForContractor = (contractor) => {
 };
 
 export default function ContractorLogin() {
+  const companyName = useCompanyName();
   const navigate = useNavigate();
   const [step, setStep] = useState("phone");
   const [phone, setPhone] = useState(getContractorPendingPhone() || "");
@@ -97,119 +100,98 @@ export default function ContractorLogin() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-white">
-      <div className="px-4 pt-5">
-        {step === "otp" ? (
-          <button
-            type="button"
-            onClick={() => { setStep("phone"); setOtp(""); }}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 hover:text-gray-900"
-          >
-            <ArrowLeft className="h-4 w-4" /> Change number
-          </button>
-        ) : (
-          <BackToVendorAppsButton />
-        )}
-      </div>
+    <LoginShell companyName={companyName} tagline="Contractor Partner">
+      {step === "otp" ? (
+        <button
+          type="button"
+          onClick={() => { setStep("phone"); setOtp(""); }}
+          className="fixed left-3 top-3 z-50 inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-medium text-slate-800 shadow-md"
+        >
+          <ArrowLeft className="h-4 w-4" /> Change number
+        </button>
+      ) : (
+        <BackToVendorAppsButton />
+      )}
 
-      <div className="flex flex-1 flex-col justify-center px-6 pb-16">
-        <div className="mx-auto w-full max-w-sm">
-          <div className="mb-7 flex flex-col items-center text-center">
-            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-orange-500">
-              <HardHat className="h-7 w-7" />
-            </div>
-            <h1 className="text-xl font-bold tracking-tight text-gray-900">
-              Contractor sign in
-            </h1>
-            <p className="mt-1.5 text-sm leading-relaxed text-gray-500">
-              {step === "phone"
-                ? "Get genuine construction enquiries, quote for them, and get paid on time."
-                : `Enter the 6-digit code sent to ${digits}`}
-            </p>
-          </div>
-
-          {step === "phone" ? (
-            <form onSubmit={sendOtp} className="space-y-3.5">
-              <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-gray-700">
-                  Mobile number
-                </span>
-                <div className="flex items-center overflow-hidden rounded-xl border border-gray-300 focus-within:border-orange-500 focus-within:ring-2 focus-within:ring-orange-500/20">
-                  <span className="border-r border-gray-200 bg-gray-50 px-3 py-3 text-sm font-medium text-gray-600">
-                    +91
-                  </span>
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    autoComplete="tel"
-                    maxLength={10}
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                    placeholder="10-digit number"
-                    className="w-full px-3 py-3 text-[15px] outline-none"
-                    disabled={busy}
-                  />
-                </div>
-              </label>
-
-              <button
-                type="submit"
-                disabled={busy || digits.length !== 10}
-                className="w-full rounded-xl bg-orange-500 py-3.5 text-[15px] font-semibold text-white transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400"
-              >
-                {busy ? "Sending…" : "Send OTP"}
-              </button>
-
-              <p className="pt-1 text-center text-xs leading-relaxed text-gray-400">
-                We verify every contractor's licences before you receive work.
-              </p>
-            </form>
-          ) : (
-            <form onSubmit={verify} className="space-y-3.5">
-              <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-gray-700">
-                  Verification code
-                </span>
+      <LoginCard
+        title="Contractor"
+        accent="sign in"
+        subtitle={
+          step === "phone"
+            ? "Get genuine construction enquiries, quote for them, and get paid on time."
+            : `Enter the ${MIN_OTP}-digit code sent to ${digits}`
+        }
+      >
+        {step === "phone" ? (
+          <form onSubmit={sendOtp} className="space-y-5" noValidate>
+            <div className="space-y-2">
+              <label htmlFor="contractor-phone" className={LOGIN_LABEL}>Mobile number <span className="text-red-500">*</span></label>
+              <div className={LOGIN_FIELD}>
+                <span className="pl-4 pr-3 text-[15px] font-semibold text-slate-700">+91</span>
+                <span className="w-px h-6 bg-slate-200" />
                 <input
-                  ref={otpRef}
-                  type="text"
+                  id="contractor-phone"
+                  type="tel"
                   inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  placeholder="······"
-                  className="w-full rounded-xl border border-gray-300 px-3 py-3 text-center text-lg tracking-[0.4em] outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
+                  autoComplete="tel"
+                  maxLength={10}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  placeholder="10-digit number"
+                  className={LOGIN_INPUT}
                   disabled={busy}
                 />
-              </label>
+              </div>
+            </div>
 
-              {devOtp ? (
-                <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs text-amber-700">
-                  Test mode — your code is <strong>{devOtp}</strong>
-                </p>
-              ) : null}
+            <button type="submit" disabled={busy || digits.length !== 10} className={LOGIN_BUTTON}>
+              {busy ? "Sending…" : "Send OTP"}
+            </button>
 
-              <button
-                type="submit"
-                disabled={busy || otp.length < MIN_OTP}
-                className="w-full rounded-xl bg-orange-500 py-3.5 text-[15px] font-semibold text-white transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400"
-              >
-                {busy ? "Verifying…" : "Verify and continue"}
-              </button>
-
-              <button
-                type="button"
-                onClick={sendOtp}
+            <p className="text-center text-xs leading-relaxed text-slate-500">
+              We verify every contractor's licences before you receive work.
+            </p>
+          </form>
+        ) : (
+          <form onSubmit={verify} className="space-y-5" noValidate>
+            <div className="space-y-2">
+              <label htmlFor="contractor-otp" className={LOGIN_LABEL}>Verification code</label>
+              <input
+                id="contractor-otp"
+                ref={otpRef}
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="······"
+                className={`${LOGIN_FIELD} w-full px-3 text-center text-lg font-semibold tracking-[0.4em] outline-none caret-[#E8732C]`}
                 disabled={busy}
-                className="w-full py-1 text-center text-sm font-medium text-orange-600 hover:text-orange-700 disabled:text-gray-400"
-              >
-                Resend code
-              </button>
-            </form>
-          )}
-        </div>
-      </div>
-    </div>
+              />
+            </div>
+
+            {devOtp ? (
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs text-amber-700">
+                Test mode — your code is <strong>{devOtp}</strong>
+              </p>
+            ) : null}
+
+            <button type="submit" disabled={busy || otp.length < MIN_OTP} className={LOGIN_BUTTON}>
+              {busy ? "Verifying…" : "Verify and continue"}
+            </button>
+
+            <button
+              type="button"
+              onClick={sendOtp}
+              disabled={busy}
+              className="w-full py-1 text-center text-sm font-semibold text-[#E8732C] hover:underline disabled:text-slate-400"
+            >
+              Resend code
+            </button>
+          </form>
+        )}
+      </LoginCard>
+    </LoginShell>
   );
 }

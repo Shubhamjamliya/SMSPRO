@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { ChefHat, Store, TrendingUp } from "lucide-react"
 import { restaurantAPI } from "@food/api"
 import { useCompanyName } from "@food/hooks/useCompanyName"
-import { loadBusinessSettings, getRestaurantLoginBanner } from "@common/utils/businessSettings"
-import loginBg from "@food/assets/restaurant/restaurant_login_bg.png"
-import { BrandLogo, BrandWordmark, PhoneLoginCard } from "@common/components/auth/BrandLogin"
+import { LoginShell, PhoneLoginCard } from "@common/components/auth/BrandLogin"
 import BackToVendorAppsButton from "@common/components/BackToVendorAppsButton"
 
 const DEFAULT_COUNTRY_CODE = "+91"
@@ -15,10 +12,6 @@ export default function RestaurantLogin() {
   const navigate = useNavigate()
   const phoneInputRef = useRef(null)
 
-  const [bannerUrl, setBannerUrl] = useState(() => {
-    const b = getRestaurantLoginBanner()
-    return b?.url && b?.active ? b.url : loginBg
-  })
   const [formData, setFormData] = useState(() => {
     const saved = sessionStorage.getItem("restaurantLoginPhone")
     return { phone: saved || "", countryCode: DEFAULT_COUNTRY_CODE }
@@ -26,21 +19,6 @@ export default function RestaurantLogin() {
   const [error, setError] = useState("")
   const [isSending, setIsSending] = useState(false)
   const [keyboardInset, setKeyboardInset] = useState(0)
-
-  /* ── Settings ── */
-  useEffect(() => {
-    const load = async () => {
-      try {
-        await loadBusinessSettings()
-        const b = getRestaurantLoginBanner()
-        setBannerUrl(b?.url && b?.active ? b.url : loginBg)
-      } catch {}
-    }
-    load()
-    const handler = async () => { await load() }
-    window.addEventListener("businessSettingsUpdated", handler)
-    return () => window.removeEventListener("businessSettingsUpdated", handler)
-  }, [])
 
   /* ── Keyboard inset (Flutter WebView safe) ── */
   useEffect(() => {
@@ -95,76 +73,22 @@ export default function RestaurantLogin() {
   const isValid = !validatePhone(formData.phone)
 
   return (
-    <div
-      className="relative min-h-screen w-full overflow-hidden bg-orange-50 flex flex-col"
-      style={{ paddingBottom: keyboardInset ? `${keyboardInset}px` : undefined }}
-    >
+    <LoginShell companyName={companyName} keyboardInset={keyboardInset}>
       {!keyboardInset && <BackToVendorAppsButton />}
-
-      {/* ── Hero image (admin banner or default kitchen photo) ── */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[62vh] min-h-[380px]">
-        <img src={bannerUrl} alt="" className="w-full h-full object-cover object-right" />
-        <div className="absolute inset-0 bg-gradient-to-r from-orange-50 via-orange-50/85 to-orange-50/10" />
-        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-orange-50 to-transparent" />
-      </div>
-      {/* Bottom brand wave */}
-      <svg aria-hidden="true" className="pointer-events-none absolute bottom-0 inset-x-0 w-full h-40" viewBox="0 0 400 160" preserveAspectRatio="none">
-        <path d="M0 90 C 110 40, 250 150, 400 70 L400 160 L0 160 Z" className="fill-orange-500" fillOpacity="0.9" />
-        <path d="M0 115 C 130 70, 260 165, 400 105 L400 160 L0 160 Z" className="fill-orange-700" />
-      </svg>
-
-      {/* ── Hero copy ── */}
-      <div className={`relative z-10 w-full max-w-md mx-auto px-6 ${keyboardInset ? "pt-6 pb-4" : "pt-16 pb-8"}`}>
-        <div className="flex flex-col items-start">
-          <BrandLogo companyName={companyName} className="w-14 h-14" />
-          <BrandWordmark name={companyName} className="mt-1 text-lg" accentClass="text-orange-500" />
-        </div>
-
-        {!keyboardInset && (
-          <>
-            <h2 className="mt-6 text-[34px] leading-[1.05] font-extrabold tracking-tight text-slate-900">
-              Grow Your
-              <br />
-              <span className="text-orange-500">Restaurant</span>
-              <br />
-              with Us
-            </h2>
-            <p className="mt-3 max-w-[15rem] text-sm text-slate-600 leading-relaxed">
-              Manage orders, menu and business — all in one place
-            </p>
-            <div className="mt-5 flex gap-2.5">
-              {[Store, ChefHat, TrendingUp].map((Icon, i) => (
-                <span key={i} className="w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center">
-                  <Icon className="w-5 h-5 text-orange-500" />
-                </span>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* ── Login card ── */}
-      <div className="relative z-10 flex-1 w-full max-w-md mx-auto px-5">
-        <PhoneLoginCard
-          theme="restaurant"
-          subtitle="Sign in to your restaurant partner account"
-          phone={formData.phone}
-          onPhoneChange={handlePhoneChange}
-          onSubmit={handleSendOTP}
-          error={error}
-          loading={isSending}
-          disabled={!isValid}
-          inputRef={phoneInputRef}
-          termsTo="/food/restaurant/terms"
-          privacyTo="/food/restaurant/privacy"
-          hideTerms={!!keyboardInset}
-          showTopBar
-        />
-      </div>
-
-      <p className={`relative z-10 text-center text-[11px] text-white/80 py-5 tracking-[0.3em] uppercase ${keyboardInset ? "hidden" : ""}`}>
-        © {new Date().getFullYear()} {companyName}
-      </p>
-    </div>
+      <PhoneLoginCard
+        theme="restaurant"
+        subtitle="Sign in to your restaurant partner account"
+        phone={formData.phone}
+        onPhoneChange={handlePhoneChange}
+        onSubmit={handleSendOTP}
+        error={error}
+        loading={isSending}
+        disabled={!isValid}
+        inputRef={phoneInputRef}
+        termsTo="/food/restaurant/terms"
+        privacyTo="/food/restaurant/privacy"
+        hideTerms={!!keyboardInset}
+      />
+    </LoginShell>
   )
 }
