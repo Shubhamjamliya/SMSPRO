@@ -207,14 +207,13 @@ export default function MyProjects() {
               const pendingApprovalStage = (p.stages || []).find(
                 (s) => s.status === "submitted_for_approval"
               );
-              const progressPct = Math.round(Number(p.progressPercentage) || 0);
+              const progressPct = Math.round(Number(p.progressPercentage ?? p.progressPercent) || 0);
               const agreed = p.agreedValue ?? p.agreedTotal;
               const released = p.releasedAmount ?? p.financials?.totalReleased ?? 0;
               const inEscrow = p.financials?.totalHeld ?? Math.max(
                 0,
                 (Number(p.fundedAmount) || 0) - (Number(released) || 0) - (Number(p.refundedAmount) || 0),
               );
-              const progressPct = Math.round(Number(p.progressPercent) || 0);
 
               return (
                 <li key={p._id}>

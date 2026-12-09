@@ -19,17 +19,17 @@ const ConstructionBottomNav = ({ flavorKey = null, profileActive = false }) => {
   const items = useMemo(() => {
     const path = location.pathname;
     const from = new URLSearchParams(location.search).get("from");
-    const flavor = path === "/profile" && from === "amc"
-      ? flavorForPath("/amc")
-      : flavorForPath(path);
-    const flavor = flavorKey ? flavorByKey(flavorKey) : flavorForPath(path);
+    const flavor = flavorKey
+      ? flavorByKey(flavorKey)
+      : path === "/profile" && from === "amc"
+        ? flavorForPath("/amc")
+        : flavorForPath(path);
     const isAmc = flavor.key === "amc";
     const isHome = path === flavor.home || path === `${flavor.home}/`;
     const isSiteVisits = path.startsWith(flavor.visits);
     const isQuotes = path.startsWith(flavor.quotes);
     const isProjects = path.startsWith(flavor.projects);
-    const isProfile = path.startsWith(flavor.profile) || path === "/profile";
-    const isProfile = profileActive || path.startsWith(flavor.profile);
+    const isProfile = profileActive || path.startsWith(flavor.profile) || path === "/profile";
 
     return [
       { id: "home", label: "Home", icon: Home, to: flavor.home, active: isHome },
@@ -66,17 +66,7 @@ const ConstructionBottomNav = ({ flavorKey = null, profileActive = false }) => {
         fillWhenActive: false,
       },
     ];
-  }, [location.pathname, location.search]);
-
-  const activeFlavor = useMemo(() => {
-    const from = new URLSearchParams(location.search).get("from");
-    return location.pathname === "/profile" && from === "amc"
-      ? flavorForPath("/amc")
-      : flavorForPath(location.pathname);
-  }, [location.pathname, location.search]);
-
-  return <UserBottomNav items={items} ariaLabel={activeFlavor.key === "amc" ? "AMC navigation" : "Construction navigation"} />;
-  }, [location.pathname, flavorKey, profileActive]);
+  }, [location.pathname, location.search, flavorKey, profileActive]);
 
   const key = flavorKey || flavorForPath(location.pathname).key;
   return <UserBottomNav items={items} ariaLabel={key === "amc" ? "AMC navigation" : "Construction navigation"} />;
