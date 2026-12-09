@@ -78,6 +78,18 @@ router.post('/driver/duty/start', ...ownerCreate, c.startDuty);
 router.post('/driver/duty/stop', ...ownerLive, c.stopDuty);
 router.post('/driver/location/batch', ...ownerLive, realtimeRateLimiter, c.locationBatch);
 
+// ---------- Family (head scans a member's personal QR; the member accepts) ----------
+router.get('/family', ...ownerLive, c.listFamily);
+router.post('/family/lookup', ...ownerLive, securityDriverLookupLimiter, c.lookupFamilyMember);
+router.post('/family/request', ...ownerCreate, securityDriverLookupLimiter, c.requestFamilyMember);
+router.get('/family/members/:linkId', ...ownerLive, c.familyMemberLive);
+router.patch('/family/members/:linkId', ...ownerLive, c.updateFamilyMember);
+router.delete('/family/members/:linkId', ...ownerLive, c.removeFamilyMember);
+router.post('/family/requests/:id/accept', ...ownerCreate, c.acceptFamilyRequest);
+router.post('/family/requests/:id/leave', ...ownerLive, c.leaveFamily);
+router.patch('/family/requests/:id/sharing', ...ownerLive, c.setFamilySharing);
+router.post('/family/location', ...ownerLive, realtimeRateLimiter, c.familyLocation);
+
 // ---------- Admin ----------
 router.get('/admin/stats', ...admin('security::dashboard', 'view'), c.adminStats);
 router.get('/admin/tags', ...admin('security::tags', 'view'), c.adminTags);

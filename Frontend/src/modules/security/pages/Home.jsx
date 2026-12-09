@@ -7,7 +7,9 @@ import {
   Bell,
   Car,
   ChevronRight,
+  Briefcase,
   Download,
+  GraduationCap,
   IdCard,
   Lock,
   Package,
@@ -25,7 +27,9 @@ import { Card, ErrorState, QrImage, QrUnderReview, Section, SecurityShell, Skele
 
 const PROTECT = [
   { key: "vehicle", label: "Vehicle", sub: "Car, bike, scooter", icon: Car, tint: "#E6EEF7", ink: "#1F4E85", to: "/security/tags/new?type=vehicle" },
-  { key: "person", label: "Family", sub: "Child, elder", icon: Users, tint: "#FBEADF", ink: "#9A4A16", to: "/security/tags/new?type=person" },
+  { key: "person", label: "Family", sub: "Child, elder", icon: Users, tint: "#FBEADF", ink: "#9A4A16", to: "/security/family?add=1" },
+  { key: "school", label: "School", sub: "Students, teachers", icon: GraduationCap, tint: "#E6EEF7", ink: "#1F4E85", to: "/security/school?add=1" },
+  { key: "office", label: "Office", sub: "Team, colleagues", icon: Briefcase, tint: "#EDE6F6", ink: "#5B3E96", to: "/security/office?add=1" },
   { key: "driver", label: "Driver", sub: "Your hired driver", icon: IdCard, tint: "#EDE6F6", ink: "#5B3E96", to: "/security/drivers?invite=1" },
   { key: "item", label: "Item", sub: "Pet, bag, keys", icon: Package, tint: "#E7F2EA", ink: "#2C6B40", to: "/security/tags/new?type=item" },
 ];

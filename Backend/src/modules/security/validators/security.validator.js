@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { z } from 'zod';
 import { ValidationError } from '../../../core/auth/errors.js';
 import { STICKER_LAYOUTS } from '../services/sticker.service.js';
+import { GROUPS, RELATIONS_BY_GROUP, FAMILY_RELATIONS } from '../models/securityFamilyLink.model.js';
 
 const firstIssue = (result) => {
   const issue = result.error.errors[0];
@@ -215,3 +216,33 @@ export const validateSettings = (body) =>
     }),
     body,
   );
+
+export const validateGroup = (value) =>
+  parse(z.object({ group: z.enum(GROUPS).default('family') }), { group: value || undefined }).group;
+
+export const validateFamilyRequest = (body) => {
+  const data = parse(
+    z.object({
+      code: z.string().trim().min(4).max(40),
+      group: z.enum(GROUPS).default('family'),
+      name: cleanText(60).pipe(z.string().min(2, 'Enter their name')),
+      relation: z.enum(FAMILY_RELATIONS),
+      privateNote: cleanText(300).optional().default(''),
+    }),
+    body,
+  );
+  if (!RELATIONS_BY_GROUP[data.group].includes(data.relation)) throw new ValidationError('Choose a valid role');
+  return data;
+};
+
+export const validateFamilyUpdate = (body) =>
+  parse(
+    z.object({
+      name: cleanText(60).pipe(z.string().min(2)).optional(),
+      relation: z.enum(FAMILY_RELATIONS).optional(),
+      privateNote: cleanText(300).optional(),
+    }),
+    body,
+  );
+
+export const validateSharing = (body) => parse(z.object({ on: z.boolean() }), body).on;

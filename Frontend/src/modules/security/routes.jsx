@@ -11,6 +11,8 @@ const Alerts = lazy(() => import("./pages/Alerts"));
 const Drivers = lazy(() => import("./pages/Drivers"));
 const DriverLive = lazy(() => import("./pages/DriverLive"));
 const DriverMode = lazy(() => import("./pages/DriverMode"));
+const Family = lazy(() => import("./pages/Family"));
+const FamilyLive = lazy(() => import("./pages/FamilyLive"));
 const DriverPass = lazy(() => import("./pages/DriverPass"));
 
 /**
@@ -30,6 +32,12 @@ export default function SecurityApp() {
           <Route path="alerts" element={<Alerts />} />
           <Route path="drivers" element={<Drivers />} />
           <Route path="drivers/:linkId" element={<DriverLive />} />
+          {["family", "school", "office"].map((g) => (
+            <React.Fragment key={g}>
+              <Route path={g} element={<Family group={g} />} />
+              <Route path={`${g}/:linkId`} element={<FamilyLive group={g} />} />
+            </React.Fragment>
+          ))}
           <Route path="driver" element={<DriverMode />} />
           <Route path="driver/pass/:linkId" element={<DriverPass />} />
           <Route path="*" element={<Navigate to="/security" replace />} />

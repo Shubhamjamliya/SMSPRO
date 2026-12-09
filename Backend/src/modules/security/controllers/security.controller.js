@@ -2,6 +2,7 @@ import { sendResponse, sendError } from '../../../utils/response.js';
 import { asyncHandler } from '../../../utils/asyncHandler.js';
 import * as assets from '../services/asset.service.js';
 import * as drivers from '../services/driver.service.js';
+import * as family from '../services/family.service.js';
 import * as publicScan from '../services/public.service.js';
 import * as admin from '../services/admin.service.js';
 import * as settings from '../services/settings.service.js';
@@ -138,6 +139,37 @@ export const locationBatch = wrap(async (req, res) =>
 
 export const myPass = wrap(async (req, res) =>
   sendResponse(res, 200, 'Pass', await drivers.getPass(uid(req), v.validateObjectId(req.params.id, 'link'))));
+
+// ==================== Family ====================
+
+export const listFamily = wrap(async (req, res) => sendResponse(res, 200, 'Family', await family.listFamily(uid(req), v.validateGroup(req.query.group))));
+
+export const lookupFamilyMember = wrap(async (req, res) =>
+  sendResponse(res, 200, 'Member', await family.lookupMember(uid(req), v.validateDriverCode(req.body).code, v.validateGroup(req.body?.group))));
+
+export const requestFamilyMember = wrap(async (req, res) =>
+  sendResponse(res, 201, 'Request sent — they need to accept', await family.requestMember(uid(req), v.validateFamilyRequest(req.body), req.user)));
+
+export const familyMemberLive = wrap(async (req, res) =>
+  sendResponse(res, 200, 'Live', await family.getMemberLive(uid(req), v.validateObjectId(req.params.linkId, 'member'))));
+
+export const updateFamilyMember = wrap(async (req, res) =>
+  sendResponse(res, 200, 'Saved', await family.updateMember(uid(req), v.validateObjectId(req.params.linkId, 'member'), v.validateFamilyUpdate(req.body), req.user)));
+
+export const removeFamilyMember = wrap(async (req, res) =>
+  sendResponse(res, 200, 'Removed — location sharing stopped', await family.removeMember(uid(req), v.validateObjectId(req.params.linkId, 'member'), req.user)));
+
+export const acceptFamilyRequest = wrap(async (req, res) =>
+  sendResponse(res, 200, 'You are now connected', await family.acceptRequest(uid(req), v.validateObjectId(req.params.id, 'request'), v.validateAccept(req.body).consentVersion, req.user)));
+
+export const leaveFamily = wrap(async (req, res) =>
+  sendResponse(res, 200, 'Done', await family.leaveFamily(uid(req), v.validateObjectId(req.params.id, 'request'), req.user)));
+
+export const setFamilySharing = wrap(async (req, res) =>
+  sendResponse(res, 200, 'Saved', await family.setSharing(uid(req), v.validateObjectId(req.params.id, 'request'), v.validateSharing(req.body))));
+
+export const familyLocation = wrap(async (req, res) =>
+  sendResponse(res, 200, 'OK', await family.recordMemberLocation(uid(req), v.validateLocationBatch(req.body))));
 
 // ==================== Public (no login) ====================
 

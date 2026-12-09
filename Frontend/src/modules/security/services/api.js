@@ -76,6 +76,20 @@ export const securityApi = {
   stopDuty: async () => unwrap(await axiosInstance.post("/security/driver/duty/stop")),
   sendLocations: async (points) => unwrap(await axiosInstance.post("/security/driver/location/batch", { points })),
 
+  // ---------- Family ----------
+  /** { members: people I track, requests: waiting for my answer, trackedBy: who tracks me } */
+  listFamily: async (group = "family") => unwrap(await axiosInstance.get("/security/family", { params: { group } })),
+  lookupFamilyMember: async (code, group = "family") => unwrap(await axiosInstance.post("/security/family/lookup", { code, group })),
+  requestFamilyMember: async (body) => unwrap(await axiosInstance.post("/security/family/request", body)),
+  familyMember: async (linkId) => unwrap(await axiosInstance.get(`/security/family/members/${linkId}`)),
+  updateFamilyMember: async (linkId, body) => unwrap(await axiosInstance.patch(`/security/family/members/${linkId}`, body)),
+  removeFamilyMember: async (linkId) => unwrap(await axiosInstance.delete(`/security/family/members/${linkId}`)),
+  acceptFamilyRequest: async (id, consentVersion) =>
+    unwrap(await axiosInstance.post(`/security/family/requests/${id}/accept`, { consentVersion })),
+  leaveFamily: async (id) => unwrap(await axiosInstance.post(`/security/family/requests/${id}/leave`)),
+  setFamilySharing: async (id, on) => unwrap(await axiosInstance.patch(`/security/family/requests/${id}/sharing`, { on })),
+  sendFamilyLocation: async (points) => unwrap(await axiosInstance.post("/security/family/location", { points })),
+
   uploadPhoto: async (file) => {
     const form = new FormData();
     form.append("file", file);
