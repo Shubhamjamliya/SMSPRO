@@ -6,6 +6,7 @@ import { logger } from '../../../utils/logger.js';
 import { ContractorProfile } from '../models/contractorProfile.model.js';
 import { PackageRequest, MAX_OTP_ATTEMPTS } from '../models/packageRequest.model.js';
 import { notify, notifyAdmins } from './notify.service.js';
+import { buildItemisedQuotation, getQuotationSettings } from './quotation.service.js';
 import {
   adminRequestsLink,
   customerVisitLink,
@@ -333,6 +334,18 @@ const contractView = (contract) => (
       number: contract.number,
       revision: contract.revision,
       price: contract.price,
+      mode: contract.lineItems?.length ? 'itemised' : 'lump_sum',
+      // The breakdown behind the price. `outOfBand` is the office's own guard rail, so it is left out.
+      lineItems: (contract.lineItems || []).map(({ outOfBand, itemId, ...line }) => line),
+      subtotal: contract.subtotal ?? null,
+      costSummary: contract.costSummary || null,
+      discountPercent: contract.discountPercent || 0,
+      discountAmount: contract.discountAmount || 0,
+      contingencyPercent: contract.contingencyPercent || 0,
+      contingencyAmount: contract.contingencyAmount || 0,
+      gstPercent: contract.gstPercent || 0,
+      gstAmount: contract.gstAmount || 0,
+      stages: contract.stages || [],
       advanceAmount: contract.advanceAmount || 0,
       durationDays: contract.durationDays,
       scope: contract.scope || '',
@@ -454,6 +467,23 @@ export const regenerateOtp = async (customerId, requestId) => {
 
 // ---------- Office: the contract ----------
 
+/** What an earlier revision said, kept so a revised quotation never erases the one it replaced. */
+const revisionSnapshot = (contract) => ({
+  number: contract.number,
+  revision: contract.revision,
+  mode: contract.lineItems?.length ? 'itemised' : 'lump_sum',
+  price: contract.price,
+  subtotal: contract.subtotal ?? null,
+  sentAt: contract.sentAt || null,
+  respondedAt: contract.respondedAt || null,
+  status: contract.status,
+  responseNote: contract.responseNote || '',
+  lineItems: contract.lineItems || [],
+  stages: contract.stages || [],
+  scope: contract.scope || '',
+  terms: contract.terms || '',
+});
+
 export const sendContract = async (requestId, data, reqUser = null) => {
   const request = await PackageRequest.findById(requestId).select('visit contract package site customerId assignedContractorId').lean();
   if (!request) throw new ValidationError('Request not found');
@@ -467,8 +497,49 @@ export const sendContract = async (requestId, data, reqUser = null) => {
   const now = new Date();
   const revision = (request.contract?.revision || 0) + 1;
   const number = `CON-${String(requestId).slice(-6).toUpperCase()}${revision > 1 ? `-R${revision}` : ''}`;
-  const validUntil = new Date(now.getTime() + data.validDays * 24 * 60 * 60 * 1000);
+  const validDays = data.validDays ?? (await getQuotationSettings()).defaultValidDays;
+  const validUntil = new Date(now.getTime() + validDays * 24 * 60 * 60 * 1000);
   const performer = extractPerformer(reqUser);
+
+  // ITEMISED: every figure is computed server-side from quantity x rate. LUMP SUM: the office's one number.
+  const itemised = data.lineItems?.length > 0
+    ? await buildItemisedQuotation(data, request.package?.segment || '')
+    : null;
+  const priced = itemised
+    ? {
+      mode: 'itemised',
+      price: itemised.total,
+      lineItems: itemised.lineItems,
+      subtotal: itemised.subtotal,
+      costSummary: itemised.costSummary,
+      discountPercent: itemised.discountPercent,
+      discountAmount: itemised.discountAmount,
+      contingencyPercent: itemised.contingencyPercent,
+      contingencyAmount: itemised.contingencyAmount,
+      gstPercent: itemised.gstPercent,
+      gstAmount: itemised.gstAmount,
+      stages: itemised.stages,
+      advanceAmount: itemised.advanceAmount,
+    }
+    : {
+      mode: 'lump_sum',
+      price: data.price,
+      lineItems: [],
+      subtotal: null,
+      costSummary: null,
+      discountPercent: 0,
+      discountAmount: 0,
+      contingencyPercent: 0,
+      contingencyAmount: 0,
+      gstPercent: 0,
+      gstAmount: 0,
+      stages: [],
+      advanceAmount: data.advanceAmount,
+    };
+
+  const previous = request.contract?.status && request.contract.status !== 'none'
+    ? [...(request.contract.history || []), revisionSnapshot(request.contract)]
+    : (request.contract?.history || []);
 
   // Not accepted yet, checked again in the write so a customer accepting this very moment wins.
   const updated = await PackageRequest.findOneAndUpdate(
@@ -479,8 +550,8 @@ export const sendContract = async (requestId, data, reqUser = null) => {
           status: 'sent',
           number,
           revision,
-          price: data.price,
-          advanceAmount: data.advanceAmount,
+          ...priced,
+          history: previous,
           durationDays: data.durationDays,
           scope: data.scope,
           terms: data.terms,
@@ -501,7 +572,7 @@ export const sendContract = async (requestId, data, reqUser = null) => {
     ownerType: 'USER',
     ownerId: String(request.customerId),
     title: 'Your contract is ready',
-    message: `${updated.package?.name || 'Package'} — ₹${Number(data.price).toLocaleString('en-IN')}. Review the price and terms and accept to go ahead.`,
+    message: `${updated.package?.name || 'Package'} — ₹${Number(priced.price).toLocaleString('en-IN')}. Review the price and terms and accept to go ahead.`,
     link: customerQuoteLink(updated, requestId),
     metadata: { packageRequestId: String(requestId), stage: 'contract_sent' },
   });
@@ -515,7 +586,7 @@ export const sendContract = async (requestId, data, reqUser = null) => {
   });
   await audit('package_request.contract_sent', {
     entityId: requestId,
-    after: { number, price: data.price, revision },
+    after: { number, price: priced.price, revision, mode: priced.mode, lines: priced.lineItems.length },
     performedBy: performer,
   });
   return updated;

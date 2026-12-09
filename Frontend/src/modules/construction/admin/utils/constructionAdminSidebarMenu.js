@@ -248,6 +248,13 @@ export const constructionAdminSidebarMenu = [
       },
       {
         type: "link",
+        label: "Quotation Setup",
+        icon: "FileSignature",
+        path: "/admin/construction/quotation-setup",
+        permissionKey: "list",
+      },
+      {
+        type: "link",
         label: "Dev Settings",
         icon: "Database",
         path: "/admin/construction/dev-settings",

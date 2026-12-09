@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  AlertTriangle, ArrowRight, ArrowUpRight, Building2, Briefcase, CheckCircle2, ClipboardList, FileSignature,
-  HardHat, Inbox, Package, PiggyBank, RefreshCw, Receipt, ShieldCheck, UserPlus, Users, Wallet,
+  ArrowRight, ArrowUpRight, Building2, Briefcase, CheckCircle2, ClipboardList, FileSignature,
+  HardHat, Package, PiggyBank, RefreshCw, Receipt, ShieldCheck, UserPlus,
 } from "lucide-react";
 import constructionAdminApi from "../services/adminApi";
 import { fullMoney, shortDate, shortMoney } from "../../shared/format";
@@ -28,27 +28,24 @@ const BRAND = "#FF6A00";
 
 /** Severity is reserved for the queue: it always ships with a label, never colour alone. */
 const SEVERITY = {
-  critical: { ring: "border-rose-200 bg-rose-50", dot: "bg-rose-500", count: "text-rose-700", tag: "Urgent" },
-  high: { ring: "border-amber-200 bg-amber-50", dot: "bg-amber-500", count: "text-amber-700", tag: "High" },
-  medium: { ring: "border-blue-200 bg-blue-50", dot: "bg-blue-500", count: "text-blue-700", tag: "Medium" },
-  low: { ring: "border-gray-200 bg-gray-50", dot: "bg-gray-400", count: "text-gray-700", tag: "Low" },
+  critical: { ring: "border-rose-200 bg-rose-50/50 hover:bg-rose-50/80", dot: "bg-rose-500", count: "text-rose-700", badge: "bg-rose-100/80 text-rose-700", tag: "Urgent" },
+  high: { ring: "border-amber-200 bg-amber-50/40 hover:bg-amber-50/70", dot: "bg-amber-500", count: "text-amber-700", badge: "bg-amber-100/80 text-amber-700", tag: "High" },
+  medium: { ring: "border-blue-200 bg-blue-50/40 hover:bg-blue-50/70", dot: "bg-blue-500", count: "text-blue-700", badge: "bg-blue-100/80 text-blue-700", tag: "Medium" },
+  low: { ring: "border-gray-200 bg-white hover:bg-gray-50", dot: "bg-gray-400", count: "text-gray-700", badge: "bg-gray-100 text-gray-600", tag: "Low" },
 };
 
-/** Colour families for the headline cards: a soft tile, a solid icon chip, a deep number. */
+/** Subtle icon chip tones for neutral white headline cards. */
 const TONES = {
-  orange: { tile: "from-orange-50 to-orange-100/60 ring-orange-200/80", chip: "bg-orange-500 shadow-orange-500/30", num: "text-orange-950", sub: "text-orange-800/70" },
-  amber: { tile: "from-amber-50 to-amber-100/60 ring-amber-200/80", chip: "bg-amber-500 shadow-amber-500/30", num: "text-amber-950", sub: "text-amber-800/70" },
-  violet: { tile: "from-violet-50 to-violet-100/60 ring-violet-200/80", chip: "bg-violet-500 shadow-violet-500/30", num: "text-violet-950", sub: "text-violet-800/70" },
-  blue: { tile: "from-blue-50 to-blue-100/60 ring-blue-200/80", chip: "bg-blue-500 shadow-blue-500/30", num: "text-blue-950", sub: "text-blue-800/70" },
-  emerald: { tile: "from-emerald-50 to-emerald-100/60 ring-emerald-200/80", chip: "bg-emerald-500 shadow-emerald-500/30", num: "text-emerald-950", sub: "text-emerald-800/70" },
-  teal: { tile: "from-teal-50 to-teal-100/60 ring-teal-200/80", chip: "bg-teal-500 shadow-teal-500/30", num: "text-teal-950", sub: "text-teal-800/70" },
+  orange: { chip: "bg-orange-50 text-[#FF6A00]" },
+  amber: { chip: "bg-amber-50 text-amber-600" },
+  violet: { chip: "bg-violet-50 text-violet-600" },
+  blue: { chip: "bg-blue-50 text-blue-600" },
+  emerald: { chip: "bg-emerald-50 text-emerald-600" },
+  teal: { chip: "bg-teal-50 text-teal-600" },
 };
-
-/** One hue, light to dark, for the funnel: later steps are a stronger version of the same colour. */
-const FUNNEL_SHADES = ["#FFD9BF", "#FFBC8C", "#FF9A55", "#FF6A00", "#B84A00"];
 
 const COMPACT_PAGE_CLASS =
-  "just-order-theme-scope mx-auto max-w-7xl space-y-3 px-1 py-0.5 pb-8 sm:px-2 overflow-x-hidden";
+  "just-order-theme-scope mx-auto max-w-7xl space-y-5 px-1 py-1 pb-8 sm:px-2 overflow-x-hidden";
 
 const num = (v) => Number(v) || 0;
 const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
@@ -108,13 +105,11 @@ export default function AdminDashboard() {
   return (
     <div className={COMPACT_PAGE_CLASS}>
       {/* ------------------------------------------------------------ header */}
-      <header className="flex flex-wrap items-center justify-between gap-2">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#FF6A00]">Construction</p>
-            <h1 className="text-lg font-extrabold tracking-tight text-gray-900 sm:text-[21px]">Operations overview</h1>
-          </div>
-          <p className="text-[11.5px] leading-snug text-gray-500">
+          <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#FF6A00]">Construction</p>
+          <h1 className="mt-0.5 text-lg font-extrabold tracking-tight text-gray-900 sm:text-[22px]">Operations overview</h1>
+          <p className="mt-0.5 text-[12px] leading-snug text-gray-500">
             Site visits, quotations and money — what needs your team today, and how the module is performing.
           </p>
         </div>
@@ -193,7 +188,7 @@ export default function AdminDashboard() {
 
       {/* ---------------------------------------------------- needs attention */}
       <section>
-        <SectionTitle icon={AlertTriangle} iconTone="text-amber-600" title="Needs attention" count={attention.length || null} />
+        <SectionTitle title="Needs attention" count={attention.length || null} />
         {attention.length === 0 ? (
           <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2">
             <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
@@ -219,7 +214,7 @@ export default function AdminDashboard() {
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
                         <span className="truncate text-[12px] font-semibold text-gray-900">{item.label}</span>
-                        <span className={`shrink-0 rounded-full bg-white/80 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide ${tone.count}`}>
+                        <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide ${tone.badge}`}>
                           {tone.tag}
                         </span>
                       </span>
@@ -242,29 +237,29 @@ export default function AdminDashboard() {
       {/* ---------------------------------------- trend & other pipelines */}
       <section className="grid gap-3 lg:grid-cols-12">
         <div className="flex flex-col lg:col-span-8">
-          <SectionTitle icon={ClipboardList} iconTone="text-[#FF6A00]" title="Site visit bookings" note={`Paid bookings per day · last ${data?.periodDays ?? days} days`} />
+          <SectionTitle title="Site visit bookings" note={`Paid bookings per day · last ${data?.periodDays ?? days} days`} />
           <div className="flex-1 rounded-xl border border-gray-200 bg-white p-3">
             <BookingsChart trend={packages?.trend || []} />
           </div>
         </div>
 
         <div className="flex flex-col lg:col-span-4">
-          <SectionTitle icon={Inbox} iconTone="text-blue-600" title="Other requests and pipeline" />
+          <SectionTitle title="Other requests and pipeline" />
           <div className="grid flex-1 gap-2 sm:grid-cols-3 lg:grid-cols-1">
             <MiniStat
-              icon={Package} tone="bg-emerald-100 text-emerald-700" label="Budget Friendly requests"
+              icon={Package} label="Budget Friendly requests"
               value={num(data?.budget?.total)}
               note={`${num(data?.budget?.open)} open · ${num(data?.budget?.inPeriod)} new in period`}
               onClick={() => navigate("/admin/construction/budget-friendly/requests")}
             />
             <MiniStat
-              icon={Briefcase} tone="bg-amber-100 text-amber-700" label="Material quote requests"
+              icon={Briefcase} label="Material quote requests"
               value={num(data?.materials?.total)}
               note={`${num(data?.materials?.new)} new`}
               onClick={() => navigate("/admin/construction/material-requests")}
             />
             <MiniStat
-              icon={HardHat} tone="bg-violet-100 text-violet-700" label="Active projects"
+              icon={HardHat} label="Active projects"
               value={num(data?.projects?.active)}
               note={`${num(data?.projects?.completed)} completed`}
               onClick={() => navigate("/admin/construction/projects")}
@@ -275,7 +270,7 @@ export default function AdminDashboard() {
 
       {/* ------------------------------------------------------------ funnels */}
       <section>
-        <SectionTitle icon={Building2} iconTone="text-[#FF6A00]" title="From booking to accepted quotation" note="How far each segment's bookings get" />
+        <SectionTitle title="From booking to accepted quotation" note="How far each segment's bookings get" />
         <div className="grid gap-3 lg:grid-cols-2">
           {["residential", "commercial"].map((key) => (
             <SegmentFunnel
@@ -292,7 +287,7 @@ export default function AdminDashboard() {
       {/* ---------------------------------------------- money & contractors */}
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="flex flex-col">
-          <SectionTitle icon={Wallet} iconTone="text-teal-600" title="Money" note="Held funds are customers' money, not platform revenue" />
+          <SectionTitle title="Money" note="Held funds are customers' money, not platform revenue" />
           <div className="grid flex-1 grid-cols-2 gap-px overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
             <Stat label="Held right now" value={fullMoney(data?.money?.currentlyHeld)} tone="text-blue-700" note="Customer funds in escrow" />
             <Stat label="Released to date" value={fullMoney(data?.money?.totalReleased)} tone="text-emerald-700" />
@@ -301,7 +296,7 @@ export default function AdminDashboard() {
           </div>
         </div>
         <div className="flex flex-col">
-          <SectionTitle icon={Users} iconTone="text-violet-600" title="Contractors" />
+          <SectionTitle title="Contractors" />
           <div className="grid flex-1 grid-cols-2 gap-px overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
             <Stat label="Approved" value={data?.contractors?.approved ?? 0} tone="text-emerald-700" />
             <Stat
@@ -319,7 +314,7 @@ export default function AdminDashboard() {
       {/* -------------------------------------------------------------- lists */}
       <section className="grid gap-3 lg:grid-cols-2">
         <div>
-          <SectionTitle icon={HardHat} iconTone="text-amber-600" title="Stages due in the next week" />
+          <SectionTitle title="Stages due in the next week" />
           {(data?.stagesDueSoon || []).length === 0 ? (
             <p className="rounded-xl border border-dashed border-gray-300 bg-white px-3 py-3.5 text-center text-[12px] text-gray-500">
               Nothing falls due this week.
@@ -348,7 +343,7 @@ export default function AdminDashboard() {
         </div>
 
         <div>
-          <SectionTitle icon={ShieldCheck} iconTone="text-emerald-600" title="Top contractors by value" />
+          <SectionTitle title="Top contractors by value" />
           {(data?.topContractors || []).length === 0 ? (
             <p className="rounded-xl border border-dashed border-gray-300 bg-white px-3 py-3.5 text-center text-[12px] text-gray-500">
               No completed projects yet.
@@ -392,53 +387,53 @@ export default function AdminDashboard() {
 
 /* ================================================================ pieces */
 
-function SectionTitle({ icon: Icon, iconTone = "text-gray-500", title, note, count }) {
+function SectionTitle({ title, note, count }) {
   return (
-    <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-      <h2 className="flex items-center gap-1.5 text-[13px] font-extrabold tracking-tight text-gray-900">
-        {Icon ? <Icon className={`h-3.5 w-3.5 ${iconTone}`} /> : null}
+    <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+      <h2 className="flex items-center gap-2 text-[13.5px] font-bold tracking-tight text-gray-900">
         {title}
         {count ? (
-          <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">{count}</span>
+          <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">{count}</span>
         ) : null}
       </h2>
-      {note ? <p className="text-[10.5px] text-gray-500">{note}</p> : null}
+      {note ? <p className="text-[11px] text-gray-500">{note}</p> : null}
     </div>
   );
 }
 
-/** A colour-coded headline number that opens the screen where it is worked. */
+/** A clean headline metric card that opens the screen where it is worked. */
 function StatCard({ tone, icon: Icon, label, value, caption, onClick }) {
   const t = TONES[tone];
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`group relative flex h-full min-h-0 flex-col justify-between overflow-hidden rounded-xl bg-gradient-to-br px-2.5 py-2 text-left ring-1 ring-inset transition hover:-translate-y-0.5 hover:shadow-md ${t.tile}`}
+      title={caption}
+      className="group relative flex h-full min-h-0 flex-col justify-between rounded-xl border border-gray-200 bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-gray-300 hover:shadow-sm"
     >
-      <div className="flex w-full items-center justify-between gap-1.5">
-        <span className={`text-xl font-extrabold leading-none tracking-tight tabular-nums ${t.num}`}>{value}</span>
-        <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-white shadow-sm ${t.chip}`}>
+      <div className="flex w-full items-center justify-between gap-2">
+        <span className="text-xl font-extrabold leading-none tracking-tight tabular-nums text-gray-900">{value}</span>
+        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${t.chip}`}>
           <Icon className="h-3.5 w-3.5" />
         </span>
       </div>
-      <div className="mt-1.5 min-w-0">
-        <span className="block text-[11px] font-bold leading-tight text-gray-800">{label}</span>
-        <span className={`mt-0.5 block text-[10px] font-medium leading-tight ${t.sub}`}>{caption}</span>
+      <div className="mt-2.5 min-w-0">
+        <span className="block truncate text-[11.5px] font-semibold leading-tight text-gray-800">{label}</span>
+        <span className="mt-0.5 block truncate text-[10.5px] leading-tight text-gray-500">{caption}</span>
       </div>
-      <ArrowUpRight className="pointer-events-none absolute bottom-1.5 right-1.5 h-3 w-3 text-gray-400 opacity-0 transition group-hover:opacity-100" />
+      <ArrowUpRight className="pointer-events-none absolute bottom-2 right-2 h-3 w-3 text-gray-400 opacity-0 transition group-hover:opacity-100" />
     </button>
   );
 }
 
-function MiniStat({ icon: Icon, tone, label, value, note, onClick }) {
+function MiniStat({ icon: Icon, label, value, note, onClick }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="group flex min-h-0 items-center gap-2.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-left transition hover:border-gray-300 hover:shadow-sm"
+      className="group flex min-h-0 items-center gap-2.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-left transition hover:border-gray-300 hover:shadow-sm"
     >
-      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600">
         <Icon className="h-3.5 w-3.5" />
       </span>
       <span className="min-w-0 flex-1">
@@ -493,9 +488,9 @@ function BookingsChart({ trend }) {
 
   return (
     <div>
-      <div className="mb-1.5 flex items-baseline gap-1.5">
+      <div className="mb-2 flex items-baseline gap-1.5">
         <span className="text-lg font-extrabold leading-none tabular-nums text-gray-900">{total}</span>
-        <span className="text-[11px] font-medium text-gray-500">bookings in this period</span>
+        <span className="text-[11.5px] font-medium text-gray-500">{total === 1 ? "booking" : "bookings"} in this period</span>
       </div>
 
       <div className="relative flex gap-2.5">
@@ -557,14 +552,18 @@ function BookingsChart({ trend }) {
             </div>
           ) : null}
 
-          <div className="mt-1 flex gap-[2px] text-[9.5px] font-medium text-gray-400">
-            {trend.map((d, i) => (
-              <span key={d.date} className="min-w-0 flex-1 text-center">
-                {i % labelEvery === 0 || i === trend.length - 1
-                  ? new Date(`${d.date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
-                  : ""}
-              </span>
-            ))}
+          <div className="mt-1.5 flex gap-[2px] text-[10px] font-medium text-gray-400">
+            {trend.map((d, i) => {
+              const isTick = i % labelEvery === 0 && trend.length - 1 - i >= Math.ceil(labelEvery / 2);
+              const show = isTick || i === trend.length - 1;
+              return (
+                <span key={d.date} className="min-w-0 flex-1 whitespace-nowrap text-center">
+                  {show
+                    ? new Date(`${d.date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
+                    : ""}
+                </span>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -600,14 +599,14 @@ function SegmentFunnel({ segment, figures, onRequests, onQuotations }) {
   const top = Math.max(1, steps[0].value);
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-2.5">
+    <div className="flex flex-col rounded-xl border border-gray-200 bg-white p-3.5">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${isCommercial ? "bg-slate-800 text-white" : "bg-orange-100 text-orange-700"}`}>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${isCommercial ? "bg-slate-100 text-slate-700" : "bg-orange-50 text-[#FF6A00]"}`}>
             {isCommercial ? <Briefcase className="h-3.5 w-3.5" /> : <Building2 className="h-3.5 w-3.5" />}
           </span>
           <div className="min-w-0">
-            <h3 className="text-[13px] font-extrabold leading-tight text-gray-900">{isCommercial ? "Commercial" : "Residential"}</h3>
+            <h3 className="text-[13px] font-bold leading-tight text-gray-900">{isCommercial ? "Commercial" : "Residential"}</h3>
             <p className="truncate text-[11px] leading-tight text-gray-500">
               {isCommercial ? "Your team assigns every contractor" : "Broadcast to nearby contractors"}
             </p>
@@ -619,38 +618,41 @@ function SegmentFunnel({ segment, figures, onRequests, onQuotations }) {
         </div>
       </div>
 
-      <ul className="mt-2 space-y-1.5">
+      <ul className="mt-3 space-y-2">
         {steps.map((s, i) => (
-          <li key={s.label} className="grid grid-cols-[124px_1fr_auto] items-center gap-2 text-[11px]">
-            <span className="truncate font-medium text-gray-700" title={s.label}>{s.label}</span>
-            <div className="h-2 overflow-hidden rounded-full bg-gray-100">
+          <li key={s.label} className="grid grid-cols-[124px_1fr_auto] items-center gap-2.5 text-[11.5px]">
+            <span className="truncate font-medium text-gray-600" title={s.label}>{s.label}</span>
+            <div className="h-1.5 overflow-hidden rounded-full bg-gray-100">
               <div
-                className="h-full rounded-full"
-                style={{ width: `${s.value > 0 ? Math.max(3, (s.value / top) * 100) : 0}%`, backgroundColor: FUNNEL_SHADES[i] }}
+                className="h-full rounded-full transition-all"
+                style={{
+                  width: `${s.value > 0 ? Math.max(3, (s.value / top) * 100) : 0}%`,
+                  backgroundColor: isCommercial ? "#475569" : BRAND,
+                }}
               />
             </div>
-            <span className="min-w-[42px] text-right tabular-nums text-gray-500">
-              <span className="font-bold text-gray-900">{s.value}</span>
+            <span className="min-w-[46px] text-right tabular-nums text-gray-400">
+              <span className="font-semibold text-gray-900">{s.value}</span>
               {i > 0 && steps[0].value > 0 ? <span className="text-[10px]"> · {pct(s.value, steps[0].value)}%</span> : null}
             </span>
           </li>
         ))}
       </ul>
 
-      <div className="mt-2.5 grid grid-cols-3 gap-1.5 border-t border-gray-100 pt-2">
+      <div className="mt-3 grid grid-cols-3 gap-2 border-t border-gray-100 pt-2.5">
         <Chip label="Need contractor" value={num(f.needsContractor)} alert={num(f.needsContractor) > 0} />
         <Chip label="Visit in progress" value={num(f.inProgress)} />
         <Chip label="To quote" value={num(f.toQuote)} alert={num(f.toQuote) > 0} />
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        <button type="button" onClick={onRequests} className="h-7 min-h-0 rounded-md border border-gray-300 px-2.5 text-[11px] font-semibold text-gray-700 hover:bg-gray-50">
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-gray-100 pt-2.5">
+        <button type="button" onClick={onRequests} className="h-7 min-h-0 rounded-lg border border-gray-200 px-2.5 text-[11px] font-semibold text-gray-700 hover:bg-gray-50">
           View requests
         </button>
-        <button type="button" onClick={onQuotations} className="h-7 min-h-0 rounded-md border border-gray-300 px-2.5 text-[11px] font-semibold text-gray-700 hover:bg-gray-50">
+        <button type="button" onClick={onQuotations} className="h-7 min-h-0 rounded-lg border border-gray-200 px-2.5 text-[11px] font-semibold text-gray-700 hover:bg-gray-50">
           View quotations
         </button>
-        <span className="ml-auto text-[10.5px] font-medium text-gray-400">
+        <span className="ml-auto text-[11px] font-medium text-gray-400">
           Fees collected {shortMoney(num(f.feesCollected))}
         </span>
       </div>
@@ -660,9 +662,9 @@ function SegmentFunnel({ segment, figures, onRequests, onQuotations }) {
 
 function Chip({ label, value, alert }) {
   return (
-    <div className={`flex flex-wrap items-baseline justify-between gap-x-1 rounded-lg px-2 py-1 ${alert ? "bg-amber-50" : "bg-gray-50"}`} title={label}>
+    <div className={`flex items-baseline justify-between gap-1 rounded-lg border px-2.5 py-1.5 ${alert ? "border-amber-200 bg-amber-50/50" : "border-gray-100 bg-gray-50/60"}`} title={label}>
       <span className="truncate text-[10.5px] font-medium text-gray-600">{label}</span>
-      <span className={`shrink-0 text-[13px] font-extrabold tabular-nums ${alert ? "text-amber-700" : "text-gray-900"}`}>{value}</span>
+      <span className={`shrink-0 text-[12.5px] font-bold tabular-nums ${alert ? "text-amber-700" : "text-gray-900"}`}>{value}</span>
     </div>
   );
 }

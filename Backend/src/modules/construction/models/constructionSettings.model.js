@@ -102,6 +102,76 @@ const constructionSettingsSchema = new mongoose.Schema(
       siteVisitAcceptanceFee: { type: Number, default: 0, min: 0 },
     },
 
+    // ---------- Quotation (admin-managed defaults for the quotation builder) ----------
+    quotation: {
+      /** Applied to every itemised quotation; the office may override per quotation within the limits below. */
+      gstPercent: { type: Number, default: 18, min: 0, max: 28 },
+      /** A buffer on top of the item total for rate drift; 0 = none. */
+      contingencyPercent: { type: Number, default: 0, min: 0, max: 25 },
+      /** The most the office may knock off a quotation's item total. */
+      maxDiscountPercent: { type: Number, default: 10, min: 0, max: 100 },
+      /** How long a quotation stays open for the customer when the office does not say otherwise. */
+      defaultValidDays: { type: Number, default: 7, min: 1, max: 90 },
+      /** Refuse (rather than just flag) a line priced outside its rate-card min/max. */
+      enforceRateBands: { type: Boolean, default: false },
+      defaultTerms: {
+        type: String,
+        default:
+          '1. The price above is for the scope of work described and is fixed unless the scope changes in writing.\n'
+          + '2. The advance is due before work starts; the balance is paid in stages as work is completed.\n'
+          + '3. Any change to the scope is agreed in writing before it is carried out.\n'
+          + '4. The contractor is responsible for materials and labour unless stated otherwise.',
+        maxlength: 5000,
+      },
+      /**
+       * The payment stages a quotation starts with, per kind of project. Percentages
+       * sum to 100. A stage flagged `isAdvance` is what the customer pays to start work.
+       * The office can still edit the stages on an individual quotation.
+       */
+      stageTemplates: {
+        type: [{
+          segment: { type: String, enum: ['residential', 'commercial', 'budget_service', 'amc'], required: true },
+          stages: {
+            type: [{
+              name: { type: String, required: true, trim: true, maxlength: 120 },
+              percentage: { type: Number, required: true, min: 0, max: 100 },
+              description: { type: String, default: '', trim: true, maxlength: 300 },
+              isAdvance: { type: Boolean, default: false },
+              _id: false,
+            }],
+            default: [],
+          },
+          _id: false,
+        }],
+        default: () => ([
+          {
+            segment: 'residential',
+            stages: [
+              { name: 'Advance', percentage: 10, description: 'Booking advance', isAdvance: true },
+              { name: 'Foundation & plinth', percentage: 20, description: '', isAdvance: false },
+              { name: 'Structure', percentage: 30, description: '', isAdvance: false },
+              { name: 'Services & plastering', percentage: 20, description: '', isAdvance: false },
+              { name: 'Finishing', percentage: 15, description: '', isAdvance: false },
+              { name: 'Handover', percentage: 5, description: '', isAdvance: false },
+            ],
+          },
+          {
+            segment: 'commercial',
+            stages: [
+              { name: 'Advance', percentage: 10, description: 'Mobilisation advance', isAdvance: true },
+              { name: 'Foundation & plinth', percentage: 20, description: '', isAdvance: false },
+              { name: 'Structure', percentage: 30, description: '', isAdvance: false },
+              { name: 'Services & plastering', percentage: 20, description: '', isAdvance: false },
+              { name: 'Finishing', percentage: 15, description: '', isAdvance: false },
+              { name: 'Handover', percentage: 5, description: '', isAdvance: false },
+            ],
+          },
+          { segment: 'budget_service', stages: [{ name: 'Completion', percentage: 100, description: '', isAdvance: false }] },
+          { segment: 'amc', stages: [{ name: 'Completion', percentage: 100, description: '', isAdvance: false }] },
+        ]),
+      },
+    },
+
     // ---------- Documents (BRD C19 · Q16) ----------
     documentTypes: {
       type: [String],

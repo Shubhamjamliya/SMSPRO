@@ -64,6 +64,8 @@ const projectStageSchema = new mongoose.Schema(
 
     targetDate: { type: Date, default: null, index: true },
 
+    /** GST included in this stage's amount (stage amount x project.taxRatio), for invoicing. */
+    taxAmount: { type: Number, default: 0, min: 0 },
     status: { type: String, enum: STAGE_STATUSES, default: 'pending', index: true },
     statusHistory: { type: [statusHistorySchema], default: [] },
 

@@ -32,6 +32,9 @@ const constructionApi = {
     unwrap(await axiosInstance.get('/construction/package-requests'))?.requests || [],
   getMySiteVisit: async (id) =>
     unwrap(await axiosInstance.get(`/construction/package-requests/${id}`))?.request,
+  /** The quotation as a PDF (a Blob). */
+  downloadSiteVisitQuotation: async (id) =>
+    (await axiosInstance.get(`/construction/package-requests/${id}/quotation.pdf`, { responseType: 'blob' })).data,
   /** A fresh visit OTP — for when it was lost or the contractor used up their attempts. */
   regenerateVisitOtp: async (id) =>
     unwrap(await axiosInstance.post(`/construction/package-requests/${id}/visit-otp`))?.request,

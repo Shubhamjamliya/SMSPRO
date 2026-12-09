@@ -143,6 +143,14 @@ const constructionProjectSchema = new mongoose.Schema(
       collectedAmount: { type: Number, default: 0, min: 0 },
     },
 
+    /**
+     * GST's share of every rupee the customer pays: gstAmount / total of the accepted quotation
+     * (0 when it had no GST). The platform's commission is taken on the amount WITHOUT tax,
+     * because tax is collected on the government's behalf and is not the contractor's earnings.
+     */
+    taxRatio: { type: Number, default: 0, min: 0, max: 0.5 },
+    gstPercent: { type: Number, default: 0, min: 0 },
+
     status: {
       type: String,
       enum: PROJECT_STATUSES,
