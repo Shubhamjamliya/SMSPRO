@@ -67,8 +67,18 @@ import {
   Ticket,
   UserPlus,
   FolderPlus,
-  ChevronDown as ChevronDownIcon,
   LayoutGrid,
+  FileSignature,
+  Scale,
+  HardHat,
+  BarChart3,
+  History,
+  UserCheck,
+  SlidersHorizontal,
+  FileCheck,
+  Trash2,
+  Bike,
+  Banknote,
 } from "lucide-react";
 import { cn } from "@food/utils/utils";
 import { Input } from "@food/components/ui/input";
@@ -163,6 +173,17 @@ const iconMap = {
   Ticket,
   UserPlus,
   FolderPlus,
+  FileSignature,
+  Scale,
+  HardHat,
+  BarChart3,
+  History,
+  UserCheck,
+  SlidersHorizontal,
+  FileCheck,
+  Trash2,
+  Bike,
+  Banknote,
 };
 
 export default function AdminSidebar({
@@ -226,73 +247,47 @@ export default function AdminSidebar({
   const [logoUrl, setLogoUrl] = useState(() => getAppLogo("admin"));
   const [faviconUrl, setFaviconUrl] = useState(() => getAppFavicon("admin"));
   const [companyName, setCompanyName] = useState(() => getCompanyName());
+  const [logoError, setLogoError] = useState(false);
+  const [faviconError, setFaviconError] = useState(false);
 
   // Load business settings logo
   useEffect(() => {
+    const applySettingsLogo = (settings) => {
+      const adminLogo = getAppLogo("admin");
+      if (adminLogo) {
+        setLogoUrl(adminLogo);
+        setLogoError(false);
+      }
+      const adminFav = getAppFavicon("admin");
+      if (adminFav) {
+        updateBrowserFavicon(adminFav);
+        setFaviconUrl(adminFav);
+        setFaviconError(false);
+      }
+      if (settings?.companyName) {
+        setCompanyName(settings.companyName);
+      }
+    };
+
     const loadLogo = async () => {
       try {
-        // First check cache
         let cached = getCachedSettings();
-        if (cached) {
-          const adminLogo = getAppLogo("admin");
-          if (adminLogo) {
-            setLogoUrl(adminLogo);
-          }
-          const adminFav = getAppFavicon("admin");
-          if (adminFav) {
-            updateBrowserFavicon(adminFav);
-            setFaviconUrl(adminFav);
-          }
-          if (cached.companyName) {
-            setCompanyName(cached.companyName);
-          }
-        }
+        if (cached) applySettingsLogo(cached);
 
-        // Always try to load fresh data to ensure we have the latest
         const settings = await loadBusinessSettings();
-        if (settings) {
-          const adminLogo = getAppLogo("admin");
-          if (adminLogo) {
-            setLogoUrl(adminLogo);
-          }
-          const adminFav = getAppFavicon("admin");
-          if (adminFav) {
-            updateBrowserFavicon(adminFav);
-            setFaviconUrl(adminFav);
-          }
-          if (settings.companyName) {
-            setCompanyName(settings.companyName);
-          }
-        }
+        if (settings) applySettingsLogo(settings);
       } catch (error) {
         debugError("Error loading logo:", error);
       }
     };
 
-    // Load immediately
     loadLogo();
+    const timeoutId = setTimeout(loadLogo, 100);
 
-    // Also try after a small delay to ensure DOM is ready
-    const timeoutId = setTimeout(() => {
-      loadLogo();
-    }, 100);
-
-    // Listen for business settings updates
     const handleUpdate = (e) => {
       const settings = e?.detail || getCachedSettings();
       if (settings) {
-        const adminLogo = getAppLogo("admin");
-        if (adminLogo) {
-          setLogoUrl(adminLogo);
-        }
-        const adminFav = getAppFavicon("admin");
-        if (adminFav) {
-          updateBrowserFavicon(adminFav);
-          setFaviconUrl(adminFav);
-        }
-        if (settings.companyName) {
-          setCompanyName(settings.companyName);
-        }
+        applySettingsLogo(settings);
         if (settings.modules) {
           setEnabledModules(normalizeEnabledModules(settings.modules));
         }
@@ -749,7 +744,20 @@ export default function AdminSidebar({
     }
   }, [searchQuery, activeMenuData]);
 
-  const isActive = (path, allPaths = []) => {
+  const allMenuPaths = useMemo(() => {
+    const paths = [];
+    const collect = (items) => {
+      (items || []).forEach((item) => {
+        if (item.path) paths.push(item.path);
+        if (item.items) collect(item.items);
+        if (item.subItems) collect(item.subItems);
+      });
+    };
+    collect(activeMenuData);
+    return paths;
+  }, [activeMenuData]);
+
+  const isActive = (path, allPaths = allMenuPaths) => {
     const currentPath = location.pathname.replace(/\/+$/, "") || "/";
     const targetPath = String(path || "").replace(/\/+$/, "") || "/";
     const matchesPath = (candidatePath) =>
@@ -760,16 +768,15 @@ export default function AdminSidebar({
       return currentPath === targetPath;
     }
 
-    // For subItems, check if this is the most specific match
-    if (allPaths.length > 0) {
-      // Sort paths by length (longest first) to find most specific match
-      const sortedPaths = [...allPaths].sort((a, b) => b.length - a.length);
-      const bestMatch = sortedPaths.find((candidatePath) =>
-        matchesPath(String(candidatePath || "").replace(/\/+$/, "") || "/"),
-      );
-      return (
-        (String(bestMatch || "").replace(/\/+$/, "") || "/") === targetPath
-      );
+    // Always resolve against the most specific matching route so prefix siblings
+    // (e.g. /budget-friendly vs /budget-friendly/requests) do not both highlight.
+    const candidates = allPaths.length > 0 ? allPaths : allMenuPaths;
+    if (candidates.length > 0) {
+      const normalized = candidates
+        .map((p) => String(p || "").replace(/\/+$/, "") || "/")
+        .sort((a, b) => b.length - a.length);
+      const bestMatch = normalized.find(matchesPath);
+      return bestMatch === targetPath;
     }
 
     return matchesPath(targetPath);
@@ -817,7 +824,9 @@ export default function AdminSidebar({
 
   const renderMenuItem = (item, index, isInSection = false) => {
     if (item.type === "link") {
-      const Icon = iconMap[item.icon] || Utensils;
+      const Icon = iconMap[item.icon] || LayoutGrid;
+      const active = isActive(item.path);
+      const badgeCount = getBadgeCount(item.label, item.path);
       return (
         <Link
           key={index}
@@ -828,126 +837,124 @@ export default function AdminSidebar({
             }
           }}
           className={cn(
-            "flex items-center gap-2.5 px-3 py-2 rounded-lg transition-all duration-300 ease-out menu-item-animate text-left group",
-            isInSection ? "text-sm font-semibold" : "text-sm",
-            isActive(item.path)
-              ? "bg-[#FFF3EB] text-[#FF6A00] border border-[#FFF3EB]/30 font-semibold shadow-xs"
-              : "text-[#5C5247] hover:bg-[#FAF7F2] hover:text-[#1A1A1A]",
-            isCollapsed && "justify-center px-2",
+            "relative flex min-h-0 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12.5px] leading-tight transition-colors text-left group",
+            active
+              ? "bg-[#FF6A00]/15 text-[#FF8C42] font-semibold ring-1 ring-inset ring-[#FF6A00]/30"
+              : "text-neutral-300 font-medium hover:bg-white/[0.06] hover:text-white",
+            isCollapsed && "justify-center px-2 py-2",
           )}
-          style={{ animationDelay: `${index * 0.05}s` }}
           title={isCollapsed ? item.label : undefined}
         >
           <Icon
             className={cn(
-              "shrink-0 transition-all duration-300 text-left",
-              isInSection ? "w-4 h-4" : "w-4 h-4",
-              isActive(item.path)
-                ? "text-[#FF6A00] scale-110"
-                : "text-[#5C5247] group-hover:text-[#1A1A1A]",
+              "h-4 w-4 shrink-0 transition-colors",
+              active
+                ? "text-[#FF6A00]"
+                : "text-neutral-400 group-hover:text-neutral-200",
             )}
           />
           {!isCollapsed && (
-            <div className="flex-1 flex items-center justify-between overflow-hidden">
+            <div className="flex flex-1 items-center justify-between overflow-hidden">
               <span
                 className={cn(
-                  "text-left truncate",
-                  isInSection ? "font-semibold" : "font-medium",
+                  "truncate text-left",
+                  active || isInSection ? "font-semibold" : "font-medium",
                 )}
               >
                 {item.label}
               </span>
-              {getBadgeCount(item.label, item.path) > 0 && (
-                <span className="shrink-0 bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full ml-1 min-w-[18px] text-center">
-                  {getBadgeCount(item.label, item.path) > 99
-                    ? "99+"
-                    : getBadgeCount(item.label, item.path)}
+              {badgeCount > 0 && (
+                <span className="ml-1.5 shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-center text-[10px] font-bold leading-none text-white min-w-[18px]">
+                  {badgeCount > 99 ? "99+" : badgeCount}
                 </span>
               )}
             </div>
           )}
-          {isCollapsed && getBadgeCount(item.label, item.path) > 0 && (
-            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-red-600 rounded-full border-2 border-neutral-950" />
+          {isCollapsed && badgeCount > 0 && (
+            <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-red-600 ring-2 ring-neutral-950" />
           )}
         </Link>
       );
     }
 
     if (item.type === "expandable") {
-      const Icon = iconMap[item.icon] || Utensils;
+      const Icon = iconMap[item.icon] || LayoutGrid;
       const sectionKey = item.label.toLowerCase().replace(/\s+/g, "");
       const isExpanded = expandedSections[sectionKey] || false;
+      const allSubPaths = (item.subItems || []).map((si) => si.path);
+      const hasActiveChild = (item.subItems || []).some((si) =>
+        isActive(si.path, allSubPaths),
+      );
+      const badgeCount = getBadgeCount(item.label, item.path);
 
       if (isCollapsed) {
         return (
-          <div
-            key={index}
-            className="menu-item-animate"
-            style={{ animationDelay: `${index * 0.05}s` }}
-          >
+          <div key={index}>
             <button
+              type="button"
               onClick={() => toggleSection(sectionKey)}
               className={cn(
-                "w-full flex items-center justify-center px-2 py-2 rounded-lg transition-all duration-300 ease-out text-sm font-medium",
-                "text-[#5C5247] hover:bg-[#FAF7F2] hover:text-[#1A1A1A]",
+                "relative flex min-h-0 w-full items-center justify-center rounded-lg px-2 py-2 transition-colors",
+                hasActiveChild
+                  ? "bg-[#FF6A00]/15 text-[#FF8C42]"
+                  : "text-neutral-400 hover:bg-white/[0.06] hover:text-white",
               )}
               title={item.label}
             >
-              <div className="relative">
-                <Icon className="w-4 h-4 shrink-0 text-[#5C5247] transition-transform duration-300" />
-                {getBadgeCount(item.label, item.path) > 0 && (
-                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-red-600 rounded-full border-2 border-neutral-950" />
-                )}
-              </div>
+              <Icon className="h-4 w-4 shrink-0" />
+              {badgeCount > 0 && (
+                <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-red-600 ring-2 ring-neutral-950" />
+              )}
             </button>
           </div>
         );
       }
 
       return (
-        <div
-          key={index}
-          className="menu-item-animate"
-          style={{ animationDelay: `${index * 0.05}s` }}
-        >
+        <div key={index}>
           <button
+            type="button"
             onClick={() => toggleSection(sectionKey)}
             className={cn(
-              "w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg transition-all duration-300 ease-out text-sm font-medium text-left",
-              "text-[#5C5247] hover:bg-[#FAF7F2] hover:text-[#1A1A1A]",
+              "group flex min-h-0 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[12.5px] leading-tight transition-colors text-left",
+              hasActiveChild
+                ? "text-white font-semibold"
+                : "text-neutral-300 font-medium hover:bg-white/[0.06] hover:text-white",
             )}
           >
-            <div className="flex items-center gap-2.5 text-left flex-1 min-w-0">
-              <Icon className="w-4 h-4 shrink-0 text-[#5C5247] transition-transform duration-300" />
-              <span className="font-medium text-left truncate">
-                {item.label}
-              </span>
-              {getBadgeCount(item.label, item.path) > 0 && (
-                <span className="shrink-0 bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full ml-1 min-w-[18px] text-center">
-                  {getBadgeCount(item.label, item.path) > 99
-                    ? "99+"
-                    : getBadgeCount(item.label, item.path)}
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+              <Icon
+                className={cn(
+                  "h-4 w-4 shrink-0 transition-colors",
+                  hasActiveChild
+                    ? "text-[#FF6A00]"
+                    : "text-neutral-400 group-hover:text-neutral-200",
+                )}
+              />
+              <span className="truncate text-left">{item.label}</span>
+              {badgeCount > 0 && (
+                <span className="ml-1 shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-center text-[10px] font-bold leading-none text-white min-w-[18px]">
+                  {badgeCount > 99 ? "99+" : badgeCount}
                 </span>
               )}
             </div>
-            <div
-              className="transition-transform duration-300 shrink-0"
-              style={{
-                transform: isExpanded ? "rotate(0deg)" : "rotate(-90deg)",
-              }}
-            >
-              <ChevronDown className="w-4 h-4 shrink-0 text-[#5C5247]" />
-            </div>
+            <ChevronDown
+              className={cn(
+                "h-3.5 w-3.5 shrink-0 text-neutral-500 transition-transform duration-200",
+                isExpanded ? "rotate-0" : "-rotate-90",
+              )}
+            />
           </button>
           {isExpanded && item.subItems && (
-            <div className="ml-5 mt-1 space-y-1 border-neutral-800/60 pl-3 submenu-animate overflow-hidden">
+            <div className="ml-4 mt-0.5 space-y-0.5 overflow-hidden border-l border-neutral-800 pl-2.5 submenu-animate">
               {item.subItems.map((subItem, subIndex) => {
-                const allSubPaths = item.subItems.map((si) => si.path);
                 const subItemLabel =
                   subItem.label ||
                   subItem.title ||
                   subItem.name ||
                   (subItem.permissionKey === "modules" ? "Modules" : "");
+                const subActive = isActive(subItem.path, allSubPaths);
+                const subBadge = getBadgeCount(subItemLabel, subItem.path);
                 return (
                   <Link
                     key={subIndex}
@@ -958,30 +965,25 @@ export default function AdminSidebar({
                       }
                     }}
                     className={cn(
-                      "flex w-full items-center gap-2 px-3 py-1.5 rounded-md transition-all duration-300 ease-out text-sm font-normal text-left",
-                      isActive(subItem.path, allSubPaths)
-                        ? "bg-[#FFF3EB] text-[#FF6A00] font-semibold shadow-xs"
-                        : "text-[#5C5247] hover:bg-[#FAF7F2] hover:text-[#1A1A1A]",
+                      "flex min-h-0 w-full items-center gap-2 rounded-md px-2 py-1 text-[12px] leading-tight transition-colors text-left",
+                      subActive
+                        ? "bg-[#FF6A00]/15 text-[#FF8C42] font-semibold"
+                        : "text-neutral-400 font-medium hover:bg-white/[0.06] hover:text-neutral-100",
                     )}
-                    style={{ animationDelay: `${subIndex * 0.03}s` }}
                     title={subItemLabel}
                   >
                     <span
                       className={cn(
-                        "w-1.5 h-1.5 rounded-full shrink-0 transition-all duration-300",
-                        isActive(subItem.path, allSubPaths)
-                          ? "bg-[#FF6A00] scale-125"
-                          : "bg-[#5C5247]",
+                        "h-1.5 w-1.5 shrink-0 rounded-full transition-colors",
+                        subActive ? "bg-[#FF6A00]" : "bg-neutral-600",
                       )}
-                    ></span>
-                    <span className="block min-w-[120px] text-left text-sm font-medium leading-5 text-current">
+                    />
+                    <span className="flex-1 truncate text-left leading-5">
                       {subItemLabel}
                     </span>
-                    {getBadgeCount(subItemLabel, subItem.path) > 0 && (
-                      <span className="shrink-0 bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full ml-1 min-w-[18px] text-center">
-                        {getBadgeCount(subItemLabel, subItem.path) > 99
-                          ? "99+"
-                          : getBadgeCount(subItemLabel, subItem.path)}
+                    {subBadge > 0 && (
+                      <span className="ml-1 shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-center text-[10px] font-bold leading-none text-white min-w-[18px]">
+                        {subBadge > 99 ? "99+" : subBadge}
                       </span>
                     )}
                   </Link>
@@ -1082,38 +1084,19 @@ export default function AdminSidebar({
     porter: "bg-[#3B82F6] shadow-[#3B82F6]/30",
     taxi: "bg-red-500 shadow-red-500/30",
     serviceProvider: "bg-violet-500 shadow-violet-500/30",
-    construction: "bg-amber-500 shadow-amber-500/30",
+    construction: "bg-[#FF6A00] shadow-[#FF6A00]/30",
     security: "bg-[#A97E2C] shadow-[#A97E2C]/30",
+    amc: "bg-teal-600 shadow-teal-600/30",
   };
 
   return (
     <>
       <style>{`
-        @keyframes slideIn {
-          from {
-            opacity: 0;
-            transform: translateX(-10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateX(0);
-          }
-        }
-        
-        @keyframes fadeIn {
-          from {
-            opacity: 0;
-          }
-          to {
-            opacity: 1;
-          }
-        }
-        
         @keyframes expandDown {
           from {
             opacity: 0;
             max-height: 0;
-            transform: translateY(-10px);
+            transform: translateY(-4px);
           }
           to {
             opacity: 1;
@@ -1121,235 +1104,189 @@ export default function AdminSidebar({
             transform: translateY(0);
           }
         }
-        
-        .menu-item-animate {
-          animation: slideIn 0.3s ease-out forwards;
-        }
-        
+
         .submenu-animate {
-          animation: expandDown 0.3s ease-out forwards;
+          animation: expandDown 0.2s ease-out forwards;
         }
-        
+
         .admin-sidebar-scroll {
           font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+          scrollbar-width: thin;
+          scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
         }
-        
+
         .admin-sidebar-scroll::-webkit-scrollbar {
-          width: 2px;
+          width: 4px;
         }
         .admin-sidebar-scroll::-webkit-scrollbar-track {
           background: transparent;
         }
         .admin-sidebar-scroll::-webkit-scrollbar-thumb {
-          background: rgba(0, 0, 0, 0.1);
-          border-radius: 10px;
-          transition: background 0.2s ease;
+          background: rgba(255, 255, 255, 0.14);
+          border-radius: 9999px;
         }
         .admin-sidebar-scroll::-webkit-scrollbar-thumb:hover {
-          background: rgba(0, 0, 0, 0.2);
-        }
-        .admin-sidebar-scroll:hover::-webkit-scrollbar {
-          width: 6px;
-        }
-        .admin-sidebar-scroll {
-          scrollbar-width: thin;
-          scrollbar-color: rgba(0, 0, 0, 0.15) transparent;
-        }
-        
-        .admin-sidebar-responsive-bg {
-          background-color: #000000 !important;
-          color: #f8fafc;
-          border-color: #262626 !important;
-        }
-        @media (min-width: 1024px) {
-          .admin-sidebar-responsive-bg {
-            background-color: #000000 !important;
-          }
-        }
-
-        .admin-sidebar-responsive-bg [class*="text-[#5C5247]"],
-        .admin-sidebar-responsive-bg [class*="text-[#7C7062]"],
-        .admin-sidebar-responsive-bg [class*="text-[#1A1A1A]"] {
-          color: #d1d5db !important;
-        }
-
-        .admin-sidebar-responsive-bg [class*="border-[#EDE8E0]"],
-        .admin-sidebar-responsive-bg [class*="border-[#D4CBBF]"] {
-          border-color: #262626 !important;
-        }
-
-        .admin-sidebar-responsive-bg [class*="bg-[#ffffffcc]"],
-        .admin-sidebar-responsive-bg [class*="bg-[#FAF7F2]"] {
-          background-color: #111111 !important;
-        }
-
-        .admin-sidebar-responsive-bg input {
-          background-color: #111111 !important;
-          border-color: #262626 !important;
-          color: #f8fafc !important;
-        }
-
-        .admin-sidebar-responsive-bg input::placeholder {
-          color: #9ca3af !important;
+          background: rgba(255, 255, 255, 0.28);
         }
       `}</style>
       <div
         className={cn(
-          "admin-sidebar-responsive-bg backdrop-blur-md border-r border-[#EDE8E0] h-screen fixed left-0 top-0 z-[100] flex flex-col overflow-hidden shadow-xs",
+          "fixed left-0 top-0 z-[100] flex h-screen flex-col overflow-hidden border-r border-neutral-800/90 bg-[#09090B] text-neutral-100",
           "transform transition-all duration-300 ease-in-out",
           "lg:translate-x-0",
           isOpen ? "translate-x-0" : "-translate-x-full",
-          isCollapsed ? "w-20" : "w-80",
+          isCollapsed ? "w-20" : "w-64",
         )}
       >
-        {/* Header with Logo and Brand */}
-        <div className="shrink-0 px-3 py-3 border-b border-[#EDE8E0] bg-transparent animate-[fadeIn_0.4s_ease-out]">
-          <div className="flex items-center justify-between mb-3">
+        {/* Header with Logo and Controls */}
+        <div className="shrink-0 border-b border-neutral-800/90 px-3 py-2.5">
+          <div className="mb-2 flex items-center justify-between gap-2">
             {!isCollapsed && (
-              <div className="flex items-center gap-2 animate-[slideIn_0.3s_ease-out]">
-                <div className="w-48 h-16 rounded-lg flex items-center justify-start pl-2 shadow-black/20">
-                  {logoUrl ? (
-                    <img
-                      src={logoUrl}
-                      alt={companyName || "Company"}
-                      className="w-44 h-14 object-contain"
-                      loading="lazy"
-                      onError={(e) => {
-                        e.target.style.display = "none";
-                      }}
-                    />
-                  ) : (
-                    <span className="text-sm font-bold text-[#1A1A1A] px-2 truncate">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                {logoUrl && !logoError ? (
+                  <img
+                    src={logoUrl}
+                    alt={companyName || "Company"}
+                    className="h-7 max-w-[160px] object-contain"
+                    loading="lazy"
+                    onError={() => setLogoError(true)}
+                  />
+                ) : (
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#FF6A00] text-[11px] font-extrabold text-white">
+                      {(companyName || "A")[0].toUpperCase()}
+                    </span>
+                    <span className="truncate text-[13px] font-bold tracking-tight text-white">
                       {companyName || "Appzeto"}
                     </span>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             )}
             {isCollapsed && (
-              <div className="w-full flex items-center justify-center">
-                <div className="w-12 h-12 rounded-lg bg-neutral-100 flex items-center justify-center shadow-md shadow-neutral-200/50 ring-1 ring-neutral-200">
-                  {faviconUrl ? (
+              <div className="flex flex-1 items-center justify-center">
+                <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg border border-neutral-800 bg-neutral-900">
+                  {faviconUrl && !faviconError ? (
                     <img
                       src={faviconUrl}
                       alt={companyName || "Company"}
-                      className="w-10 h-10 object-contain"
+                      className="h-6 w-6 object-contain"
                       loading="lazy"
-                      onError={(e) => {
-                        e.target.style.display = "none";
-                      }}
+                      onError={() => setFaviconError(true)}
                     />
                   ) : (
-                    <span className="text-xs font-bold text-[#1A1A1A] uppercase">
+                    <span className="text-[11px] font-bold uppercase text-[#FF8C42]">
                       {(companyName || "A")[0]}
                     </span>
                   )}
                 </div>
               </div>
             )}
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1">
               <button
+                type="button"
                 onClick={toggleCollapse}
-                className="text-[#5C5247] hover:text-[#1A1A1A] transition-all duration-200 hover:scale-110 p-1.5 rounded-lg hover:bg-neutral-100"
+                className="flex h-7 w-7 min-h-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-white/10 hover:text-white"
                 title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               >
                 {isCollapsed ? (
-                  <ChevronRight className="w-4 h-4" />
+                  <ChevronRight className="h-4 w-4" />
                 ) : (
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="h-4 w-4" />
                 )}
               </button>
               <button
+                type="button"
                 onClick={onClose}
-                className="lg:hidden text-[#5C5247] hover:text-[#1A1A1A] transition-all duration-200 hover:scale-110"
+                className="flex h-7 w-7 min-h-0 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-white/10 hover:text-white lg:hidden"
+                aria-label="Close sidebar"
               >
-                <X className="w-5 h-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          {/* Admin Panel Label */}
+          {/* Admin Panel + Global Settings + Module Switcher */}
           {!isCollapsed && (
-            <div className="mb-3 animate-[slideIn_0.4s_ease-out_0.1s_both] bg-transparent">
-              <h2 className="text-xs font-bold text-[#5C5247] uppercase tracking-wider text-left">
-                Admin Panel
-              </h2>
-              <div className="mt-2 space-y-2">
-                <div
-                  className="grid gap-0.5 rounded-lg border border-[#EDE8E0] bg-[#ffffffcc] p-0.5"
-                  style={{
-                    // Wrap module tabs into rows so labels stay readable.
-                    gridTemplateColumns: `repeat(${Math.min(Math.max(visibleModuleTabs.length, 1), 3)}, minmax(0, 1fr))`,
-                  }}
-                  role="tablist"
-                  aria-label="Switch admin module"
-                >
-                  {visibleModuleTabs.map((tab) => (
-                    <button
-                      key={`${tab.key}-module-btn`}
-                      type="button"
-                      role="tab"
-                      aria-selected={tab.active}
-                      title={tab.comingSoon ? `${tab.label} (coming soon)` : tab.label}
-                      disabled={tab.comingSoon}
-                      onClick={tab.onClick}
-                      className={cn(
-                        "min-w-0 h-5 min-h-0 rounded-md px-0.5 py-0 text-[8px] font-bold uppercase leading-none transition-all whitespace-normal",
-                        // A long label such as "Construction" needs tighter spacing to fit its third of the row.
-                        tab.label.length > 8 ? "tracking-tighter" : "tracking-wide",
-                        tab.comingSoon
-                          ? "cursor-not-allowed text-gray-600"
-                          : tab.active
-                            ? cn("text-white shadow-[0_3px_8px_rgba(0,0,0,0.25)]", moduleTabColors[tab.key] || "bg-gray-600")
-                            : "text-gray-300 hover:text-white hover:bg-white/10",
-                      )}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                  Admin Panel
+                </h2>
                 {canAccessGlobalModule && (
                   <button
                     key="global-settings-btn"
                     type="button"
                     onClick={() => switchAdminModule("common")}
                     className={cn(
-                      "flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-[11px] font-semibold transition-all",
+                      "inline-flex h-6 min-h-0 items-center gap-1 rounded-md border px-2 text-[10.5px] font-semibold transition-colors",
                       isCommonAdmin
-                        ? "border-[#FF6A00] bg-[#FFF4EC] text-[#FF6A00]"
-                        : "border-[#EDE8E0] bg-transparent text-[#7C7062] hover:border-[#D4CBBF] hover:bg-[#ffffffcc] hover:text-[#1A1A1A]",
+                        ? "border-[#FF6A00]/60 bg-[#FF6A00]/15 text-[#FF8C42]"
+                        : "border-neutral-800 bg-neutral-900/70 text-neutral-300 hover:border-neutral-700 hover:text-white",
                     )}
                   >
-                    <Settings className="h-3.5 w-3.5 shrink-0" />
+                    <Settings className="h-3 w-3 shrink-0" />
                     <span>Global Settings</span>
                   </button>
                 )}
+              </div>
+
+              <div
+                className="flex flex-wrap gap-0.5 rounded-lg border border-neutral-800/90 bg-black/60 p-1"
+                role="tablist"
+                aria-label="Switch admin module"
+              >
+                {visibleModuleTabs.map((tab) => (
+                  <button
+                    key={`${tab.key}-module-btn`}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab.active}
+                    title={tab.comingSoon ? `${tab.label} (coming soon)` : tab.label}
+                    disabled={tab.comingSoon}
+                    onClick={tab.onClick}
+                    className={cn(
+                      "h-6 min-h-0 rounded-md px-1.5 text-[9.5px] font-semibold leading-none tracking-normal transition-colors whitespace-nowrap",
+                      tab.comingSoon
+                        ? "cursor-not-allowed text-neutral-600"
+                        : tab.active
+                          ? cn(
+                              "text-white shadow-xs",
+                              moduleTabColors[tab.key] || "bg-neutral-600",
+                            )
+                          : "text-neutral-300 hover:bg-white/10 hover:text-white",
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
             </div>
           )}
 
           {/* Search Bar */}
           {!isCollapsed && (
-            <div className="relative animate-[slideIn_0.4s_ease-out_0.2s_both]">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[#5C5247] w-4 h-4 z-10 transition-colors duration-200" />
+            <div className="relative mt-2">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 text-neutral-500" />
               <Input
                 type="text"
                 placeholder="Search Menu..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className={cn(
-                  "w-full pl-9 py-2 bg-[#ffffffcc] border border-[#EDE8E0] rounded-lg text-sm text-[#1A1A1A] placeholder:text-[#7C7062] focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/40 focus:border-[#FF6A00]/40 transition-all duration-200 text-left",
-                  searchQuery ? "pr-9" : "pr-3",
+                  "h-8 w-full rounded-lg border border-neutral-800 bg-neutral-900/80 pl-8 text-[12px] md:text-[12px] text-neutral-100 placeholder:text-neutral-500 focus-visible:border-[#FF6A00]/60 focus-visible:ring-1 focus-visible:ring-[#FF6A00]/40 text-left",
+                  searchQuery ? "pr-8" : "pr-2.5",
                 )}
               />
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-[#5C5247] hover:text-[#1A1A1A] transition-all duration-200 hover:scale-110 z-10"
+                  className="absolute right-2 top-1/2 z-10 flex h-5 w-5 min-h-0 -translate-y-1/2 items-center justify-center rounded text-neutral-400 hover:text-white"
                   aria-label="Clear search"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
@@ -1357,13 +1294,13 @@ export default function AdminSidebar({
         </div>
 
         {/* Navigation Menu */}
-        <nav className="admin-sidebar-scroll flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-3 py-3 space-y-2">
+        <nav className="admin-sidebar-scroll flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-2.5 py-2 space-y-1.5">
           {filteredMenuData.length === 0 && searchQuery.trim() ? (
-            <div className="px-3 py-12 text-left animate-[fadeIn_0.4s_ease-out]">
-              <p className="text-[#5C5247] text-sm font-medium text-left">
+            <div className="px-2.5 py-8 text-left">
+              <p className="text-[12.5px] font-medium text-neutral-300">
                 No menu items found
               </p>
-              <p className="text-neutral-400 text-sm mt-2 text-left">
+              <p className="mt-1 text-[11.5px] text-neutral-500">
                 Try a different search term
               </p>
             </div>
@@ -1378,19 +1315,17 @@ export default function AdminSidebar({
                   <div
                     key={index}
                     className={cn(
-                      index > 0 ? "mt-2 pt-2 border-t border-[#EDE8E0]" : "",
-                      "animate-[fadeIn_0.4s_ease-out]",
+                      index > 0 ? "mt-1.5 pt-1.5 border-t border-neutral-800/80" : "",
                     )}
-                    style={{ animationDelay: `${index * 0.1}s` }}
                   >
                     {!isCollapsed && (item.label || item.title) && (
-                      <div className="px-3 py-1 mb-1">
-                        <span className="text-[#5C5247] font-bold text-[10px] uppercase tracking-wider text-left">
+                      <div className="px-2.5 py-0.5 mb-0.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
                           {item.label || item.title}
                         </span>
                       </div>
                     )}
-                    <div className="space-y-1">
+                    <div className="space-y-0.5">
                       {item.items.map((subItem, subIndex) =>
                         renderMenuItem(subItem, `${index}-${subIndex}`, true),
                       )}

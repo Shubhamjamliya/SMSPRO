@@ -3,6 +3,7 @@ import {
   AlertTriangle, ChevronDown, FileText, History, Plus, Shield, X,
 } from "lucide-react";
 import { DocumentPicker } from "./FilePicker";
+import SelectMenu from "./SelectMenu";
 import { dateTime, shortDate } from "./format";
 
 /**
@@ -302,15 +303,14 @@ function AddDocumentDialog({ availableTypes, supersedes, onClose, onSubmit }) {
       <label className="block text-[11px] font-bold text-slate-700" htmlFor="doc-type">
         What kind of document
       </label>
-      <select
+      <SelectMenu
         id="doc-type"
         value={documentType}
-        onChange={(e) => setDocumentType(e.target.value)}
+        onChange={setDocumentType}
         disabled={Boolean(supersedes)}
-        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-slate-500 disabled:bg-slate-50"
-      >
-        {availableTypes.map((t) => <option key={t} value={t}>{t}</option>)}
-      </select>
+        options={availableTypes.map((t) => ({ value: t, label: t }))}
+        className="mt-1"
+      />
 
       <label className="mt-3 block text-[11px] font-bold text-slate-700" htmlFor="doc-title">
         Name it
@@ -430,14 +430,27 @@ function HistoryDialog({ projectId, api, doc, onClose }) {
 }
 
 function Modal({ title, children, onClose }) {
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-black/40 p-3 sm:p-4"
       onClick={onClose}
       role="presentation"
     >
       <div
-        className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-4 sm:rounded-2xl"
+        className="max-h-[82dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-xl"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

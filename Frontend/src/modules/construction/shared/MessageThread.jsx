@@ -161,7 +161,7 @@ export default function MessageThread({ projectId, api, side = "customer", peerN
           }}
           rows={1}
           placeholder={peerName ? `Message ${peerName}…` : "Write a message…"}
-          className="max-h-28 min-h-[2.25rem] flex-1 resize-none rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:border-amber-500"
+          className="max-h-28 min-h-[2.5rem] flex-1 resize-none rounded-xl border border-slate-300 px-3 py-2 text-xs leading-snug outline-none [field-sizing:content] focus:border-amber-500"
         />
         <button
           type="button"
