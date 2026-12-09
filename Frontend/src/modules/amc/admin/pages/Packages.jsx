@@ -16,7 +16,7 @@ import MediaUploadField from "@/shared/components/MediaUploadField";
 import amcAdminApi from "../services/amcAdminApi";
 import ChipListEditor from "@/modules/construction/admin/components/ChipListEditor";
 import { fullMoney } from "@/modules/construction/shared/format";
-import { serviceIcon, TIER_THEME } from "../../shared/serviceIcons";
+import { TIER_THEME } from "../../shared/serviceIcons";
 import {
   CN_ADMIN_PAGE_CLASS,
   CN_ADMIN_SELECT_CLASS,
@@ -31,6 +31,8 @@ const EMPTY = {
   badge: "",
   tier: "silver",
   durationMonths: 12,
+  serviceTypeId: "",
+  totalVisits: 4,
   price: "",
   visitingFee: 0,
   description: "",
@@ -39,18 +41,7 @@ const EMPTY = {
   image: "",
   status: "active",
   displayOrder: 0,
-  // { [serviceId]: { visitsPerYear, note } } — a service is in the plan when it has a key here.
-  lines: {},
 };
-
-const linesFromPackage = (pkg) => Object.fromEntries(
-  (pkg.services || [])
-    .filter((line) => line.serviceId)
-    .map((line) => [
-      String(line.serviceId._id || line.serviceId),
-      { visitsPerYear: line.visitsPerYear ?? 0, note: line.note || "" },
-    ]),
-);
 
 /** The yearly maintenance plans. Only the office creates these; each is built from the AMC services. */
 export default function Packages() {
@@ -89,22 +80,9 @@ export default function Packages() {
     setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
   };
 
-  const toggleService = (id) => {
-    setForm((prev) => {
-      const lines = { ...prev.lines };
-      if (lines[id]) delete lines[id];
-      else lines[id] = { visitsPerYear: 0, note: "" };
-      return { ...prev, lines };
-    });
-  };
-
-  const setLine = (id, patch) => {
-    setForm((prev) => ({ ...prev, lines: { ...prev.lines, [id]: { ...prev.lines[id], ...patch } } }));
-  };
-
   const openCreate = () => {
     setEditing(null);
-    setForm({ ...EMPTY, displayOrder: rows.length, lines: {} });
+    setForm({ ...EMPTY, displayOrder: rows.length });
     setErrors({});
     setModalOpen(true);
   };
@@ -117,6 +95,8 @@ export default function Packages() {
       badge: row.badge || "",
       tier: row.tier || "other",
       durationMonths: row.durationMonths ?? 12,
+      serviceTypeId: String(row.serviceTypeId?._id || row.serviceTypeId || ""),
+      totalVisits: row.totalVisits ?? 4,
       price: row.price ?? "",
       visitingFee: row.visitingFee ?? 0,
       description: row.description || "",
@@ -125,7 +105,6 @@ export default function Packages() {
       image: row.image || "",
       status: row.status || "active",
       displayOrder: row.displayOrder ?? 0,
-      lines: linesFromPackage(row),
     });
     setErrors({});
     setModalOpen(true);
@@ -142,7 +121,9 @@ export default function Packages() {
     if (Number.isNaN(fee) || !Number.isInteger(fee) || fee < 0) nextErrors.visitingFee = "Use a whole number of rupees";
     const months = Number(form.durationMonths);
     if (!Number.isInteger(months) || months < 1) nextErrors.durationMonths = "At least 1 month";
-    if (Object.keys(form.lines).length === 0) nextErrors.lines = "Add at least one service to the plan";
+    if (!form.serviceTypeId) nextErrors.serviceTypeId = "Choose the service type this plan is priced from";
+    const visits = Number(form.totalVisits);
+    if (!Number.isInteger(visits) || visits < 0 || visits > 60) nextErrors.totalVisits = "Use a whole number from 0 to 60";
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
@@ -158,6 +139,8 @@ export default function Packages() {
         badge: form.badge.trim(),
         tier: form.tier,
         durationMonths: months,
+        serviceTypeId: form.serviceTypeId,
+        totalVisits: visits,
         price: form.price === "" ? null : Number(form.price),
         visitingFee: fee,
         description: form.description.trim(),
@@ -166,11 +149,8 @@ export default function Packages() {
         image: form.image || "",
         status: form.status || "active",
         displayOrder: Number(form.displayOrder) || 0,
-        services: Object.entries(form.lines).map(([serviceId, line]) => ({
-          serviceId,
-          visitsPerYear: Number(line.visitsPerYear) || 0,
-          note: (line.note || "").trim(),
-        })),
+        // The plan covers exactly its service type — that is what the customer and contractor see listed.
+        services: [{ serviceId: form.serviceTypeId, visitsPerYear: 0, note: "" }],
       };
       if (editing) {
         await amcAdminApi.updatePackage(editing._id, payload);
@@ -202,6 +182,16 @@ export default function Packages() {
       setDeletingBusy(false);
     }
   };
+
+  // The rate card that will price this plan: its service type at its tier, else the type's fallback rows.
+  const rateCardFor = (serviceTypeId, tier) => {
+    const type = services.find((s) => s._id === serviceTypeId);
+    if (!type) return { type: null, rows: [] };
+    const all = type.rateCards || [];
+    const own = all.filter((r) => r.tier === tier);
+    return { type, rows: own.length ? own : all.filter((r) => r.tier === "other") };
+  };
+  const formRate = rateCardFor(form.serviceTypeId, form.tier);
 
   const serviceChips = (row) => {
     const names = (row.services || []).map((line) => line.serviceId?.name).filter(Boolean);
@@ -242,6 +232,20 @@ export default function Packages() {
           <p className="truncate text-xs text-gray-500">{row.tagline || `${row.durationMonths} months`}</p>
         </div>
       ),
+    },
+    {
+      key: "type",
+      header: "Priced from",
+      cell: (row) => {
+        const name = row.serviceTypeId?.name;
+        if (!name) return <span className="text-xs font-medium text-amber-600">No service type</span>;
+        return (
+          <div className="text-sm">
+            <p className="text-gray-900">{name}</p>
+            <p className="text-xs text-gray-500">{row.totalVisits ?? 0} visit{row.totalVisits === 1 ? "" : "s"} / {row.durationMonths} mo</p>
+          </div>
+        );
+      },
     },
     { key: "services", header: "Services", cell: serviceChips },
     { key: "price", header: "Price", cell: priceCell },
@@ -289,7 +293,7 @@ export default function Packages() {
       <PageHeader
         eyebrow="AMC · Catalogue"
         title="AMC Plans"
-        description="Yearly maintenance plans, for example Silver, Gold and Platinum. Each plan covers the services you tick. The customer pays the inspection visit fee; a nearby contractor inspects, and you then quote the yearly amount."
+        description="Yearly maintenance plans, for example Silver, Gold and Platinum. Each plan is priced from one service type (set its rate card on the Services page). The customer pays the inspection visit fee; a nearby contractor inspects, and you then quote the yearly amount."
         actions={
           <Button onClick={openCreate}>
             <Plus className="mr-1.5 h-4 w-4" /> Create plan
@@ -390,65 +394,58 @@ export default function Packages() {
               />
             </div>
 
-            {/* Services in this plan */}
-            <div>
-              <div className="mb-1.5 flex items-baseline justify-between">
-                <span className="text-sm font-medium text-gray-700">
-                  Services in this plan<span className="ml-0.5 text-red-500">*</span>
-                </span>
-                <span className="text-xs text-gray-500">{Object.keys(form.lines).length} selected</span>
+            {/* Pricing basis and visit schedule */}
+            <div className="rounded-xl border border-gray-200 p-3">
+              <p className="text-sm font-semibold text-gray-900">Pricing and visits</p>
+              <p className="mb-3 text-xs text-gray-500">
+                The contractor measures the rooms; the quotation is priced from the rate card of this service type at the
+                tier chosen above. After the customer signs, the visits are spread evenly over the plan period.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-sm">
+                  <span className="mb-1.5 block text-sm font-medium text-gray-700">
+                    Service type<span className="ml-0.5 text-red-500">*</span>
+                  </span>
+                  <select
+                    className={CN_ADMIN_SELECT_CLASS}
+                    value={form.serviceTypeId}
+                    onChange={(e) => setField("serviceTypeId", e.target.value)}
+                    disabled={saving}
+                  >
+                    <option value="">Select a service type</option>
+                    {activeServices.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}
+                  </select>
+                  {errors.serviceTypeId ? <span className="mt-1 block text-xs text-red-600">{errors.serviceTypeId}</span> : null}
+                </label>
+                <Input
+                  label="Maintenance visits in the term"
+                  type="number"
+                  min={0}
+                  max={60}
+                  helperText="Spread evenly over the duration. 0 = none scheduled."
+                  value={form.totalVisits}
+                  error={errors.totalVisits}
+                  onChange={(e) => setField("totalVisits", e.target.value)}
+                  disabled={saving}
+                />
               </div>
-              {activeServices.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-3 py-4 text-sm text-gray-500">
-                  No active services yet. Add them on the Services page first.
-                </p>
-              ) : (
-                <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200">
-                  {activeServices.map((service) => {
-                    const on = Boolean(form.lines[service._id]);
-                    const Icon = serviceIcon(service.icon);
-                    return (
-                      <li key={service._id} className="px-3 py-2.5">
-                        <label className="flex cursor-pointer items-center gap-3">
-                          <input
-                            type="checkbox"
-                            checked={on}
-                            onChange={() => toggleService(service._id)}
-                            disabled={saving}
-                            className="h-4 w-4 rounded border-gray-300"
-                          />
-                          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-700">
-                            <Icon className="h-4 w-4" />
-                          </span>
-                          <span className="text-sm font-medium text-gray-900">{service.name}</span>
-                        </label>
-                        {on ? (
-                          <div className="mt-2 grid gap-2 pl-7 sm:grid-cols-[8rem_1fr]">
-                            <Input
-                              label="Visits / year"
-                              type="number"
-                              min={0}
-                              max={365}
-                              helperText="0 = on call"
-                              value={form.lines[service._id].visitsPerYear}
-                              onChange={(e) => setLine(service._id, { visitsPerYear: e.target.value })}
-                              disabled={saving}
-                            />
-                            <Input
-                              label="Note (optional)"
-                              placeholder="e.g. labour + minor fittings"
-                              value={form.lines[service._id].note}
-                              onChange={(e) => setLine(service._id, { note: e.target.value })}
-                              disabled={saving}
-                            />
-                          </div>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              {errors.lines ? <p className="mt-1 text-xs text-red-600">{errors.lines}</p> : null}
+              {form.serviceTypeId ? (
+                formRate.rows.length === 0 ? (
+                  <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    {formRate.type?.name} has no rates for the {form.tier} tier yet. Add them on the Services page, or
+                    this plan cannot be quoted.
+                  </p>
+                ) : (
+                  <p className="mt-3 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
+                    Rates used ({form.tier}):{" "}
+                    {formRate.rows.map((r) => (r.pricing === "sqft"
+                      ? `${r.spaceType} ${fullMoney(r.basePrice)}/sq.ft`
+                      : r.pricing === "unit" || r.baseAreaSqft == null
+                        ? `${r.spaceType} ${fullMoney(r.basePrice)} each`
+                        : `${r.spaceType} ${fullMoney(r.basePrice)} up to ${r.baseAreaSqft} sq.ft` + (r.extraRatePerSqft ? ` + ₹${r.extraRatePerSqft}/sq.ft extra` : ""))).join(" · ")}
+                  </p>
+                )
+              ) : null}
             </div>
 
             <label className="block text-sm">

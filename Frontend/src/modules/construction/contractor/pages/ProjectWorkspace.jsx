@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import contractorApi from "../services/contractorApi";
 import ContractorShell from "../components/ContractorShell";
+import AmcWorkPanel from "../components/AmcWorkPanel";
 import MoneyBar from "../../shared/MoneyBar";
 import StageTimeline from "../../shared/StageTimeline";
 import { PhotoPicker } from "../../shared/FilePicker";
@@ -167,7 +168,9 @@ export default function ProjectWorkspace() {
         />
       )}
 
-      {section === "work" && (
+      {section === "work" && project.segment === "amc" && <AmcWorkPanel project={project} />}
+
+      {section === "work" && project.segment !== "amc" && (
       <>
       {flash && (
         <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{flash}</p>

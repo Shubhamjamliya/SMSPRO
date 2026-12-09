@@ -3,7 +3,7 @@ import { ProjectStage } from '../models/projectStage.model.js';
 import { CashPaymentRequest } from '../models/cashPaymentRequest.model.js';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
-const PENDING_CASH = ['pending_admin_approval', 'pending_contractor_approval'];
+const PENDING_CASH = ['pending_admin_approval', 'pending_contractor_approval', 'pending_otp'];
 
 /**
  * The customer's payment plan for one project: an ADVANCE first, then the
@@ -100,6 +100,25 @@ export const loadSchedule = async (project) => {
 };
 
 /**
+ * AMC contracts: only the advance can be paid up front. The rest of the money opens once every
+ * scheduled maintenance visit is completed. Returns the message to show while it is still locked,
+ * or null when the installment may be paid now. Other kinds of project are never locked.
+ */
+export const amcPaymentLock = async (project, schedule, current) => {
+  if (project?.segment !== 'amc' || project.amcAdvanceAmount == null || !current) return null;
+  const before = schedule.installments
+    .filter((row) => row.index < current.index)
+    .reduce((sum, row) => sum + row.amount, 0);
+  const coveredByAdvance = round2(before + current.amount) <= round2(project.amcAdvanceAmount) + 0.005;
+  if (coveredByAdvance) return null;
+
+  const { AmcVisit } = await import('../../amc/models/amcVisit.model.js');
+  const open = await AmcVisit.countDocuments({ projectId: project._id, status: 'scheduled' });
+  if (open === 0) return null;
+  return `"${current.label}" opens once all maintenance visits are completed — ${open} visit${open === 1 ? '' : 's'} still to go.`;
+};
+
+/**
  * A payment may only go towards the installment that is due now — advance first, then the
  * next, in order. Returns that installment or throws a message the customer can act on.
  */
@@ -108,9 +127,11 @@ export const assertPayableNow = async (project, amount) => {
   const { current } = schedule;
   if (!current) {
     throw new ValidationError(
-      'Every installment is already paid, or is waiting for the office to confirm a cash payment.',
+      'Every installment is already paid, or is waiting for a cash payment to be confirmed.',
     );
   }
+  const lock = await amcPaymentLock(project, schedule, current);
+  if (lock) throw new ValidationError(lock);
   if (round2(amount) > current.remaining + 0.005) {
     throw new ValidationError(
       `Only ₹${current.remaining.toLocaleString('en-IN')} is due for "${current.label}". `

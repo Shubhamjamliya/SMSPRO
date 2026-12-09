@@ -6,6 +6,7 @@ import {
   CONTRACTOR_BANK_ACCOUNT_TYPES,
 } from '../models/contractorProfile.model.js';
 import { CONTRACTOR_DOCUMENT_TYPES } from '../models/contractorDocument.model.js';
+import { parseBaseLocation } from '../utils/location.js';
 
 const objectId = z.string().refine(
   (v) => mongoose.Types.ObjectId.isValid(v),
@@ -49,8 +50,10 @@ const fullOnboardingSchema = z.object({
   maxConcurrentProjects: z.coerce.number().int().min(1).max(100),
 
   // Step 3 — coverage
-  serviceAreas: z.array(z.string().min(1).max(120)).min(1, 'Add at least one area you work in').max(50),
+  /** No longer asked: the base location pin decides who is offered a booking. Kept optional for old clients. */
+  serviceAreas: z.array(z.string().min(1).max(120)).max(50).optional(),
   travelRadiusKm: z.coerce.number().min(0).max(1000).nullable().optional(),
+  baseLocation: z.any().optional(),
 
   // Step 4 — identity KYC
   panNumber: z.string().min(1, 'PAN number is required').max(20),
@@ -73,6 +76,7 @@ export const validateFullOnboardingDto = (body = {}) => {
   const result = fullOnboardingSchema.safeParse(body);
   if (!result.success) throw new ValidationError(firstIssue(result));
   const d = result.data;
+  const baseLocation = parseBaseLocation(d.baseLocation);
 
   const pan = d.panNumber.trim().toUpperCase();
   if (!PAN_RE.test(pan)) {
@@ -81,6 +85,10 @@ export const validateFullOnboardingDto = (body = {}) => {
   const aadhaar = d.aadhaarNumber.replace(/\s/g, '');
   if (!/^[0-9]{12}$/.test(aadhaar)) {
     throw new ValidationError('Aadhaar must be 12 digits');
+  }
+  const accountNumber = d.accountNumber.replace(/\s/g, '');
+  if (!/^\d{9,18}$/.test(accountNumber) || /^(\d)\1+$/.test(accountNumber)) {
+    throw new ValidationError('Account number must be 9 to 18 digits');
   }
   const ifsc = d.ifscCode.trim().toUpperCase();
   if (!IFSC_RE.test(ifsc)) {
@@ -110,8 +118,9 @@ export const validateFullOnboardingDto = (body = {}) => {
     projectSizeMin: d.projectSizeMin ?? null,
     projectSizeMax: d.projectSizeMax ?? null,
     maxConcurrentProjects: d.maxConcurrentProjects,
-    serviceAreas: [...new Set(d.serviceAreas.map((a) => a.trim()).filter(Boolean))],
+    serviceAreas: [...new Set((d.serviceAreas || []).map((a) => a.trim()).filter(Boolean))],
     travelRadiusKm: d.travelRadiusKm ?? null,
+    baseLocation,
     panNumber: pan,
     panImage: d.panImage.trim(),
     aadhaarNumber: aadhaar,
@@ -120,7 +129,7 @@ export const validateFullOnboardingDto = (body = {}) => {
     gstImage: d.gstImage?.trim() || '',
     bankName: d.bankName.trim(),
     accountHolderName: d.accountHolderName.trim(),
-    accountNumber: d.accountNumber.trim(),
+    accountNumber,
     ifscCode: ifsc,
     accountType: d.accountType,
     upiId: d.upiId?.trim() || '',
@@ -135,7 +144,11 @@ const draftSchema = fullOnboardingSchema.partial().extend({
 export const validateDraftDto = (body = {}) => {
   const result = draftSchema.safeParse(body);
   if (!result.success) throw new ValidationError(firstIssue(result));
-  return result.data;
+  const out = { ...result.data };
+  // A half-finished pin is dropped rather than blocking "save and continue".
+  if (out.baseLocation == null) delete out.baseLocation;
+  else out.baseLocation = parseBaseLocation(out.baseLocation);
+  return out;
 };
 
 // ---------- Documents (BRD W3) ----------

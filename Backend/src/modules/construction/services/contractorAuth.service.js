@@ -112,6 +112,7 @@ export const serializeContractor = (contractor, extras = {}) => {
     about: doc.about || '',
     trades,
     serviceAreas: doc.serviceAreas || [],
+    baseLocation: doc.baseLocation || null,
     travelRadiusKm: doc.travelRadiusKm ?? null,
     projectSizeMin: doc.projectSizeMin ?? null,
     projectSizeMax: doc.projectSizeMax ?? null,

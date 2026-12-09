@@ -17,6 +17,19 @@ const stagesSchema = z.object({
 const matchingSchema = z.object({
   shortlistSize: z.coerce.number().int().min(1).max(20).optional(),
   leadResponseHours: z.coerce.number().int().min(1).max(336).optional(),
+  dispatchRadiusKm: z.coerce.number().min(1).max(500).optional(),
+});
+
+const amcSchema = z.object({
+  dispatchWaitHours: z.coerce.number().int().min(1).max(168).optional(),
+  cashEnabled: z.boolean().optional(),
+  taxPercent: z.coerce.number().min(0).max(50).optional(),
+  adminCommissionPercent: z.coerce.number().min(0).max(60).optional(),
+  advanceSharePercent: z.coerce.number().min(0).max(100).optional(),
+  payoutMode: z.enum(['per_visit', 'after_all']).optional(),
+  defaultAdvancePercent: z.coerce.number().min(0).max(100).optional(),
+  quoteValidDays: z.coerce.number().int().min(1).max(90).optional(),
+  defaultTerms: z.string().max(3000).optional(),
 });
 
 const commissionSchema = z.object({
@@ -34,6 +47,7 @@ const moneySchema = z.object({
 const settingsSchema = z.object({
   stages: stagesSchema.optional(),
   matching: matchingSchema.optional(),
+  amc: amcSchema.optional(),
   commission: commissionSchema.optional(),
   money: moneySchema.optional(),
   documentTypes: z.array(z.string().max(120)).max(40).optional(),

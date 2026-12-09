@@ -3,6 +3,8 @@ import { actionPerformerSchema } from '../../../core/models/actionPerformer.sche
 
 const CASH_PAYMENT_STATUSES = [
   'pending_admin_approval',
+  // AMC: the customer hands the cash to the contractor, who confirms it with the customer's OTP.
+  'pending_otp',
   // Legacy: raised before the office took over cash confirmation. Admin can still act on them.
   'pending_contractor_approval',
   'approved',
@@ -59,6 +61,17 @@ const cashPaymentRequestSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+
+    /** 'office' = the office confirms it (Construction); 'contractor_otp' = the contractor, with the customer's OTP (AMC). */
+    mode: { type: String, enum: ['office', 'contractor_otp'], default: 'office' },
+    /** The code the customer reads out. Never returned except to the customer who owns the request. */
+    otp: {
+      code: { type: String, select: false, default: undefined },
+      expiresAt: { type: Date, default: null },
+      attempts: { type: Number, default: 0, min: 0 },
+    },
+    /** Who actually received the cash, once confirmed: the contractor, or (office mode) the office. */
+    collectedBy: { type: String, enum: ['contractor', 'office', ''], default: '' },
 
     status: {
       type: String,

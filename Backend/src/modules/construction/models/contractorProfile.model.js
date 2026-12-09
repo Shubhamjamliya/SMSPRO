@@ -74,6 +74,50 @@ const identityDocumentsSchema = new mongoose.Schema(
   { _id: false },
 );
 
+/**
+ * Where the contractor works from: a map pin and its address. A paid site visit goes to the
+ * contractors whose base location is within the dispatch radius of the customer's pin
+ * (settings.matching.dispatchRadiusKm), so a contractor with no base location gets none.
+ */
+const baseLocationSchema = new mongoose.Schema(
+  {
+    address: { type: String, trim: true, default: '', maxlength: 400 },
+    city: { type: String, trim: true, default: '', maxlength: 80 },
+    area: { type: String, trim: true, default: '', maxlength: 120 },
+    state: { type: String, trim: true, default: '', maxlength: 80 },
+    pincode: { type: String, trim: true, default: '', maxlength: 12 },
+    lat: { type: Number, required: true, min: -90, max: 90 },
+    lng: { type: Number, required: true, min: -180, max: 180 },
+  },
+  { _id: false },
+);
+
+const locationPlaceSchema = new mongoose.Schema(
+  {
+    address: { type: String, default: '' },
+    city: { type: String, default: '' },
+    area: { type: String, default: '' },
+    lat: { type: Number, default: null },
+    lng: { type: Number, default: null },
+  },
+  { _id: false },
+);
+
+/** Every time the base location changed — so the office can see where a contractor has been working from, and when. */
+const locationChangeSchema = new mongoose.Schema(
+  {
+    at: { type: Date, default: Date.now },
+    source: { type: String, enum: ['registration', 'contractor', 'admin'], required: true },
+    byName: { type: String, default: '' },
+    byRole: { type: String, default: '' },
+    byId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    from: { type: locationPlaceSchema, default: null },
+    to: { type: locationPlaceSchema, default: null },
+    movedKm: { type: Number, default: null },
+  },
+  { _id: false },
+);
+
 const contractorProfileSchema = new mongoose.Schema(
   {
     contractorCode: { type: String, unique: true, sparse: true, trim: true },
@@ -102,6 +146,8 @@ const contractorProfileSchema = new mongoose.Schema(
     trades: [{ type: mongoose.Schema.Types.ObjectId, ref: 'ConstructionCategory' }],
     /** Cities or areas served. Free text until construction zones exist. */
     serviceAreas: { type: [String], default: [] },
+    baseLocation: { type: baseLocationSchema, default: null },
+    locationHistory: { type: [locationChangeSchema], default: [] },
     travelRadiusKm: { type: Number, default: null, min: 0, max: 1000 },
     /** Project value band this contractor takes on — feeds matching (BRD W2). */
     projectSizeMin: { type: Number, default: null, min: 0 },

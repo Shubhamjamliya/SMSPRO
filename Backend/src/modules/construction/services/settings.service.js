@@ -5,7 +5,7 @@ import { ConstructionSettings } from '../models/constructionSettings.model.js';
 const SINGLETON_KEY = 'construction';
 
 /** Sections an admin may update, and which permission action each one needs. */
-const SECTIONS = ['stages', 'matching', 'commission', 'money'];
+const SECTIONS = ['stages', 'matching', 'amc', 'commission', 'money'];
 
 let cache = { at: 0, doc: null };
 const CACHE_MS = 10_000;

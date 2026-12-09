@@ -67,9 +67,9 @@ export default function ContractorShell({ title, subtitle, children, action, onB
           )}
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[17px] font-bold tracking-tight text-gray-900">{title}</h1>
-            <p className="truncate text-xs text-gray-500">
+            <div className="truncate text-xs text-gray-500">
               {subtitle || contractor?.businessName || ""}
-            </p>
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
             {action}

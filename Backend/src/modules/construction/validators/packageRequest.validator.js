@@ -51,12 +51,14 @@ const requestSchema = z.object({
   areaPerFloor: z.coerce
     .number({ invalid_type_error: 'Enter the built-up area' })
     .min(100, 'The built-up area must be at least 100 sq.ft')
-    .max(100000, 'That built-up area looks too large'),
+    .max(100000, 'That built-up area looks too large')
+    .optional(),
   floors: z.coerce
     .number({ invalid_type_error: 'Choose the number of floors' })
     .int('Choose the number of floors')
     .min(1, 'Choose the number of floors')
-    .max(10, 'Up to 10 floors'),
+    .max(10, 'Up to 10 floors')
+    .optional(),
   startWindow: z.enum(START_WINDOWS).optional(),
   notes: z.string().max(1000).optional(),
 });
@@ -68,6 +70,11 @@ export const validatePackageRequestDto = (body = {}) => {
   const sources = [d.packageId, d.serviceId, d.amcPackageId].filter(Boolean);
   if (sources.length === 0) throw new ValidationError('Choose a package or a service');
   if (sources.length > 1) throw new ValidationError('Choose either a package or a service, not both');
+  // Only an AMC inspection is booked without the size of the property: the contractor measures it on the visit.
+  if (!d.amcPackageId) {
+    if (d.areaPerFloor == null) throw new ValidationError('Enter the built-up area');
+    if (d.floors == null) throw new ValidationError('Choose the number of floors');
+  }
 
   const phone = cleanPhone(d.contact.phone);
   if (phone.digits.length < 7 || phone.digits.length > 15) {
@@ -87,8 +94,8 @@ export const validatePackageRequestDto = (body = {}) => {
     pincode: tidy(d.pincode),
     propertyType: tidy(d.propertyType),
     location: d.location ? { lat: d.location.lat, lng: d.location.lng } : null,
-    areaPerFloor: d.areaPerFloor,
-    floors: d.floors,
+    areaPerFloor: d.areaPerFloor ?? 0,
+    floors: d.floors ?? 1,
     startWindow: d.startWindow || 'Next 30 Days',
     notes: d.notes?.trim() || '',
   };

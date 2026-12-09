@@ -221,7 +221,14 @@ export default function PaymentControl({ section = "contractor" }) {
                       top={st.contractorId?.businessName || "—"}
                       bottom={st.contractorId?.phone || ""}
                     />,
-                    <Right key="a" tone="font-bold text-rose-700">{fullMoney(st.payableAmount)}</Right>,
+                    <Right key="a" tone="font-bold text-rose-700">
+                      {fullMoney(st.payableAmount)}
+                      {Number(st.cashAlreadyCollected) > 0 ? (
+                        <span className="block text-[10px] font-medium text-amber-700">
+                          + {fullMoney(st.cashAlreadyCollected)} already collected in cash
+                        </span>
+                      ) : null}
+                    </Right>,
                     <Right key="t" tone="text-gray-500">
                       {Number(st.commissionAmount) > 0 || Number(st.retainedAmount) > 0
                         ? `${fullMoney(st.commissionAmount || 0)} / ${fullMoney(st.retainedAmount || 0)}`
@@ -392,6 +399,12 @@ export default function PaymentControl({ section = "contractor" }) {
                   <strong>{fullMoney(dialog.item.payableAmount)}</strong> for “{dialog.item.name}” outside the
                   app, then record it here.
                 </p>
+                {Number(dialog.item.cashAlreadyCollected) > 0 && (
+                  <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    The contractor already collected {fullMoney(dialog.item.cashAlreadyCollected)} of this in cash
+                    from the customer, so only the rest is paid by you.
+                  </p>
+                )}
                 <label className="mt-4 block text-xs font-medium text-gray-600">How did you pay?</label>
                 <select
                   value={form.method}

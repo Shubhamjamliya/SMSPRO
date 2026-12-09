@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import contractorApi from "../services/contractorApi";
 import { DocumentPicker } from "../../shared/FilePicker";
+import BaseLocationField from "../../shared/BaseLocationField";
 import { setContractorAuth, getContractorUser } from "../utils/authContractor";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
@@ -52,7 +53,7 @@ const EMPTY = {
   businessName: "", businessType: "individual", ownerName: "", email: "",
   profileImage: "", yearsExperience: "", about: "",
   trades: [], projectSizeMin: "", projectSizeMax: "", maxConcurrentProjects: 3,
-  serviceAreas: [], travelRadiusKm: "",
+  serviceAreas: [], travelRadiusKm: "", baseLocation: null,
   panNumber: "", panImage: "", aadhaarNumber: "", aadhaarImage: "",
   gstNumber: "", gstImage: "",
   bankName: "", accountHolderName: "", accountNumber: "", ifscCode: "",
@@ -164,6 +165,7 @@ export default function ContractorRegister() {
         maxConcurrentProjects: c.maxConcurrentProjects ?? 3,
         serviceAreas: c.serviceAreas || [],
         travelRadiusKm: c.travelRadiusKm ?? "",
+        baseLocation: c.baseLocation || null,
         panNumber: c.documents?.panNumber || "",
         panImage: c.documents?.panImage || "",
         aadhaarNumber: c.documents?.aadhaarNumber || "",
@@ -204,8 +206,8 @@ export default function ContractorRegister() {
         projectSizeMin: form.projectSizeMin === "" ? undefined : Number(form.projectSizeMin),
         projectSizeMax: form.projectSizeMax === "" ? undefined : Number(form.projectSizeMax),
         maxConcurrentProjects: Number(form.maxConcurrentProjects) || 3,
-        serviceAreas: form.serviceAreas.length ? form.serviceAreas : undefined,
         travelRadiusKm: form.travelRadiusKm === "" ? undefined : Number(form.travelRadiusKm),
+        baseLocation: form.baseLocation?.lat != null ? form.baseLocation : undefined,
         panNumber: form.panNumber || undefined,
         panImage: form.panImage || undefined,
         aadhaarNumber: form.aadhaarNumber || undefined,
@@ -238,7 +240,10 @@ export default function ContractorRegister() {
       const max = form.projectSizeMax === "" ? null : Number(form.projectSizeMax);
       if (min != null && max != null && max < min) e.projectSizeMax = "Maximum cannot be less than the minimum";
     }
-    if (step === 3 && !form.serviceAreas.length) e.serviceAreas = "Add at least one area you work in";
+    if (step === 3) {
+      if (!form.baseLocation || form.baseLocation.lat == null) e.baseLocation = "Pin the place you work from on the map";
+      else if (!String(form.baseLocation.address || "").trim()) e.baseLocation = "Add the address of your base location";
+    }
     if (step === 4) {
       if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(form.panNumber.trim().toUpperCase())) e.panNumber = "PAN must look like ABCDE1234F";
       if (!form.panImage.trim()) e.panImage = "Upload a copy of your PAN";
@@ -251,7 +256,11 @@ export default function ContractorRegister() {
     if (step === 6) {
       if (!form.bankName.trim()) e.bankName = "Bank name is required";
       if (!form.accountHolderName.trim()) e.accountHolderName = "Account holder name is required";
-      if (form.accountNumber.trim().length < 6) e.accountNumber = "Enter a valid account number";
+      const acct = form.accountNumber.replace(/\s/g, "");
+      if (!acct) e.accountNumber = "Account number is required";
+      else if (!/^\d+$/.test(acct)) e.accountNumber = "Account number can only have digits";
+      else if (acct.length < 9 || acct.length > 18) e.accountNumber = "Account number must be 9 to 18 digits";
+      else if (/^(\d)\1+$/.test(acct)) e.accountNumber = "Enter your real account number";
       if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(form.ifscCode.trim().toUpperCase())) e.ifscCode = "IFSC must look like HDFC0001234";
     }
     setErrors(e);
@@ -323,8 +332,8 @@ export default function ContractorRegister() {
         projectSizeMin: form.projectSizeMin === "" ? null : Number(form.projectSizeMin),
         projectSizeMax: form.projectSizeMax === "" ? null : Number(form.projectSizeMax),
         maxConcurrentProjects: Number(form.maxConcurrentProjects) || 3,
-        serviceAreas: form.serviceAreas,
         travelRadiusKm: form.travelRadiusKm === "" ? null : Number(form.travelRadiusKm),
+        baseLocation: form.baseLocation,
         panNumber: form.panNumber.trim().toUpperCase(),
         panImage: form.panImage.trim(),
         aadhaarNumber: form.aadhaarNumber.replace(/\s/g, ""),
@@ -483,10 +492,15 @@ export default function ContractorRegister() {
         {/* ---- Step 3 : coverage ---- */}
         {step === 3 ? (
           <div className="space-y-4">
-            <Field label="Which areas do you work in?" required error={errors.serviceAreas} hint="Add each city or locality. Press Enter after each one.">
-              <ChipList values={form.serviceAreas} onChange={(v) => set("serviceAreas", v)} placeholder="e.g. Indore" />
+            <Field
+              label="Where do you work from?"
+              required
+              error={errors.baseLocation}
+              hint="Search your office or home address and pin it on the map. New site visits are sent to contractors within a set distance of the customer, measured from this pin."
+            >
+              <BaseLocationField value={form.baseLocation} onChange={(loc) => set("baseLocation", loc)} />
             </Field>
-            <Field label="How far will you travel? (km)" hint="Optional — helps us match nearby enquiries first">
+            <Field label="How far will you travel? (km)" hint="Optional. If you set it, you only get visits inside this distance from your pin — even if the office's range is larger.">
               <input className={inputClass} type="number" min={0} max={1000} value={form.travelRadiusKm} onChange={(e) => set("travelRadiusKm", e.target.value)} />
             </Field>
           </div>
@@ -615,7 +629,15 @@ export default function ContractorRegister() {
               <input className={inputClass} value={form.accountHolderName} onChange={(e) => set("accountHolderName", e.target.value)} />
             </Field>
             <Field label="Account number" required error={errors.accountNumber}>
-              <input className={inputClass} value={form.accountNumber} onChange={(e) => set("accountNumber", e.target.value)} />
+              <input
+                className={inputClass}
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={18}
+                placeholder="9 to 18 digits"
+                value={form.accountNumber}
+                onChange={(e) => set("accountNumber", e.target.value.replace(/\D/g, "").slice(0, 18))}
+              />
             </Field>
             <Field label="IFSC code" required error={errors.ifscCode}>
               <input className={`${inputClass} uppercase`} maxLength={11} value={form.ifscCode} onChange={(e) => set("ifscCode", e.target.value.toUpperCase())} placeholder="HDFC0001234" />
@@ -645,7 +667,7 @@ export default function ContractorRegister() {
               ["Owner", `${form.ownerName}${form.email ? ` · ${form.email}` : ""}`],
               ["Experience", `${form.yearsExperience} years`],
               ["Work you take on", selectedTradeNames.join(", ") || "—"],
-              ["Areas", form.serviceAreas.join(", ") || "—"],
+              ["Works from", form.baseLocation?.address || "—"],
               ["Projects at once", String(form.maxConcurrentProjects)],
               ["PAN", form.panNumber],
               ["Documents", `${documents.length} uploaded`],

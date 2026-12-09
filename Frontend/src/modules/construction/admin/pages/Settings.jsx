@@ -189,6 +189,15 @@ export default function Settings() {
             value={mt.leadResponseHours ?? 24}
             onChange={(e) => setIn("matching", "leadResponseHours", e.target.value)}
           />
+          <Input
+            label="Dispatch radius (km)"
+            type="number"
+            min={1}
+            max={500}
+            value={mt.dispatchRadiusKm ?? 10}
+            onChange={(e) => setIn("matching", "dispatchRadiusKm", e.target.value)}
+            hint="A booking goes to approved contractors whose base location is within this distance of the customer. Applies to Construction and AMC."
+          />
         </div>
       </SectionCard>
 

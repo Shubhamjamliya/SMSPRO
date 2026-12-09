@@ -398,6 +398,12 @@ export const releaseStagePayout = async (stageId, {
     throw new ValidationError('Nothing is payable on this stage after retention and commission — check the settings');
   }
 
+  // Cash the contractor collected from the customer themselves (AMC) is already in their hands: set it
+  // against this payout so the office pays only the difference.
+  const cashWithContractor = round2((project.contractorCashHeld || 0) - (project.contractorCashSettled || 0));
+  const settledFromCash = cashWithContractor > 0 ? Math.min(cashWithContractor, contractorNet) : 0;
+  const officePays = round2(contractorNet - settledFromCash);
+
   const heldBefore = round2(project.fundedAmount - project.releasedAmount - project.refundedAmount);
   if (heldBefore < payableNow) {
     throw new ValidationError(
@@ -460,19 +466,24 @@ export const releaseStagePayout = async (stageId, {
         status: 'payment_released',
         releasedAt: paidAt,
         releasedAmount: payableNow,
-        payoutAmount: contractorNet,
+        payoutAmount: officePays,
         commissionAmount: commissionNow,
         payoutMethod,
         payoutReference,
-        payoutNote: String(note || '').trim(),
+        payoutNote: [
+          String(note || '').trim(),
+          settledFromCash > 0
+            ? `₹${settledFromCash.toLocaleString('en-IN')} of this was already collected by the contractor in cash.`
+            : '',
+        ].filter(Boolean).join(' '),
         paidBy: performer,
       },
       $push: {
         statusHistory: {
           status: 'payment_released',
           reason: (stage.retainedAmount || 0) > 0
-            ? `Paid ₹${contractorNet.toLocaleString('en-IN')} by the office; ₹${stage.retainedAmount.toLocaleString('en-IN')} held as retention`
-            : `Paid ₹${contractorNet.toLocaleString('en-IN')} to the contractor by the office`,
+            ? `Paid ₹${officePays.toLocaleString('en-IN')} by the office; ₹${stage.retainedAmount.toLocaleString('en-IN')} held as retention`
+            : `Paid ₹${officePays.toLocaleString('en-IN')} to the contractor by the office${settledFromCash > 0 ? ` (₹${settledFromCash.toLocaleString('en-IN')} was already collected in cash)` : ''}`,
           at: paidAt,
           by: performer,
         },
@@ -490,6 +501,7 @@ export const releaseStagePayout = async (stageId, {
       $inc: {
         releasedAmount: payableNow,
         cashReleasedAmount: release.alreadyProcessed ? 0 : fromCash,
+        contractorCashSettled: settledFromCash,
         'commission.collectedAmount': commissionNow,
       },
       $set: { lastActivityAt: paidAt },

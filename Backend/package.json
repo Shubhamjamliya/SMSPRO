@@ -34,6 +34,8 @@
     "migrate:budget-services": "node scripts/migrate-budget-services-to-own-collection.js",
     "migrate:construction-transparency": "node scripts/phase6-ensure-transparency-indexes.js",
     "repair:partial-indexes": "node scripts/repair-partial-unique-indexes.js",
+    "demo:amc": "node scripts/seed-amc-catalogue.js",
+    "demo:amc-clean": "node scripts/seed-amc-catalogue.js --clean",
     "demo:construction": "node scripts/seed-construction-demo.js",
     "demo:construction-clean": "node scripts/seed-construction-demo.js --clean",
     "test:construction-booking": "node scripts/verify-construction-booking-flows.js"

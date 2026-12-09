@@ -5,6 +5,8 @@ import { CheckCircle2, ClipboardList, FileSignature, HardHat, MapPin, Phone, XCi
 import { useFlavor } from "../flavor";
 import { ConstructionPageShell, ConstructionPageHeader } from "../components/ui";
 import { dateTime, fullMoney, shortDate } from "../../shared/format";
+import { AmcQuoteBreakdown, AmcVisitSchedule } from "../components/AmcQuoteView";
+import AdvancePayCard from "../components/AdvancePayCard";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
@@ -15,6 +17,7 @@ const STATUS = {
   accepted: { label: "Accepted", tone: "bg-emerald-50 text-emerald-800 ring-emerald-200" },
   awaiting_contractor: { label: "Awaiting contractor", tone: "bg-amber-50 text-amber-800 ring-amber-200" },
   rejected: { label: "Declined", tone: "bg-slate-100 text-slate-700 ring-slate-200" },
+  cancelled: { label: "Cancelled", tone: "bg-slate-100 text-slate-700 ring-slate-200" },
   expired: { label: "Expired", tone: "bg-slate-100 text-slate-700 ring-slate-200" },
 };
 
@@ -123,6 +126,7 @@ export default function SiteQuotationDetail() {
   const status = STATUS[state] || STATUS.sent;
   const canAnswer = contract.status === "sent" && !contract.expired;
   const report = request.visit?.report;
+  const amc = request.amc;
   const balance = Math.max(0, (contract.price || 0) - (contract.advanceAmount || 0));
 
   return (
@@ -148,6 +152,10 @@ export default function SiteQuotationDetail() {
           </p>
         </div>
 
+        {amc ? <AmcQuoteBreakdown quote={amc.quote} /> : null}
+        {amc ? <AmcVisitSchedule visits={amc.visits} planned={amc.planned} /> : null}
+
+        {!amc ? (
         <Block title="Price breakdown">
           <div className="overflow-hidden rounded-lg border border-slate-200 text-sm">
             <Row label="Package estimate at booking">{fullMoney(request.estimatedCost)}</Row>
@@ -158,8 +166,9 @@ export default function SiteQuotationDetail() {
             {contract.durationDays ? <Row label="Estimated duration">{contract.durationDays} days</Row> : null}
           </div>
         </Block>
+        ) : null}
 
-        {contract.scope ? (
+        {contract.scope && !amc ? (
           <Block title="Scope of work">
             <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-slate-700">{contract.scope}</p>
           </Block>
@@ -169,7 +178,7 @@ export default function SiteQuotationDetail() {
           <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-slate-700">{contract.terms}</p>
         </Block>
 
-        {report ? (
+        {report && !amc ? (
           <Block title="Site visit findings">
             <div className="overflow-hidden rounded-lg border border-slate-200 text-sm">
               {report.plotAreaSqft ? <Row label="Plot area">{report.plotAreaSqft} sq.ft</Row> : null}
@@ -236,7 +245,7 @@ export default function SiteQuotationDetail() {
               <span>{[request.site?.area, request.site?.city].filter(Boolean).join(", ")}</span>
             </p>
             <p>
-              {request.package?.name} · {Number(request.site?.totalBuiltUpArea || 0).toLocaleString("en-IN")} sq.ft · ref {request.reference}
+              {request.package?.name} · {request.site?.totalBuiltUpArea > 0 ? `${Number(request.site.totalBuiltUpArea).toLocaleString("en-IN")} sq.ft · ` : ""}ref {request.reference}
             </p>
           </div>
           <button
@@ -247,6 +256,8 @@ export default function SiteQuotationDetail() {
             <ClipboardList className="h-3.5 w-3.5" /> View site visit
           </button>
         </Block>
+
+        <AdvancePayCard request={request} flavor={flavor} />
 
         {contract.status === "accepted" && (!contract.contractorConfirmation || contract.contractorConfirmation.status === "pending") ? (
           <p className="flex items-center gap-1.5 rounded-xl bg-emerald-50 px-4 py-3 text-[13px] font-bold text-emerald-800">
@@ -262,6 +273,15 @@ export default function SiteQuotationDetail() {
           <p className="flex items-start gap-1.5 rounded-xl bg-slate-100 px-4 py-3 text-[13px] font-bold text-slate-700">
             <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>The contractor was unable to take this on. Our team will follow up with you.</span>
+          </p>
+        ) : null}
+        {contract.status === "cancelled" ? (
+          <p className="flex items-start gap-1.5 rounded-xl bg-slate-100 px-4 py-3 text-[13px] font-bold text-slate-700">
+            <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              The office cancelled this quotation{contract.responseNote ? `: ${contract.responseNote}` : "."}
+              {" "}If it is sent again with changes you will be notified.
+            </span>
           </p>
         ) : null}
         {contract.status === "rejected" ? (

@@ -27,11 +27,13 @@ import { ContractorProfile } from '../models/contractorProfile.model.js';
 import { ConstructionService } from '../models/constructionService.model.js';
 import { FoodUser } from '../../../core/users/user.model.js';
 import { getSettings } from './settings.service.js';
+import { planForContract, settleAmcPayouts } from '../../amc/services/amcPayout.service.js';
+import { AmcVisit } from '../../amc/models/amcVisit.model.js';
 import { resolveCommissionRule } from './commission.service.js';
 import { notifyAdmins } from './notify.service.js';
 import { recordLedgerEntry, recomputeProjectTotals } from './paymentLedger.service.js';
 import {
-  buildSchedule, getPendingCashTotal, assertPayableNow, validateNewPlan,
+  buildSchedule, getPendingCashTotal, assertPayableNow, validateNewPlan, amcPaymentLock,
 } from './paymentSchedule.service.js';
 import { logger } from '../../../utils/logger.js';
 
@@ -95,9 +97,20 @@ export const createProjectFromPackageContract = async (packageRequestId) => {
       contractorId: request.assignedContractorId,
       title: request.package?.name || 'Construction project',
       agreedValue,
-      retentionPercent: Number(money.retentionPercent) || 0,
+      // AMC pays per visit, so there is no retention to hold back.
+      retentionPercent: segment === 'amc' ? 0 : (Number(money.retentionPercent) || 0),
       defectLiabilityDays: Number(money.defectLiabilityDays) || 0,
       segment,
+      ...(segment === 'amc'
+        ? {
+          amcAdvanceAmount: round2(request.contract.advanceAmount || 0),
+          amcPayout: await planForContract({
+            total: agreedValue,
+            advanceAmount: round2(request.contract.advanceAmount || 0),
+            visits: request.amcQuote?.totalVisits || 0,
+          }),
+        }
+        : {}),
       commission: {
         model: commissionRule.model,
         value: commissionRule.value,
@@ -124,7 +137,15 @@ export const createProjectFromPackageContract = async (packageRequestId) => {
   }
 
   const advance = round2(request.contract.advanceAmount || 0);
-  const proposedStages = advance > 0 && advance < agreedValue
+  // An AMC contract is paid for the maintenance that follows: whatever is not advance opens
+  // once the last visit is done, so the stages are named for that rather than for building work.
+  const proposedStages = segment === 'amc' && !(advance > 0 && advance < agreedValue)
+    ? [{
+      name: advance >= agreedValue ? 'Full payment (advance)' : 'Payment after completion',
+      percentage: 100,
+      description: advance >= agreedValue ? 'Paid up front' : 'Paid once every maintenance visit is completed',
+    }]
+    : advance > 0 && advance < agreedValue
     ? [
       {
         name: 'Advance',
@@ -135,7 +156,7 @@ export const createProjectFromPackageContract = async (packageRequestId) => {
       {
         // Subtracted from 100 rather than computed independently, so the two
         // percentages always sum to exactly 100 regardless of rounding.
-        name: 'Balance on completion',
+        name: segment === 'amc' ? 'Balance after completion' : 'Balance on completion',
         percentage: round2(100 - round2((advance / agreedValue) * 100)),
         amount: round2(agreedValue - advance),
         description: 'Remaining balance on completion',
@@ -288,6 +309,9 @@ const applyFundingHold = async (project, { customerId, requested, reference, met
     }
     project.lastActivityAt = new Date();
     await project.save();
+
+    // AMC: the contractor's upfront share is earned the moment the advance is in.
+    if (project.segment === 'amc') await settleAmcPayouts(project._id);
 
     await recordAudit({
       module: 'construction',
@@ -544,7 +568,8 @@ const decorateProject = async (project) => {
     0,
   );
   const correctReleased = round2(releasedSum);
-  if (project.releasedAmount !== correctReleased) {
+  // AMC payouts are not stage releases, so the stage total says nothing about what has been released.
+  if (project.segment !== 'amc' && project.releasedAmount !== correctReleased) {
     project.releasedAmount = correctReleased;
     await ConstructionProject.updateOne({ _id: project._id }, { $set: { releasedAmount: correctReleased } });
   }
@@ -552,6 +577,15 @@ const decorateProject = async (project) => {
   const held = round2(project.fundedAmount - project.releasedAmount - project.refundedAmount);
   const pendingCash = await getPendingCashTotal(project._id);
   const paymentSchedule = buildSchedule(project, stages, pendingCash);
+  // AMC: say why the balance is not payable yet, and show the maintenance visit dates.
+  const { cashPolicyFor } = await import('./cashPayment.service.js');
+  const cashPolicy = await cashPolicyFor(project);
+  let amcVisits = null;
+  if (project.segment === 'amc') {
+    paymentSchedule.lockedReason = await amcPaymentLock(project, paymentSchedule, paymentSchedule.current);
+    const { listVisitsForRequest } = await import('../../amc/services/amcVisit.service.js');
+    amcVisits = await listVisitsForRequest(project.packageRequestId);
+  }
   const approvedCount = stages.filter((s) =>
     ['approved', 'payment_released'].includes(s.status)).length;
 
@@ -561,6 +595,9 @@ const decorateProject = async (project) => {
       heldAmount: held,
       outstandingToFund: round2(project.agreedValue - project.fundedAmount),
       paymentSchedule,
+      amcVisits,
+      cashAllowed: cashPolicy.allowed,
+      cashMode: cashPolicy.mode,
       // What the contractor has actually been paid (released less commission).
       contractorPaidAmount: round2(stages
         .filter((s) => s.status === 'payment_released')
@@ -596,7 +633,41 @@ export const listCustomerProjects = async (customerId, query = {}) => {
     ConstructionProject.countDocuments(filter),
   ]);
 
-  return buildPaginatedResult({ docs: await attachStageCounts(docs), total, page, limit });
+  const withStages = await attachStageCounts(docs);
+  return buildPaginatedResult({ docs: await attachAmcVisitStats(withStages), total, page, limit });
+};
+
+/** AMC cards show how far the maintenance visits have got: done of total, and when the next one is due. */
+const attachAmcVisitStats = async (projects) => {
+  const amcIds = projects.filter((p) => p.segment === 'amc').map((p) => p._id);
+  if (!amcIds.length) return projects;
+  const now = Date.now();
+  const rows = await AmcVisit.aggregate([
+    { $match: { projectId: { $in: amcIds } } },
+    {
+      $group: {
+        _id: '$projectId',
+        total: { $sum: 1 },
+        done: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] } },
+        open: { $sum: { $cond: [{ $eq: ['$status', 'scheduled'] }, 1, 0] } },
+        nextDue: { $min: { $cond: [{ $eq: ['$status', 'scheduled'] }, '$dueDate', null] } },
+        overdue: {
+          $sum: {
+            $cond: [{ $and: [{ $eq: ['$status', 'scheduled'] }, { $lt: ['$dueDate', new Date(now - 24 * 60 * 60 * 1000)] }] }, 1, 0],
+          },
+        },
+      },
+    },
+  ]);
+  const byId = new Map(rows.map((r) => [String(r._id), r]));
+  return projects.map((p) => {
+    if (p.segment !== 'amc') return p;
+    const v = byId.get(String(p._id)) || { total: 0, done: 0, open: 0, nextDue: null, overdue: 0 };
+    return {
+      ...p,
+      amcVisits: { total: v.total, done: v.done, open: v.open, nextDue: v.nextDue, overdue: v.overdue },
+    };
+  });
 };
 
 export const listContractorProjects = async (contractorId, query = {}) => {

@@ -118,7 +118,7 @@ export default function MyQuotes() {
               const live = contractIsLive(v);
               const statusText = c.expired
                 ? "Expired"
-                : { sent: "Awaiting your answer", accepted: "Accepted", rejected: "Declined" }[c.status] || c.status;
+                : { sent: "Awaiting your answer", accepted: "Accepted", rejected: "Declined", cancelled: "Cancelled by the office" }[c.status] || c.status;
               return (
                 <li key={v.id}>
                   <button

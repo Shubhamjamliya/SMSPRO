@@ -2,14 +2,18 @@ import React, { useMemo } from "react";
 import { useLocation } from "react-router-dom";
 import { ClipboardList, FileText, HardHat, Home, User } from "lucide-react";
 import UserBottomNav from "@/shared/layout/UserBottomNav";
-import { flavorForPath } from "../flavor";
+import { flavorByKey, flavorForPath } from "../flavor";
 
 /**
  * Customer tabs for the Construction apps, and for AMC, which follows the same shape:
  * home, the booked visits, quotations, projects and profile. Which set of addresses
  * applies is decided by where the customer currently is.
  */
-const ConstructionBottomNav = () => {
+/**
+ * `flavorKey` / `profileActive` are for the global profile page, which lives at /profile (outside
+ * /amc and /construction) but should still show the tabs of the service the customer came from.
+ */
+const ConstructionBottomNav = ({ flavorKey = null, profileActive = false }) => {
   const location = useLocation();
 
   const items = useMemo(() => {
@@ -18,12 +22,14 @@ const ConstructionBottomNav = () => {
     const flavor = path === "/profile" && from === "amc"
       ? flavorForPath("/amc")
       : flavorForPath(path);
+    const flavor = flavorKey ? flavorByKey(flavorKey) : flavorForPath(path);
     const isAmc = flavor.key === "amc";
     const isHome = path === flavor.home || path === `${flavor.home}/`;
     const isSiteVisits = path.startsWith(flavor.visits);
     const isQuotes = path.startsWith(flavor.quotes);
     const isProjects = path.startsWith(flavor.projects);
     const isProfile = path.startsWith(flavor.profile) || path === "/profile";
+    const isProfile = profileActive || path.startsWith(flavor.profile);
 
     return [
       { id: "home", label: "Home", icon: Home, to: flavor.home, active: isHome },
@@ -70,6 +76,10 @@ const ConstructionBottomNav = () => {
   }, [location.pathname, location.search]);
 
   return <UserBottomNav items={items} ariaLabel={activeFlavor.key === "amc" ? "AMC navigation" : "Construction navigation"} />;
+  }, [location.pathname, flavorKey, profileActive]);
+
+  const key = flavorKey || flavorForPath(location.pathname).key;
+  return <UserBottomNav items={items} ariaLabel={key === "amc" ? "AMC navigation" : "Construction navigation"} />;
 };
 
 export default React.memo(ConstructionBottomNav);

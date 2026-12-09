@@ -7,6 +7,7 @@ import { ContractorPortfolio } from '../models/contractorPortfolio.model.js';
 import { ConstructionCategory } from '../models/constructionCategory.model.js';
 import { createContractorSession, serializeContractor, pushStatusHistory } from './contractorAuth.service.js';
 import { listCategories } from './catalog.service.js';
+import { parseBaseLocation, recordLocationChange } from '../utils/location.js';
 
 const alive = { isDeleted: { $ne: true } };
 
@@ -103,8 +104,14 @@ export const submitOnboarding = async (contractorId, data) => {
   contractor.yearsExperience = data.yearsExperience;
   contractor.about = data.about;
   contractor.trades = trades;
-  contractor.serviceAreas = data.serviceAreas;
+  // The old "areas" list is no longer collected; keep whatever an earlier registration saved.
+  if (data.serviceAreas?.length) contractor.serviceAreas = data.serviceAreas;
   contractor.travelRadiusKm = data.travelRadiusKm;
+  recordLocationChange(contractor, data.baseLocation, {
+    source: 'registration',
+    by: { name: data.ownerName || data.businessName, role: 'CONTRACTOR', userId: contractor._id },
+  });
+  contractor.baseLocation = data.baseLocation;
   contractor.projectSizeMin = data.projectSizeMin;
   contractor.projectSizeMax = data.projectSizeMax;
   contractor.maxConcurrentProjects = data.maxConcurrentProjects;
@@ -168,6 +175,7 @@ const EDITABLE_PROFILE_FIELDS = [
   'about',
   'email',
   'serviceAreas',
+  'baseLocation',
   'travelRadiusKm',
   'projectSizeMin',
   'projectSizeMax',
@@ -211,6 +219,8 @@ export const updateOwnProfile = async (contractorId, data = {}, reqUser = null) 
       if (value.length === 0) {
         throw new ValidationError('Keep at least one city you work in');
       }
+    } else if (field === 'baseLocation') {
+      value = parseBaseLocation(value);
     } else if (['travelRadiusKm', 'projectSizeMin', 'projectSizeMax', 'maxConcurrentProjects']
       .includes(field)) {
       value = value === null || value === '' ? null : Number(value);
@@ -221,7 +231,16 @@ export const updateOwnProfile = async (contractorId, data = {}, reqUser = null) 
       value = String(value ?? '').trim();
     }
 
-    if (String(contractor[field] ?? '') !== String(value ?? '')) {
+    const same = field === 'baseLocation'
+      ? JSON.stringify(contractor.baseLocation?.toObject?.() ?? contractor.baseLocation ?? null) === JSON.stringify(value)
+      : String(contractor[field] ?? '') === String(value ?? '');
+    if (!same) {
+      if (field === 'baseLocation') {
+        recordLocationChange(contractor, value, {
+          source: 'contractor',
+          by: { name: contractor.ownerName || contractor.businessName, role: 'CONTRACTOR', userId: contractor._id },
+        });
+      }
       before[field] = contractor[field];
       after[field] = value;
       contractor[field] = value;

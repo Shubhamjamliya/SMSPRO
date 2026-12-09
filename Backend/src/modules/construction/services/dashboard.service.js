@@ -508,7 +508,7 @@ export const getPaymentControl = async (query = {}) => {
 
     // Approved by the customer, waiting for the office to pay the contractor by hand.
     ProjectStage.find({ status: 'approved' })
-      .populate('projectId', 'projectNumber title')
+      .populate('projectId', 'projectNumber title contractorCashHeld contractorCashSettled')
       .populate('contractorId', 'businessName contractorCode phone')
       .select('name amount retainedAmount commissionAmount approvedAt approvedVia projectId contractorId sequence')
       .sort({ approvedAt: 1 })
@@ -519,10 +519,20 @@ export const getPaymentControl = async (query = {}) => {
     CashPaymentRequest.countDocuments({ status: { $in: ['pending_admin_approval', 'pending_contractor_approval'] } }),
   ]);
 
-  const payoutsDueList = payoutsDue.map((st) => ({
-    ...st,
-    payableAmount: round2((st.amount || 0) - (st.retainedAmount || 0) - (st.commissionAmount || 0)),
-  }));
+  // AMC: cash a contractor collected from the customer themselves is already theirs — stage by stage it is
+  // set against what the office would pay, so the office is never asked to pay it twice.
+  const cashLeftByProject = new Map();
+  const payoutsDueList = payoutsDue.map((st) => {
+    const net = round2((st.amount || 0) - (st.retainedAmount || 0) - (st.commissionAmount || 0));
+    const key = String(st.projectId?._id || '');
+    if (key && !cashLeftByProject.has(key)) {
+      cashLeftByProject.set(key, Math.max(0, round2((st.projectId?.contractorCashHeld || 0) - (st.projectId?.contractorCashSettled || 0))));
+    }
+    const left = cashLeftByProject.get(key) || 0;
+    const alreadyCollected = Math.min(left, net);
+    if (key) cashLeftByProject.set(key, round2(left - alreadyCollected));
+    return { ...st, cashAlreadyCollected: alreadyCollected, payableAmount: round2(net - alreadyCollected) };
+  });
 
   const heldTotal = round2(held.reduce(
     (s, p) => s + (p.fundedAmount - p.releasedAmount - p.refundedAmount), 0,

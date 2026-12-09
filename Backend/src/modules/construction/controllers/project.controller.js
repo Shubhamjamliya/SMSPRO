@@ -385,8 +385,8 @@ export const adminRejectCashPaymentController = wrap(async (req, res) => {
 });
 
 export const listCustomerCashRequestsController = wrap(async (req, res) => {
-  const { listCashPaymentRequests } = await import('../services/cashPayment.service.js');
-  const requests = await listCashPaymentRequests({ customerId: req.user.userId });
+  const { listCashRequestsForCustomer } = await import('../services/cashPayment.service.js');
+  const requests = await listCashRequestsForCustomer(req.user.userId);
   return sendResponse(res, 200, 'Customer cash payment requests', { requests });
 });
 

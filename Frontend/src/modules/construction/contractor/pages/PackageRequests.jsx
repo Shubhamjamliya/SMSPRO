@@ -226,10 +226,12 @@ export default function PackageRequests() {
                     <MapPin className="h-3.5 w-3.5 text-gray-400" />
                     {[request.site?.area, request.site?.city].filter(Boolean).join(", ")}
                   </span>
-                  <span>
-                    {Number(request.site?.totalBuiltUpArea || 0).toLocaleString("en-IN")} sq.ft
-                    {request.site?.floors ? ` · ${request.site.floors} floor${request.site.floors === 1 ? "" : "s"}` : ""}
-                  </span>
+                  {request.site?.totalBuiltUpArea > 0 ? (
+                    <span>
+                      {Number(request.site.totalBuiltUpArea).toLocaleString("en-IN")} sq.ft
+                      {request.site?.floors ? ` · ${request.site.floors} floor${request.site.floors === 1 ? "" : "s"}` : ""}
+                    </span>
+                  ) : null}
                   <span className="font-semibold text-gray-800">≈ {fullMoney(request.estimatedCost)}</span>
                   <span>Wants to start: {request.startWindow}</span>
                 </div>

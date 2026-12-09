@@ -47,6 +47,9 @@ const FLAVORS = {
   },
 };
 
+/** A flavor by its key, for screens outside its URL prefix (the global profile opened from AMC). */
+export const flavorByKey = (key) => FLAVORS[key] || FLAVORS.construction;
+
 export const flavorForPath = (pathname = "") => (
   pathname === "/amc" || pathname.startsWith("/amc/") ? FLAVORS.amc : FLAVORS.construction
 );

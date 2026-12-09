@@ -55,6 +55,9 @@ const ContractorApp = lazy(() => import('../modules/construction/contractor/rout
 // AMC: its own home and booking pages; following a booking reuses the Construction pages, which
 // pick their addresses and API from the /amc prefix (see construction/user/flavor.js).
 const AmcHome = lazy(() => import('../modules/amc/user/pages/AmcHome'))
+// The catalogue a customer browses: categories -> services -> the plans they can buy.
+const AmcCategoryPage = lazy(() => import('../modules/amc/user/pages/AmcCategoryPage'))
+const AmcServicePage = lazy(() => import('../modules/amc/user/pages/AmcServicePage'))
 const AmcBooking = lazy(() => import('../modules/amc/user/pages/AmcBooking'))
 
 const AmcGate = ({ children }) => (
@@ -522,6 +525,9 @@ const AppRoutes = () => {
             {/* AMC (yearly home maintenance plans). Protected like Construction: it takes
                 payments and sends people into homes, so there is no anonymous browsing. */}
             <Route path="/amc" element={<AmcGate><AmcHome /></AmcGate>} />
+            {/* `c` keeps the catalogue's slugs clear of the fixed pages below (/amc/visits …). */}
+            <Route path="/amc/c/:categorySlug" element={<AmcGate><AmcCategoryPage /></AmcGate>} />
+            <Route path="/amc/c/:categorySlug/:serviceSlug" element={<AmcGate><AmcServicePage /></AmcGate>} />
             <Route path="/amc/book/:packageId" element={<AmcGate><AmcBooking /></AmcGate>} />
             <Route path="/amc/visits" element={<AmcGate><ConstructionMySiteVisits /></AmcGate>} />
             <Route path="/amc/visits/:id" element={<AmcGate><ConstructionSiteVisitDetail /></AmcGate>} />

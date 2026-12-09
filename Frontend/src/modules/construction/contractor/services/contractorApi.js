@@ -42,6 +42,23 @@ const contractorApi = {
   updatePortfolio: async (id, body) => unwrap(await axiosInstance.patch(`${BASE}/portfolio/${id}`, body))?.entry,
   deletePortfolio: async (id) => unwrap(await axiosInstance.delete(`${BASE}/portfolio/${id}`)),
 
+  // ---------- AMC: room-wise quotation and the maintenance visits ----------
+  getAmcQuote: async (id) => unwrap(await axiosInstance.get(`/amc/contractor/package-requests/${id}/quote`)),
+  saveAmcQuote: async (id, body) => unwrap(await axiosInstance.put(`/amc/contractor/package-requests/${id}/quote`, body)),
+  /** AMC cash a customer is handing over: enter the customer's OTP to confirm it. */
+  listCashRequests: async () => unwrap(await axiosInstance.get('/amc/contractor/cash-requests'))?.requests || [],
+  confirmCash: async (id, otp) => unwrap(await axiosInstance.post(`/amc/contractor/cash-requests/${id}/confirm`, { otp })),
+  /** { visits, summary } — each visit says what it pays and whether that has been paid. */
+  listAmcVisits: async (params = {}) => {
+    const data = unwrap(await axiosInstance.get('/amc/contractor/visits', { params }));
+    return { visits: data?.visits || [], summary: data?.summary || null };
+  },
+  /** Start a visit with the OTP the customer reads out. */
+  startAmcVisit: async (id, otp) => unwrap(await axiosInstance.post(`/amc/contractor/visits/${id}/start`, { otp })),
+  saveAmcVisitProgress: async (id, body) => unwrap(await axiosInstance.patch(`/amc/contractor/visits/${id}/progress`, body)),
+  completeAmcVisit: async (id, body = {}) =>
+    unwrap(await axiosInstance.post(`/amc/contractor/visits/${id}/complete`, body))?.visit,
+
   // ---------- Package site-visit requests (paid by the customer, sent to nearby contractors) ----------
   listPackageRequests: async (params = {}) => {
     const data = unwrap(await axiosInstance.get(`${BASE}/package-requests`, { params }));

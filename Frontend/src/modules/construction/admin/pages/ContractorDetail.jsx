@@ -11,6 +11,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import constructionAdminApi from "../services/adminApi";
+import LocationHistory from "../../shared/LocationHistory";
 import { CN_ADMIN_PAGE_CLASS, CN_DIALOG_CONTENT_CLASS } from "../utils/adminTheme";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
@@ -264,13 +265,35 @@ export default function ContractorDetail() {
         )}
       </SectionCard>
 
+      {contractor.locationHistory?.length ? (
+        <SectionCard title="Location history">
+          <LocationHistory history={contractor.locationHistory} />
+        </SectionCard>
+      ) : null}
+
       <SectionCard title="Business details">
         <Row label="Business type">{contractor.businessType}</Row>
         <Row label="Experience">{contractor.yearsExperience} years</Row>
         <Row label="Work they take on">
           {contractor.trades?.map((t) => t.name).filter(Boolean).join(", ")}
         </Row>
-        <Row label="Areas covered">{contractor.serviceAreas?.join(", ")}</Row>
+        <Row label="Base location">
+          {contractor.baseLocation ? (
+            <>
+              {contractor.baseLocation.address}
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${contractor.baseLocation.lat},${contractor.baseLocation.lng}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ml-2 text-xs font-semibold text-[#FF6A00] hover:underline"
+              >
+                Open on map
+              </a>
+            </>
+          ) : (
+            "Not set — this contractor receives no bookings until it is"
+          )}
+        </Row>
         <Row label="Travel radius">
           {contractor.travelRadiusKm ? `${contractor.travelRadiusKm} km` : "—"}
         </Row>

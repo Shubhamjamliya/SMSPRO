@@ -68,7 +68,7 @@ export const deleteService = async (id, reqUser = null) => {
 
   // A package that still lists it would silently lose a line the customer was sold.
   const inUse = await AmcPackage
-    .findOne({ ...alive, 'services.serviceId': doc._id })
+    .findOne({ ...alive, $or: [{ 'services.serviceId': doc._id }, { serviceTypeId: doc._id }] })
     .select('name')
     .lean();
   if (inUse) {
@@ -101,6 +101,13 @@ const assertServicesExist = async (services = []) => {
   if (found !== ids.length) throw new ValidationError('One of the selected services is no longer available');
 };
 
+/** The service type a plan is built on must be a real, live one. */
+const assertServiceTypeExists = async (serviceTypeId) => {
+  if (!serviceTypeId) return;
+  const found = await AmcService.countDocuments({ _id: serviceTypeId, ...alive });
+  if (!found) throw new ValidationError('The chosen service type is no longer available');
+};
+
 const assertNoDuplicatePackage = async (name, { excludeId } = {}) => {
   const filter = { name: exactNameRegex(name), ...alive };
   if (excludeId) filter._id = { $ne: excludeId };
@@ -114,6 +121,7 @@ export const listPackages = async ({ status } = {}) => {
   return AmcPackage
     .find(filter)
     .populate('services.serviceId', 'name icon status isDeleted')
+    .populate('serviceTypeId', 'name icon status isDeleted rateCards')
     .sort({ displayOrder: 1, name: 1 })
     .lean();
 };
@@ -121,6 +129,7 @@ export const listPackages = async ({ status } = {}) => {
 export const createPackage = async (data, reqUser = null) => {
   await assertNoDuplicatePackage(data.name);
   await assertServicesExist(data.services);
+  await assertServiceTypeExists(data.serviceTypeId);
   const performer = extractPerformer(reqUser);
   const doc = await AmcPackage.create({ ...data, createdBy: performer, updatedBy: performer });
   await audit('package', 'amc_package.created', {
@@ -138,6 +147,7 @@ export const updatePackage = async (id, data, reqUser = null) => {
     await assertNoDuplicatePackage(data.name, { excludeId: id });
   }
   if (data.services) await assertServicesExist(data.services);
+  if (data.serviceTypeId) await assertServiceTypeExists(data.serviceTypeId);
   const before = { name: doc.name, status: doc.status, visitingFee: doc.visitingFee };
   const performer = extractPerformer(reqUser);
   Object.assign(doc, data, { updatedBy: performer });
@@ -174,6 +184,7 @@ export const listCustomerPackages = async () => {
   const docs = await AmcPackage
     .find({ ...alive, status: 'active' })
     .populate('services.serviceId', 'name icon description status isDeleted')
+    .populate('serviceTypeId', 'name')
     .sort({ displayOrder: 1, name: 1 })
     .lean();
 
@@ -186,6 +197,8 @@ export const listCustomerPackages = async () => {
     badge: pkg.badge,
     tier: pkg.tier,
     durationMonths: pkg.durationMonths,
+    serviceType: pkg.serviceTypeId?.name || '',
+    totalVisits: pkg.totalVisits ?? 0,
     price: pkg.price,
     visitingFee: pkg.visitingFee,
     features: pkg.features,
