@@ -1,6 +1,6 @@
 import { Routes, Route, Navigate, useLocation, Outlet } from 'react-router-dom'
 import useAppThemeSync from '@/shared/theme/useAppThemeSync'
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, lazy, useEffect, useLayoutEffect } from 'react'
 import {
   AppShellSkeleton,
   AuthPortalSkeleton,
@@ -50,6 +50,7 @@ const ConstructionMaterialRequestDetail = lazy(() => import('../modules/construc
 const ConstructionSiteQuotationDetail = lazy(() => import('../modules/construction/user/pages/SiteQuotationDetail'))
 const ConstructionMyProjects = lazy(() => import('../modules/construction/user/pages/MyProjects'))
 const ConstructionProjectDetail = lazy(() => import('../modules/construction/user/pages/ProjectDetail'))
+const ConstructionNotifications = lazy(() => import('../modules/construction/user/pages/Notifications'))
 const ContractorApp = lazy(() => import('../modules/construction/contractor/routes'))
 // AMC: its own home and booking pages; following a booking reuses the Construction pages, which
 // pick their addresses and API from the /amc prefix (see construction/user/flavor.js).
@@ -78,7 +79,7 @@ const GlobalCheckoutPage = lazy(() => import('../modules/Food/pages/user/cart/Ch
 const GlobalSelectAddressPage = lazy(() => import('../modules/Food/pages/user/cart/SelectAddress'))
 const GlobalAddressSelectorPage = lazy(() => import('../modules/Food/pages/user/cart/AddressSelectorPage'))
 // The single customer profile, reached from the service picker (Food keeps its own inside /food/user).
-const GlobalProfilePage = lazy(() => import('../modules/common/pages/GlobalProfile'))
+import GlobalProfilePage from '../modules/common/pages/GlobalProfile'
 // The profile sub-pages read the customer through Food's ProfileProvider, which the Food layout
 // used to supply; they now live outside it, so they bring their own.
 const ProfileScope = ({ children }) => <ProfileProvider>{children}</ProfileProvider>
@@ -186,6 +187,13 @@ const AppRoutes = () => {
   const location = useLocation()
   // Admin-set per-app theme (Global Settings → Customization → App Theme).
   useAppThemeSync()
+
+  // Start newly navigated pages at the top instead of carrying over the previous screen's scroll offset.
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined' || location.hash) return
+    window.scrollTo(0, 0)
+    document.documentElement.scrollTop = 0
+  }, [location.pathname])
 
   useEffect(() => {
     // Eagerly prefetch the quick commerce routes and user app routes chunk after initial mount
@@ -497,6 +505,16 @@ const AppRoutes = () => {
               }
             />
             <Route
+              path="/construction/notifications"
+              element={
+                <ModuleAccessGuard moduleKey="construction">
+                  <ProtectedRoute requiredRole="user" loginPath="/user/auth/login">
+                    <ConstructionNotifications />
+                  </ProtectedRoute>
+                </ModuleAccessGuard>
+              }
+            />
+            <Route
               path="/construction/profile"
               element={<GlobalProfileRedirect source="construction" />}
             />
@@ -511,6 +529,7 @@ const AppRoutes = () => {
             <Route path="/amc/quotes/:id" element={<AmcGate><ConstructionSiteQuotationDetail /></AmcGate>} />
             <Route path="/amc/projects" element={<AmcGate><ConstructionMyProjects /></AmcGate>} />
             <Route path="/amc/projects/:id" element={<AmcGate><ConstructionProjectDetail /></AmcGate>} />
+            <Route path="/amc/notifications" element={<AmcGate><ConstructionNotifications /></AmcGate>} />
             <Route path="/amc/profile" element={<GlobalProfileRedirect source="amc" />} />
           </Route>
 

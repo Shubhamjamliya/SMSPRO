@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Minus, Plus, X } from "lucide-react";
-import { useLocation as useAppLocation } from "@food/hooks/useLocation";
 import constructionApi from "../services/api";
 import { ConstructionPageShell, ConstructionPageHeader } from "../components/ui";
 import SiteLocationPicker from "../../shared/SiteLocationPicker";
 import { fullMoney } from "../../shared/format";
 import { loadMaterialCart, saveMaterialCart, clearMaterialCart } from "../materialCart";
 import { pathForServiceType } from "../serviceTypes";
+import { useCustomerAutofill } from "../useCustomerAutofill";
 
 const MATERIALS_PATH = pathForServiceType("material-services");
 
@@ -34,7 +34,6 @@ const rupees = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
  */
 export default function MaterialsCheckout() {
   const navigate = useNavigate();
-  const { location } = useAppLocation();
 
   const [materials, setMaterials] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -86,11 +85,7 @@ export default function MaterialsCheckout() {
     };
   }, []);
 
-  useEffect(() => {
-    if (location?.city) {
-      setCustomerInfo((c) => (c.city ? c : { ...c, city: location.city }));
-    }
-  }, [location?.city]);
+  useCustomerAutofill(setCustomerInfo);
 
   const byId = useMemo(() => new Map(materials.map((m) => [m._id, m])), [materials]);
   const cartLines = Object.entries(cart)
@@ -279,9 +274,9 @@ export default function MaterialsCheckout() {
         <form onSubmit={handleSubmit} className="mt-5 space-y-5">
           <div className="divide-y divide-gray-200 rounded-md border border-gray-200">
             {cartLines.map(({ material, qty }) => (
-              <div key={material._id} className="flex items-center gap-3 p-3">
+              <div key={material._id} className="flex flex-col gap-2.5 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-gray-900">{material.name}</p>
+                  <p className="text-sm font-medium text-gray-900">{material.name}</p>
                   <p className="text-xs text-gray-500">
                     {[material.brand, material.category].filter(Boolean).join(" · ")} · {rupees(material.price)} {material.unit}
                   </p>
@@ -291,7 +286,7 @@ export default function MaterialsCheckout() {
                     <p className="mt-0.5 text-xs font-semibold text-red-600">Minimum {material.minOrderQty}</p>
                   ) : null}
                 </div>
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex shrink-0 items-center justify-end gap-1.5">
                   <button
                     type="button"
                     onClick={() => step(material, -1)}

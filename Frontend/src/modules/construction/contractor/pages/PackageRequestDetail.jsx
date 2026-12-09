@@ -560,7 +560,7 @@ export default function PackageRequestDetail() {
                     ))}
                   </div>
                 </Field>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 items-end gap-3">
                   <Field label="Water available?">
                     <YesNo value={form.waterAvailable} disabled={locked} onChange={(v) => setField("waterAvailable", v)} />
                   </Field>

@@ -14,13 +14,16 @@ const ConstructionBottomNav = () => {
 
   const items = useMemo(() => {
     const path = location.pathname;
-    const flavor = flavorForPath(path);
+    const from = new URLSearchParams(location.search).get("from");
+    const flavor = path === "/profile" && from === "amc"
+      ? flavorForPath("/amc")
+      : flavorForPath(path);
     const isAmc = flavor.key === "amc";
     const isHome = path === flavor.home || path === `${flavor.home}/`;
     const isSiteVisits = path.startsWith(flavor.visits);
     const isQuotes = path.startsWith(flavor.quotes);
     const isProjects = path.startsWith(flavor.projects);
-    const isProfile = path.startsWith(flavor.profile);
+    const isProfile = path.startsWith(flavor.profile) || path === "/profile";
 
     return [
       { id: "home", label: "Home", icon: Home, to: flavor.home, active: isHome },
@@ -52,14 +55,21 @@ const ConstructionBottomNav = () => {
         id: "profile",
         label: "Profile",
         icon: User,
-        to: flavor.profile,
+        to: `/profile?from=${flavor.key}`,
         active: isProfile,
         fillWhenActive: false,
       },
     ];
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
-  return <UserBottomNav items={items} ariaLabel={flavorForPath(location.pathname).key === "amc" ? "AMC navigation" : "Construction navigation"} />;
+  const activeFlavor = useMemo(() => {
+    const from = new URLSearchParams(location.search).get("from");
+    return location.pathname === "/profile" && from === "amc"
+      ? flavorForPath("/amc")
+      : flavorForPath(location.pathname);
+  }, [location.pathname, location.search]);
+
+  return <UserBottomNav items={items} ariaLabel={activeFlavor.key === "amc" ? "AMC navigation" : "Construction navigation"} />;
 };
 
 export default React.memo(ConstructionBottomNav);

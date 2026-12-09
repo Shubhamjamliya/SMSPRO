@@ -98,6 +98,10 @@ const getRequestModuleFromUrl = (url = '') => {
     return 'delivery';
   }
 
+  if (normalized.includes('/construction/contractor')) {
+    return 'contractor';
+  }
+
   // Do NOT classify `/service-provider` from the URL.
   // Customer + provider APIs share that prefix; page path is the only safe check.
 
@@ -307,11 +311,7 @@ axiosInstance.interceptors.request.use(
       !pagePath.startsWith('/service-provider') &&
       !pagePath.startsWith('/contractor')
     ) {
-      token = pickCustomerToken();
-    }
-
-    if (!token) {
-      token = localStorage.getItem('token');
+      token = pickCustomerToken() || localStorage.getItem('token');
     }
 
     if (token) {
