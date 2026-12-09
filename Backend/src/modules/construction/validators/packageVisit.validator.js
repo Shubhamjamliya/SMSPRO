@@ -89,24 +89,63 @@ export const validateVisitReportDto = (body = {}) => {
 
 const MONEY_MAX = 1000000000;
 
+const optionalPercent = (max, label) => z.preprocess(
+  (v) => (v === '' || v === null ? undefined : v),
+  z.coerce.number({ invalid_type_error: `${label} must be a number` }).min(0, `${label} cannot be negative`).max(max, `${label} cannot be more than ${max}%`).optional(),
+);
+
+const lineItemSchema = z.object({
+  itemId: z.string().trim().regex(/^[a-f\d]{24}$/i, 'Invalid rate card item').nullish().transform((v) => v || null),
+  group: text(80),
+  costType: z.enum(['material', 'labour', 'composite', 'other']).optional().default('composite'),
+  specification: text(200),
+  description: z.string({ required_error: 'Every line needs a description' }).trim().min(1, 'Every line needs a description').max(200),
+  unit: text(40),
+  quantity: z.coerce.number({ invalid_type_error: 'Enter a quantity' }).gt(0, 'Quantity must be more than zero').max(100000000, 'Quantity is too large'),
+  rate: z.coerce.number({ invalid_type_error: 'Enter a rate' }).min(0, 'Rate cannot be negative').max(MONEY_MAX, 'Rate is too large'),
+});
+
+const stageSchema = z.object({
+  name: z.string().trim().min(1, 'Every stage needs a name').max(120),
+  percentage: z.coerce.number({ invalid_type_error: 'Enter a percentage' }).min(0).max(100),
+  description: text(300),
+  isAdvance: z.boolean().optional().default(false),
+});
+
+/**
+ * Two ways to quote. ITEMISED (`lineItems`): the office lists work lines and the server
+ * computes subtotal, discount, contingency, GST, total and the stage amounts. LUMP SUM
+ * (`price`): one number, for small jobs. Either way the totals the customer is bound by
+ * are worked out server-side, never taken from the body.
+ */
 export const validateContractDto = (body = {}) => {
   const data = parse(
     z.object({
-      price: z.coerce
-        .number({ invalid_type_error: 'Enter the agreed price' })
-        .positive('Enter the agreed price')
-        .max(MONEY_MAX, 'That price looks too large'),
+      lineItems: z.array(lineItemSchema).max(200, 'A quotation can hold at most 200 lines').optional().default([]),
+      discountPercent: optionalPercent(100, 'Discount'),
+      gstPercent: optionalPercent(28, 'GST'),
+      contingencyPercent: optionalPercent(25, 'Contingency'),
+      stages: z.array(stageSchema).max(20, 'At most 20 payment stages').optional().default([]),
+      price: z.preprocess(
+        (v) => (v === '' || v === null ? undefined : v),
+        z.coerce.number({ invalid_type_error: 'Enter the agreed price' }).positive('Enter the agreed price').max(MONEY_MAX, 'That price looks too large').optional(),
+      ),
       advanceAmount: optionalNumber(MONEY_MAX, 'Advance').optional().default(0),
       durationDays: optionalNumber(3650, 'Duration').optional().default(null),
       scope: text(3000),
       terms: z.string({ required_error: 'Add the terms of the contract' }).trim().min(10, 'Add the terms of the contract').max(5000),
-      validDays: z.coerce.number().int().min(1).max(90).optional().default(7),
+      validDays: z.coerce.number().int().min(1).max(90).optional(),
     }),
     body,
   );
+
+  if (data.lineItems.length > 0) {
+    return { ...data, price: undefined, advanceAmount: 0 };
+  }
+  if (!data.price) throw new ValidationError('Add at least one line item, or enter the agreed price');
   const advance = data.advanceAmount || 0;
   if (advance > data.price) throw new ValidationError('The advance cannot be more than the price');
-  return { ...data, advanceAmount: advance };
+  return { ...data, advanceAmount: advance, stages: [] };
 };
 
 export const validateContractResponseDto = (body = {}) => parse(

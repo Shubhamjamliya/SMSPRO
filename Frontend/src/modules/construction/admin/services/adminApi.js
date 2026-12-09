@@ -144,6 +144,25 @@ const constructionAdminApi = {
     unwrap(await axiosInstance.patch(`${BASE}/materials/${id}`, body))?.material,
   deleteMaterial: async (id) => unwrap(await axiosInstance.delete(`${BASE}/materials/${id}`)),
 
+  // ---------- Quotation rate card and builder ----------
+  getQuoteItems: async (params = {}) => {
+    const data = unwrap(await axiosInstance.get(`${BASE}/quotation/items`, { params }));
+    return { items: data?.items || [], groups: data?.groups || [] };
+  },
+  createQuoteItem: async (body) =>
+    unwrap(await axiosInstance.post(`${BASE}/quotation/items`, body))?.item,
+  updateQuoteItem: async (id, body) =>
+    unwrap(await axiosInstance.patch(`${BASE}/quotation/items/${id}`, body))?.item,
+  deleteQuoteItem: async (id) => unwrap(await axiosInstance.delete(`${BASE}/quotation/items/${id}`)),
+  /** The quotation as a PDF (a Blob). */
+  downloadQuotationPdf: async (id) =>
+    (await axiosInstance.get(`${BASE}/package-requests/${id}/quotation.pdf`, { responseType: 'blob' })).data,
+  /** The rate card for one kind of project plus the admin's defaults (GST, stages, terms…). */
+  getQuotationConfig: async (segment = '') => {
+    const data = unwrap(await axiosInstance.get(`${BASE}/quotation/config`, { params: { segment } }));
+    return { items: data?.items || [], defaults: data?.defaults || {} };
+  },
+
   // ---------- Material quote requests ----------
   getMaterialRequests: async (params = {}) => {
     const data = unwrap(await axiosInstance.get(`${BASE}/material-requests`, { params }));

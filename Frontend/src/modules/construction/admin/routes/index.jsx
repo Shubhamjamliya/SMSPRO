@@ -22,6 +22,7 @@ const Banners = React.lazy(() => import("../pages/Banners"));
 const PackageRequests = React.lazy(() => import("../pages/PackageRequests"));
 const PackageQuotations = React.lazy(() => import("../pages/PackageQuotations"));
 const BudgetServices = React.lazy(() => import("../pages/BudgetServices"));
+const QuotationSetup = React.lazy(() => import("../pages/QuotationSetup"));
 const Materials = React.lazy(() => import("../pages/Materials"));
 const MaterialRequests = React.lazy(() => import("../pages/MaterialRequests"));
 
@@ -76,6 +77,7 @@ function ConstructionAdminRoutesInner() {
       <Route path="payments" element={<Navigate to="/admin/construction/payments/contractor" replace />} />
       <Route path="payments/user" element={<PaymentControl key="user" section="user" />} />
       <Route path="payments/commission" element={<ContractorCommission />} />
+      <Route path="quotation-setup" element={<QuotationSetup />} />
       <Route path="dev-settings" element={<DevSettings />} />
       <Route path="payments/contractor" element={<PaymentControl key="contractor" section="contractor" />} />
       <Route path="reports" element={<Reports />} />

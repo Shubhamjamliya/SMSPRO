@@ -35,7 +35,10 @@ export const stageCommission = (project, stage) => {
   const rule = project.commission || {};
   const value = Number(rule.value) || 0;
   const amount = Number(stage.amount) || 0;
-  if (rule.model === 'percentage') return round2((amount * value) / 100);
+  // Commission is on what the contractor earns, not on the GST collected inside the stage amount.
+  const taxRatio = Number(project.taxRatio) || 0;
+  const earned = round2(amount * (1 - taxRatio));
+  if (rule.model === 'percentage') return round2((earned * value) / 100);
   if (rule.model === 'fixed' && Number(project.agreedValue) > 0) {
     return round2((value * amount) / Number(project.agreedValue));
   }

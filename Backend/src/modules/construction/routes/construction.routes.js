@@ -74,6 +74,16 @@ import {
   getCustomerBudgetServicesController,
 } from '../controllers/budgetService.controller.js';
 import {
+  listQuoteItemsController,
+  createQuoteItemController,
+  updateQuoteItemController,
+  updateQuoteItemStatusController,
+  deleteQuoteItemController,
+  getQuotationConfigController,
+  customerQuotationPdfController,
+  adminQuotationPdfController,
+} from '../controllers/quotation.controller.js';
+import {
   listMaterialsController,
   createMaterialController,
   updateMaterialController,
@@ -336,6 +346,7 @@ router.post('/contractor/package-requests/:id/contract/decline', ...contractorAu
 router.get('/package-requests', ...customerAuth, listMyPackageRequestsController);
 router.get('/package-requests/:id', ...customerAuth, getMyPackageRequestController);
 router.post('/package-requests/:id/visit-otp', ...customerAuth, regenerateVisitOtpController);
+router.get('/package-requests/:id/quotation.pdf', ...customerAuth, customerQuotationPdfController);
 router.post('/package-requests/:id/contract/accept', ...customerAuth, acceptContractController);
 router.post('/package-requests/:id/contract/decline', ...customerAuth, declineContractController);
 router.get('/banners', ...customerAuth, getCustomerBannersController);
@@ -601,6 +612,57 @@ router.delete(
   checkPermission('construction::settings', 'delete'),
   requireModuleEnabled,
   deleteBudgetServiceController,
+);
+
+// ---------- Admin: quotation rate card and builder config ----------
+// Same catalogue permission as materials: the rate card is catalogue data.
+
+router.get(
+  '/admin/quotation/items',
+  ...adminAuth,
+  checkPermission('construction::settings', 'view'),
+  listQuoteItemsController,
+);
+router.post(
+  '/admin/quotation/items',
+  ...adminAuth,
+  checkPermission('construction::settings', 'create'),
+  requireModuleEnabled,
+  createQuoteItemController,
+);
+router.patch(
+  '/admin/quotation/items/:id',
+  ...adminAuth,
+  checkPermission('construction::settings', 'edit'),
+  requireModuleEnabled,
+  updateQuoteItemController,
+);
+router.patch(
+  '/admin/quotation/items/:id/status',
+  ...adminAuth,
+  checkPermission('construction::settings', 'edit'),
+  requireModuleEnabled,
+  updateQuoteItemStatusController,
+);
+router.delete(
+  '/admin/quotation/items/:id',
+  ...adminAuth,
+  checkPermission('construction::settings', 'delete'),
+  requireModuleEnabled,
+  deleteQuoteItemController,
+);
+router.get(
+  '/admin/package-requests/:id/quotation.pdf',
+  ...adminAuth,
+  checkPermission('construction::settings', 'view'),
+  adminQuotationPdfController,
+);
+// What the builder opens with: the rate card for this kind of project, plus the admin's defaults.
+router.get(
+  '/admin/quotation/config',
+  ...adminAuth,
+  checkPermission('construction::settings', 'view'),
+  getQuotationConfigController,
 );
 
 // ---------- Admin: materials and material quote requests ----------

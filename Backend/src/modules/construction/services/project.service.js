@@ -95,6 +95,8 @@ export const createProjectFromPackageContract = async (packageRequestId) => {
       contractorId: request.assignedContractorId,
       title: request.package?.name || 'Construction project',
       agreedValue,
+      taxRatio: request.contract.price > 0 ? Math.round((request.contract.gstAmount || 0) / request.contract.price * 1e6) / 1e6 : 0,
+      gstPercent: request.contract.gstPercent || 0,
       retentionPercent: Number(money.retentionPercent) || 0,
       defectLiabilityDays: Number(money.defectLiabilityDays) || 0,
       segment,
@@ -123,25 +125,35 @@ export const createProjectFromPackageContract = async (packageRequestId) => {
     throw err;
   }
 
+  // An itemised quotation carries its own payment plan — that is what the customer agreed to.
+  // A lump-sum one falls back to an advance/balance split, or a single full-value stage.
   const advance = round2(request.contract.advanceAmount || 0);
-  const proposedStages = advance > 0 && advance < agreedValue
-    ? [
-      {
-        name: 'Advance',
-        percentage: round2((advance / agreedValue) * 100),
-        amount: advance,
-        description: 'Booking advance',
-      },
-      {
-        // Subtracted from 100 rather than computed independently, so the two
-        // percentages always sum to exactly 100 regardless of rounding.
-        name: 'Balance on completion',
-        percentage: round2(100 - round2((advance / agreedValue) * 100)),
-        amount: round2(agreedValue - advance),
-        description: 'Remaining balance on completion',
-      },
-    ]
-    : [];
+  const quotedStages = request.contract.stages || [];
+  const proposedStages = quotedStages.length > 0
+    ? quotedStages.map((stage) => ({
+      name: stage.name,
+      percentage: stage.percentage,
+      amount: stage.amount,
+      description: stage.description || '',
+    }))
+    : advance > 0 && advance < agreedValue
+      ? [
+        {
+          name: 'Advance',
+          percentage: round2((advance / agreedValue) * 100),
+          amount: advance,
+          description: 'Booking advance',
+        },
+        {
+          // Subtracted from 100 rather than computed independently, so the two
+          // percentages always sum to exactly 100 regardless of rounding.
+          name: 'Balance on completion',
+          percentage: round2(100 - round2((advance / agreedValue) * 100)),
+          amount: round2(agreedValue - advance),
+          description: 'Remaining balance on completion',
+        },
+      ]
+      : [];
   await buildStages(project, proposedStages);
 
   await PackageRequest.updateOne({ _id: request._id }, { $set: { projectId: project._id } });
@@ -200,6 +212,7 @@ const buildStages = async (project, proposedStages) => {
       description: stage.description || '',
       percentage: Number(stage.percentage) || 0,
       amount,
+      taxAmount: round2(amount * (Number(project.taxRatio) || 0)),
       targetDate: stage.targetDays
         ? new Date(Date.now() + Number(stage.targetDays) * 86400000)
         : null,

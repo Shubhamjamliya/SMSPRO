@@ -31,7 +31,30 @@ const moneySchema = z.object({
   siteVisitAcceptanceFee: z.coerce.number().min(0).optional(),
 });
 
+const SEGMENTS = ['residential', 'commercial', 'budget_service', 'amc'];
+
+const stageTemplateSchema = z.object({
+  segment: z.enum(SEGMENTS),
+  stages: z.array(z.object({
+    name: z.string().trim().min(1, 'Every stage needs a name').max(120),
+    percentage: z.coerce.number().min(0, 'A stage percentage cannot be negative').max(100),
+    description: z.string().max(300).optional().default(''),
+    isAdvance: z.boolean().optional().default(false),
+  })).min(1, 'A stage plan needs at least one stage').max(20),
+});
+
+const quotationSchema = z.object({
+  gstPercent: z.coerce.number().min(0).max(28).optional(),
+  contingencyPercent: z.coerce.number().min(0).max(25).optional(),
+  maxDiscountPercent: z.coerce.number().min(0).max(100).optional(),
+  defaultValidDays: z.coerce.number().int().min(1).max(90).optional(),
+  enforceRateBands: z.boolean().optional(),
+  defaultTerms: z.string().max(5000).optional(),
+  stageTemplates: z.array(stageTemplateSchema).max(8).optional(),
+});
+
 const settingsSchema = z.object({
+  quotation: quotationSchema.optional(),
   stages: stagesSchema.optional(),
   matching: matchingSchema.optional(),
   commission: commissionSchema.optional(),
@@ -56,6 +79,19 @@ export const validateUpdateSettingsDto = (body = {}) => {
   if (data.documentTypes !== undefined) {
     data.documentTypes = trimList(data.documentTypes, 40);
   }
+
+  if (data.quotation?.stageTemplates) {
+    const seen = new Set();
+    for (const template of data.quotation.stageTemplates) {
+      if (seen.has(template.segment)) throw new ValidationError(`${template.segment} has two stage plans`);
+      seen.add(template.segment);
+      const total = template.stages.reduce((sum, s) => sum + s.percentage, 0);
+      if (Math.abs(total - 100) > 0.01) {
+        throw new ValidationError(`The ${template.segment} stage plan adds up to ${Math.round(total * 100) / 100}%, it must be 100%`);
+      }
+    }
+  }
+  if (data.quotation?.defaultTerms !== undefined) data.quotation.defaultTerms = data.quotation.defaultTerms.trim();
 
   return data;
 };
