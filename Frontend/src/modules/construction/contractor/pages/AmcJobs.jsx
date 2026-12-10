@@ -1,0 +1,344 @@
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Camera, CheckCircle2, Clock, KeyRound, Loader2, MapPin, Navigation, Phone } from "lucide-react";
+import contractorApi from "../services/contractorApi";
+import ContractorShell from "../components/ContractorShell";
+import { getImageUrl } from "@/shared/utils/getImageUrl";
+import { fullMoney, shortDate } from "../../shared/format";
+
+const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
+const card = "rounded-xl border border-gray-200 bg-white p-4";
+const primary =
+  "rounded-xl bg-orange-500 px-4 py-2.5 text-[13px] font-bold text-white hover:bg-orange-600 disabled:bg-gray-200 disabled:text-gray-400";
+
+const TABS = [
+  { value: "new", label: "New jobs" },
+  { value: "visits", label: "My visits" },
+  { value: "done", label: "Done" },
+  { value: "zone", label: "My zone" },
+];
+
+const minutesLeft = (value) => Math.max(0, Math.ceil((new Date(value) - Date.now()) / 60000));
+const dueByToday = (value) => {
+  const end = new Date();
+  end.setHours(23, 59, 59, 999);
+  return new Date(value) <= end;
+};
+
+function Offer({ offer, run, busy }) {
+  return (
+    <li className={card}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[15px] font-bold text-gray-900">{offer.wholePlan ? `${offer.planName} — whole plan` : offer.planName}</p>
+          <p className="mt-0.5 flex items-center gap-1 text-[12px] text-gray-500">
+            <MapPin className="h-3.5 w-3.5" /> {offer.area || "Your zone"}
+          </p>
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700">
+          <Clock className="h-3 w-3" /> {minutesLeft(offer.expiresAt)} min
+        </span>
+      </div>
+      <ul className="mt-3 space-y-1.5">
+        {offer.services.map((s) => (
+          <li key={s.name} className="flex justify-between gap-3 rounded-lg bg-gray-50 px-3 py-2 text-[13px]">
+            <span className="font-semibold text-gray-800">{s.name} · {s.visits} visit{s.visits === 1 ? "" : "s"}</span>
+            <span className="shrink-0 font-bold text-gray-900">{fullMoney(s.amountPerVisit)}/visit</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[11.5px] text-gray-400">The customer's name, phone and address appear after you accept.</p>
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => run(() => contractorApi.rejectMembershipOffer(offer.subscriptionId, offer.offerId), "Job declined")}
+          className="flex-1 rounded-xl border border-gray-300 py-2.5 text-[13px] font-semibold text-gray-700 disabled:opacity-50"
+        >
+          Decline
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => run(() => contractorApi.acceptMembershipOffer(offer.subscriptionId, offer.offerId), "Job accepted")}
+          className={`${primary} flex-[1.4]`}
+        >
+          Accept job
+        </button>
+      </div>
+    </li>
+  );
+}
+
+function PhotoStep({ label, urls, onFile, busy }) {
+  return (
+    <div>
+      <p className="mb-1.5 text-[13px] font-bold text-gray-900">{label}</p>
+      <div className="flex flex-wrap gap-2">
+        {urls.map((url) => (
+          <img key={url} src={getImageUrl(url)} alt={label} className="h-16 w-16 rounded-lg border border-gray-200 object-cover" />
+        ))}
+        {urls.length < 5 ? (
+          <label className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-orange-400 text-orange-600">
+            {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
+            <span className="text-[10px] font-bold">Add</span>
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              disabled={busy}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) onFile(file);
+              }}
+            />
+          </label>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** One visit, step by step: before photo → customer's OTP → work → after photo → complete. */
+function Visit({ visit, run, busy }) {
+  const [otp, setOtp] = useState("");
+  const [note, setNote] = useState("");
+  const done = visit.status === "completed";
+  const inProgress = visit.status === "in_progress";
+  const ready = visit.status === "scheduled" && dueByToday(visit.date);
+
+  const photo = (kind) => (file) => run(() => contractorApi.addMembershipVisitPhoto(visit.id, kind, file), "Photo added");
+
+  return (
+    <li className={card}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[15px] font-bold text-gray-900">{visit.serviceName}</p>
+          <p className="text-[12px] text-gray-500">Visit {visit.sequence} of {visit.totalForService} · {visit.planName}</p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="text-[13px] font-bold text-gray-900">{visit.date ? shortDate(visit.date) : "Date pending"}</p>
+          <p className="text-[12px] font-semibold text-emerald-700">{fullMoney(visit.amount)}</p>
+        </div>
+      </div>
+
+      <div className="mt-2.5 rounded-lg bg-gray-50 p-3 text-[13px] text-gray-700">
+        <p className="font-semibold text-gray-900">{visit.customer.name}</p>
+        <p className="mt-0.5">{visit.address || "—"}</p>
+        {!done ? (
+          <div className="mt-2 flex gap-2">
+            <a href={`tel:${visit.customer.phone}`} className="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-[12px] font-bold">
+              <Phone className="h-3.5 w-3.5" /> Call
+            </a>
+            {visit.location ? (
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&destination=${visit.location.lat},${visit.location.lng}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-[12px] font-bold"
+              >
+                <Navigation className="h-3.5 w-3.5" /> Directions
+              </a>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {done ? (
+        <p className="mt-2.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-emerald-700">
+          <CheckCircle2 className="h-4 w-4" /> Completed {shortDate(visit.completedAt)}
+        </p>
+      ) : visit.status === "pending" ? (
+        <p className="mt-2.5 text-[12.5px] text-gray-500">The office will set the date. You will get a notification.</p>
+      ) : visit.status === "scheduled" && !ready ? (
+        <p className="mt-2.5 text-[12.5px] text-gray-500">You can start this visit on {shortDate(visit.date)}.</p>
+      ) : ready ? (
+        <div className="mt-3 space-y-3 border-t border-gray-100 pt-3">
+          <PhotoStep label="1. Reached? Take the BEFORE photo" urls={visit.beforePhotos} onFile={photo("before")} busy={busy} />
+          {visit.paymentPending ? (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] font-semibold text-amber-800">
+              Ask the customer to pay the due amount in their app. The visit can start after that.
+            </p>
+          ) : null}
+          <div>
+            <p className="flex items-center gap-1.5 text-[13px] font-bold text-gray-900">
+              <KeyRound className="h-4 w-4 text-orange-500" /> 2. Enter the customer's OTP
+            </p>
+            {visit.otpLocked ? (
+              <p className="mt-1 text-[12.5px] font-semibold text-red-600">Too many wrong tries. Ask the office to reschedule.</p>
+            ) : (
+              <div className="mt-2 flex gap-2">
+                <input
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                  placeholder="6 digits"
+                  aria-label="Visit OTP"
+                  className="min-w-0 flex-1 rounded-xl border border-gray-300 py-2.5 text-center text-[18px] font-bold tracking-[0.3em] outline-none focus:border-orange-500"
+                />
+                <button
+                  type="button"
+                  className={primary}
+                  disabled={busy || otp.length !== 6 || !visit.beforePhotos.length || visit.paymentPending}
+                  onClick={() => run(() => contractorApi.startMembershipVisit(visit.id, otp), "Visit started")}
+                >
+                  Start
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : inProgress ? (
+        <div className="mt-3 space-y-3 border-t border-gray-100 pt-3">
+          <PhotoStep label="3. Work finished? Take the AFTER photo" urls={visit.afterPhotos} onFile={photo("after")} busy={busy} />
+          <textarea
+            rows={2}
+            maxLength={1000}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="What was done (optional)"
+            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-[14px] outline-none focus:border-orange-500"
+          />
+          <button
+            type="button"
+            className={`${primary} w-full`}
+            disabled={busy || !visit.afterPhotos.length}
+            onClick={() => run(() => contractorApi.completeMembershipVisit(visit.id, note.trim()), "Visit completed")}
+          >
+            Complete visit
+          </button>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function Zone({ zone, run, busy }) {
+  const [zoneId, setZoneId] = useState("");
+  const [reason, setReason] = useState("");
+  const request = zone.request;
+  const pending = request?.status === "pending";
+  const others = zone.zones.filter((z) => !zone.myZones.some((m) => m._id === z._id));
+
+  return (
+    <div className="space-y-3">
+      <div className={card}>
+        <p className="text-[12px] font-bold uppercase tracking-wide text-gray-400">Your zone</p>
+        {zone.myZones.length ? (
+          <p className="mt-1 text-[16px] font-bold text-gray-900">{zone.myZones.map((z) => z.name).join(", ")}</p>
+        ) : (
+          <p className="mt-1 text-[13px] font-semibold text-amber-700">
+            You are not in any zone, so no AMC job can reach you. Set your location in your profile, or ask for a zone below.
+          </p>
+        )}
+      </div>
+      {pending ? (
+        <p className="rounded-xl bg-blue-50 px-4 py-3 text-[13px] font-semibold text-blue-800">
+          Your request for {request.zoneName} is waiting for the office.
+        </p>
+      ) : (
+        <div className={`${card} space-y-2.5`}>
+          <p className="text-[14px] font-bold text-gray-900">Ask to change zone</p>
+          {request?.status === "rejected" ? <p className="text-[12px] text-red-600">Your last request was not approved.</p> : null}
+          <select value={zoneId} onChange={(e) => setZoneId(e.target.value)} aria-label="New zone" className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-[14px]">
+            <option value="">Choose a zone</option>
+            {others.map((z) => <option key={z._id} value={z._id}>{z.name}</option>)}
+          </select>
+          <input
+            value={reason}
+            maxLength={300}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Reason (optional)"
+            className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-[14px] outline-none focus:border-orange-500"
+          />
+          <button
+            type="button"
+            className={`${primary} w-full`}
+            disabled={busy || !zoneId}
+            onClick={() => run(() => contractorApi.requestZoneChange(zoneId, reason.trim()), "Request sent to the office")}
+          >
+            Send request
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Membership work: jobs offered to this contractor, their visits, and their zone. */
+export default function AmcJobs() {
+  const [data, setData] = useState(null);
+  const [tab, setTab] = useState("new");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await contractorApi.getMembershipJobs());
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not load your AMC jobs"));
+      setData((current) => current || { offers: [], visits: [], zone: { myZones: [], zones: [], request: null } });
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+    // New offers expire in minutes, so keep the list fresh while the page is open.
+    const timer = setInterval(load, 60000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  const run = async (action, success) => {
+    setBusy(true);
+    try {
+      await action();
+      toast.success(success);
+    } catch (error) {
+      toast.error(errorMessage(error, "That did not work. Please try again."));
+    } finally {
+      await load();
+      setBusy(false);
+    }
+  };
+
+  const offers = data?.offers || [];
+  const open = (data?.visits || []).filter((v) => v.status !== "completed");
+  const done = (data?.visits || []).filter((v) => v.status === "completed");
+  const counts = { new: offers.length, visits: open.length, done: done.length };
+
+  const empty = (text) => <p className="py-16 text-center text-sm text-gray-500">{text}</p>;
+
+  return (
+    <ContractorShell title="AMC jobs" subtitle="Membership plans">
+      <div className="mb-3 flex gap-2 overflow-x-auto">
+        {TABS.map((t) => (
+          <button
+            key={t.value}
+            type="button"
+            onClick={() => setTab(t.value)}
+            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold ${
+              tab === t.value ? "border-orange-500 bg-orange-50 text-orange-700" : "border-gray-300 text-gray-600"
+            }`}
+          >
+            {t.label}{counts[t.value] ? ` (${counts[t.value]})` : ""}
+          </button>
+        ))}
+      </div>
+
+      {!data ? (
+        <div className="space-y-3">{[0, 1].map((i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-gray-100" />)}</div>
+      ) : tab === "new" ? (
+        offers.length ? (
+          <ul className="space-y-3">{offers.map((o) => <Offer key={o.offerId} offer={o} run={run} busy={busy} />)}</ul>
+        ) : empty("No new jobs right now.")
+      ) : tab === "zone" ? (
+        <Zone zone={data.zone} run={run} busy={busy} />
+      ) : (tab === "visits" ? open : done).length ? (
+        <ul className="space-y-3">{(tab === "visits" ? open : done).map((v) => <Visit key={v.id} visit={v} run={run} busy={busy} />)}</ul>
+      ) : empty(tab === "visits" ? "No visits to do. Accept a job to see it here." : "No completed visits yet.")}
+    </ContractorShell>
+  );
+}

@@ -153,7 +153,15 @@ export default function AdminLayout() {
         )}
 
         {/* Page Content */}
-        <main className="flex-1 min-h-0 w-full max-w-full overflow-x-hidden overflow-y-auto bg-[#ffffffcc]">
+        {/*
+          `relative` is load-bearing, not decoration. A scroll container that is
+          position:static does NOT clip absolutely-positioned descendants — their
+          containing block is <html>. A single `sr-only` checkbox (Tailwind's
+          sr-only is position:absolute) therefore stretches the document past the
+          h-screen shell, the window becomes scrollable, and focusing that checkbox
+          scrolls the whole shell off-screen leaving a blank page.
+        */}
+        <main className="relative flex-1 min-h-0 w-full max-w-full overflow-x-hidden overflow-y-auto bg-[#ffffffcc]">
           <div style={{ marginLeft: '20px', padding: '20px 20px 48px 0px' }}>
             {!hasAccess ? (
               <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-6 bg-white rounded-2xl shadow-xs border border-gray-100 max-w-xl mx-auto my-12 animate-fade-in">

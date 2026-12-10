@@ -11,6 +11,8 @@ import { getSettings } from './settings.service.js';
 import { notify, notifyAdmins, contractorName } from './notify.service.js';
 import { adminRequestsLink, customerVisitLink } from '../utils/packageLinks.js';
 import { distanceKm, pinOfRequest } from '../utils/location.js';
+import { professionsForCategory } from './profession.service.js';
+import { zonesForPoint, zonesConfigured } from './serviceZone.service.js';
 
 /**
  * Sending a paid package request to nearby contractors, and what they do with it.
@@ -130,19 +132,46 @@ const bestPlaceMatch = (listedAreas, wanted) => {
  * `isActive` is only excluded when it is explicitly false, the same rule the
  * contractor login guard uses: an older profile with no value at all is not suspended.
  */
-const matchByRadius = async (pin) => {
+const matchByRadius = async (pin, { categoryId = null, categoryModule = '' } = {}) => {
   const settings = await getSettings();
   const radiusKm = Number(settings.matching?.dispatchRadiusKm) || 10;
 
+  const filter = {
+    ...alive,
+    status: 'approved',
+    isActive: { $ne: false },
+    'baseLocation.lat': { $type: 'number' },
+    'baseLocation.lng': { $type: 'number' },
+  };
+
+  /**
+   * Narrow to the right trade and area when the request knows its category.
+   *
+   * Only applied when a profession actually covers the category: if none does, that
+   * is an office setup gap, and falling back to plain radius matching keeps work
+   * flowing instead of stranding the request while someone notices. The empty case
+   * is still visible through the admin match preview.
+   */
+  if (categoryId && categoryModule) {
+    const professions = await professionsForCategory(categoryModule, categoryId);
+    if (professions.length) {
+      filter.professions = { $in: professions.map((p) => p._id) };
+      const zoneIds = (await zonesForPoint(pin.lat, pin.lng)).map((z) => z._id);
+      if (zoneIds.length) {
+        // A contractor with no zones set has not been zoned yet, so they stay eligible.
+        filter.$or = [{ zones: { $in: zoneIds } }, { zones: { $size: 0 } }];
+      } else if (await zonesConfigured()) {
+        // Zones are in use and this pin is in none of them: the site is outside the
+        // service area, so no contractor is eligible. Returning early matters — without
+        // it the zone clause is simply dropped and the job goes to the whole trade.
+        return [];
+      }
+    }
+  }
+
   const candidates = await ContractorProfile
-    .find({
-      ...alive,
-      status: 'approved',
-      isActive: { $ne: false },
-      'baseLocation.lat': { $type: 'number' },
-      'baseLocation.lng': { $type: 'number' },
-    })
-    .select('businessName ownerName phone serviceAreas yearsExperience rating baseLocation travelRadiusKm')
+    .find(filter)
+    .select('businessName ownerName phone serviceAreas yearsExperience rating baseLocation travelRadiusKm zones professions')
     .lean();
 
   const matches = [];
@@ -169,7 +198,12 @@ const matchByRadius = async (pin) => {
 
 export const matchNearbyContractors = async (request) => {
   const pin = pinOfRequest(request);
-  if (pin) return matchByRadius(pin);
+  if (pin) {
+    return matchByRadius(pin, {
+      categoryId: request?.package?.categoryId || null,
+      categoryModule: request?.package?.categoryModule || '',
+    });
+  }
 
   const city = request.site?.city;
   const area = request.site?.area;

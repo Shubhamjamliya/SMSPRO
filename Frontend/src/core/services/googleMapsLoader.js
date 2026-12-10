@@ -18,6 +18,10 @@ const ensurePlacesLibrary = async () => {
   }
 };
 
+// Note: there is deliberately no `drawing` library here. Google removed
+// DrawingManager from the Maps JavaScript API in v3.65, so requesting it does
+// nothing. Polygon drawing is implemented by hand in ZoneMapEditor instead.
+
 export const loadGoogleMaps = (apiKey) => {
   // Return existing promise if already loading
   if (mapsLoadPromise) {

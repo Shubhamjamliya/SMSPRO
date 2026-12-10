@@ -387,7 +387,10 @@ export default function PartnerShell({
         {/* Page content */}
         <main
           className={cn(
-            "flex-1 min-h-0 w-full max-w-full overflow-x-hidden overflow-y-auto bg-[#ffffffcc]",
+            // `relative` so this scroll container actually clips absolutely-positioned
+            // descendants (e.g. Tailwind `sr-only` inputs); a static one lets them
+            // stretch the document and break the h-screen layout.
+            "relative flex-1 min-h-0 w-full max-w-full overflow-x-hidden overflow-y-auto bg-[#ffffffcc]",
             bottomTabs && "pb-16 lg:pb-0",
           )}
         >

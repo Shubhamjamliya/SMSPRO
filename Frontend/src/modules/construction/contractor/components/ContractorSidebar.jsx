@@ -24,6 +24,7 @@ const GROUPS = [
       { to: "/contractor/dashboard", label: "Home", icon: Home, hint: "What needs you today" },
       { to: "/contractor/package-requests", label: "Package visits", icon: Building2, hint: "Paid site visits near you" },
       { to: "/contractor/visits", label: "Site visits", icon: CalendarClock, hint: "Scheduled and recorded" },
+      { to: "/contractor/amc-jobs", label: "AMC jobs", icon: ShieldCheck, hint: "Membership jobs, visits and your zone" },
       { to: "/contractor/amc-visits", label: "AMC visits", icon: CalendarClock, hint: "Maintenance visits to do" },
       { to: "/contractor/quotations", label: "Quotations", icon: FileText, hint: "Build and send quotes" },
       { to: "/contractor/projects", label: "Projects", icon: HardHat, hint: "Stages, progress and payment" },

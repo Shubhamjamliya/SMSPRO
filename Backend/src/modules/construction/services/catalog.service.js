@@ -3,6 +3,7 @@ import { recordAudit } from '../../../core/audit/audit.service.js';
 import { extractPerformer } from '../../../core/utils/performer.js';
 import { ConstructionCategory } from '../models/constructionCategory.model.js';
 import { ConstructionService } from '../models/constructionService.model.js';
+import { allowedCategoryIds } from './serviceZone.service.js';
 
 const CONSTRUCTION_MODULE = 'construction';
 const alive = { isDeleted: { $ne: true } };
@@ -36,9 +37,22 @@ const assertNoDuplicateCategory = async (name, { excludeId } = {}) => {
   if (existing) throw new ValidationError(`"${existing.name}" already exists`);
 };
 
-export const listCategories = async ({ status } = {}) => {
+/**
+ * `lat`/`lng` narrow the list to the categories the office has opened in the zone
+ * containing that pin. Only the customer app sends them; the admin list passes none
+ * and therefore still sees every category, which is what managing them requires.
+ */
+export const listCategories = async ({ status, lat, lng } = {}) => {
   const filter = { ...alive };
   if (status) filter.status = status;
+
+  const allowed = await allowedCategoryIds('construction', lat, lng);
+  if (allowed !== null) {
+    // null = no zones drawn, so no filtering. [] = pin is outside every zone.
+    if (!allowed.length) return [];
+    filter._id = { $in: allowed };
+  }
+
   const categories = await ConstructionCategory
     .find(filter)
     .sort({ displayOrder: 1, name: 1 })

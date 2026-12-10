@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { ExternalLink, History, MapPin, Pencil, Phone, Search, Users } from "lucide-react";
+import { BriefcaseBusiness, ExternalLink, History, MapPin, Pencil, Phone, Search, Users } from "lucide-react";
 import { PageHeader, AdminTable, StatusBadge } from "@/shared/components/admin";
 import Button from "@/shared/components/ui/Button";
 import {
@@ -11,7 +11,9 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import ContractorCoverageDialog from "@/modules/construction/admin/components/ContractorCoverageDialog";
 import amcAdminApi from "../services/amcAdminApi";
+import ZoneAttention from "../components/ZoneAttention";
 import BaseLocationField from "@/modules/construction/shared/BaseLocationField";
 import LocationHistory from "@/modules/construction/shared/LocationHistory";
 import { CN_ADMIN_PAGE_CLASS, CN_DIALOG_CONTENT_CLASS } from "@/modules/construction/admin/utils/adminTheme";
@@ -39,6 +41,8 @@ const mapsUrl = (loc) => `https://www.google.com/maps/search/?api=1&query=${loc.
  */
 export default function Contractors() {
   const [rows, setRows] = useState([]);
+  // Which contractor's professions and zones are being edited, if any.
+  const [coverageFor, setCoverageFor] = useState(null);
   const [meta, setMeta] = useState({ total: 0, page: 1, totalPages: 1 });
   const [tab, setTab] = useState("approved");
   const [search, setSearch] = useState("");
@@ -176,6 +180,14 @@ export default function Contractors() {
           <Button variant="outline" size="sm" onClick={() => openLocation(row)} title="Set base location">
             <Pencil className="mr-1.5 h-3.5 w-3.5" /> Location
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setCoverageFor(row)}
+            title="Professions and zones — what work reaches this contractor"
+          >
+            <BriefcaseBusiness className="mr-1.5 h-3.5 w-3.5" /> Coverage
+          </Button>
         </div>
       ),
     },
@@ -215,10 +227,12 @@ export default function Contractors() {
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600">
         <span>
-          A booking goes to contractors within <strong className="text-gray-900">{radiusKm ?? "…"} km</strong> of the customer.
+          A site-visit booking goes to contractors within <strong className="text-gray-900">{radiusKm ?? "…"} km</strong> of the customer.
         </span>
         <Link to="/admin/amc/settings" className="text-xs font-semibold text-[#FF6A00] hover:underline">Change in Settings</Link>
       </div>
+
+      <ZoneAttention onChanged={load} />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-1 gap-2 overflow-x-auto pb-1">
@@ -301,6 +315,15 @@ export default function Contractors() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {coverageFor ? (
+        <ContractorCoverageDialog
+          contractor={coverageFor}
+          moduleKey="amc"
+          onClose={() => setCoverageFor(null)}
+          onSaved={load}
+        />
+      ) : null}
     </div>
   );
 }

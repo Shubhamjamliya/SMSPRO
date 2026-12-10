@@ -37,6 +37,26 @@ const contractorApi = {
   listCashRequests: async () => unwrap(await axiosInstance.get('/amc/contractor/cash-requests'))?.requests || [],
   confirmCash: async (id, otp) => unwrap(await axiosInstance.post(`/amc/contractor/cash-requests/${id}/confirm`, { otp })),
   /** { visits, summary } — each visit says what it pays and whether that has been paid. */
+  // ---------- AMC membership jobs ----------
+  getMembershipJobs: async () => unwrap(await axiosInstance.get('/amc/contractor/membership/jobs')),
+  acceptMembershipOffer: async (id, offerId) =>
+    unwrap(await axiosInstance.post(`/amc/contractor/membership/offers/${id}/${offerId}/accept`)),
+  rejectMembershipOffer: async (id, offerId) =>
+    unwrap(await axiosInstance.post(`/amc/contractor/membership/offers/${id}/${offerId}/reject`)),
+  addMembershipVisitPhoto: async (id, kind, file) => {
+    const form = new FormData();
+    form.append('kind', kind);
+    form.append('file', file);
+    return unwrap(await axiosInstance.post(`/amc/contractor/membership/visits/${id}/photos`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }));
+  },
+  startMembershipVisit: async (id, otp) => unwrap(await axiosInstance.post(`/amc/contractor/membership/visits/${id}/start`, { otp })),
+  completeMembershipVisit: async (id, note) =>
+    unwrap(await axiosInstance.post(`/amc/contractor/membership/visits/${id}/complete`, { note })),
+  requestZoneChange: async (zoneId, reason) =>
+    unwrap(await axiosInstance.post('/amc/contractor/membership/zone-request', { zoneId, reason })),
+
   listAmcVisits: async (params = {}) => {
     const data = unwrap(await axiosInstance.get('/amc/contractor/visits', { params }));
     return { visits: data?.visits || [], summary: data?.summary || null };

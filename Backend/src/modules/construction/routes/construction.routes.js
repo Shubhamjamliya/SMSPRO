@@ -3,6 +3,7 @@ import { authMiddleware, checkPermission } from '../../../core/auth/auth.middlew
 import { requireRoles } from '../../../core/roles/role.middleware.js';
 import { assertModuleEnabled, assertAnyModuleEnabled } from '../../../core/modules/moduleEnabled.service.js';
 import { asyncHandler } from '../../../utils/asyncHandler.js';
+import { buildFieldOpsRoutes } from './fieldOps.routes.js';
 
 import {
   listCategoriesController,
@@ -1182,5 +1183,14 @@ router.post(
   requireModuleEnabled,
   adminReassignContractorController,
 );
+
+/**
+ * Zones and professions, shared with AMC. Mounted here under the construction
+ * permission keys; /amc/admin mounts the same handlers under the AMC ones.
+ */
+router.use('/admin', buildFieldOpsRoutes({
+  zonesKey: 'construction::zones',
+  professionsKey: 'construction::professions',
+}));
 
 export default router;

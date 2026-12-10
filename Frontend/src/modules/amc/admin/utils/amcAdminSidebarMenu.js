@@ -17,6 +17,35 @@ export const amcAdminSidebarMenu = [
     ],
   },
   {
+    // The boxes on the customer's AMC home, and who has bought them. Near the top because
+    // this is what customers see first; the catalogue below only feeds it.
+    type: "section",
+    title: "Memberships",
+    permissionKey: "memberships",
+    items: [
+      { type: "link", label: "Membership plans", icon: "Award", path: "/admin/amc/memberships", permissionKey: "list" },
+    ],
+  },
+  {
+    type: "section",
+    title: "Members",
+    permissionKey: "subscriptions",
+    items: [
+      { type: "link", label: "Members", icon: "Ticket", path: "/admin/amc/members", permissionKey: "list" },
+    ],
+  },
+  {
+    type: "section",
+    title: "Finance",
+    permissionKey: "finance",
+    items: [
+      { type: "link", label: "Money overview", icon: "IndianRupee", path: "/admin/amc/finance/overview", permissionKey: "list" },
+      { type: "link", label: "Transactions", icon: "CreditCard", path: "/admin/amc/finance/transactions", permissionKey: "list" },
+      { type: "link", label: "Refunds", icon: "Wallet", path: "/admin/amc/finance/refunds", permissionKey: "list" },
+      { type: "link", label: "GST report", icon: "Receipt", path: "/admin/amc/finance/gst", permissionKey: "list" },
+    ],
+  },
+  {
     type: "section",
     title: "Contractors",
     permissionKey: "contractors",
@@ -59,6 +88,25 @@ export const amcAdminSidebarMenu = [
       { type: "link", label: "Categories", icon: "LayoutGrid", path: "/admin/amc/categories", permissionKey: "list" },
       { type: "link", label: "Services", icon: "FolderTree", path: "/admin/amc/services", permissionKey: "list" },
       { type: "link", label: "Plans", icon: "Package", path: "/admin/amc/plans", permissionKey: "list" },
+    ],
+  },
+  {
+    // Shared with Construction: one zone map and one trade list serve both modules,
+    // so editing either here changes it there too.
+    type: "section",
+    title: "Field operations",
+    permissionKey: "zones",
+    items: [
+      { type: "link", label: "Service zones", icon: "Globe", path: "/admin/amc/zones", permissionKey: "list" },
+      { type: "link", label: "Professions", icon: "Briefcase", path: "/admin/amc/professions", permissionKey: "list" },
+    ],
+  },
+  {
+    type: "section",
+    title: "Home management",
+    permissionKey: "settings",
+    items: [
+      { type: "link", label: "Home manage", icon: "Image", path: "/admin/amc/home-management", permissionKey: "list" },
     ],
   },
   {

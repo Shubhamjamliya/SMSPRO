@@ -7,6 +7,7 @@ import * as amcVisits from '../services/amcVisit.service.js';
 import * as cashPayments from '../../construction/services/cashPayment.service.js';
 import * as contractorAdmin from '../../construction/services/contractorAdmin.service.js';
 import { getSettings, updateSettings } from '../../construction/services/settings.service.js';
+import { nextGstHistory } from '../services/amcFinance.service.js';
 import { getAmcDashboard } from '../services/amcDashboard.service.js';
 import { contractorSummary } from '../services/amcPayout.service.js';
 import { DEFAULT_AMC_TERMS } from '../services/amcQuote.service.js';
@@ -297,6 +298,8 @@ export const getAmcContentController = wrap(async (_req, res) => {
 
 const CONTENT_LIMITS = {
   homeSubtitle: 160,
+  bannerImage: 1000,
+  bannerLink: 300,
   bannerEyebrow: 40,
   bannerTitle: 160,
   bannerSubtitle: 300,
@@ -356,7 +359,7 @@ export const updateAmcSettingsController = wrap(async (req, res) => {
   if (dispatch.radiusKm !== undefined) patch.matching.dispatchRadiusKm = num(dispatch.radiusKm, 'Dispatch radius', 1, 500);
   if (dispatch.waitHours !== undefined) patch.amc.dispatchWaitHours = num(dispatch.waitHours, 'Waiting time', 1, 168, { int: true });
   if (cash.enabled !== undefined) patch.amc.cashEnabled = Boolean(cash.enabled);
-  if (payout.taxPercent !== undefined) patch.amc.taxPercent = num(payout.taxPercent, 'Tax', 0, 50);
+  if (payout.taxPercent !== undefined) patch.amc.taxPercent = num(payout.taxPercent, 'GST', 0, 50);
   if (payout.commissionPercent !== undefined) patch.amc.adminCommissionPercent = num(payout.commissionPercent, 'Admin share', 0, 60);
   if (payout.advanceSharePercent !== undefined) patch.amc.advanceSharePercent = num(payout.advanceSharePercent, 'Contractor share of the advance', 0, 100);
   if (payout.mode !== undefined) {
@@ -367,7 +370,7 @@ export const updateAmcSettingsController = wrap(async (req, res) => {
     const current = (await getSettings()).amc || {};
     const tax = patch.amc.taxPercent ?? Number(current.taxPercent ?? 0);
     const share = patch.amc.adminCommissionPercent ?? Number(current.adminCommissionPercent ?? 10);
-    if (tax + share >= 95) throw new ValidationError('Tax and the admin share together must be less than 95%');
+    if (tax + share >= 95) throw new ValidationError('GST and the admin share together must be less than 95%');
   }
   if (quotation.advancePercent !== undefined) patch.amc.defaultAdvancePercent = num(quotation.advancePercent, 'Advance', 0, 100);
   if (quotation.validDays !== undefined) patch.amc.quoteValidDays = num(quotation.validDays, 'Quotation validity', 1, 90, { int: true });
@@ -376,9 +379,15 @@ export const updateAmcSettingsController = wrap(async (req, res) => {
     if (terms.length > 3000) throw new ValidationError('The terms are too long (3000 characters at most)');
     patch.amc.defaultTerms = terms;
   }
-  // Saved whole: the page sends every field it owns, so a merge would strand old text
-  // for anything the office cleared.
-  if (content !== undefined) patch.amc.content = cleanContent(content);
+  if (patch.amc.taxPercent !== undefined) {
+    patch.amc.gstHistory = nextGstHistory((await getSettings()).amc || {}, patch.amc.taxPercent);
+  }
+  // Merge into existing content so separate admin pages (Home management & Settings)
+  // can save their own fields without overwriting each other.
+  if (content !== undefined) {
+    const currentContent = (await getSettings()).amc?.content || {};
+    patch.amc.content = { ...currentContent, ...cleanContent(content) };
+  }
   await updateSettings(patch, req.user);
   return sendResponse(res, 200, 'Settings saved', await settingsView());
 });

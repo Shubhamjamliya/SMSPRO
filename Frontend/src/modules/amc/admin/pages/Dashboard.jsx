@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
-  AlertTriangle, ArrowRight, CalendarCheck, CheckCircle2, ClipboardCheck, FileSignature,
-  IndianRupee, MapPinOff, UserPlus, Users, Wrench,
+  AlertTriangle, ArrowRight, Award, CalendarCheck, CheckCircle2, ClipboardCheck, FileSignature,
+  IndianRupee, MapPinOff, Plus, Ticket, TrendingDown, TrendingUp, UserPlus, Users, Wrench,
 } from "lucide-react";
 import { PageHeader, StatusBadge } from "@/shared/components/admin";
 import amcAdminApi from "../services/amcAdminApi";
@@ -15,7 +15,7 @@ const P = "/admin/amc";
 
 const card = "rounded-xl border border-gray-200 bg-white";
 
-function Kpi({ icon: Icon, label, value, hint, tone = "orange" }) {
+function Kpi({ icon: Icon, label, value, hint, tone = "orange", extra }) {
   const tones = {
     orange: "bg-orange-50 text-[#FF6A00]",
     blue: "bg-blue-50 text-blue-600",
@@ -29,6 +29,7 @@ function Kpi({ icon: Icon, label, value, hint, tone = "orange" }) {
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{label}</p>
           <p className="mt-1.5 truncate text-2xl font-bold tabular-nums text-gray-900">{value}</p>
           {hint ? <p className="mt-0.5 truncate text-xs text-gray-500">{hint}</p> : null}
+          {extra}
         </div>
         <span className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${tones[tone]}`}>
           <Icon className="h-5 w-5" />
@@ -56,6 +57,27 @@ function Section({ title, action, to, children }) {
 
 const Empty = ({ children }) => <p className="py-6 text-center text-sm text-gray-400">{children}</p>;
 
+/** "+12% vs last month" in green/red; hidden when there is nothing to compare with. */
+function Delta({ now, before }) {
+  if (!before) return now ? <p className="mt-1 text-xs font-medium text-emerald-600">New this month</p> : null;
+  const pct = Math.round(((now - before) / before) * 100);
+  const up = pct >= 0;
+  const Icon = up ? TrendingUp : TrendingDown;
+  return (
+    <p className={`mt-1 inline-flex items-center gap-1 text-xs font-semibold ${up ? "text-emerald-600" : "text-red-600"}`}>
+      <Icon className="h-3.5 w-3.5" /> {up ? "+" : ""}{pct}% vs last month
+    </p>
+  );
+}
+
+function Initial({ name }) {
+  return (
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-50 text-sm font-bold text-[#FF6A00]">
+      {(name || "?").trim().charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
 /** Where a booking has got to, in one line. */
 const stageOf = (r) => {
   if (r.status === "awaiting_payment") return { label: "Awaiting payment", tone: "warning" };
@@ -74,6 +96,9 @@ const stageOf = (r) => {
 export default function Dashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [month, setMonth] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("view") === "bookings" ? "bookings" : "plans";
 
   useEffect(() => {
     let alive = true;
@@ -82,6 +107,12 @@ export default function Dashboard() {
       .then((d) => alive && setData(d))
       .catch((e) => toast.error(errorMessage(e, "Could not load the dashboard")))
       .finally(() => alive && setLoading(false));
+    const now = new Date();
+    amcAdminApi
+      .getFinanceSummary({ from: new Date(now.getFullYear(), now.getMonth(), 1).toISOString() })
+      .then((d) => alive && setMonth(d))
+      // An employee without finance access simply does not see the money strip.
+      .catch(() => {});
     return () => { alive = false; };
   }, []);
 
@@ -107,7 +138,12 @@ export default function Dashboard() {
 
   const { requests: rq, money, visits, contractors, trend, recentRequests, quotesToReview, upcomingVisits, newContractors } = data;
 
+  const m = data.membership;
   const attention = [
+    { n: m.members.toQuote, label: "Inspections waiting for a price", icon: FileSignature, to: `${P}/members?tab=to_quote`, tone: "amber" },
+    { n: m.members.needsContractor, label: "Plans need a contractor", icon: ClipboardCheck, to: `${P}/members?tab=needs_contractor`, tone: "red" },
+    { n: m.members.expiringSoon, label: "Plans expiring in 30 days", icon: CalendarCheck, to: `${P}/members`, tone: "amber" },
+    { n: m.members.unpaid, label: "Plans waiting for payment", icon: IndianRupee, to: `${P}/members`, tone: "blue" },
     { n: rq.toReviewQuote, label: "Quotations to review", icon: FileSignature, to: `${P}/quotations`, tone: "amber" },
     { n: rq.needsAssignment, label: "Bookings need a contractor", icon: ClipboardCheck, to: `${P}/requests`, tone: "red" },
     { n: contractors.pending, label: "New contractor requests", icon: UserPlus, to: `${P}/contractor-requests`, tone: "blue" },
@@ -132,20 +168,50 @@ export default function Dashboard() {
   ];
   const maxPipe = Math.max(1, ...pipeline.map((p) => p.n));
   const maxTrend = Math.max(1, ...trend.map((t) => t.requests));
+  const maxRevenue = Math.max(1, ...m.trend.map((t) => t.revenue));
+  const maxSold = Math.max(1, ...m.topPlans.map((p) => p.sold));
 
   return (
     <div className={CN_ADMIN_PAGE_CLASS}>
       <PageHeader
         eyebrow="AMC · Overview"
         title="Dashboard"
-        description="Bookings, quotations, maintenance visits and contractors at a glance."
+        description="Memberships, revenue and day-to-day service work in one place."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link to={`${P}/members`} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+              <Ticket className="h-4 w-4" /> Members
+            </Link>
+            <Link to={`${P}/memberships/new`} className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF6A00] px-3 py-2 text-sm font-semibold text-white hover:bg-[#e65f00]">
+              <Plus className="h-4 w-4" /> New membership plan
+            </Link>
+          </div>
+        }
       />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi icon={ClipboardCheck} label="Bookings" value={rq.total} hint={`${rq.newThisMonth} new this month`} />
-        <Kpi icon={IndianRupee} label="Contract value" value={shortMoney(money.contractValue)} hint={`${money.contracts} active contract${money.contracts === 1 ? "" : "s"}`} tone="green" />
-        <Kpi icon={CalendarCheck} label="Visits in 7 days" value={visits.upcomingWeek} hint={`${visits.scheduled} scheduled in all`} tone="blue" />
-        <Kpi icon={Users} label="Contractors" value={contractors.approved} hint={`${contractors.pending} waiting for approval`} tone="violet" />
+        <Kpi icon={Ticket} label="Active members" value={m.members.active} hint={`${m.members.totalSold} plan${m.members.totalSold === 1 ? "" : "s"} sold in all`} />
+        <Kpi
+          icon={IndianRupee}
+          label="Revenue this month"
+          value={shortMoney(m.revenue.thisMonth)}
+          hint={`${fullMoney(m.revenue.total)} all time`}
+          tone="green"
+          extra={<Delta now={m.revenue.thisMonth} before={m.revenue.lastMonth} />}
+        />
+        <Kpi icon={Award} label="Plans on sale" value={m.plans.live} hint={m.plans.hidden ? `${m.plans.hidden} hidden from customers` : "All plans visible"} tone="violet" />
+        <Kpi
+          icon={CalendarCheck}
+          label="Visits used"
+          value={`${m.visits.used}/${m.visits.available}`}
+          hint="Across all active plans"
+          tone="blue"
+          extra={
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
+              <div className="h-full rounded-full bg-blue-500" style={{ width: `${m.visits.available ? Math.round((m.visits.used / m.visits.available) * 100) : 0}%` }} />
+            </div>
+          }
+        />
       </div>
 
       {/* What needs the office now */}
@@ -167,6 +233,143 @@ export default function Dashboard() {
           </div>
         )}
       </section>
+
+      {month ? (
+        <Section title="Money this month" to={`${P}/finance/overview?range=month`} action="Open finance">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              ["Received", month.totals.collected, "transactions?range=month&kind=payment", "text-emerald-700"],
+              ["Refunded", month.totals.refunded, "refunds?range=month", "text-red-600"],
+              ["GST to pay", month.totals.gst, "gst?range=month", "text-violet-700"],
+              ["Your earning", month.totals.earning, "overview?range=month", "text-gray-900"],
+            ].map(([label, value, path, color]) => (
+              <Link key={label} to={`${P}/finance/${path}`} className="rounded-lg bg-gray-50 px-3 py-3 hover:bg-gray-100">
+                <p className="text-xs text-gray-500">{label}</p>
+                <p className={`text-xl font-bold tabular-nums ${color}`}>{fullMoney(value)}</p>
+              </Link>
+            ))}
+          </div>
+        </Section>
+      ) : null}
+
+      <div className="flex gap-1 border-b border-gray-200">
+        {[["plans", "Memberships & plans"], ["bookings", "Bookings & contractors"]].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setParams(key === "plans" ? {} : { view: key }, { replace: true })}
+            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold ${tab === key ? "border-[#FF6A00] text-[#FF6A00]" : "border-transparent text-gray-500 hover:text-gray-800"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "plans" ? (
+      <>
+      <div className="grid gap-4 lg:grid-cols-5">
+        <div className="lg:col-span-3">
+          <Section title="Membership revenue, last 6 months" to={`${P}/members`} action="Members">
+            <div className="flex h-48 items-end gap-3">
+              {m.trend.map((t) => (
+                <div key={t.month} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+                  <span className="text-xs font-semibold tabular-nums text-gray-700">{t.revenue ? shortMoney(t.revenue) : "—"}</span>
+                  <div
+                    className={`w-full max-w-[3rem] rounded-t-md ${t.revenue ? "bg-[#FF6A00]" : "bg-gray-100"}`}
+                    style={{ height: `${Math.max(4, (t.revenue / maxRevenue) * 100)}%` }}
+                    title={`${t.sold} sold`}
+                  />
+                  <span className="text-[11px] text-gray-500">{t.label}</span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-gray-100 pt-3 text-center">
+              <div><p className="text-xs text-gray-500">Sold this month</p><p className="text-sm font-semibold tabular-nums text-gray-900">{m.revenue.soldThisMonth}</p></div>
+              <div><p className="text-xs text-gray-500">Expired plans</p><p className="text-sm font-semibold tabular-nums text-gray-900">{m.members.expired}</p></div>
+              <div><p className="text-xs text-gray-500">Last month</p><p className="text-sm font-semibold tabular-nums text-gray-900">{fullMoney(m.revenue.lastMonth)}</p></div>
+            </div>
+          </Section>
+        </div>
+
+        <div className="lg:col-span-2">
+          <Section title="Best-selling plans" to={`${P}/memberships`} action="Plans">
+            {m.topPlans.length === 0 ? (
+              <Empty>No plan has been sold yet.</Empty>
+            ) : (
+              <ul className="space-y-3.5">
+                {m.topPlans.map((p) => (
+                  <li key={p.name}>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="truncate font-medium text-gray-800">{p.name}</span>
+                      <span className="ml-3 shrink-0 text-xs text-gray-500">{p.sold} sold · <b className="text-gray-900">{shortMoney(p.revenue)}</b></span>
+                    </div>
+                    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-gray-100">
+                      <div className="h-full rounded-full bg-[#FF6A00]" style={{ width: `${(p.sold / maxSold) * 100}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="Recent members" to={`${P}/members`}>
+          {m.recentMembers.length === 0 ? (
+            <Empty>No one has bought a plan yet.</Empty>
+          ) : (
+            <ul className="divide-y divide-gray-100">
+              {m.recentMembers.map((r) => (
+                <li key={r.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                  <Initial name={r.customer} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-gray-900">{r.customer || "Customer"}</p>
+                    <p className="truncate text-xs text-gray-500">{r.plan}{r.phone ? ` · ${r.phone}` : ""}</p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-sm font-semibold tabular-nums text-gray-900">{fullMoney(r.amount)}</p>
+                    <p className="text-[11px] text-gray-400">{r.paidAt ? shortDate(r.paidAt) : ""}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        <Section title="Expiring in 30 days" to={`${P}/members`}>
+          {m.expiring.length === 0 ? (
+            <Empty>No plan is about to expire.</Empty>
+          ) : (
+            <ul className="divide-y divide-gray-100">
+              {m.expiring.map((r) => (
+                <li key={r.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                  <Initial name={r.customer} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-gray-900">{r.customer || "Customer"}</p>
+                    <p className="truncate text-xs text-gray-500">{r.plan}{r.phone ? ` · ${r.phone}` : ""}</p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <StatusBadge tone={r.daysLeft <= 7 ? "danger" : "warning"} label={`${r.daysLeft} day${r.daysLeft === 1 ? "" : "s"} left`} />
+                    <p className="mt-0.5 text-[11px] text-gray-400">{shortDate(r.endsAt)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      </div>
+
+      </>
+      ) : (
+      <>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi icon={ClipboardCheck} label="Bookings" value={rq.total} hint={`${rq.newThisMonth} new this month`} />
+        <Kpi icon={IndianRupee} label="Contract value" value={shortMoney(money.contractValue)} hint={`${money.contracts} active contract${money.contracts === 1 ? "" : "s"}`} tone="green" />
+        <Kpi icon={CalendarCheck} label="Visits in 7 days" value={visits.upcomingWeek} hint={`${visits.scheduled} scheduled in all`} tone="blue" />
+        <Kpi icon={Users} label="Contractors" value={contractors.approved} hint={`${contractors.pending} waiting for approval`} tone="violet" />
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Booking pipeline" to={`${P}/requests`}>
@@ -303,14 +506,17 @@ export default function Dashboard() {
         </Section>
       </div>
 
+      </>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-3">
+        <Link to={`${P}/memberships`} className={`${card} flex items-center gap-3 p-3.5 hover:shadow-sm`}>
+          <Award className="h-5 w-5 text-gray-500" />
+          <div><p className="text-sm font-semibold text-gray-900">Membership plans</p><p className="text-xs text-gray-500">Silver, Gold, Diamond boxes</p></div>
+        </Link>
         <Link to={`${P}/services`} className={`${card} flex items-center gap-3 p-3.5 hover:shadow-sm`}>
           <Wrench className="h-5 w-5 text-gray-500" />
-          <div><p className="text-sm font-semibold text-gray-900">Services &amp; rate cards</p><p className="text-xs text-gray-500">Set what each kind of work costs</p></div>
-        </Link>
-        <Link to={`${P}/packages`} className={`${card} flex items-center gap-3 p-3.5 hover:shadow-sm`}>
-          <ClipboardCheck className="h-5 w-5 text-gray-500" />
-          <div><p className="text-sm font-semibold text-gray-900">Plans</p><p className="text-xs text-gray-500">Silver, Gold, Platinum</p></div>
+          <div><p className="text-sm font-semibold text-gray-900">Services</p><p className="text-xs text-gray-500">What each kind of work includes</p></div>
         </Link>
         <Link to={`${P}/settings`} className={`${card} flex items-center gap-3 p-3.5 hover:shadow-sm`}>
           <AlertTriangle className="h-5 w-5 text-gray-500" />

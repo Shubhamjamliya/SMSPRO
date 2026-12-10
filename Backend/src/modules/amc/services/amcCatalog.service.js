@@ -5,6 +5,7 @@ import { extractPerformer } from '../../../core/utils/performer.js';
 import { AmcCategory } from '../models/amcCategory.model.js';
 import { AmcSubcategory } from '../models/amcSubcategory.model.js';
 import { AmcPlan } from '../models/amcPlan.model.js';
+import { allowedCategoryIds, zonesConfigured, zonesForPoint } from '../../construction/services/serviceZone.service.js';
 
 /**
  * The AMC catalogue: Category -> Subcategory -> Plan.
@@ -19,6 +20,45 @@ import { AmcPlan } from '../models/amcPlan.model.js';
 
 const alive = { isDeleted: { $ne: true } };
 const live = { ...alive, status: 'active' };
+/** Services made only for a membership plan never appear in the customer catalogue. */
+const customerVisible = { membershipOnly: { $ne: true } };
+
+/** Zones containing the pin, or null when there is no usable pin or no zones exist. */
+export const pinZoneIds = async (lat, lng) => {
+  if (lat == null || lng == null || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return null;
+  if (Number(lat) === 0 && Number(lng) === 0) return null;
+  if (!(await zonesConfigured())) return null;
+  return (await zonesForPoint(lat, lng)).map((z) => String(z._id));
+};
+
+/**
+ * Is this service sold at the pin? A service naming zones is sold in exactly those.
+ * One naming none follows its category — unless the category has zone-assigned services,
+ * in which case the office is managing it zone by zone and an unassigned service is sold
+ * nowhere until it is given a zone. No usable pin (zones === null) filters nothing.
+ */
+const serviceInZone = (sub, zones, categoryAllowed, categoryIsZoned) => {
+  if (zones === null) return true;
+  const chosen = (sub.zoneIds || []).map(String);
+  if (chosen.length) return zones.some((z) => chosen.includes(z));
+  return categoryAllowed && !categoryIsZoned;
+};
+
+/** The same rule for one service on its own, used when a booking is placed. */
+export const isServiceSoldAt = async (sub, lat, lng) => {
+  const categoryId = sub.categoryId?._id || sub.categoryId;
+  const [allowed, zones, siblingZoned] = await Promise.all([
+    allowedCategoryIds('amc', lat, lng),
+    pinZoneIds(lat, lng),
+    AmcSubcategory.exists({ categoryId, ...live, ...customerVisible, 'zoneIds.0': { $exists: true } }),
+  ]);
+  return serviceInZone(sub, zones, allowed === null || allowed.includes(String(categoryId)), Boolean(siblingZoned));
+};
+
+/** Category ids (as strings) that have at least one live service assigned to a zone. */
+const zonedCategories = (subs) => new Set(
+  subs.filter((s) => (s.zoneIds || []).length).map((s) => String(s.categoryId?._id || s.categoryId)),
+);
 
 const audit = (entityType, action, extra) => recordAudit({
   module: 'amc',
@@ -389,6 +429,7 @@ export const toCustomerPlan = (plan) => ({
       price: plan.directPrice,
       // A "was" price is only shown when it genuinely is higher.
       mrp: plan.directMrp != null && plan.directMrp > plan.directPrice ? plan.directMrp : null,
+      advanceAmount: plan.advanceAmount > 0 && plan.advanceAmount < plan.directPrice ? plan.advanceAmount : 0,
     }
     : null,
   inspection: plan.inspectionEnabled
@@ -412,13 +453,46 @@ const toCustomerCategory = (category, counts = {}) => ({
 });
 
 /** Live categories for the AMC home screen, with what each one starts at. */
-export const listCustomerCategories = async () => {
-  const categories = await AmcCategory.find(live).sort({ displayOrder: 1, name: 1 }).lean();
+/**
+ * The categories a customer may buy, narrowed to their service pin.
+ *
+ * `allowedCategoryIds` returns null when the office has drawn no zones (or no pin was
+ * given), and that MUST stay distinct from an empty list: null lists everything,
+ * while [] lists nothing because the pin sits outside every zone. Treating them the
+ * same would either hide the whole catalogue or sell into unserviced areas.
+ */
+export const listCustomerCategories = async ({ lat, lng } = {}) => {
+  const allowed = await allowedCategoryIds('amc', lat, lng);
+  const zones = await pinZoneIds(lat, lng);
+
+  // A category is listed when its zone sells it, or when a service in it is assigned to the
+  // customer's zone directly.
+  const filter = { ...live };
+  if (zones !== null) {
+    const direct = await AmcSubcategory
+      .find({ ...live, ...customerVisible, zoneIds: { $in: zones.map((z) => oid(z)) } })
+      .select('categoryId').lean();
+    const ids = new Set([...(allowed || []), ...direct.map((d) => String(d.categoryId))]);
+    if (!ids.size) return [];
+    filter._id = { $in: [...ids].map((id) => oid(id)) };
+  }
+
+  const categories = await AmcCategory.find(filter).sort({ displayOrder: 1, name: 1 }).lean();
   if (!categories.length) return [];
   const ids = categories.map((c) => c._id);
 
   // Only subcategories that are themselves live can be counted, and only their live plans.
-  const subs = await AmcSubcategory.find({ categoryId: { $in: ids }, ...live }).select('_id categoryId').lean();
+  const allSubs = await AmcSubcategory
+    .find({ categoryId: { $in: ids }, ...live, ...customerVisible })
+    .select('_id categoryId zoneIds').lean();
+  const zoned = zonedCategories(allSubs);
+  const subs = allSubs.filter((s) => serviceInZone(
+    s,
+    zones,
+    allowed === null || allowed.includes(String(s.categoryId)),
+    zoned.has(String(s.categoryId)),
+  ));
+  if (!subs.length) return [];
   const subIds = subs.map((s) => s._id);
   const plans = subIds.length
     ? await AmcPlan
@@ -443,7 +517,8 @@ export const listCustomerCategories = async () => {
     entry.startingFrom = entry.startingFrom == null ? price : Math.min(entry.startingFrom, price);
   });
 
-  return categories.map((c) => toCustomerCategory(c, counts.get(String(c._id)) || {}));
+  const shown = new Set(subs.map((x) => String(x.categoryId)));
+  return categories.filter((c) => shown.has(String(c._id))).map((c) => toCustomerCategory(c, counts.get(String(c._id)) || {}));
 };
 
 /** Resolve a slug or an id, so the app's URLs can stay readable. */
@@ -454,14 +529,25 @@ const bySlugOrId = (value) => {
 };
 
 /** One category and the services inside it. */
-export const getCustomerCategory = async (slugOrId) => {
+export const getCustomerCategory = async (slugOrId, { lat, lng } = {}) => {
   const category = await AmcCategory.findOne({ ...bySlugOrId(slugOrId), ...live }).lean();
   if (!category) throw new ValidationError('That category is not available');
 
-  const subs = await AmcSubcategory
-    .find({ categoryId: category._id, ...live })
+  // Checked again here, not only in the list: without this a shared link or a
+  // remembered URL would open a category the customer's area is not served for.
+  const allowed = await allowedCategoryIds('amc', lat, lng);
+  const zones = await pinZoneIds(lat, lng);
+  const categoryAllowed = allowed === null || allowed.includes(String(category._id));
+
+  const everySub = await AmcSubcategory
+    .find({ categoryId: category._id, ...live, ...customerVisible })
     .sort({ displayOrder: 1, name: 1 })
     .lean();
+  const zonedHere = zonedCategories(everySub).has(String(category._id));
+  const subs = everySub.filter((s) => serviceInZone(s, zones, categoryAllowed, zonedHere));
+  if (zones !== null && !subs.length) {
+    throw new ValidationError('That category is not available in your area yet');
+  }
 
   const plans = subs.length
     ? await AmcPlan
@@ -501,7 +587,7 @@ export const getCustomerCategory = async (slugOrId) => {
  * `categorySlug` scopes the lookup when a slug is given, since the same service name
  * may exist under two categories.
  */
-export const getCustomerSubcategory = async (slugOrId, { categorySlug } = {}) => {
+export const getCustomerSubcategory = async (slugOrId, { categorySlug, lat, lng } = {}) => {
   const where = bySlugOrId(slugOrId);
   if (where.slug && categorySlug) {
     const category = await AmcCategory.findOne({ slug: String(categorySlug).toLowerCase(), ...live })
@@ -511,7 +597,7 @@ export const getCustomerSubcategory = async (slugOrId, { categorySlug } = {}) =>
   }
 
   const sub = await AmcSubcategory
-    .findOne({ ...where, ...live })
+    .findOne({ ...where, ...live, ...customerVisible })
     .populate('categoryId', 'name slug icon status isDeleted')
     .lean();
   if (!sub) throw new ValidationError('That service is not available');
@@ -519,6 +605,18 @@ export const getCustomerSubcategory = async (slugOrId, { categorySlug } = {}) =>
   if (!sub.categoryId || sub.categoryId.isDeleted || sub.categoryId.status !== 'active') {
     throw new ValidationError('That service is not available');
   }
+
+  const allowed = await allowedCategoryIds('amc', lat, lng);
+  const siblingZoned = await AmcSubcategory.exists({
+    categoryId: sub.categoryId._id, ...live, ...customerVisible, 'zoneIds.0': { $exists: true },
+  });
+  const inZone = serviceInZone(
+    sub,
+    await pinZoneIds(lat, lng),
+    allowed === null || allowed.includes(String(sub.categoryId._id)),
+    Boolean(siblingZoned),
+  );
+  if (!inZone) throw new ValidationError('That service is not available in your area yet');
 
   const plans = await AmcPlan
     .find({ subcategoryId: sub._id, ...live })

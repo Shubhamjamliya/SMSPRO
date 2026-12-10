@@ -124,8 +124,30 @@ function getModuleFromUrl(url = "") {
   return "user";
 }
 
+/**
+ * Uploads are shared by every panel, so the URL says nothing about who is uploading: use the
+ * token of the panel that is open, falling back to whichever account is signed in.
+ */
+function getUploadModule() {
+  const path = (typeof window !== "undefined" ? window.location.pathname : "").toLowerCase();
+  const wanted = [
+    ["admin", /^\/admin\b|\/admin\//],
+    ["contractor", /^\/contractor\b/],
+    ["restaurant", /^\/(food\/)?restaurant\b/],
+    ["delivery", /^\/(food\/)?delivery\b/],
+    ["seller", /^\/(quick\/)?seller\b/],
+  ].find(([, pattern]) => pattern.test(path))?.[0];
+  const order = [wanted, "user", "restaurant", "delivery", "contractor", "seller", "admin"].filter(Boolean);
+  try {
+    return order.find((name) => localStorage.getItem(`${name}_accessToken`)) || wanted || "user";
+  } catch {
+    return wanted || "user";
+  }
+}
+
 function getModuleFromConfig(config) {
   if (config?.contextModule) return config.contextModule;
+  if (/^\/?uploads\//i.test(String(config?.url || ""))) return getUploadModule();
   return getModuleFromUrl(config?.url);
 }
 

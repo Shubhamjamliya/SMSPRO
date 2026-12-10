@@ -51,6 +51,19 @@ const amcSubcategorySchema = new mongoose.Schema(
     exclusions: { type: [String], default: [] },
     faqs: { type: [faqSchema], default: [] },
 
+    /**
+     * Created from inside a membership plan. Such a service is only ever sold as part of
+     * a plan, so it is kept out of the customer catalogue (categories, service pages).
+     */
+    membershipOnly: { type: Boolean, default: false, index: true },
+
+    /**
+     * Where this service is sold. Empty = wherever its category is sold. Filled = only
+     * inside these zones — the office picking a zone for a service is the decision, so the
+     * zone's own category list is not consulted for it.
+     */
+    zoneIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'ServiceZone' }],
+
     displayOrder: { type: Number, default: 0, index: true },
     status: { type: String, enum: ['active', 'inactive'], default: 'active', index: true },
     isDeleted: { type: Boolean, default: false, index: true },

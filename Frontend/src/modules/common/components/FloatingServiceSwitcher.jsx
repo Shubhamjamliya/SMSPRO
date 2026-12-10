@@ -14,6 +14,7 @@ import {
   LayoutGrid,
   Zap,
   ShieldCheck,
+  CalendarCheck,
 } from "lucide-react";
 import { useEnabledModules } from "../hooks/useEnabledModules";
 import { rememberUserModulePath } from "../utils/enabledModules";
@@ -97,6 +98,16 @@ const MODULE_ITEMS = [
     badge: "Pro Quotes",
   },
   {
+    id: "amc",
+    moduleKey: "amc",
+    title: "AMC",
+    tagline: "Annual maintenance plans",
+    path: "/amc",
+    icon: CalendarCheck,
+    iconBg: "bg-gradient-to-br from-violet-600 to-purple-600 text-white shadow-violet-600/20",
+    badge: "Yearly Cover",
+  },
+  {
     id: "security",
     moduleKey: "security",
     title: "QR Security",
@@ -117,10 +128,18 @@ const SERVICE_HOME_PATHS = new Set([
   "/taxi",
   "/services",
   "/construction",
+  "/amc",
   "/security",
 ]);
 
-export default function FloatingServiceSwitcher() {
+/**
+ * `forceShow` is for modules whose home is not a path this component can recognise —
+ * Home Service runs on the ported Doormeets paths (/user/home), which collide with
+ * Food's own /user/* routes, so that module renders this itself under the same
+ * condition as its bottom nav instead of being listed in SERVICE_HOME_PATHS.
+ * `activeModuleKey` then says which tile to mark Active, since the path cannot.
+ */
+export default function FloatingServiceSwitcher({ forceShow = false, activeModuleKey = null }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
@@ -130,7 +149,7 @@ export default function FloatingServiceSwitcher() {
   const normalizedPath = rawPath.length > 1 ? rawPath.replace(/\/+$/, "") : rawPath;
 
   // STRICT REQUIREMENT: Only render on each service's HOME page, NOT on sub-routes
-  if (!SERVICE_HOME_PATHS.has(normalizedPath)) {
+  if (!forceShow && !SERVICE_HOME_PATHS.has(normalizedPath)) {
     return null;
   }
 
@@ -200,7 +219,9 @@ export default function FloatingServiceSwitcher() {
               <div className="grid grid-cols-1 gap-2 max-h-[320px] overflow-y-auto pr-1 custom-scrollbar">
                 {activeModules.map((item) => {
                   const Icon = item.icon;
-                  const isCurrent = normalizedPath === item.path || (item.path === "/food/user" && normalizedPath === "/food");
+                  const isCurrent = activeModuleKey
+                    ? item.moduleKey === activeModuleKey
+                    : normalizedPath === item.path || (item.path === "/food/user" && normalizedPath === "/food");
 
                   return (
                     <button

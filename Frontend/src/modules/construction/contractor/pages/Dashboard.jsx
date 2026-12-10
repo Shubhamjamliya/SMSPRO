@@ -268,6 +268,7 @@ export default function ContractorDashboard() {
           <SectionTitle title="Quick access" />
           <ul className="grid grid-cols-4 gap-2.5">
             {[
+              ["AMC jobs", ShieldCheck, "bg-sky-100 text-sky-600", "/contractor/amc-jobs"],
               ["Requests", Building2, "bg-orange-100 text-orange-600", "/contractor/package-requests"],
               ["Visits", CalendarClock, "bg-teal-100 text-teal-600", "/contractor/visits"],
               ["Quotes", FileText, "bg-violet-100 text-violet-600", "/contractor/quotations"],
