@@ -27,6 +27,7 @@ const TABS = [
  * declined, or expired).
  */
 const tabOf = (request) => {
+  if (request.cancelled) return "closed";
   if (request.assignedToMe) return "mine";
   if (request.canRespond) return "open";
   return "closed";
@@ -41,6 +42,7 @@ const VISIT_STAGE_LABEL = {
 };
 
 const closedReason = (request) => {
+  if (request.cancelled) return "Cancelled";
   if (request.takenByOther) return "Taken by another contractor";
   if (request.myStatus === "declined") return "You passed on this";
   if (request.myStatus === "expired") return "Expired";
@@ -250,7 +252,7 @@ export default function PackageRequests() {
                 {request.assignedToMe && request.acceptanceFee > 0 ? (
                   <p className={`mt-1 text-[12px] ${request.acceptanceFeeRefunded ? "text-emerald-700" : "text-gray-500"}`}>
                     {request.acceptanceFeeRefunded
-                      ? `${fullMoney(request.acceptanceFee)} site visit fee refunded — the customer accepted the contract.`
+                      ? `${fullMoney(request.acceptanceFee)} site visit fee refunded${request.cancelled ? " — booking cancelled." : " — the customer accepted the contract."}`
                       : `${fullMoney(request.acceptanceFee)} site visit fee charged to your wallet.`}
                   </p>
                 ) : null}
@@ -305,7 +307,7 @@ export default function PackageRequests() {
                   </div>
                 ) : null}
 
-                {request.assignedToMe ? (
+                {request.assignedToMe && !request.cancelled ? (
                   <p className="mt-3 flex items-center justify-end gap-0.5 text-[13px] font-semibold text-orange-600">
                     Open booking <ChevronRight className="h-4 w-4" />
                   </p>

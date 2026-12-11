@@ -9,6 +9,7 @@ import { dateTime, fullMoney } from "../../shared/format";
 import { PhotoPicker } from "../../shared/FilePicker";
 import ContractorShell from "../components/ContractorShell";
 import AmcQuoteForm from "../components/AmcQuoteForm";
+import RouteCard from "../components/RouteCard";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
@@ -369,7 +370,7 @@ export default function PackageRequestDetail() {
           {mine && request.acceptanceFee > 0 ? (
             <p className={request.acceptanceFeeRefunded ? "text-emerald-700" : "text-gray-500"}>
               {request.acceptanceFeeRefunded
-                ? `${fullMoney(request.acceptanceFee)} site visit fee refunded — the customer accepted the contract.`
+                ? `${fullMoney(request.acceptanceFee)} site visit fee refunded${request.cancelled ? " — booking cancelled." : " — the customer accepted the contract."}`
                 : `${fullMoney(request.acceptanceFee)} site visit fee charged to your wallet.`}
             </p>
           ) : null}
@@ -399,8 +400,15 @@ export default function PackageRequestDetail() {
         ) : null}
       </div>
 
-      {/* Not theirs yet: accept or pass */}
-      {!mine ? (
+      {!request.cancelled && (mine || request.canRespond) ? <RouteCard key={`${id}-${mine}`} requestId={id} /> : null}
+
+      {/* Cancelled: nothing left to do. Not theirs yet: accept or pass */}
+      {request.cancelled ? (
+        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4">
+          <h2 className="text-[15px] font-bold text-red-800">Booking cancelled</h2>
+          <p className="mt-1 text-[13px] text-red-700">Do not visit this site. There is nothing more to do here.</p>
+        </div>
+      ) : !mine ? (
         <div className="mt-4 rounded-xl border border-gray-200 p-4">
           {request.canRespond ? (
             <>

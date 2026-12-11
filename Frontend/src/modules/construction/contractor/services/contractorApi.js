@@ -7,6 +7,7 @@ const contractorApi = {
   // ---------- Auth (BRD W1) ----------
   requestOtp: async (phone) => unwrap(await axiosInstance.post(`${BASE}/auth/request-otp`, { phone })),
   verifyOtp: async (payload) => unwrap(await axiosInstance.post(`${BASE}/auth/verify-otp`, payload)),
+  setAvailability: async (body) => unwrap(await axiosInstance.patch(`${BASE}/availability`, body))?.contractor,
   getMe: async () => unwrap(await axiosInstance.get(`${BASE}/auth/me`))?.contractor,
 
   // ---------- Registration (BRD W1–W4) ----------
@@ -53,6 +54,8 @@ const contractorApi = {
   },
   startMembershipVisit: async (id, otp) => unwrap(await axiosInstance.post(`/amc/contractor/membership/visits/${id}/start`, { otp })),
   getVisitAddons: async (id) => unwrap(await axiosInstance.get(`/amc/contractor/membership/visits/${id}/addons`)),
+  getRequestRoute: async (id, params) =>
+    unwrap(await axiosInstance.get(`/construction/contractor/package-requests/${id}/route`, { params })),
   completeMembershipVisit: async (id, note, addons = [], needsOffice = false) =>
     unwrap(await axiosInstance.post(`/amc/contractor/membership/visits/${id}/complete`, { note, addons, needsOffice })),
   requestZoneChange: async (zoneId, reason) =>
