@@ -134,7 +134,9 @@ function PlanCard({ plan, onBook }) {
                 onClick={() => onBook(plan, "direct")}
                 className={`mt-2.5 w-full rounded-xl ${theme.button} px-4 py-2.5 text-sm font-bold text-white transition-colors active:scale-[0.99]`}
               >
-                Book now · {rupees(plan.direct.price)}
+                {plan.direct.advanceAmount
+                  ? `Book now · ${rupees(plan.direct.advanceAmount)} advance`
+                  : `Book now · ${rupees(plan.direct.price)}`}
               </button>
             </div>
           ) : null}
@@ -220,15 +222,7 @@ export default function AmcServicePage() {
   const service = data?.service;
   const plans = data?.plans || [];
 
-  // Booking runs through vendor assignment, which is being built zone-wise and is not
-  // wired up yet. The choice is captured here so the next step only has to consume it.
-  const book = (plan, mode) => {
-    toast.info(
-      mode === "direct"
-        ? `${plan.name} selected at ${rupees(plan.direct.price)}. Booking opens once technician assignment is live.`
-        : `${plan.name} inspection selected. Booking opens once technician assignment is live.`,
-    );
-  };
+  const book = (plan, mode) => navigate(`/amc/plan/${plan.id}/book?type=${mode}`);
 
   const Icon = serviceIcon(service?.icon);
 

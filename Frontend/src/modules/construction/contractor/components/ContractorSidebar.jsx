@@ -24,6 +24,7 @@ const GROUPS = [
       { to: "/contractor/dashboard", label: "Home", icon: Home, hint: "What needs you today" },
       { to: "/contractor/package-requests", label: "Package visits", icon: Building2, hint: "Paid site visits near you" },
       { to: "/contractor/visits", label: "Site visits", icon: CalendarClock, hint: "Scheduled and recorded" },
+      { to: "/contractor/amc-jobs", label: "AMC jobs", icon: ShieldCheck, hint: "Membership jobs, visits and your zone" },
       { to: "/contractor/amc-visits", label: "AMC visits", icon: CalendarClock, hint: "Maintenance visits to do" },
       { to: "/contractor/quotations", label: "Quotations", icon: FileText, hint: "Build and send quotes" },
       { to: "/contractor/projects", label: "Projects", icon: HardHat, hint: "Stages, progress and payment" },
@@ -80,8 +81,8 @@ export default function ContractorSidebar({ open, onClose }) {
       />
 
       <aside
-        className={`fixed inset-y-0 left-0 z-[61] flex w-[17.5rem] max-w-[85vw] flex-col bg-white shadow-2xl transition-transform duration-200 ${
-          open ? "translate-x-0" : "-translate-x-full"
+        className={`fixed inset-y-0 left-0 z-[61] flex w-[17.5rem] max-w-[85vw] flex-col bg-white transition-transform duration-200 ${
+          open ? "translate-x-0 shadow-2xl" : "-translate-x-full"
         }`}
         aria-hidden={!open}
         aria-label="Contractor menu"

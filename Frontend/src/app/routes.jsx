@@ -59,6 +59,11 @@ const AmcHome = lazy(() => import('../modules/amc/user/pages/AmcHome'))
 const AmcCategoryPage = lazy(() => import('../modules/amc/user/pages/AmcCategoryPage'))
 const AmcServicePage = lazy(() => import('../modules/amc/user/pages/AmcServicePage'))
 const AmcBooking = lazy(() => import('../modules/amc/user/pages/AmcBooking'))
+const AmcMembershipPage = lazy(() => import('../modules/amc/user/pages/AmcMembershipPage'))
+const AmcMembershipBuy = lazy(() => import('../modules/amc/user/pages/AmcMembershipBuy'))
+const AmcMembershipService = lazy(() => import('../modules/amc/user/pages/AmcMembershipService'))
+const AmcMyPlans = lazy(() => import('../modules/amc/user/pages/AmcMyPlans'))
+const AmcMyPlanDetail = lazy(() => import('../modules/amc/user/pages/AmcMyPlanDetail'))
 
 const AmcGate = ({ children }) => (
   <ModuleAccessGuard moduleKey="amc">
@@ -529,6 +534,13 @@ const AppRoutes = () => {
             <Route path="/amc/c/:categorySlug" element={<AmcGate><AmcCategoryPage /></AmcGate>} />
             <Route path="/amc/c/:categorySlug/:serviceSlug" element={<AmcGate><AmcServicePage /></AmcGate>} />
             <Route path="/amc/book/:packageId" element={<AmcGate><AmcBooking /></AmcGate>} />
+            <Route path="/amc/plan/:id/book" element={<AmcGate><AmcMembershipBuy single /></AmcGate>} />
+            <Route path="/amc/m/:id" element={<AmcGate><AmcMembershipPage /></AmcGate>} />
+            <Route path="/amc/m/:id/buy" element={<AmcGate><AmcMembershipBuy /></AmcGate>} />
+            <Route path="/amc/m/:id/s/:serviceId" element={<AmcGate><AmcMembershipService /></AmcGate>} />
+            <Route path="/amc/my-plans" element={<AmcGate><AmcMyPlans /></AmcGate>} />
+            <Route path="/amc/my-plans/:id" element={<AmcGate><AmcMyPlanDetail /></AmcGate>} />
+
             <Route path="/amc/visits" element={<AmcGate><ConstructionMySiteVisits /></AmcGate>} />
             <Route path="/amc/visits/:id" element={<AmcGate><ConstructionSiteVisitDetail /></AmcGate>} />
             <Route path="/amc/quotes" element={<AmcGate><ConstructionMyQuotes /></AmcGate>} />

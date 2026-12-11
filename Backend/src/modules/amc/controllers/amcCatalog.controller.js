@@ -140,18 +140,25 @@ export const deletePlanController = wrap(async (req, res) => {
 
 // ---------- Customer ----------
 
-export const customerCategoriesController = wrap(async (_req, res) => {
-  const categories = await catalog.listCustomerCategories();
+/**
+ * `lat`/`lng` are the customer's service address pin. Absent, nothing is filtered —
+ * the app sends them once a location is chosen, and until then the full catalogue
+ * is better than a blank screen.
+ */
+const pin = (req) => ({ lat: Number(req.query.lat), lng: Number(req.query.lng) });
+
+export const customerCategoriesController = wrap(async (req, res) => {
+  const categories = await catalog.listCustomerCategories(pin(req));
   return sendResponse(res, 200, 'AMC categories', { categories });
 });
 
 export const customerCategoryController = wrap(async (req, res) => {
-  const data = await catalog.getCustomerCategory(req.params.slug);
+  const data = await catalog.getCustomerCategory(req.params.slug, pin(req));
   return sendResponse(res, 200, 'AMC category', data);
 });
 
 export const customerSubcategoryController = wrap(async (req, res) => {
-  const data = await catalog.getCustomerSubcategory(req.params.slug, { categorySlug: req.query.category });
+  const data = await catalog.getCustomerSubcategory(req.params.slug, { categorySlug: req.query.category, ...pin(req) });
   return sendResponse(res, 200, 'AMC service', data);
 });
 

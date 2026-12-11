@@ -144,7 +144,30 @@ const contractorProfileSchema = new mongoose.Schema(
     // ---------- W2 Declaring what they do ----------
     /** MULTIPLE trades, deliberately — a builder is not a single-category worker. */
     trades: [{ type: mongoose.Schema.Types.ObjectId, ref: 'ConstructionCategory' }],
-    /** Cities or areas served. Free text until construction zones exist. */
+    /**
+     * What this contractor is qualified for, across BOTH modules. A profession carries
+     * the AMC and Construction categories it covers, so this one list is what decides
+     * which bookings reach them — see profession.model.js.
+     *
+     * `trades` above stays for the construction category chips shown on the public
+     * profile and for records created before professions existed; routing uses this.
+     */
+    professions: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Profession' }],
+    /**
+     * The zones they cover. Empty means "not zoned yet" and the contractor is matched
+     * on travel radius alone, which is how every record behaved before zones existed —
+     * so adding zones does not silently cut off the existing network.
+     */
+    zones: [{ type: mongoose.Schema.Types.ObjectId, ref: 'ServiceZone' }],
+    /** A contractor cannot move themselves to another zone; they ask and the office decides. */
+    zoneRequest: {
+      zoneId: { type: mongoose.Schema.Types.ObjectId, ref: 'ServiceZone', default: null },
+      reason: { type: String, default: '', trim: true, maxlength: 300 },
+      status: { type: String, enum: ['none', 'pending', 'approved', 'rejected'], default: 'none' },
+      requestedAt: { type: Date, default: null },
+      decidedAt: { type: Date, default: null },
+    },
+    /** Cities or areas served, as free text. Superseded by `zones` for routing. */
     serviceAreas: { type: [String], default: [] },
     baseLocation: { type: baseLocationSchema, default: null },
     locationHistory: { type: [locationChangeSchema], default: [] },
@@ -191,6 +214,9 @@ const contractorProfileSchema = new mongoose.Schema(
     completedProjects: { type: Number, default: 0, min: 0 },
 
     isActive: { type: Boolean, default: true },
+    /** The contractor's own switches: offline means no new work, and they take one kind at a time. */
+    isOnline: { type: Boolean, default: true },
+    workMode: { type: String, enum: ['construction', 'amc'], default: 'construction' },
     isDeleted: { type: Boolean, default: false },
     lastLoginAt: { type: Date, default: null },
     fcmTokens: { type: [String], default: [] },
@@ -205,6 +231,14 @@ const contractorProfileSchema = new mongoose.Schema(
 
 contractorProfileSchema.index({ status: 1, createdAt: -1 });
 contractorProfileSchema.index({ trades: 1, status: 1 });
+/**
+ * The dispatch query filters on status + professions + zones, but these must stay two
+ * separate indexes: `professions` and `zones` are both arrays, and MongoDB refuses to
+ * index two parallel arrays in one compound key ("cannot index parallel arrays"), which
+ * fails at write time rather than at index creation. The planner intersects these fine.
+ */
+contractorProfileSchema.index({ status: 1, professions: 1 });
+contractorProfileSchema.index({ status: 1, zones: 1 });
 contractorProfileSchema.index(
   { userId: 1 },
   { unique: true, partialFilterExpression: { isDeleted: false } },

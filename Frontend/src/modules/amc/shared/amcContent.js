@@ -9,6 +9,8 @@
  */
 export const AMC_CONTENT_FALLBACK = {
   homeSubtitle: "Yearly cover for your home, office and devices",
+  bannerImage: "",
+  bannerLink: "",
   bannerEyebrow: "Annual cover",
   bannerTitle: "One plan. A whole year of worry-free service.",
   bannerSubtitle:

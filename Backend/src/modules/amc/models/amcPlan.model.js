@@ -70,6 +70,14 @@ const amcPlanSchema = new mongoose.Schema(
     /** Optional strike-through "was" price. Ignored unless above `directPrice`. */
     directMrp: { type: Number, default: null, min: 0 },
 
+    /** Paid while booking. 0 = the whole price up front. */
+    advanceAmount: { type: Number, default: 0, min: 0 },
+    /** When the rest is paid: a part with each visit, or all before the last one. */
+    balanceMode: { type: String, enum: ['per_visit', 'at_end'], default: 'per_visit' },
+    /** What the contractor earns for each completed visit. Never sent to customers. */
+    contractorAmount: { type: Number, default: 0, min: 0 },
+    inspectionContractorAmount: { type: Number, default: 0, min: 0 },
+
     // ---------- Inspection first: pay a visit fee, the office quotes after ----------
     inspectionEnabled: { type: Boolean, default: false },
     /** Charged up front for the inspection visit. 0 = free inspection. */

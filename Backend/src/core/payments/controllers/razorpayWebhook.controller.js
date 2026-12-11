@@ -183,6 +183,44 @@ export const handleRazorpayWebhook = async (req, res) => {
                 return res.status(200).json({ status: 'ok' });
             }
 
+            // CASE A-7: balance of an AMC membership (a visit's share, or the end payment).
+            if (effectiveNotes.module === 'amc' && effectiveNotes.type === 'amc_membership_due') {
+                try {
+                    const { confirmDuePayment } = await import(
+                        '../../../modules/amc/services/amcMembershipVisits.service.js'
+                    );
+                    await confirmDuePayment(
+                        effectiveNotes.subscriptionId,
+                        effectiveNotes.dueId,
+                        { orderId: rzOrderId, paymentId: rzPaymentId },
+                        { viaWebhook: true },
+                    );
+                } catch (amcErr) {
+                    logger.error(`Webhook AMC Membership Due Error: ${amcErr.message}`);
+                }
+                return res.status(200).json({ status: 'ok' });
+            }
+
+            // CASE A-6: AMC membership — the same reconciliation for a customer who paid but
+            // never came back to the app's own verify step. Matched on `amc_membership`, never
+            // on the bare word 'subscription', which CASE A-2 above owns for Food delivery plans.
+            if (effectiveNotes.module === 'amc' && effectiveNotes.type === 'amc_membership') {
+                try {
+                    const { confirmMembershipPayment } = await import(
+                        '../../../modules/amc/services/amcMembership.service.js'
+                    );
+                    await confirmMembershipPayment(
+                        effectiveNotes.subscriptionId,
+                        { orderId: rzOrderId, paymentId: rzPaymentId },
+                        { viaWebhook: true },
+                    );
+                    logger.info(`Webhook [payment.captured]: Reconciled AMC membership ${effectiveNotes.subscriptionId}`);
+                } catch (amcErr) {
+                    logger.error(`Webhook AMC Membership Payment Error: ${amcErr.message}`);
+                }
+                return res.status(200).json({ status: 'ok' });
+            }
+
             // CASE B: Regular Food Order
             const order = await FoodOrder.findOneAndUpdate(
                 {

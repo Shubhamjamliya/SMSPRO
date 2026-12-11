@@ -247,6 +247,17 @@ const packageRequestSchema = new mongoose.Schema(
       /** Rupees per `unit` at the time of the request. Null when the source has no listed rate — quoted after the visit. */
       price: { type: Number, default: null, min: 0 },
       unit: { type: String, default: 'per sq.ft', trim: true },
+      /**
+       * The catalogue category this was booked from, and which module's category list
+       * it belongs to. Frozen here rather than looked up through the package, so
+       * recategorising a package later cannot silently re-route live requests — and so
+       * dispatch needs one read instead of three.
+       *
+       * Null on requests created before professions existed; dispatch falls back to
+       * plain radius matching for those, exactly as it behaved then.
+       */
+      categoryId: { type: mongoose.Schema.Types.ObjectId, default: null },
+      categoryModule: { type: String, enum: ['amc', 'construction', ''], default: '' },
       /** AMC only: the service names the plan was sold with, frozen at booking time. */
       services: { type: [String], default: [] },
       /** AMC only: how long the plan runs. */
