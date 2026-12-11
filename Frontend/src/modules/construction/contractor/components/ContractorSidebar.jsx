@@ -81,8 +81,8 @@ export default function ContractorSidebar({ open, onClose }) {
       />
 
       <aside
-        className={`fixed inset-y-0 left-0 z-[61] flex w-[17.5rem] max-w-[85vw] flex-col bg-white shadow-2xl transition-transform duration-200 ${
-          open ? "translate-x-0" : "-translate-x-full"
+        className={`fixed inset-y-0 left-0 z-[61] flex w-[17.5rem] max-w-[85vw] flex-col bg-white transition-transform duration-200 ${
+          open ? "translate-x-0 shadow-2xl" : "-translate-x-full"
         }`}
         aria-hidden={!open}
         aria-label="Contractor menu"

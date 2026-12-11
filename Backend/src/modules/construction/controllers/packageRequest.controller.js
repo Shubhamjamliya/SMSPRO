@@ -144,6 +144,12 @@ export const getContractorPackageRequestController = wrap(async (req, res) => {
   return sendResponse(res, 200, 'Site visit request', { request });
 });
 
+export const getContractorRequestRouteController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'request id');
+  const route = await visits.getContractorRequestRoute(req.user.userId, id, req.query);
+  return sendResponse(res, 200, 'Route', route);
+});
+
 export const startJourneyController = wrap(async (req, res) => {
   const id = validateObjectId(req.params.id, 'request id');
   const data = validateStartJourneyDto(req.body);

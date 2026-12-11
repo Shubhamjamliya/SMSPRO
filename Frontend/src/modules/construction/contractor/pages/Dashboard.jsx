@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import contractorApi from "../services/contractorApi";
 import ContractorShell from "../components/ContractorShell";
+import AvailabilityCard from "../components/AvailabilityCard";
 import LocationBar from "../components/LocationBar";
 import CashToCollect from "../components/CashToCollect";
 import { getContractorUser } from "../utils/authContractor";
@@ -105,6 +106,8 @@ export default function ContractorDashboard() {
       }
     >
       <div className="space-y-6">
+        <AvailabilityCard contractor={contractor} onChanged={setContractor} />
+
         {/* Cash a customer is about to hand over — confirmed with their OTP */}
         <CashToCollect />
 

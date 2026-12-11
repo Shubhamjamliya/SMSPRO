@@ -214,6 +214,9 @@ const contractorProfileSchema = new mongoose.Schema(
     completedProjects: { type: Number, default: 0, min: 0 },
 
     isActive: { type: Boolean, default: true },
+    /** The contractor's own switches: offline means no new work, and they take one kind at a time. */
+    isOnline: { type: Boolean, default: true },
+    workMode: { type: String, enum: ['construction', 'amc'], default: 'construction' },
     isDeleted: { type: Boolean, default: false },
     lastLoginAt: { type: Date, default: null },
     fcmTokens: { type: [String], default: [] },

@@ -63,6 +63,7 @@ export default function ContractorProjects() {
 
   return (
     <ContractorShell
+      wide
       title="Projects"
       subtitle={rows.length ? `${rows.length} total` : "Work you have won"}
       action={
@@ -75,13 +76,14 @@ export default function ContractorProjects() {
         </button>
       }
     >
-      <div className="flex flex-wrap gap-2">
+      <div className="space-y-4">
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-0.5">
         {FILTERS.map(([value, label]) => (
           <button
             key={value || "all"}
             type="button"
             onClick={() => setStatus(value)}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
               status === value
                 ? "bg-gray-900 text-white"
                 : "bg-white text-gray-600 ring-1 ring-gray-200 hover:ring-gray-300"
@@ -131,7 +133,7 @@ export default function ContractorProjects() {
           No projects here yet. When a customer accepts your quotation, confirm it to turn it into a project.
         </p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid gap-3 lg:grid-cols-2">
           {rows.map((p) => {
             const held = Math.max(
               0,
@@ -198,6 +200,7 @@ export default function ContractorProjects() {
           })}
         </ul>
       )}
+      </div>
     </ContractorShell>
   );
 }

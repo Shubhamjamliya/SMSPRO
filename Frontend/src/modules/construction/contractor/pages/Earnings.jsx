@@ -49,7 +49,7 @@ export default function Earnings() {
 
   if (loading) {
     return (
-      <ContractorShell title="Earnings">
+      <ContractorShell wide title="Earnings">
         <div className="space-y-3">
           <div className="h-32 animate-pulse rounded-2xl bg-gray-100" />
           <div className="h-48 animate-pulse rounded-2xl bg-gray-100" />
@@ -60,7 +60,7 @@ export default function Earnings() {
 
   if (error) {
     return (
-      <ContractorShell title="Earnings">
+      <ContractorShell wide title="Earnings">
         <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>
       </ContractorShell>
     );
@@ -82,7 +82,8 @@ export default function Earnings() {
   };
 
   return (
-    <ContractorShell title="Earnings" subtitle="What you have earned, and what the platform has taken">
+    <ContractorShell wide title="Earnings" subtitle="What you have earned, and what the platform has taken">
+      <div className="space-y-4">
       {/* Headline */}
       <section className="rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-700 p-5 text-white shadow-sm">
         <p className="text-xs font-medium text-emerald-100">Total earned</p>
@@ -97,7 +98,7 @@ export default function Earnings() {
         )}
       </section>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Figure label="Awaiting customer approval" value={s.awaitingApproval} tone="text-amber-700" note="Stages you have submitted" />
         <Figure label="Held for your projects" value={s.heldAgainstYourProjects} tone="text-blue-700" note="Customers have already paid this in" />
         <Figure label="Retention held back" value={s.retentionHeld} tone="text-gray-900" note="Released after the defect period" />
@@ -197,7 +198,7 @@ export default function Earnings() {
                 key={f._id}
                 title={f.packageName}
                 sub={`${SEGMENT_LABEL[f.segment] || "Site visit"}${f.customerName ? ` · ${f.customerName}` : ""} · ${shortDate(f.chargedAt)}`}
-                detail={f.refundedAt ? `Refunded ${shortDate(f.refundedAt)} — customer accepted the contract` : "Not refunded"}
+                detail={f.refundedAt ? `Refunded ${shortDate(f.refundedAt)} — ${f.cancelled ? "booking cancelled" : "customer accepted the contract"}` : "Not refunded"}
                 amount={f.refundedAt ? fullMoney(f.amount) : `−${fullMoney(f.amount)}`}
                 tone={f.refundedAt ? "text-gray-400 line-through" : "text-rose-700"}
               />
@@ -229,6 +230,7 @@ export default function Earnings() {
           ))}
         </Section>
       )}
+      </div>
     </ContractorShell>
   );
 }

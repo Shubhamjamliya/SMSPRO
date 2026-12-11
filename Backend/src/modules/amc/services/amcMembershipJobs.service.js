@@ -1,3 +1,4 @@
+import { takingWork } from '../../construction/utils/availability.js';
 import mongoose from 'mongoose';
 import { ValidationError } from '../../../core/auth/errors.js';
 import { recordAudit } from '../../../core/audit/audit.service.js';
@@ -87,7 +88,7 @@ const contractorsInZones = async (zoneIds) => {
   if (!zoneIds.length) return [];
   await syncContractorZones();
   return ContractorProfile
-    .find({ ...alive, status: 'approved', isActive: { $ne: false }, zones: { $in: zoneIds.map(oid) } })
+    .find({ ...alive, ...takingWork('amc'), status: 'approved', isActive: { $ne: false }, zones: { $in: zoneIds.map(oid) } })
     .select('_id businessName professions zones').lean();
 };
 
