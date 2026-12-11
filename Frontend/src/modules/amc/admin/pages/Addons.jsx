@@ -135,7 +135,7 @@ export default function Addons() {
   };
 
   return (
-    <div className={`${CN_ADMIN_PAGE_CLASS} !max-w-none`}>
+    <div className={CN_ADMIN_PAGE_CLASS}>
       <PageHeader
         eyebrow="AMC · Catalogue"
         title="Add-ons"

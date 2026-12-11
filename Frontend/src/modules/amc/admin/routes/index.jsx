@@ -43,6 +43,8 @@ const ProfessionForm = React.lazy(() => import("@/modules/construction/admin/pag
 export default function AmcAdminRoutes() {
   return (
     <Suspense fallback={<Loader />}>
+      {/* Desktop office screens use the whole width: lift the shared 7xl cap for every AMC page. */}
+      <div className="[&_.max-w-7xl]:!max-w-none">
       <Routes>
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<Dashboard />} />
@@ -96,6 +98,7 @@ export default function AmcAdminRoutes() {
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/admin/amc/dashboard" replace />} />
       </Routes>
+      </div>
     </Suspense>
   );
 }
