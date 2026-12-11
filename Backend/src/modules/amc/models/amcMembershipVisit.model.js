@@ -32,6 +32,8 @@ const amcMembershipVisitSchema = new mongoose.Schema(
     note: { type: String, default: '', trim: true, maxlength: 1000 },
     /** Inspection visits: what the contractor says is needed. */
     addons: { type: [pickedAddonSchema], default: [] },
+    /** The contractor needs something that is not in the add-on list, so the office prices it. */
+    needsOffice: { type: Boolean, default: false },
     startedAt: { type: Date, default: null },
     completedAt: { type: Date, default: null },
     completedByRole: { type: String, enum: ['', 'CONTRACTOR', 'ADMIN'], default: '' },

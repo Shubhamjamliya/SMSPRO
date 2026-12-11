@@ -107,6 +107,7 @@ function Visit({ visit, run, busy }) {
   const [otp, setOtp] = useState("");
   const [note, setNote] = useState("");
   const [picked, setPicked] = useState({});
+  const [unlisted, setUnlisted] = useState(false);
   const done = visit.status === "completed";
   const inProgress = visit.status === "in_progress";
   const ready = visit.status === "scheduled" && dueByToday(visit.date);
@@ -214,21 +215,29 @@ function Visit({ visit, run, busy }) {
           {visit.isInspection ? (
             <AddonPicker visitId={visit.id} serviceName={visit.serviceName} value={picked} onChange={setPicked} />
           ) : null}
+          {visit.isInspection ? (
+            <label className="flex items-start gap-2 text-[13px] text-gray-800">
+              <input type="checkbox" checked={unlisted} onChange={(e) => setUnlisted(e.target.checked)} className="mt-0.5 h-4 w-4 accent-orange-500" />
+              <span>Something needed is <b>not in the list</b>. Write it below; the office will send the price.</span>
+            </label>
+          ) : null}
           <textarea
             rows={2}
             maxLength={1000}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="What was done (optional)"
+            placeholder={unlisted ? "What is needed? (required)" : "What was done (optional)"}
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-[14px] outline-none focus:border-orange-500"
           />
           <button
             type="button"
             className={`${primary} w-full`}
-            disabled={busy || !visit.afterPhotos.length}
+            disabled={busy || !visit.afterPhotos.length || (unlisted && !note.trim())}
             onClick={() => run(
-              () => contractorApi.completeMembershipVisit(visit.id, note.trim(), Object.entries(picked).map(([addonId, qty]) => ({ addonId, qty }))),
-              "Visit completed",
+              () => contractorApi.completeMembershipVisit(visit.id, note.trim(), Object.entries(picked).map(([addonId, qty]) => ({ addonId, qty })), unlisted),
+              !visit.isInspection ? "Visit completed"
+                : unlisted ? "Done. The office will send the price to the customer."
+                  : "Done. Ask the customer to open the app and accept the price.",
             )}
           >
             Complete visit
@@ -308,8 +317,8 @@ export default function AmcJobs() {
 
   useEffect(() => {
     load();
-    // New offers expire in minutes, so keep the list fresh while the page is open.
-    const timer = setInterval(load, 60000);
+    // New offers expire in minutes, and a customer may accept a price while you are there.
+    const timer = setInterval(load, 15000);
     return () => clearInterval(timer);
   }, [load]);
 

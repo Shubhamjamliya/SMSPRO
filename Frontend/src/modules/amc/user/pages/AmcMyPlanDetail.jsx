@@ -45,6 +45,14 @@ export default function AmcMyPlanDetail() {
     load();
   }, [load]);
 
+  // The price arrives while the contractor is still there, so an open page picks it up by itself.
+  const awaitingPrice = plan?.bookingType === "inspection" && plan.status === "active" && !plan.quote;
+  useEffect(() => {
+    if (!awaitingPrice) return undefined;
+    const timer = setInterval(load, 10000);
+    return () => clearInterval(timer);
+  }, [awaitingPrice, load]);
+
   const payNow = async () => {
     setPaying(true);
     try {

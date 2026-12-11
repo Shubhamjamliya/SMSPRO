@@ -7,6 +7,7 @@ import { ContractorProfile } from '../../construction/models/contractorProfile.m
 import '../models/amcCategory.model.js';
 import { AmcPlan } from '../models/amcPlan.model.js';
 import { AmcSubscription } from '../models/amcSubscription.model.js';
+import { AmcMembershipVisit } from '../models/amcMembershipVisit.model.js';
 import { isServiceSoldAt } from './amcCatalog.service.js';
 import { pickAddons } from './amcAddon.service.js';
 import { addMonths, ensureOrder, toCustomerSubscription } from './amcMembership.service.js';
@@ -212,6 +213,26 @@ export const sendQuote = async (subscriptionId, { price, addons, deductFee = fal
   );
   await audit('amc_subscription.quote_sent', doc._id, { price: amount }, performer);
   tell('USER', doc.customerId, 'Your AMC price is ready', `₹${amount} after inspection. Open your plan to accept.`, `/amc/my-plans/${doc._id}`);
+};
+
+/**
+ * Send the price the moment the contractor finishes inspecting, so the customer can accept on
+ * the spot: the plan's price plus the add-ons picked, both from the office's own lists.
+ * Anything unusual is left for the office under "To quote".
+ */
+export const autoQuote = async (subscriptionId) => {
+  try {
+    const doc = await AmcSubscription.findOne({ _id: subscriptionId, bookingType: 'inspection', status: 'active', 'quote.status': 'none' }).lean();
+    if (!doc?.planId) return false;
+    const visit = await AmcMembershipVisit.findOne({ subscriptionId: doc._id, status: 'completed' }).lean();
+    const plan = await AmcPlan.findOne({ _id: doc.planId, ...live }).select('directPrice').lean();
+    if (!visit || visit.needsOffice || !(plan?.directPrice > 0)) return false;
+    await sendQuote(doc._id, { price: plan.directPrice, addons: visit.addons.map((a) => ({ addonId: String(a.addonId), qty: a.qty })) });
+    return true;
+  } catch (error) {
+    logger.error(`[amc] automatic price not sent for ${subscriptionId}: ${error.message}`);
+    return false;
+  }
 };
 
 const ownQuote = async (customerId, subscriptionId) => {

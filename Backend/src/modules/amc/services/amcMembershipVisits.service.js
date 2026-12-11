@@ -47,6 +47,24 @@ export const splitAmount = (total, n) => {
 };
 
 /**
+ * A cover paid for on the day of its inspection gets its first visit dated today, so the
+ * contractor who is still there can start. Paid later, the office sets the date as usual.
+ */
+const startCoverToday = async (sub) => {
+  if (!sub.inspectionId || !sub.services[0]?.contractorId) return;
+  const inspected = await AmcMembershipVisit.exists({
+    subscriptionId: sub.inspectionId, status: 'completed', completedAt: { $gte: startOfDay(Date.now()) },
+  });
+  if (!inspected) return;
+  const first = await AmcMembershipVisit.updateOne(
+    { subscriptionId: sub._id, sequence: 1, status: 'pending', date: null },
+    { $set: { status: 'scheduled', date: new Date() } },
+  );
+  if (!first.modifiedCount) return;
+  tell('CONTRACTOR', sub.services[0].contractorId, 'Customer accepted — you can start now', `${sub.plan.name}: today's visit is in My visits.`, '/contractor/amc-jobs');
+};
+
+/**
  * Create the visits (no dates yet) and the balance rows, then look for contractors.
  * Safe to call again: the unique index stops duplicate visits and dues are written once.
  */
@@ -96,6 +114,7 @@ export const setUpSubscription = async (subscriptionId) => {
     await AmcSubscription.updateOne({ _id: sub._id, dues: { $size: 0 } }, { $set: { dues } });
   }
 
+  await startCoverToday(sub);
   await advanceDispatch(sub._id);
 };
 
@@ -276,6 +295,7 @@ export const adminPlanExtras = async (subscriptionId) => {
     visits: visits.map((v) => ({
       ...baseVisit(v),
       addons: v.addons || [],
+      needsOffice: Boolean(v.needsOffice),
       contractor: v.contractorId ? names.get(String(v.contractorId))?.name || '' : '',
       payout: v.payout,
       otpAttempts: v.otp?.attempts || 0,
@@ -469,16 +489,22 @@ export const contractorAddonOptions = async (contractorId, visitId) => {
   return addonsFor(visit.subcategoryId, { forContractor: true });
 };
 
-export const completeVisit = async (contractorId, visitId, { note = '', addons } = {}) => {
+export const completeVisit = async (contractorId, visitId, { note = '', addons, needsOffice = false } = {}) => {
   const visit = await ownVisit(contractorId, visitId);
   if (visit.status !== 'in_progress') throw new ValidationError('Start the visit first');
   if (!visit.afterPhotos.length) throw new ValidationError('Add the after photo first');
-  if (addons?.length) {
-    const sub = await AmcSubscription.findById(visit.subscriptionId).select('bookingType').lean();
-    if (sub?.bookingType !== 'inspection') throw new ValidationError('Add-ons are reported on inspection visits only');
-    await AmcMembershipVisit.updateOne({ _id: visit._id, status: 'in_progress' }, { $set: { addons: await pickAddons(addons) } });
+  const sub = await AmcSubscription.findById(visit.subscriptionId).select('bookingType').lean();
+  const inspecting = sub?.bookingType === 'inspection';
+  if (!inspecting && (addons?.length || needsOffice)) throw new ValidationError('Add-ons are reported on inspection visits only');
+  if (needsOffice && !String(note).trim()) throw new ValidationError('Write what is needed that is not in the list');
+  if (inspecting) {
+    await AmcMembershipVisit.updateOne(
+      { _id: visit._id, status: 'in_progress' },
+      { $set: { addons: await pickAddons(addons), needsOffice: Boolean(needsOffice) } },
+    );
   }
   await finishVisit(visit, { role: 'CONTRACTOR', note });
+  return { subscriptionId: visit.subscriptionId, inspecting };
 };
 
 /** The office closing a visit itself (for example when the contractor's phone failed). */

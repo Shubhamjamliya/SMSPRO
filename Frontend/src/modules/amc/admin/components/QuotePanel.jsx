@@ -76,6 +76,11 @@ export default function QuotePanel({ sub, work, run, busy }) {
       ) : (
         <p className="mt-1 text-sm text-slate-500">The visit is done. Check the price and send it.</p>
       )}
+      {!quote && work.visits.some((v) => v.needsOffice) ? (
+        <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
+          The contractor needs something that is not in the add-on list, so this price was not sent by itself.
+        </p>
+      ) : null}
       {note_ ? <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700"><b>Contractor&apos;s note:</b> {note_}</p> : null}
 
       {open ? (

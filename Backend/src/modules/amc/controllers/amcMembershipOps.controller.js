@@ -108,8 +108,10 @@ export const startMembershipVisitController = wrap(async (req, res) => {
 });
 
 export const completeMembershipVisitController = wrap(async (req, res) => {
-  await visits.completeVisit(req.contractorId, id(req), { note: req.body?.note, addons: req.body?.addons });
-  return sendResponse(res, 200, 'Visit completed', {});
+  const { note, addons, needsOffice } = req.body || {};
+  const done = await visits.completeVisit(req.contractorId, id(req), { note, addons, needsOffice: needsOffice === true });
+  const priceSent = done.inspecting ? await bookings.autoQuote(done.subscriptionId) : false;
+  return sendResponse(res, 200, 'Visit completed', { priceSent });
 });
 
 export const requestZoneController = wrap(async (req, res) => sendResponse(
