@@ -3,6 +3,7 @@ import { getWalletBalance } from '../../../core/payments/wallet.service.js';
 import { ConstructionProject } from '../models/constructionProject.model.js';
 import { ProjectStage } from '../models/projectStage.model.js';
 import { PackageRequest } from '../models/packageRequest.model.js';
+import { isCancelled } from './packageDispatch.service.js';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const sum = (rows, pick) => round2(rows.reduce((s, r) => s + (Number(pick(r)) || 0), 0));
@@ -31,7 +32,7 @@ export const getContractorEarnings = async (contractorId) => {
       .lean(),
     getWalletBalance('contractor', id).catch(() => ({ balance: 0 })),
     PackageRequest.find({ assignedContractorId: id, 'acceptanceFee.amount': { $gt: 0 } })
-      .select('package.name package.segment contact.name acceptanceFee createdAt')
+      .select('package.name package.segment contact.name acceptanceFee createdAt status payment.status')
       .sort({ 'acceptanceFee.chargedAt': -1 })
       .limit(100)
       .lean(),
@@ -99,6 +100,7 @@ export const getContractorEarnings = async (contractorId) => {
     amount: round2(v.acceptanceFee?.amount),
     chargedAt: v.acceptanceFee?.chargedAt || v.createdAt,
     refundedAt: v.acceptanceFee?.refundedAt || null,
+    cancelled: isCancelled(v),
   }));
   const feesCharged = sum(siteVisitFees, (f) => f.amount);
   const feesRefunded = sum(siteVisitFees.filter((f) => f.refundedAt), (f) => f.amount);

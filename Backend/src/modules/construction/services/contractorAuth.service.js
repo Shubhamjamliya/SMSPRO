@@ -134,6 +134,8 @@ export const serializeContractor = (contractor, extras = {}) => {
     trustScore: doc.trustScore || 0,
     completedProjects: doc.completedProjects || 0,
     isActive: doc.isActive !== false,
+    isOnline: doc.isOnline !== false,
+    workMode: doc.workMode === 'amc' ? 'amc' : 'construction',
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
     role: CONTRACTOR_ROLE,
@@ -259,5 +261,20 @@ export const getContractorProfile = async (contractorId) => {
   const contractor = await ContractorProfile.findById(contractorId)
     .populate('trades', 'name slug status');
   if (!contractor || contractor.isDeleted) throw new ValidationError('Contractor not found');
+  return serializeContractor(contractor);
+};
+
+/** The contractor's own online switch and the one kind of work they take. Only what is sent is changed. */
+export const updateAvailability = async (contractorId, body = {}) => {
+  const contractor = await ContractorProfile.findById(contractorId);
+  if (!contractor || contractor.isDeleted) throw new ValidationError('Contractor not found');
+
+  if (body.isOnline !== undefined && typeof body.isOnline !== 'boolean') throw new ValidationError('Choose online or offline');
+  if (body.workMode !== undefined && !['construction', 'amc'].includes(body.workMode)) {
+    throw new ValidationError('Choose Construction or AMC');
+  }
+  if (body.isOnline !== undefined) contractor.isOnline = body.isOnline;
+  if (body.workMode !== undefined) contractor.workMode = body.workMode;
+  await contractor.save();
   return serializeContractor(contractor);
 };

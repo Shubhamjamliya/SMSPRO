@@ -1,3 +1,4 @@
+import { takingWork, workTypeOf } from '../utils/availability.js';
 import mongoose from 'mongoose';
 import { ValidationError } from '../../../core/auth/errors.js';
 import { recordAudit } from '../../../core/audit/audit.service.js';
@@ -132,7 +133,7 @@ const bestPlaceMatch = (listedAreas, wanted) => {
  * `isActive` is only excluded when it is explicitly false, the same rule the
  * contractor login guard uses: an older profile with no value at all is not suspended.
  */
-const matchByRadius = async (pin, { categoryId = null, categoryModule = '' } = {}) => {
+const matchByRadius = async (pin, { categoryId = null, categoryModule = '', workType = null } = {}) => {
   const settings = await getSettings();
   const radiusKm = Number(settings.matching?.dispatchRadiusKm) || 10;
 
@@ -142,6 +143,7 @@ const matchByRadius = async (pin, { categoryId = null, categoryModule = '' } = {
     isActive: { $ne: false },
     'baseLocation.lat': { $type: 'number' },
     'baseLocation.lng': { $type: 'number' },
+    ...(workType ? takingWork(workType) : {}),
   };
 
   /**
@@ -202,6 +204,7 @@ export const matchNearbyContractors = async (request) => {
     return matchByRadius(pin, {
       categoryId: request?.package?.categoryId || null,
       categoryModule: request?.package?.categoryModule || '',
+      workType: workTypeOf(request),
     });
   }
 
@@ -214,6 +217,7 @@ export const matchNearbyContractors = async (request) => {
       ...alive,
       status: 'approved',
       isActive: { $ne: false },
+      ...(workTypeOf(request) ? takingWork(workTypeOf(request)) : {}),
       $or: [{ 'serviceAreas.0': { $exists: true } }, { 'baseLocation.lat': { $type: 'number' } }],
     })
     .select('businessName ownerName serviceAreas baseLocation yearsExperience rating')
@@ -1002,11 +1006,17 @@ export const assignContractor = async (requestId, contractorIdRaw, reqUser = nul
  * right now — shown only while the offer is still open. Once assigned, the fee actually charged (if
  * any) is read back off the request itself, since settings may have changed since.
  */
+/** Over: the office closed it, or gave the customer the visiting fee back before any work was won. */
+const isCancelled = (request) => request.status === 'lost'
+  || (request.payment?.status === 'refunded' && request.status !== 'won');
+
 const toContractorView = (request, contractorId, now = new Date(), prospectiveFee = 0) => {
+  const cancelled = isCancelled(request);
   const mine = (request.offers || []).find((o) => String(o.contractorId) === String(contractorId));
   const assignedToMe = String(request.assignedContractorId || '') === String(contractorId);
   const takenByOther = Boolean(request.assignedContractorId) && !assignedToMe;
-  const open = !request.assignedContractorId
+  const open = !cancelled
+    && !request.assignedContractorId
     && mine?.status === 'offered'
     && (!mine.expiresAt || new Date(mine.expiresAt) > now);
 
@@ -1038,15 +1048,16 @@ const toContractorView = (request, contractorId, now = new Date(), prospectiveFe
     canRespond: open,
     takenByOther,
     assignedToMe,
+    cancelled,
     // What accepting costs from the wallet (open offer) or already cost (assigned) — 0/null otherwise.
     acceptanceFee: assignedToMe ? (request.acceptanceFee?.amount || 0) : (open ? prospectiveFee : null),
     // Refunded once the customer accepts this request's contract — see `packageVisit.service.js#respond`.
     acceptanceFeeRefunded: assignedToMe ? Boolean(request.acceptanceFee?.refundedAt) : false,
     // Where the site visit has got to, so the list can show "On the way" / "Report sent".
-    visitStage: assignedToMe ? (request.visit?.stage || 'assigned') : null,
+    visitStage: assignedToMe && !cancelled ? (request.visit?.stage || 'assigned') : null,
     contractStatus: assignedToMe ? (request.contract?.status || 'none') : null,
     // The exact address and pin, private until they have committed to the visit.
-    siteExact: assignedToMe
+    siteExact: assignedToMe && !cancelled
       ? {
         address: request.site?.address || '',
         landmark: request.site?.landmark || '',
@@ -1056,7 +1067,7 @@ const toContractorView = (request, contractorId, now = new Date(), prospectiveFe
       }
       : null,
     // Private until they have committed to the visit.
-    customer: assignedToMe ? { name: request.contact?.name, phone: request.contact?.phone } : null,
+    customer: assignedToMe && !cancelled ? { name: request.contact?.name, phone: request.contact?.phone } : null,
   };
 };
 
@@ -1078,4 +1089,4 @@ export const listContractorPackageRequests = async (contractorId, query = {}) =>
   });
 };
 
-export { toContractorView };
+export { toContractorView, isCancelled };
