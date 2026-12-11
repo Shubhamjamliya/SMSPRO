@@ -2,7 +2,7 @@ import { ValidationError } from '../../../core/auth/errors.js';
 import { recordAudit } from '../../../core/audit/audit.service.js';
 import { extractPerformer } from '../../../core/utils/performer.js';
 import { buildPaginationOptions, buildPaginatedResult } from '../../../utils/helpers.js';
-import { ContractorProfile } from '../models/contractorProfile.model.js';
+import { ContractorProfile, CONTRACTOR_BUSINESS_TYPES } from '../models/contractorProfile.model.js';
 import { ContractorDocument } from '../models/contractorDocument.model.js';
 import { ContractorPortfolio } from '../models/contractorPortfolio.model.js';
 /*
@@ -18,6 +18,8 @@ import {
   serializeContractor,
   pushStatusHistory,
   snapshotContractorFields,
+  findContractorByPhone,
+  normalizePhoneDigits,
 } from './contractorAuth.service.js';
 import { notifyContractorDecision } from './notify.service.js';
 import { parseBaseLocation, recordLocationChange } from '../utils/location.js';
@@ -125,6 +127,80 @@ export const setContractorBaseLocation = async (contractorId, data, reqUser = nu
     after: { baseLocation: next },
     performedBy: extractPerformer(reqUser) || null,
   });
+  return serializeContractor(contractor);
+};
+
+const text = (value, label, max, { required = false } = {}) => {
+  const out = str(value);
+  if (required && !out) throw new ValidationError(`${label} is required`);
+  if (out.length > max) throw new ValidationError(`${label} is too long (${max} characters at most)`);
+  return out;
+};
+
+const wholeNumber = (value, label, min, max) => {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < min || n > max) throw new ValidationError(`${label} must be between ${min} and ${max}`);
+  return n;
+};
+
+/**
+ * The office corrects a contractor's profile. Only the fields sent are touched. Status, documents
+ * and bank details have their own screens and are deliberately not reachable from here.
+ */
+export const updateContractorProfile = async (contractorId, data = {}, reqUser = null) => {
+  const contractor = await ContractorProfile.findOne({ _id: contractorId, ...alive });
+  if (!contractor) throw new ValidationError('Contractor not found');
+
+  const next = {};
+  if (data.businessName !== undefined) next.businessName = text(data.businessName, 'Business name', 150, { required: true });
+  if (data.ownerName !== undefined) next.ownerName = text(data.ownerName, "Owner's name", 120, { required: true });
+  if (data.about !== undefined) next.about = text(data.about, 'About', 2000);
+  if (data.email !== undefined) {
+    next.email = text(data.email, 'Email', 150).toLowerCase();
+    if (next.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.email)) throw new ValidationError('Enter a valid email');
+  }
+  if (data.businessType !== undefined) {
+    if (!CONTRACTOR_BUSINESS_TYPES.includes(data.businessType)) throw new ValidationError('Choose a business type');
+    next.businessType = data.businessType;
+  }
+  if (data.yearsExperience !== undefined) next.yearsExperience = wholeNumber(data.yearsExperience || 0, 'Experience', 0, 100);
+  if (data.travelRadiusKm !== undefined) {
+    next.travelRadiusKm = data.travelRadiusKm === null || data.travelRadiusKm === ''
+      ? null
+      : wholeNumber(data.travelRadiusKm, 'Travel distance', 1, 1000);
+  }
+  // The phone number is how the contractor signs in, so it must stay theirs alone.
+  if (data.phone !== undefined) {
+    const phone = normalizePhoneDigits(data.phone);
+    if (phone.length !== 10) throw new ValidationError('Enter a valid 10-digit mobile number');
+    if (phone !== normalizePhoneDigits(contractor.phoneLast10 || contractor.phone)) {
+      const other = await findContractorByPhone(phone);
+      if (other && String(other._id) !== String(contractor._id)) {
+        throw new ValidationError('Another contractor already uses this phone number');
+      }
+      Object.assign(next, { phone, phoneLast10: phone, phoneDigits: phone });
+    }
+  }
+
+  const before = {};
+  const after = {};
+  for (const [key, value] of Object.entries(next)) {
+    if (String(contractor[key] ?? '') === String(value ?? '')) continue;
+    before[key] = contractor[key];
+    after[key] = value;
+    contractor[key] = value;
+  }
+  if (Object.keys(after).length) {
+    try {
+      await contractor.save();
+    } catch (error) {
+      if (error?.code === 11000) throw new ValidationError('Those details are already used by another contractor');
+      throw error;
+    }
+    await audit('contractor.profile_updated_by_admin', contractor, {
+      before, after, performedBy: extractPerformer(reqUser) || null,
+    });
+  }
   return serializeContractor(contractor);
 };
 

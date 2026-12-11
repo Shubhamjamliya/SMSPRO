@@ -15,6 +15,8 @@ import { getSettings } from '../../construction/services/settings.service.js';
  */
 export const DEFAULT_AMC_CONTENT = {
   homeSubtitle: 'Yearly cover for your home, office and devices',
+  bannerImage: '',
+  bannerLink: '',
   bannerEyebrow: 'Annual cover',
   bannerTitle: 'One plan. A whole year of worry-free service.',
   bannerSubtitle:
@@ -48,6 +50,8 @@ export const resolveContent = (amcSettings = {}) => {
   const saved = amcSettings?.content || {};
   return {
     homeSubtitle: text(saved.homeSubtitle, DEFAULT_AMC_CONTENT.homeSubtitle),
+    bannerImage: String(saved.bannerImage || '').trim(),
+    bannerLink: String(saved.bannerLink || '').trim(),
     bannerEyebrow: text(saved.bannerEyebrow, DEFAULT_AMC_CONTENT.bannerEyebrow),
     bannerTitle: text(saved.bannerTitle, DEFAULT_AMC_CONTENT.bannerTitle),
     bannerSubtitle: text(saved.bannerSubtitle, DEFAULT_AMC_CONTENT.bannerSubtitle),

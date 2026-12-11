@@ -529,3 +529,63 @@ export async function getRoadDistance(origin, destination) {
         return fallback;
     }
 }
+
+/* ===================== ROAD ROUTE (distance + the line to draw) ===================== */
+/**
+ * Like getRoadDistance, plus the encoded polyline of the route. Falls back to the straight-line
+ * distance (source 'haversine', no polyline) when Google cannot answer.
+ */
+export async function getRoadRoute(origin, destination) {
+    const oLat = Number(origin?.lat);
+    const oLng = Number(origin?.lng);
+    const dLat = Number(destination?.lat);
+    const dLng = Number(destination?.lng);
+    if (!isValidLatLng(oLat, oLng) || !isValidLatLng(dLat, dLng)) return null;
+
+    const fallback = {
+        distanceKm: Math.round(haversineKm(oLat, oLng, dLat, dLng) * 100) / 100,
+        durationMinutes: null,
+        polyline: '',
+        source: 'haversine'
+    };
+
+    const key = `route:${gridKey(oLat, oLng, 3)}:${gridKey(dLat, dLng, 3)}`;
+    const cached = await cacheGet(key);
+    if (cached) return cached;
+
+    const apiKey = getApiKey();
+    if (!apiKey) return fallback;
+
+    for (const travelMode of ['TWO_WHEELER', 'DRIVE']) {
+        try {
+            const { data } = await axios.post(
+                'https://routes.googleapis.com/directions/v2:computeRoutes',
+                {
+                    origin: { location: { latLng: { latitude: oLat, longitude: oLng } } },
+                    destination: { location: { latLng: { latitude: dLat, longitude: dLng } } },
+                    travelMode,
+                    routingPreference: 'TRAFFIC_UNAWARE'
+                },
+                {
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Goog-Api-Key': apiKey,
+                        'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline'
+                    },
+                    timeout: GOOGLE_TIMEOUT_MS
+                }
+            );
+            const route = data?.routes?.[0];
+            if (!route || !isFiniteNumber(route.distanceMeters)) continue;
+            const result = {
+                ...roadResultFromMeters(route.distanceMeters, route.duration),
+                polyline: route.polyline?.encodedPolyline || ''
+            };
+            await cacheSet(key, 'distance', result, DISTANCE_CACHE_TTL_MS);
+            return result;
+        } catch (err) {
+            logger.warn(`Road route (${travelMode}) failed: ${err?.response?.data?.error?.message || err.message}`);
+        }
+    }
+    return fallback;
+}

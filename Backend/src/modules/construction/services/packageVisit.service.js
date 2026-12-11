@@ -1,3 +1,5 @@
+import { getRoadRoute } from '../../../core/location/location.service.js';
+import { pinOfRequest } from '../utils/location.js';
 import crypto from 'node:crypto';
 import { ValidationError } from '../../../core/auth/errors.js';
 import { recordAudit } from '../../../core/audit/audit.service.js';
@@ -13,7 +15,7 @@ import {
   customerQuoteLink,
   customerProjectLink,
 } from '../utils/packageLinks.js';
-import { toContractorView, getAcceptanceFeeConfig } from './packageDispatch.service.js';
+import { toContractorView, isCancelled, getAcceptanceFeeConfig } from './packageDispatch.service.js';
 import { creditWallet, debitWallet } from '../../../core/payments/wallet.service.js';
 import { toCustomerQuote } from '../../amc/services/amcQuote.view.js';
 import { createVisitSchedule, listVisitsForRequest, planVisitDates } from '../../amc/services/amcVisit.service.js';
@@ -80,6 +82,8 @@ const ownRequest = async (contractorId, requestId, select = '') => {
   return request;
 };
 
+const CANCELLED = 'This booking has been cancelled';
+
 const tell = (payload) => notify({ source: 'NEW_LEAD', ...payload }).catch(() => {});
 
 // ---------- Contractor: the booking page ----------
@@ -137,6 +141,50 @@ export const getContractorRequestDetail = async (contractorId, requestId) => {
 };
 
 /**
+ * How far this booking is by road. Until the contractor has the job they get only the distance
+ * from their base location: no pin and no route, and no choosing the starting point (which would
+ * let someone work out the address by asking from several places). Once it is theirs they also
+ * get the route to draw, and may start from where they are now.
+ */
+export const getContractorRequestRoute = async (contractorId, requestId, { lat, lng } = {}) => {
+  const request = await PackageRequest.findById(requestId).lean();
+  const mine = request?.offers?.find((o) => String(o.contractorId) === String(contractorId));
+  if (!request || !mine) throw new ValidationError('This request is not available to you');
+
+  const assigned = String(request.assignedContractorId || '') === String(contractorId);
+  const open = !request.assignedContractorId && mine.status === 'offered'
+    && (!mine.expiresAt || new Date(mine.expiresAt) > new Date());
+  if (isCancelled(request) || (!assigned && !open)) return { available: false, reason: 'closed' };
+
+  const pin = pinOfRequest(request);
+  if (!pin) return { available: false, reason: 'no_customer_pin' };
+
+  let from = 'current';
+  let origin = assigned && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && lat !== '' && lng !== ''
+    ? { lat: Number(lat), lng: Number(lng) }
+    : null;
+  if (!origin) {
+    const contractor = await ContractorProfile.findById(contractorId).select('baseLocation').lean();
+    const base = contractor?.baseLocation;
+    if (base?.lat == null || base?.lng == null) return { available: false, reason: 'no_base_location' };
+    origin = { lat: base.lat, lng: base.lng };
+    from = 'base';
+  }
+
+  const route = await getRoadRoute(origin, pin);
+  if (!route) return { available: false, reason: 'no_customer_pin' };
+  return {
+    available: true,
+    from,
+    byRoad: route.source !== 'haversine',
+    // Coarser before the job is theirs, so the number says less about the exact spot.
+    distanceKm: assigned ? route.distanceKm : Math.round(route.distanceKm * 10) / 10,
+    durationMinutes: route.durationMinutes,
+    ...(assigned ? { origin, destination: pin, polyline: route.polyline || '' } : {}),
+  };
+};
+
+/**
  * The contractor's site visits: every package request assigned to them, in progress or finished,
  * with the customer, the exact place, the timeline, the report and the quotation — the whole
  * record in one read. Newest assignment first.
@@ -147,7 +195,9 @@ export const listContractorAssignedVisits = async (contractorId) => {
     .sort({ assignedAt: -1, createdAt: -1 })
     .limit(100)
     .lean();
-  return requests.map((request) => contractorDetailView(request, contractorId));
+  return requests
+    .filter((request) => !isCancelled(request))
+    .map((request) => contractorDetailView(request, contractorId));
 };
 
 // ---------- Contractor: start journey ----------
@@ -161,7 +211,8 @@ export const startJourney = async (contractorId, requestId, { location } = {}) =
       _id: requestId,
       assignedContractorId: contractorId,
       'visit.stage': atStage('assigned'),
-      // A refunded booking is closed: no one should be sent to that site.
+      // A cancelled booking is closed: no one should be sent to that site.
+      status: { $ne: 'lost' },
       'payment.status': { $ne: 'refunded' },
     },
     {
@@ -178,10 +229,8 @@ export const startJourney = async (contractorId, requestId, { location } = {}) =
   ).lean();
 
   if (!updated) {
-    const existing = await ownRequest(contractorId, requestId, 'visit payment');
-    if (existing.payment?.status === 'refunded') {
-      throw new ValidationError('This booking was cancelled and the visiting fee refunded');
-    }
+    const existing = await ownRequest(contractorId, requestId, 'visit payment status');
+    if (isCancelled(existing)) throw new ValidationError(CANCELLED);
     throw new ValidationError(
       stageOf(existing) === 'on_the_way'
         ? 'You have already started this journey'
@@ -214,6 +263,7 @@ export const confirmArrival = async (contractorId, requestId, { otp, location } 
     .select('+visit.otp.code')
     .lean();
   if (!request) throw new ValidationError('This request is not assigned to you');
+  if (isCancelled(request)) throw new ValidationError(CANCELLED);
 
   const stage = stageOf(request);
   if (stage === 'assigned') throw new ValidationError('Start the journey first');
@@ -278,6 +328,9 @@ export const confirmArrival = async (contractorId, requestId, { otp, location } 
  * change underneath them.
  */
 export const saveVisitReport = async (contractorId, requestId, { report, submit }) => {
+  if (isCancelled(await ownRequest(contractorId, requestId, 'status payment'))) {
+    throw new ValidationError(CANCELLED);
+  }
   const now = new Date();
   const set = Object.fromEntries(
     Object.entries({ ...report, status: submit ? 'submitted' : 'draft', savedAt: now })

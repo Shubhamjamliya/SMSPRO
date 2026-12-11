@@ -1,9 +1,23 @@
 import express from 'express';
 import { upload, uploadMedia } from '../../../middleware/upload.js';
+import { authMiddleware } from '../../../core/auth/auth.middleware.js';
+import { fileMatchesMime } from '../utils/fileSignature.js';
 import { uploadImageBuffer } from '../../../services/cloudinary.service.js';
 import { uploadFileBuffer } from '../../../services/storage.service.js';
 
 const router = express.Router();
+
+// Every upload needs a signed-in account (any role). Checked before multer, so an anonymous
+// request is turned away without its file ever being read into memory.
+router.use(authMiddleware);
+
+/** The declared type comes from the sender; the first bytes of the file have to agree with it. */
+const checkContent = (req, res, next) => {
+    if (req.file?.buffer && !fileMatchesMime(req.file.buffer, req.file.mimetype)) {
+        return res.status(400).json({ success: false, message: 'That file does not look like the type it claims to be' });
+    }
+    return next();
+};
 
 const ONBOARDING_IMAGE_ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
 const ONBOARDING_IMAGE_MIN_BYTES = 20 * 1024;
@@ -30,7 +44,7 @@ const validateUploadImage = (file, folder = '') => {
 const isVideoMime = (mime = '') => String(mime).toLowerCase().startsWith('video/');
 
 // POST /v1/uploads/image
-router.post('/image', upload.single('file'), async (req, res, next) => {
+router.post('/image', upload.single('file'), checkContent, async (req, res, next) => {
     try {
         if (!req.file || !req.file.buffer) {
             return res.status(400).json({
@@ -80,7 +94,7 @@ router.post('/image', upload.single('file'), async (req, res, next) => {
 });
 
 // POST /v1/uploads/file - generic local file upload
-router.post('/file', uploadMedia.single('file'), async (req, res, next) => {
+router.post('/file', uploadMedia.single('file'), checkContent, async (req, res, next) => {
     try {
         if (!req.file || !req.file.buffer) {
             return res.status(400).json({
@@ -110,7 +124,7 @@ router.post('/file', uploadMedia.single('file'), async (req, res, next) => {
 /**
  * POST /v1/uploads/media — images, PDFs, and videos (bike inspection).
  */
-router.post('/media', uploadMedia.single('file'), async (req, res, next) => {
+router.post('/media', uploadMedia.single('file'), checkContent, async (req, res, next) => {
     try {
         if (!req.file || !req.file.buffer) {
             return res.status(400).json({

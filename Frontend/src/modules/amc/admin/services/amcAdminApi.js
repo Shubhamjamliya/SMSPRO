@@ -41,6 +41,55 @@ const amcAdminApi = {
     unwrap(await axiosInstance.patch(`${BASE}/plans/${id}/status`, { status }))?.plan,
   deletePlan: async (id) => unwrap(await axiosInstance.delete(`${BASE}/plans/${id}`)),
 
+  // ---------- Membership plans: the Silver / Gold / Diamond boxes ----------
+  getMemberships: async (params = {}) =>
+    unwrap(await axiosInstance.get(`${BASE}/memberships`, { params }))?.memberships || [],
+  getMembershipCategories: async () =>
+    unwrap(await axiosInstance.get(`${BASE}/memberships/categories`))?.categories || [],
+  getCatalogZones: async () => unwrap(await axiosInstance.get(`${BASE}/catalog-zones`))?.zones || [],
+  getMembershipZones: async () => unwrap(await axiosInstance.get(`${BASE}/memberships/zones`))?.zones || [],
+  createMembershipService: async (body) =>
+    unwrap(await axiosInstance.post(`${BASE}/memberships/services`, body))?.subcategory,
+  getMembership: async (id) => unwrap(await axiosInstance.get(`${BASE}/memberships/${id}`))?.membership,
+  createMembership: async (body) => unwrap(await axiosInstance.post(`${BASE}/memberships`, body))?.membership,
+  updateMembership: async (id, body) =>
+    unwrap(await axiosInstance.patch(`${BASE}/memberships/${id}`, body))?.membership,
+  setMembershipStatus: async (id, status) =>
+    unwrap(await axiosInstance.patch(`${BASE}/memberships/${id}/status`, { status }))?.membership,
+  deleteMembership: async (id) => unwrap(await axiosInstance.delete(`${BASE}/memberships/${id}`)),
+
+  // ---------- Members: who has bought a plan ----------
+  /** `status`: active | expired | pending | needs_contractor | cancelled | (omit for all). */
+  getSubscriptions: async (params = {}) => {
+    const data = unwrap(await axiosInstance.get(`${BASE}/subscriptions`, { params }));
+    return {
+      rows: data?.data || [],
+      meta: data?.meta || { total: 0, page: 1, totalPages: 1 },
+      counts: data?.counts || {},
+    };
+  },
+  getSubscription: async (id) => unwrap(await axiosInstance.get(`${BASE}/subscriptions/${id}`))?.subscription,
+  /** Contractors, visits, balance rows and refunds of one bought plan. */
+  getSubscriptionWork: async (id) => unwrap(await axiosInstance.get(`${BASE}/subscriptions/${id}/work`)),
+  sendInspectionPrice: async (id, body) =>
+    unwrap(await axiosInstance.post(`${BASE}/subscriptions/${id}/quote`, body)),
+  getServiceContractors: async (id, serviceId) =>
+    unwrap(await axiosInstance.get(`${BASE}/subscriptions/${id}/services/${serviceId}/contractors`))?.contractors || [],
+  assignServiceContractor: async (id, serviceId, contractorId) =>
+    unwrap(await axiosInstance.post(`${BASE}/subscriptions/${id}/services/${serviceId}/assign`, { contractorId })),
+  refundService: async (id, serviceId, reason) =>
+    unwrap(await axiosInstance.post(`${BASE}/subscriptions/${id}/services/${serviceId}/refund`, { reason })),
+  scheduleMembershipVisit: async (visitId, date) =>
+    unwrap(await axiosInstance.patch(`${BASE}/membership-visits/${visitId}/schedule`, { date })),
+  completeMembershipVisit: async (visitId, note) =>
+    unwrap(await axiosInstance.post(`${BASE}/membership-visits/${visitId}/complete`, { note })),
+
+  // ---------- Contractor zones ----------
+  getZoneAttention: async () => unwrap(await axiosInstance.get(`${BASE}/zone-attention`)),
+  setContractorZone: async (id, zoneId) => unwrap(await axiosInstance.post(`${BASE}/contractors/${id}/zone`, { zoneId })),
+  decideZoneRequest: async (id, approve) =>
+    unwrap(await axiosInstance.post(`${BASE}/contractors/${id}/zone-request`, { approve })),
+
   // ---------- Services ----------
   getServices: async (params = {}) => unwrap(await axiosInstance.get(`${BASE}/services`, { params }))?.services || [],
   createService: async (body) => unwrap(await axiosInstance.post(`${BASE}/services`, body))?.service,
@@ -90,11 +139,21 @@ const amcAdminApi = {
     };
   },
   getContractor: async (id) => unwrap(await axiosInstance.get(`${BASE}/contractors/${id}`)),
+  updateContractor: async (id, body) =>
+    unwrap(await axiosInstance.patch(`${BASE}/contractors/${id}`, body))?.contractor,
   setContractorLocation: async (id, body) =>
     unwrap(await axiosInstance.patch(`${BASE}/contractors/${id}/location`, body))?.contractor,
 
   // ---------- Dashboard and settings ----------
   getDashboard: async () => unwrap(await axiosInstance.get(`${BASE}/dashboard`)),
+  getFinanceSummary: async (params) => unwrap(await axiosInstance.get(`${BASE}/finance/summary`, { params })),
+  listFinanceTransactions: async (params) => unwrap(await axiosInstance.get(`${BASE}/finance/transactions`, { params })),
+
+  listAddons: async () => unwrap(await axiosInstance.get(`${BASE}/addons`))?.addons || [],
+  createAddon: async (body) => unwrap(await axiosInstance.post(`${BASE}/addons`, body))?.addon,
+  updateAddon: async (id, body) => unwrap(await axiosInstance.patch(`${BASE}/addons/${id}`, body))?.addon,
+  removeAddon: async (id) => unwrap(await axiosInstance.delete(`${BASE}/addons/${id}`)),
+
   getSettings: async () => unwrap(await axiosInstance.get(`${BASE}/settings`)),
   saveSettings: async (body) => unwrap(await axiosInstance.put(`${BASE}/settings`, body)),
 

@@ -12,6 +12,7 @@ const PackageRequestDetail = React.lazy(() => import("./pages/PackageRequestDeta
 const Visits = React.lazy(() => import("./pages/Visits"));
 const Quotations = React.lazy(() => import("./pages/Quotations"));
 const AmcVisits = React.lazy(() => import("./pages/AmcVisits"));
+const AmcJobs = React.lazy(() => import("./pages/AmcJobs"));
 const Projects = React.lazy(() => import("./pages/Projects"));
 const ProjectWorkspace = React.lazy(() => import("./pages/ProjectWorkspace"));
 const Earnings = React.lazy(() => import("./pages/Earnings"));
@@ -65,6 +66,10 @@ export default function ContractorRoutes() {
         <Route
           path="amc-visits"
           element={<ContractorProtectedRoute requireApproved><AmcVisits /></ContractorProtectedRoute>}
+        />
+        <Route
+          path="amc-jobs"
+          element={<ContractorProtectedRoute requireApproved><AmcJobs /></ContractorProtectedRoute>}
         />
         <Route
           path="quotations"

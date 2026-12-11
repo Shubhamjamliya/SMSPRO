@@ -40,6 +40,10 @@ const EMPTY = {
   directEnabled: true,
   directPrice: "",
   directMrp: "",
+  advanceAmount: "",
+  balanceMode: "per_visit",
+  contractorAmount: "",
+  inspectionContractorAmount: "",
   inspectionEnabled: false,
   inspectionFee: "",
   inspectionFromPrice: "",
@@ -52,8 +56,11 @@ const EMPTY = {
 /** A labelled on/off switch for one of the two ways to buy. */
 function BuyToggle({ icon: Icon, title, description, checked, onChange, tone }) {
   return (
+    // `relative` keeps the sr-only checkbox's containing block on this label.
+    // Without it the checkbox is positioned against <html> and drags the page
+    // layout out of shape when it takes focus.
     <label
-      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
+      className={`relative flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
         checked ? `${tone} shadow-sm` : "border-slate-200 bg-white hover:bg-slate-50"
       }`}
     >
@@ -130,6 +137,10 @@ export default function PlanForm() {
             directEnabled: row.directEnabled !== false,
             directPrice: row.directPrice ?? "",
             directMrp: row.directMrp ?? "",
+            advanceAmount: row.advanceAmount || "",
+            balanceMode: row.balanceMode || "per_visit",
+            contractorAmount: row.contractorAmount || "",
+            inspectionContractorAmount: row.inspectionContractorAmount || "",
             inspectionEnabled: row.inspectionEnabled === true,
             inspectionFee: row.inspectionFee ?? "",
             inspectionFromPrice: row.inspectionFromPrice ?? "",
@@ -188,6 +199,8 @@ export default function PlanForm() {
       } else if (form.directMrp !== "" && Number(form.directMrp) > 0 && Number(form.directMrp) <= price) {
         next.directMrp = "The original price must be higher";
       }
+      const advance = Number(form.advanceAmount) || 0;
+      if (advance > 0 && (advance < 1 || advance > price)) next.advanceAmount = "Between ₹1 and the price";
     }
     if (form.inspectionEnabled) {
       const fee = Number(form.inspectionFee);
@@ -215,6 +228,9 @@ export default function PlanForm() {
         // '' means "not set" on the server; a disabled option sends nothing meaningful.
         directPrice: form.directEnabled ? Number(form.directPrice) : null,
         directMrp: form.directEnabled && form.directMrp !== "" ? Number(form.directMrp) : null,
+        advanceAmount: form.directEnabled ? Number(form.advanceAmount) || 0 : 0,
+        contractorAmount: Number(form.contractorAmount) || 0,
+        inspectionContractorAmount: Number(form.inspectionContractorAmount) || 0,
         inspectionFee: form.inspectionEnabled ? Number(form.inspectionFee) : 0,
         inspectionFromPrice:
           form.inspectionEnabled && form.inspectionFromPrice !== "" ? Number(form.inspectionFromPrice) : null,
@@ -502,6 +518,34 @@ export default function PlanForm() {
                     placeholder="4000"
                   />
                 </FormField>
+                <FormField
+                  label="Advance to book (₹)"
+                  error={errors.advanceAmount}
+                  htmlFor="advanceAmount"
+                  helperText="Leave empty to take the full price while booking."
+                >
+                  <input
+                    id="advanceAmount"
+                    type="number"
+                    min={0}
+                    step="1"
+                    className={formInputClass}
+                    value={form.advanceAmount}
+                    onChange={(e) => setField("advanceAmount", e.target.value)}
+                    placeholder="200"
+                  />
+                </FormField>
+                <FormField label="Balance is paid" htmlFor="balanceMode" helperText="Used when there is an advance, and for prices sent after inspection.">
+                  <select
+                    id="balanceMode"
+                    className={formInputClass}
+                    value={form.balanceMode}
+                    onChange={(e) => setField("balanceMode", e.target.value)}
+                  >
+                    <option value="per_visit">A part with every visit</option>
+                    <option value="at_end">All before the last visit</option>
+                  </select>
+                </FormField>
               </div>
             </div>
           ) : null}
@@ -548,6 +592,35 @@ export default function PlanForm() {
                 </FormField>
               </div>
             </div>
+          ) : null}
+        </FormSection>
+
+        <FormSection title="Contractor's earning" description="Paid to the contractor's wallet when a visit is completed. Customers never see it.">
+          <FormField label="Per AMC visit (₹)" htmlFor="contractorAmount">
+            <input
+              id="contractorAmount"
+              type="number"
+              min={0}
+              step="1"
+              className={formInputClass}
+              value={form.contractorAmount}
+              onChange={(e) => setField("contractorAmount", e.target.value)}
+              placeholder="0"
+            />
+          </FormField>
+          {form.inspectionEnabled ? (
+            <FormField label="For the inspection visit (₹)" htmlFor="inspectionContractorAmount">
+              <input
+                id="inspectionContractorAmount"
+                type="number"
+                min={0}
+                step="1"
+                className={formInputClass}
+                value={form.inspectionContractorAmount}
+                onChange={(e) => setField("inspectionContractorAmount", e.target.value)}
+                placeholder="0"
+              />
+            </FormField>
           ) : null}
         </FormSection>
 

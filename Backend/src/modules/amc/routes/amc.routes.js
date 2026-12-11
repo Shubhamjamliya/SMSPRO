@@ -1,8 +1,11 @@
+import { upload } from '../../../middleware/upload.js';
+import * as ops from '../controllers/amcMembershipOps.controller.js';
 import express from 'express';
 import { authMiddleware, checkPermission } from '../../../core/auth/auth.middleware.js';
 import { requireRoles } from '../../../core/roles/role.middleware.js';
 import { assertModuleEnabled } from '../../../core/modules/moduleEnabled.service.js';
 import { asyncHandler } from '../../../utils/asyncHandler.js';
+import { buildFieldOpsRoutes } from '../../construction/routes/fieldOps.routes.js';
 
 import {
   listServicesController,
@@ -36,6 +39,7 @@ import {
   listAmcContractorsController,
   getAmcContractorController,
   setAmcContractorLocationController,
+  updateAmcContractorController,
   startContractorAmcVisitController,
   progressContractorAmcVisitController,
   listContractorCashController,
@@ -70,6 +74,26 @@ import {
   customerSubcategoryController,
   customerPlanController,
 } from '../controllers/amcCatalog.controller.js';
+import {
+  listMembershipsController,
+  membershipCategoriesController,
+  membershipZonesController,
+  createMembershipServiceController,
+  getMembershipController,
+  createMembershipController,
+  updateMembershipController,
+  updateMembershipStatusController,
+  deleteMembershipController,
+  listSubscriptionsController,
+  getSubscriptionController,
+  customerMembershipsController,
+  customerMembershipController,
+  purchaseMembershipController,
+  mySubscriptionsController,
+  mySubscriptionController,
+  subscriptionPaymentController,
+  verifySubscriptionPaymentController,
+} from '../controllers/amcMembership.controller.js';
 import { requireApprovedContractor } from '../../construction/middleware/contractorGuard.middleware.js';
 
 // The booking engine is Construction's. These routes are the AMC-scoped front door to it:
@@ -90,6 +114,8 @@ import {
   sendPackageContractController,
   refundPackageRequestController,
 } from '../../construction/controllers/packageRequest.controller.js';
+
+import { financeSummaryController, financeTransactionsController } from '../controllers/amcFinance.controller.js';
 
 const router = express.Router();
 
@@ -125,6 +151,36 @@ router.get('/categories', ...customerAuth, customerCategoriesController);
 router.get('/categories/:slug', ...customerAuth, customerCategoryController);
 router.get('/services/:slug', ...customerAuth, customerSubcategoryController);
 router.get('/plans/:id', ...customerAuth, customerPlanController);
+router.get('/plans/:id/checkout', ...customerAuth, ops.planCheckoutController);
+router.post('/plans/:id/book', ...customerAuth, ops.bookPlanController);
+
+// ---------- Customer: membership plans (the Silver / Gold / Diamond boxes) ----------
+// Browsing and starting a purchase are new demand, so they sit behind the kill-switch.
+// Following a purchase, and paying for one already started, never are: switching AMC
+// off must not strand a customer's money or hide cover they have already paid for.
+
+router.get('/memberships', ...customerAuth, customerMembershipsController);
+router.get('/memberships/:id', ...customerAuth, customerMembershipController);
+router.post('/subscriptions', ...customerAuth, purchaseMembershipController);
+router.get('/subscriptions', ...customerLiveAuth, mySubscriptionsController);
+router.get('/subscriptions/:id', ...customerLiveAuth, mySubscriptionController);
+router.post('/subscriptions/:id/payment', ...customerLiveAuth, subscriptionPaymentController);
+router.post('/subscriptions/:id/verify-payment', ...customerLiveAuth, verifySubscriptionPaymentController);
+router.get('/subscriptions/:id/visits', ...customerLiveAuth, ops.myPlanExtrasController);
+router.post('/subscriptions/:id/quote/accept', ...customerLiveAuth, ops.acceptQuoteController);
+router.post('/subscriptions/:id/quote/decline', ...customerLiveAuth, ops.declineQuoteController);
+router.post('/subscriptions/:id/dues/:dueId/payment', ...customerLiveAuth, ops.duePaymentController);
+router.post('/subscriptions/:id/dues/:dueId/verify-payment', ...customerLiveAuth, ops.verifyDuePaymentController);
+
+// ---------- Contractor: membership jobs ----------
+router.get('/contractor/membership/jobs', ...contractorLiveAuth, ops.contractorJobsController);
+router.post('/contractor/membership/offers/:id/:offerId/accept', ...contractorLiveAuth, ops.acceptOfferController);
+router.post('/contractor/membership/offers/:id/:offerId/reject', ...contractorLiveAuth, ops.rejectOfferController);
+router.post('/contractor/membership/visits/:id/photos', ...contractorLiveAuth, upload.single('file'), ops.visitPhotoController);
+router.get('/contractor/membership/visits/:id/addons', ...contractorLiveAuth, ops.visitAddonOptionsController);
+router.post('/contractor/membership/visits/:id/start', ...contractorLiveAuth, ops.startMembershipVisitController);
+router.post('/contractor/membership/visits/:id/complete', ...contractorLiveAuth, ops.completeMembershipVisitController);
+router.post('/contractor/membership/zone-request', ...contractorLiveAuth, ops.requestZoneController);
 
 // ---------- Customer ----------
 // Legacy catalogue. Superseded by /categories above; kept so a booking made before the
@@ -167,6 +223,7 @@ router.patch('/admin/categories/:id', ...adminAuth, checkPermission('amc::catalo
 router.patch('/admin/categories/:id/status', ...adminAuth, checkPermission('amc::catalog', 'edit'), updateCategoryStatusController);
 router.delete('/admin/categories/:id', ...adminAuth, checkPermission('amc::catalog', 'delete'), deleteCategoryController);
 
+router.get('/admin/catalog-zones', ...adminAuth, checkPermission('amc::catalog', 'view'), membershipZonesController);
 router.get('/admin/subcategories', ...adminAuth, checkPermission('amc::catalog', 'view'), listSubcategoriesController);
 router.post('/admin/subcategories', ...adminAuth, checkPermission('amc::catalog', 'create'), createSubcategoryController);
 router.get('/admin/subcategories/:id', ...adminAuth, checkPermission('amc::catalog', 'view'), getSubcategoryController);
@@ -180,6 +237,42 @@ router.get('/admin/plans/:id', ...adminAuth, checkPermission('amc::catalog', 'vi
 router.patch('/admin/plans/:id', ...adminAuth, checkPermission('amc::catalog', 'edit'), updatePlanController);
 router.patch('/admin/plans/:id/status', ...adminAuth, checkPermission('amc::catalog', 'edit'), updatePlanStatusController);
 router.delete('/admin/plans/:id', ...adminAuth, checkPermission('amc::catalog', 'delete'), deletePlanController);
+
+// ---------- Admin: membership plans and who has bought them ----------
+// A membership bundles several catalogue services under one price and term. Building
+// them and recording visits are separate permissions: the person who prices a plan is
+// not necessarily the one who marks a visit done.
+
+router.get('/admin/memberships', ...adminAuth, checkPermission('amc::memberships', 'view'), listMembershipsController);
+router.post('/admin/memberships', ...adminAuth, checkPermission('amc::memberships', 'create'), createMembershipController);
+router.get('/admin/memberships/categories', ...adminAuth, checkPermission('amc::memberships', 'view'), membershipCategoriesController);
+router.post('/admin/memberships/services', ...adminAuth, checkPermission('amc::memberships', 'create'), createMembershipServiceController);
+router.get('/admin/memberships/zones', ...adminAuth, checkPermission('amc::memberships', 'view'), membershipZonesController);
+router.get('/admin/memberships/:id', ...adminAuth, checkPermission('amc::memberships', 'view'), getMembershipController);
+router.patch('/admin/memberships/:id', ...adminAuth, checkPermission('amc::memberships', 'edit'), updateMembershipController);
+router.patch('/admin/memberships/:id/status', ...adminAuth, checkPermission('amc::memberships', 'edit'), updateMembershipStatusController);
+router.delete('/admin/memberships/:id', ...adminAuth, checkPermission('amc::memberships', 'delete'), deleteMembershipController);
+
+router.get('/admin/subscriptions', ...adminAuth, checkPermission('amc::subscriptions', 'view'), listSubscriptionsController);
+router.get('/admin/subscriptions/:id', ...adminAuth, checkPermission('amc::subscriptions', 'view'), getSubscriptionController);
+router.post('/admin/subscriptions/:id/quote', ...adminAuth, checkPermission('amc::subscriptions', 'edit'), ops.sendQuoteController);
+router.get('/admin/subscriptions/:id/work', ...adminAuth, checkPermission('amc::subscriptions', 'view'), ops.adminPlanExtrasController);
+router.get('/admin/subscriptions/:id/services/:subcategoryId/contractors', ...adminAuth, checkPermission('amc::subscriptions', 'view'), ops.assignableController);
+router.post('/admin/subscriptions/:id/services/:subcategoryId/assign', ...adminAuth, checkPermission('amc::subscriptions', 'edit'), ops.adminAssignController);
+router.post('/admin/subscriptions/:id/services/:subcategoryId/refund', ...adminAuth, checkPermission('amc::subscriptions', 'edit'), ops.refundServiceController);
+router.patch('/admin/membership-visits/:id/schedule', ...adminAuth, checkPermission('amc::subscriptions', 'edit'), ops.scheduleVisitController);
+router.post('/admin/membership-visits/:id/complete', ...adminAuth, checkPermission('amc::subscriptions', 'edit'), ops.adminCompleteVisitController);
+router.get('/admin/finance/summary', ...adminAuth, checkPermission('amc::finance', 'view'), financeSummaryController);
+router.get('/admin/finance/transactions', ...adminAuth, checkPermission('amc::finance', 'view'), financeTransactionsController);
+
+router.get('/admin/addons', ...adminAuth, checkPermission('amc::catalog', 'view'), ops.listAddonsController);
+router.post('/admin/addons', ...adminAuth, checkPermission('amc::catalog', 'create'), ops.createAddonController);
+router.patch('/admin/addons/:id', ...adminAuth, checkPermission('amc::catalog', 'edit'), ops.updateAddonController);
+router.delete('/admin/addons/:id', ...adminAuth, checkPermission('amc::catalog', 'delete'), ops.removeAddonController);
+
+router.get('/admin/zone-attention', ...adminAuth, checkPermission('amc::contractors', 'view'), ops.zoneAttentionController);
+router.post('/admin/contractors/:id/zone', ...adminAuth, checkPermission('amc::contractors', 'edit'), ops.setContractorZoneController);
+router.post('/admin/contractors/:id/zone-request', ...adminAuth, checkPermission('amc::contractors', 'edit'), ops.decideZoneRequestController);
 
 // ---------- Admin: legacy rate-card catalogue ----------
 // Replaced by the category/service/plan routes above. Left mounted so the office can
@@ -227,6 +320,7 @@ router.post('/admin/visits/:id/cancel', ...adminAuth, checkPermission('amc::visi
 
 router.get('/admin/contractors', ...adminAuth, checkPermission('amc::contractors', 'view'), listAmcContractorsController);
 router.get('/admin/contractors/:id', ...adminAuth, checkPermission('amc::contractors', 'view'), getAmcContractorController);
+router.patch('/admin/contractors/:id', ...adminAuth, checkPermission('amc::contractors', 'edit'), updateAmcContractorController);
 router.patch('/admin/contractors/:id/location', ...adminAuth, checkPermission('amc::contractors', 'edit'), setAmcContractorLocationController);
 
 // ---------- Admin: dashboard and settings ----------
@@ -237,5 +331,14 @@ router.put('/admin/settings', ...adminAuth, checkPermission('amc::settings', 'ed
 
 // Giving money back sits behind the payments permission, like every other money action.
 router.post('/admin/requests/:id/refund', ...adminAuth, checkPermission('construction::payments', 'edit'), requireAmcRequestParam, refundPackageRequestController);
+
+/**
+ * Zones and professions. The same handlers Construction mounts, under the AMC keys —
+ * one zone map and one trade list serve both modules, because one contractor does both.
+ */
+router.use('/admin', buildFieldOpsRoutes({
+  zonesKey: 'amc::zones',
+  professionsKey: 'amc::professions',
+}));
 
 export default router;

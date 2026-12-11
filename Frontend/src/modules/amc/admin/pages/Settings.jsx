@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
-  Radar, FileSignature, Banknote, HandCoins, MessageSquareText, Plus, Trash2, ChevronDown, RotateCcw,
+  Radar, FileSignature, Banknote, HandCoins, MessageSquareText, RotateCcw,
 } from "lucide-react";
 import { PageHeader } from "@/shared/components/admin";
 import Button from "@/shared/components/ui/Button";
@@ -9,25 +9,14 @@ import Input from "@/shared/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
 import amcAdminApi from "../services/amcAdminApi";
 import { CN_ADMIN_PAGE_CLASS } from "@/modules/construction/admin/utils/adminTheme";
-import IconPicker from "../components/IconPicker";
-import { serviceIcon } from "../../shared/serviceIcons";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 /** The server's own caps (amc.controller.js CONTENT_LIMITS) — over-long text is refused, not trimmed. */
 const CONTENT_LIMITS = {
   homeSubtitle: 160,
-  bannerEyebrow: 40,
-  bannerTitle: 160,
-  bannerSubtitle: 300,
-  stepsTitle: 80,
   serviceFooterNote: 400,
-  badge: 40,
-  stepTitle: 80,
-  stepText: 240,
 };
-const MAX_BADGES = 6;
-const MAX_STEPS = 8;
 
 /**
  * A stable, order-independent fingerprint of the copy, so Save only lights up on a real
@@ -35,103 +24,13 @@ const MAX_STEPS = 8;
  */
 const contentKey = (content = {}) => JSON.stringify({
   homeSubtitle: content.homeSubtitle || "",
-  bannerEyebrow: content.bannerEyebrow || "",
-  bannerTitle: content.bannerTitle || "",
-  bannerSubtitle: content.bannerSubtitle || "",
-  badges: (content.badges || []).map((badge) => String(badge || "")),
-  stepsTitle: content.stepsTitle || "",
-  steps: (content.steps || []).map((step) => [step?.icon || "", step?.title || "", step?.text || ""]),
   serviceFooterNote: content.serviceFooterNote || "",
 });
 
-/** Deep-copied so editing a step never writes through to `loaded` and kills the dirty check. */
 const toContentForm = (content = {}) => ({
   homeSubtitle: content.homeSubtitle || "",
-  bannerEyebrow: content.bannerEyebrow || "",
-  bannerTitle: content.bannerTitle || "",
-  bannerSubtitle: content.bannerSubtitle || "",
-  badges: (content.badges || []).map((badge) => String(badge || "")),
-  stepsTitle: content.stepsTitle || "",
-  steps: (content.steps || []).map((step) => ({
-    icon: step?.icon || "wrench",
-    title: step?.title || "",
-    text: step?.text || "",
-  })),
   serviceFooterNote: content.serviceFooterNote || "",
 });
-
-/** One "how it works" step. The icon grid stays folded away so the list reads as a list. */
-function StepRow({ step, index, onChange, onRemove }) {
-  const [pickingIcon, setPickingIcon] = useState(false);
-  const Icon = serviceIcon(step.icon);
-
-  return (
-    <li className="rounded-xl border border-gray-200 bg-white p-3">
-      <div className="flex items-start gap-3">
-        <button
-          type="button"
-          onClick={() => setPickingIcon((open) => !open)}
-          title="Change the icon"
-          className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-[#FF6A00] ring-1 ring-orange-100 hover:bg-orange-100"
-        >
-          <Icon className="h-4 w-4" />
-        </button>
-
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-gray-400">Step {index + 1}</span>
-            <button
-              type="button"
-              onClick={() => setPickingIcon((open) => !open)}
-              className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#FF6A00] hover:underline"
-            >
-              Icon
-              <ChevronDown className={`h-3 w-3 transition-transform ${pickingIcon ? "rotate-180" : ""}`} />
-            </button>
-          </div>
-          <input
-            type="text"
-            value={step.title}
-            maxLength={CONTENT_LIMITS.stepTitle}
-            onChange={(event) => onChange({ ...step, title: event.target.value })}
-            placeholder="Step heading"
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium outline-none focus:border-[#FF6A00] focus:ring-2 focus:ring-orange-500/20"
-          />
-          <input
-            type="text"
-            value={step.text}
-            maxLength={CONTENT_LIMITS.stepText}
-            onChange={(event) => onChange({ ...step, text: event.target.value })}
-            placeholder="One line explaining this step (optional)"
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#FF6A00] focus:ring-2 focus:ring-orange-500/20"
-          />
-        </div>
-
-        <button
-          type="button"
-          onClick={onRemove}
-          title="Remove this step"
-          className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-rose-50 hover:text-rose-600"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
-      </div>
-
-      {pickingIcon ? (
-        <div className="mt-3 border-t border-gray-100 pt-3">
-          <IconPicker
-            label="Pick an icon for this step"
-            value={step.icon}
-            onChange={(icon) => {
-              onChange({ ...step, icon });
-              setPickingIcon(false);
-            }}
-          />
-        </div>
-      ) : null}
-    </li>
-  );
-}
 
 function Card({ icon: Icon, title, subtitle, children, action }) {
   return (
@@ -211,9 +110,9 @@ export default function Settings() {
     const tax = Number(form.taxPercent);
     const share = Number(form.commissionPercent);
     const upfront = Number(form.advanceSharePercent);
-    if (!(tax >= 0 && tax <= 50)) return toast.error("Tax must be between 0 and 50%");
+    if (!(tax >= 0 && tax <= 50)) return toast.error("GST must be between 0 and 50%");
     if (!(share >= 0 && share <= 60)) return toast.error("Admin share must be between 0 and 60%");
-    if (tax + share >= 95) return toast.error("Tax and the admin share together must be less than 95%");
+    if (tax + share >= 95) return toast.error("GST and the admin share together must be less than 95%");
     if (!(upfront >= 0 && upfront <= 100)) return toast.error("Contractor share of the advance: 0 to 100%");
     const valid = Number(form.validDays);
     if (!Number.isInteger(valid) || valid < 1 || valid > 90) return toast.error("Quotation validity: 1 to 90 days");
@@ -223,24 +122,9 @@ export default function Settings() {
     /** A field left at the built-in wording is stored as empty, which means "keep falling back". */
     const same = (key) => String(form.content[key] || "").trim() === String(built[key] || "").trim();
     const asTyped = (key) => (same(key) ? "" : String(form.content[key] || "").trim());
-    const badges = form.content.badges.map((b) => b.trim()).filter(Boolean);
-    const steps = form.content.steps
-      .map((s) => ({ icon: s.icon || "wrench", title: s.title.trim(), text: s.text.trim() }))
-      .filter((s) => s.title);
-    if (contentDirty && !steps.length && form.content.steps.length) {
-      return toast.error("Give every 'how it works' step a heading, or remove the empty ones");
-    }
     const sparseContent = {
       homeSubtitle: asTyped("homeSubtitle"),
-      bannerEyebrow: asTyped("bannerEyebrow"),
-      bannerTitle: asTyped("bannerTitle"),
-      bannerSubtitle: asTyped("bannerSubtitle"),
-      stepsTitle: asTyped("stepsTitle"),
       serviceFooterNote: asTyped("serviceFooterNote"),
-      // Lists left exactly as the built-in ones are omitted, so they keep falling back.
-      // A cleared list is NOT omitted: an empty array is a real choice ("show none").
-      ...(JSON.stringify(badges) === JSON.stringify(built.badges || []) ? {} : { badges }),
-      ...(JSON.stringify(steps) === JSON.stringify(built.steps || []) ? {} : { steps }),
     };
 
     setSaving(true);
@@ -342,14 +226,14 @@ export default function Settings() {
           >
             <div className="grid gap-4 sm:grid-cols-3">
               <Input
-                label="Tax (%)"
+                label="GST (%) — included in the price"
                 type="number"
                 min={0}
                 max={50}
                 step="0.5"
                 value={form.taxPercent}
                 onChange={(e) => set("taxPercent", e.target.value)}
-                helperText="Taken from the contract total."
+                helperText="Used by the GST report; also taken from a contract total."
               />
               <Input
                 label="Admin share (%)"
@@ -405,7 +289,7 @@ export default function Settings() {
                   Example — a {inr(example.total)} contract, {inr(example.advance)} advance, {example.visits} visits
                 </p>
                 <dl className="mt-2 space-y-1.5">
-                  <div className="flex justify-between"><dt className="text-gray-600">Tax</dt><dd className="tabular-nums">− {inr(example.tax)}</dd></div>
+                  <div className="flex justify-between"><dt className="text-gray-600">GST</dt><dd className="tabular-nums">− {inr(example.tax)}</dd></div>
                   <div className="flex justify-between"><dt className="text-gray-600">Admin share</dt><dd className="tabular-nums">− {inr(example.share)}</dd></div>
                   <div className="flex justify-between border-t border-gray-200 pt-1.5 font-semibold"><dt>Contractor's share</dt><dd className="tabular-nums">{inr(example.pool)}</dd></div>
                   <div className="flex justify-between"><dt className="text-gray-600">Paid when the advance is paid</dt><dd className="tabular-nums">{inr(example.upfront)}</dd></div>
@@ -515,127 +399,6 @@ export default function Settings() {
               placeholder={loaded.builtInContent?.homeSubtitle}
               helperText="Under the “Annual Maintenance” heading on the AMC home screen."
             />
-
-            <div className="space-y-4 rounded-xl border border-gray-200 bg-gray-50/60 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Home screen banner</p>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Input
-                  label="Small label"
-                  value={form.content.bannerEyebrow}
-                  maxLength={CONTENT_LIMITS.bannerEyebrow}
-                  onChange={(e) => setContent("bannerEyebrow", e.target.value)}
-                  placeholder={loaded.builtInContent?.bannerEyebrow}
-                  helperText="The pill above the headline. Empty uses our standard wording."
-                />
-                <Input
-                  label="Headline"
-                  value={form.content.bannerTitle}
-                  maxLength={CONTENT_LIMITS.bannerTitle}
-                  onChange={(e) => setContent("bannerTitle", e.target.value)}
-                  placeholder={loaded.builtInContent?.bannerTitle}
-                />
-              </div>
-              <div>
-                <span className="mb-1.5 block text-sm font-medium text-gray-700">Supporting line</span>
-                <Textarea
-                  rows={2}
-                  value={form.content.bannerSubtitle}
-                  maxLength={CONTENT_LIMITS.bannerSubtitle}
-                  onChange={(e) => setContent("bannerSubtitle", e.target.value)}
-                  placeholder={loaded.builtInContent?.bannerSubtitle}
-                />
-              </div>
-
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-sm font-medium text-gray-700">
-                    Trust badges
-                    <span className="ml-1.5 text-xs font-normal text-gray-400">
-                      {form.content.badges.length}/{MAX_BADGES}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    disabled={form.content.badges.length >= MAX_BADGES}
-                    onClick={() => setContent("badges", [...form.content.badges, ""])}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#FF6A00] hover:underline disabled:cursor-not-allowed disabled:text-gray-400 disabled:no-underline"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Add badge
-                  </button>
-                </div>
-                {form.content.badges.length ? (
-                  <div className="space-y-2">
-                    {form.content.badges.map((badge, index) => (
-                      <div key={index} className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={badge}
-                          maxLength={CONTENT_LIMITS.badge}
-                          onChange={(e) => setContent(
-                            "badges",
-                            form.content.badges.map((b, i) => (i === index ? e.target.value : b)),
-                          )}
-                          placeholder="e.g. Verified technicians"
-                          className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#FF6A00] focus:ring-2 focus:ring-orange-500/20"
-                        />
-                        <button
-                          type="button"
-                          title="Remove this badge"
-                          onClick={() => setContent("badges", form.content.badges.filter((_, i) => i !== index))}
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-rose-50 hover:text-rose-600"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="rounded-lg border border-dashed border-gray-300 bg-white px-3 py-2.5 text-xs text-gray-500">
-                    No badges — the strip under the headline is hidden.
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50/60 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">“How it works”</p>
-              <Input
-                label="Section heading"
-                value={form.content.stepsTitle}
-                maxLength={CONTENT_LIMITS.stepsTitle}
-                onChange={(e) => setContent("stepsTitle", e.target.value)}
-                placeholder={loaded.builtInContent?.stepsTitle}
-              />
-              {form.content.steps.length ? (
-                <ol className="space-y-2">
-                  {form.content.steps.map((step, index) => (
-                    <StepRow
-                      key={index}
-                      step={step}
-                      index={index}
-                      onChange={(next) => setContent(
-                        "steps",
-                        form.content.steps.map((s, i) => (i === index ? next : s)),
-                      )}
-                      onRemove={() => setContent("steps", form.content.steps.filter((_, i) => i !== index))}
-                    />
-                  ))}
-                </ol>
-              ) : (
-                <p className="rounded-lg border border-dashed border-gray-300 bg-white px-3 py-2.5 text-xs text-gray-500">
-                  No steps — the section is hidden in the app.
-                </p>
-              )}
-              <button
-                type="button"
-                disabled={form.content.steps.length >= MAX_STEPS}
-                onClick={() => setContent("steps", [...form.content.steps, { icon: "wrench", title: "", text: "" }])}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:border-[#FF6A00] hover:text-[#FF6A00] disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:border-gray-300"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add step ({form.content.steps.length}/{MAX_STEPS})
-              </button>
-            </div>
 
             <div>
               <span className="mb-1.5 block text-sm font-medium text-gray-700">Note under the plans</span>

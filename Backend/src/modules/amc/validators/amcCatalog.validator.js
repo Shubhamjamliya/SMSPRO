@@ -147,6 +147,8 @@ const subcategorySchema = z.object({
   faqs: z.array(faqSchema).max(20, 'At most 20 questions').optional(),
   displayOrder: z.coerce.number().int().min(0).max(9999).optional(),
   status: z.enum(['active', 'inactive']).optional(),
+  membershipOnly: z.boolean().optional(),
+  zoneIds: z.array(objectId('Choose a valid zone')).max(200).optional(),
 });
 
 const cleanSubcategory = (data) => ({
@@ -232,6 +234,11 @@ const planSchema = z.object({
   directPrice: optionalMoney('the direct booking price'),
   directMrp: optionalMoney('the original price'),
 
+  advanceAmount: optionalMoney('the advance'),
+  balanceMode: z.enum(['per_visit', 'at_end']).optional(),
+  contractorAmount: optionalMoney('the contractor amount'),
+  inspectionContractorAmount: optionalMoney('the contractor amount for inspection'),
+
   inspectionEnabled: boolish.optional(),
   inspectionFee: optionalMoney('the inspection charge'),
   inspectionFromPrice: optionalMoney('the "from" price'),
@@ -262,6 +269,9 @@ const cleanPlan = (data) => {
   ['directPrice', 'directMrp', 'inspectionFee', 'inspectionFromPrice'].forEach((key) => {
     if (out[key] !== undefined) out[key] = money(out[key]);
   });
+  ['advanceAmount', 'contractorAmount', 'inspectionContractorAmount'].forEach((key) => {
+    if (out[key] !== undefined) out[key] = money(out[key]) ?? 0;
+  });
   return out;
 };
 
@@ -281,6 +291,13 @@ const assertSellable = (merged) => {
   if (direct && merged.directMrp != null && Number(merged.directMrp) > 0
     && Number(merged.directMrp) <= Number(merged.directPrice)) {
     throw new ValidationError('The original price must be higher than the direct booking price.');
+  }
+  const advance = Number(merged.advanceAmount) || 0;
+  if (direct && advance > 0 && (advance < 1 || advance > Number(merged.directPrice))) {
+    throw new ValidationError('The advance must be between ₹1 and the price, or empty.');
+  }
+  if (inspection && merged.inspectionFee > 0 && merged.inspectionFee < 1) {
+    throw new ValidationError('The inspection charge must be at least ₹1, or 0 for free.');
   }
   if (inspection && merged.inspectionFee == null) {
     throw new ValidationError('Enter the inspection charge (use 0 for a free inspection), or switch inspection off.');
@@ -323,6 +340,7 @@ export const validateUpdatePlanDto = (body = {}, current = {}) => {
     directEnabled: current.directEnabled,
     directPrice: current.directPrice,
     directMrp: current.directMrp,
+    advanceAmount: current.advanceAmount,
     inspectionEnabled: current.inspectionEnabled,
     inspectionFee: current.inspectionFee,
     ...data,

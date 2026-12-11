@@ -61,6 +61,10 @@ export const MODULE_PERMISSION_CATALOG = {
       // finance role (BRD A7).
       'construction::payments',
       'construction::disputes',
+      // Zones and professions are shared with AMC, but each module gets its own key
+      // so an AMC-only administrator can manage them without construction rights.
+      'construction::zones',
+      'construction::professions',
       'construction::settings',
       'construction::reports',
     ],
@@ -69,10 +73,15 @@ export const MODULE_PERMISSION_CATALOG = {
     root: 'amc',
     keys: [
       'amc::catalog',
+      'amc::memberships',
+      'amc::subscriptions',
+      'amc::finance',
       'amc::requests',
       'amc::quotations',
       'amc::visits',
       'amc::contractors',
+      'amc::zones',
+      'amc::professions',
       'amc::settings',
     ],
   },

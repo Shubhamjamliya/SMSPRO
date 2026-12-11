@@ -33,15 +33,18 @@ function Loader() {
 }
 
 /** The Doormeets UI is designed on a 15px root font size; apply it only while Home Service is open. */
-function useHomeServiceRootFont() {
+function useHomeServiceRootFont(enabled = true) {
   useEffect(() => {
+    // The admin panel shares SMSPRO's admin layout, so it keeps the same 16px root as every
+    // other admin panel; only the customer/provider apps use the Doormeets size.
+    if (!enabled) return undefined;
     const html = document.documentElement;
     const previous = html.style.fontSize;
     html.style.fontSize = window.matchMedia('(min-width: 768px)').matches ? '14px' : '15px';
     return () => {
       html.style.fontSize = previous;
     };
-  }, []);
+  }, [enabled]);
 }
 
 function ToastHost() {
@@ -58,8 +61,8 @@ function ToastHost() {
   );
 }
 
-function Shell({ children, withCart = true, withPush = false }) {
-  useHomeServiceRootFont();
+function Shell({ children, withCart = true, withPush = false, rootFont = true }) {
+  useHomeServiceRootFont(rootFont);
 
   useEffect(() => {
     if (!withPush) return undefined;
@@ -111,7 +114,7 @@ export function HomeServiceProviderApp() {
 
 export function HomeServiceAdminApp() {
   return (
-    <Shell withCart={false}>
+    <Shell withCart={false} rootFont={false}>
       <Suspense fallback={<Loader />}>
         <AdminRoutes />
       </Suspense>

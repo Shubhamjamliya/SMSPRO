@@ -235,6 +235,29 @@ export const constructionAdminSidebarMenu = [
     ],
   },
   {
+    // Shared with AMC: one zone map and one trade list serve both modules, so a
+    // change here shows up in the AMC panel too.
+    type: "section",
+    title: "Field operations",
+    permissionKey: "zones",
+    items: [
+      {
+        type: "link",
+        label: "Service zones",
+        icon: "Globe",
+        path: "/admin/construction/zones",
+        permissionKey: "list",
+      },
+      {
+        type: "link",
+        label: "Professions",
+        icon: "Briefcase",
+        path: "/admin/construction/professions",
+        permissionKey: "list",
+      },
+    ],
+  },
+  {
     type: "section",
     title: "Configuration",
     permissionKey: "settings",

@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import contractorApi from "../services/contractorApi";
 import ContractorShell from "../components/ContractorShell";
+import AvailabilityCard from "../components/AvailabilityCard";
 import LocationBar from "../components/LocationBar";
 import CashToCollect from "../components/CashToCollect";
 import { getContractorUser } from "../utils/authContractor";
@@ -105,6 +106,8 @@ export default function ContractorDashboard() {
       }
     >
       <div className="space-y-6">
+        <AvailabilityCard contractor={contractor} onChanged={setContractor} />
+
         {/* Cash a customer is about to hand over — confirmed with their OTP */}
         <CashToCollect />
 
@@ -268,6 +271,7 @@ export default function ContractorDashboard() {
           <SectionTitle title="Quick access" />
           <ul className="grid grid-cols-4 gap-2.5">
             {[
+              ["AMC jobs", ShieldCheck, "bg-sky-100 text-sky-600", "/contractor/amc-jobs"],
               ["Requests", Building2, "bg-orange-100 text-orange-600", "/contractor/package-requests"],
               ["Visits", CalendarClock, "bg-teal-100 text-teal-600", "/contractor/visits"],
               ["Quotes", FileText, "bg-violet-100 text-violet-600", "/contractor/quotations"],

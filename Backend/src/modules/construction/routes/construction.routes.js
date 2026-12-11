@@ -3,6 +3,7 @@ import { authMiddleware, checkPermission } from '../../../core/auth/auth.middlew
 import { requireRoles } from '../../../core/roles/role.middleware.js';
 import { assertModuleEnabled, assertAnyModuleEnabled } from '../../../core/modules/moduleEnabled.service.js';
 import { asyncHandler } from '../../../utils/asyncHandler.js';
+import { buildFieldOpsRoutes } from './fieldOps.routes.js';
 
 import {
   listCategoriesController,
@@ -41,6 +42,7 @@ import {
   assignPackageRequestController,
   refundPackageRequestController,
   getContractorPackageRequestController,
+  getContractorRequestRouteController,
   listContractorAssignedVisitsController,
   listContractorNotificationsController,
   markContractorNotificationsReadController,
@@ -210,6 +212,8 @@ import {
   activityLogController, projectActivityController,
 } from '../controllers/admin.controller.js';
 
+import { updateAvailabilityController } from '../controllers/availability.controller.js';
+
 const router = express.Router();
 
 /**
@@ -323,8 +327,10 @@ router.get('/contractor/notifications', ...contractorAuth, listContractorNotific
 router.post('/contractor/notifications/read', ...contractorAuth, markContractorNotificationsReadController);
 router.delete('/contractor/notifications', ...contractorAuth, clearContractorNotificationsController);
 // The booking page: start the journey, confirm arrival with the customer's OTP, send the report.
+router.patch('/contractor/availability', ...contractorAuth, updateAvailabilityController);
 router.get('/contractor/package-visits', ...contractorAuth, listContractorAssignedVisitsController);
 router.get('/contractor/package-requests/:id', ...contractorAuth, getContractorPackageRequestController);
+router.get('/contractor/package-requests/:id/route', ...contractorAuth, getContractorRequestRouteController);
 router.post('/contractor/package-requests/:id/start-journey', ...contractorAuth, startJourneyController);
 router.post('/contractor/package-requests/:id/verify-otp', ...contractorAuth, confirmArrivalController);
 router.put('/contractor/package-requests/:id/report', ...contractorAuth, saveVisitReportController);
@@ -1182,5 +1188,14 @@ router.post(
   requireModuleEnabled,
   adminReassignContractorController,
 );
+
+/**
+ * Zones and professions, shared with AMC. Mounted here under the construction
+ * permission keys; /amc/admin mounts the same handlers under the AMC ones.
+ */
+router.use('/admin', buildFieldOpsRoutes({
+  zonesKey: 'construction::zones',
+  professionsKey: 'construction::professions',
+}));
 
 export default router;

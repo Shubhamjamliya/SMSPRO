@@ -32,19 +32,22 @@ const TABS = [
  * `onBack` swaps the hamburger for a proper back arrow — for a page that is a
  * step INTO something (a project's menu, a section inside it), not one of the
  * five tabs a contractor jumps straight to. Omit it and the hamburger stays.
+ *
+ * `wide` lets a page use the room on a desktop screen; phones look the same either way.
  */
-export default function ContractorShell({ title, subtitle, children, action, onBack }) {
+export default function ContractorShell({ title, subtitle, children, action, onBack, wide }) {
   const navigate = useNavigate();
   const location = useLocation();
   const contractor = getContractorUser();
   const [menuOpen, setMenuOpen] = useState(false);
+  const width = wide ? "max-w-lg lg:max-w-[1100px]" : "max-w-lg";
 
   return (
     <div className="min-h-screen bg-slate-50 pb-20 antialiased" style={{ fontFamily: CONSTRUCTION_FONT }}>
       <ContractorSidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
 
       <header className="sticky top-0 z-10 border-b border-gray-100 bg-white/95 px-4 py-3.5 backdrop-blur">
-        <div className="mx-auto flex max-w-lg items-center justify-between gap-2">
+        <div className={`mx-auto flex items-center justify-between gap-2 ${width}`}>
           {/* The bar below holds five destinations; everything else lives in here. */}
           {onBack ? (
             <button
@@ -79,7 +82,7 @@ export default function ContractorShell({ title, subtitle, children, action, onB
         </div>
       </header>
 
-      <div className="mx-auto max-w-lg px-4 py-5">{children}</div>
+      <div className={`mx-auto px-4 py-5 ${width}`}>{children}</div>
 
       <nav
         className="fixed inset-x-0 bottom-0 border-t border-gray-200 bg-white"
