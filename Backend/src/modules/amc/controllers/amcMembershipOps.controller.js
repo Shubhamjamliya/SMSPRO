@@ -5,6 +5,7 @@ import { fileMatchesMime } from '../../uploads/utils/fileSignature.js';
 import * as jobs from '../services/amcMembershipJobs.service.js';
 import * as visits from '../services/amcMembershipVisits.service.js';
 import * as bookings from '../services/amcPlanBooking.service.js';
+import * as addons from '../services/amcAddon.service.js';
 import { validateObjectId } from '../validators/amcCatalog.validator.js';
 import { validateBookingDto, validatePaymentDto } from '../validators/amcMembership.validator.js';
 import { wrap } from './amc.controller.js';
@@ -55,9 +56,23 @@ export const declineQuoteController = wrap(async (req, res) => sendResponse(
 ));
 
 export const sendQuoteController = wrap(async (req, res) => {
-  await bookings.sendQuote(id(req), { price: req.body?.price, note: req.body?.note }, extractPerformer(req.user));
+  const { price, addons, deductFee, note } = req.body || {};
+  await bookings.sendQuote(id(req), { price, addons, deductFee: deductFee === true, note }, extractPerformer(req.user));
   return sendResponse(res, 200, 'Price sent to the customer', {});
 });
+
+// ---------- Add-ons ----------
+
+export const listAddonsController = wrap(async (_req, res) => sendResponse(res, 200, 'Add-ons', { addons: await addons.listAddons() }));
+export const createAddonController = wrap(async (req, res) => sendResponse(res, 201, 'Add-on saved', { addon: await addons.createAddon(req.body) }));
+export const updateAddonController = wrap(async (req, res) => sendResponse(res, 200, 'Add-on saved', { addon: await addons.updateAddon(id(req), req.body) }));
+export const removeAddonController = wrap(async (req, res) => {
+  await addons.removeAddon(id(req));
+  return sendResponse(res, 200, 'Add-on removed', {});
+});
+export const visitAddonOptionsController = wrap(async (req, res) => sendResponse(
+  res, 200, 'Add-ons', await visits.contractorAddonOptions(req.contractorId, id(req)),
+));
 
 // ---------- Contractor ----------
 
@@ -93,7 +108,7 @@ export const startMembershipVisitController = wrap(async (req, res) => {
 });
 
 export const completeMembershipVisitController = wrap(async (req, res) => {
-  await visits.completeVisit(req.contractorId, id(req), { note: req.body?.note });
+  await visits.completeVisit(req.contractorId, id(req), { note: req.body?.note, addons: req.body?.addons });
   return sendResponse(res, 200, 'Visit completed', {});
 });
 

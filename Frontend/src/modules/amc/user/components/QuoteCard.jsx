@@ -64,6 +64,20 @@ export default function QuoteCard({ subscriptionId, quote, onChanged }) {
     <section className="rounded-2xl border-t-[3px] border-orange-500 bg-white p-4 shadow-xs ring-1 ring-slate-200">
       <p className="text-[10px] font-extrabold uppercase tracking-wider text-orange-700">Price after inspection</p>
       <p className="mt-1 text-2xl font-extrabold text-slate-900">{rupees(quote.price)}</p>
+      {quote.addons?.length || quote.feeDiscount ? (
+        <ul className="mt-2 space-y-1 border-y border-slate-100 py-2 text-[13px] text-slate-700">
+          <li className="flex justify-between gap-3"><span>Yearly cover</span><b>{rupees(quote.coverPrice)}</b></li>
+          {(quote.addons || []).map((a) => (
+            <li key={a.name} className="flex justify-between gap-3">
+              <span>{a.name}{a.qty > 1 ? ` × ${a.qty}` : ""} <span className="text-slate-400">(one-time)</span></span>
+              <b>{rupees(a.price * a.qty)}</b>
+            </li>
+          ))}
+          {quote.feeDiscount ? (
+            <li className="flex justify-between gap-3 text-emerald-700"><span>Inspection fee already paid</span><b>− {rupees(quote.feeDiscount)}</b></li>
+          ) : null}
+        </ul>
+      ) : null}
       {quote.note ? <p className="mt-1 text-[13px] font-medium text-slate-600">{quote.note}</p> : null}
       {quote.status === "sent" ? (
         <div className="mt-3 flex gap-2">

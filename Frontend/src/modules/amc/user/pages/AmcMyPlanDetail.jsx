@@ -226,6 +226,18 @@ export default function AmcMyPlanDetail() {
 
         {plan.quote ? <QuoteCard subscriptionId={id} quote={plan.quote} onChanged={load} /> : null}
 
+        {plan.addons?.length ? (
+          <section className="rounded-2xl bg-white p-3.5 shadow-xs ring-1 ring-slate-200">
+            <p className="text-[13px] font-extrabold text-slate-900">Add-ons included</p>
+            {plan.addons.map((a) => (
+              <p key={a.name} className="mt-1 flex justify-between gap-3 text-[13px] font-medium text-slate-700">
+                <span>{a.name}{a.qty > 1 ? ` × ${a.qty}` : ""}</span>
+                <span>{rupees(a.price * a.qty)}</span>
+              </p>
+            ))}
+          </section>
+        ) : null}
+
         {extras ? <PlanVisits subscriptionId={id} extras={extras} onPaid={load} /> : null}
 
         <section className="space-y-2.5 rounded-2xl bg-white p-3.5 shadow-xs ring-1 ring-slate-200">

@@ -111,6 +111,9 @@ export const serializeContractor = (contractor, extras = {}) => {
     yearsExperience: doc.yearsExperience || 0,
     about: doc.about || '',
     trades,
+    // Ids only. The admin's assign screen must start from what the contractor already holds.
+    professions: (doc.professions || []).map((p) => String(p?._id || p)),
+    zones: (doc.zones || []).map((z) => String(z?._id || z)),
     serviceAreas: doc.serviceAreas || [],
     baseLocation: doc.baseLocation || null,
     travelRadiusKm: doc.travelRadiusKm ?? null,

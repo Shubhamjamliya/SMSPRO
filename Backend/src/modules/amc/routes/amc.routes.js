@@ -39,6 +39,7 @@ import {
   listAmcContractorsController,
   getAmcContractorController,
   setAmcContractorLocationController,
+  updateAmcContractorController,
   startContractorAmcVisitController,
   progressContractorAmcVisitController,
   listContractorCashController,
@@ -176,6 +177,7 @@ router.get('/contractor/membership/jobs', ...contractorLiveAuth, ops.contractorJ
 router.post('/contractor/membership/offers/:id/:offerId/accept', ...contractorLiveAuth, ops.acceptOfferController);
 router.post('/contractor/membership/offers/:id/:offerId/reject', ...contractorLiveAuth, ops.rejectOfferController);
 router.post('/contractor/membership/visits/:id/photos', ...contractorLiveAuth, upload.single('file'), ops.visitPhotoController);
+router.get('/contractor/membership/visits/:id/addons', ...contractorLiveAuth, ops.visitAddonOptionsController);
 router.post('/contractor/membership/visits/:id/start', ...contractorLiveAuth, ops.startMembershipVisitController);
 router.post('/contractor/membership/visits/:id/complete', ...contractorLiveAuth, ops.completeMembershipVisitController);
 router.post('/contractor/membership/zone-request', ...contractorLiveAuth, ops.requestZoneController);
@@ -263,6 +265,11 @@ router.post('/admin/membership-visits/:id/complete', ...adminAuth, checkPermissi
 router.get('/admin/finance/summary', ...adminAuth, checkPermission('amc::finance', 'view'), financeSummaryController);
 router.get('/admin/finance/transactions', ...adminAuth, checkPermission('amc::finance', 'view'), financeTransactionsController);
 
+router.get('/admin/addons', ...adminAuth, checkPermission('amc::catalog', 'view'), ops.listAddonsController);
+router.post('/admin/addons', ...adminAuth, checkPermission('amc::catalog', 'create'), ops.createAddonController);
+router.patch('/admin/addons/:id', ...adminAuth, checkPermission('amc::catalog', 'edit'), ops.updateAddonController);
+router.delete('/admin/addons/:id', ...adminAuth, checkPermission('amc::catalog', 'delete'), ops.removeAddonController);
+
 router.get('/admin/zone-attention', ...adminAuth, checkPermission('amc::contractors', 'view'), ops.zoneAttentionController);
 router.post('/admin/contractors/:id/zone', ...adminAuth, checkPermission('amc::contractors', 'edit'), ops.setContractorZoneController);
 router.post('/admin/contractors/:id/zone-request', ...adminAuth, checkPermission('amc::contractors', 'edit'), ops.decideZoneRequestController);
@@ -313,6 +320,7 @@ router.post('/admin/visits/:id/cancel', ...adminAuth, checkPermission('amc::visi
 
 router.get('/admin/contractors', ...adminAuth, checkPermission('amc::contractors', 'view'), listAmcContractorsController);
 router.get('/admin/contractors/:id', ...adminAuth, checkPermission('amc::contractors', 'view'), getAmcContractorController);
+router.patch('/admin/contractors/:id', ...adminAuth, checkPermission('amc::contractors', 'edit'), updateAmcContractorController);
 router.patch('/admin/contractors/:id/location', ...adminAuth, checkPermission('amc::contractors', 'edit'), setAmcContractorLocationController);
 
 // ---------- Admin: dashboard and settings ----------

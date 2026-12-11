@@ -52,8 +52,9 @@ const contractorApi = {
     }));
   },
   startMembershipVisit: async (id, otp) => unwrap(await axiosInstance.post(`/amc/contractor/membership/visits/${id}/start`, { otp })),
-  completeMembershipVisit: async (id, note) =>
-    unwrap(await axiosInstance.post(`/amc/contractor/membership/visits/${id}/complete`, { note })),
+  getVisitAddons: async (id) => unwrap(await axiosInstance.get(`/amc/contractor/membership/visits/${id}/addons`)),
+  completeMembershipVisit: async (id, note, addons = []) =>
+    unwrap(await axiosInstance.post(`/amc/contractor/membership/visits/${id}/complete`, { note, addons })),
   requestZoneChange: async (zoneId, reason) =>
     unwrap(await axiosInstance.post('/amc/contractor/membership/zone-request', { zoneId, reason })),
 

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { pickedAddonSchema } from './amcAddon.model.js';
 
 export const MEMBERSHIP_VISIT_STATUSES = ['pending', 'scheduled', 'in_progress', 'completed', 'cancelled'];
 
@@ -29,6 +30,8 @@ const amcMembershipVisitSchema = new mongoose.Schema(
     beforePhotos: { type: [String], default: [] },
     afterPhotos: { type: [String], default: [] },
     note: { type: String, default: '', trim: true, maxlength: 1000 },
+    /** Inspection visits: what the contractor says is needed. */
+    addons: { type: [pickedAddonSchema], default: [] },
     startedAt: { type: Date, default: null },
     completedAt: { type: Date, default: null },
     completedByRole: { type: String, enum: ['', 'CONTRACTOR', 'ADMIN'], default: '' },

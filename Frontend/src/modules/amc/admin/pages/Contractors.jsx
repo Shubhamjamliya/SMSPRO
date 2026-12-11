@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { BriefcaseBusiness, ExternalLink, History, MapPin, Pencil, Phone, Search, Users } from "lucide-react";
+import { ExternalLink, History, MapPin, Pencil, Phone, Search, Users } from "lucide-react";
 import { PageHeader, AdminTable, StatusBadge } from "@/shared/components/admin";
 import Button from "@/shared/components/ui/Button";
 import {
@@ -11,7 +11,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import ContractorCoverageDialog from "@/modules/construction/admin/components/ContractorCoverageDialog";
+import { fieldOpsApi } from "@/modules/construction/admin/services/fieldOpsApi";
 import amcAdminApi from "../services/amcAdminApi";
 import ZoneAttention from "../components/ZoneAttention";
 import BaseLocationField from "@/modules/construction/shared/BaseLocationField";
@@ -41,8 +41,9 @@ const mapsUrl = (loc) => `https://www.google.com/maps/search/?api=1&query=${loc.
  */
 export default function Contractors() {
   const [rows, setRows] = useState([]);
-  // Which contractor's professions and zones are being edited, if any.
-  const [coverageFor, setCoverageFor] = useState(null);
+  const navigate = useNavigate();
+  // id -> name, to label each row's professions and zones.
+  const [names, setNames] = useState({ professions: {}, zones: {} });
   const [meta, setMeta] = useState({ total: 0, page: 1, totalPages: 1 });
   const [tab, setTab] = useState("approved");
   const [search, setSearch] = useState("");
@@ -81,6 +82,33 @@ export default function Contractors() {
       .then((d) => setRadiusKm(d?.dispatch?.radiusKm ?? null))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const api = fieldOpsApi("amc");
+    const byId = (list) => Object.fromEntries((list || []).map((x) => [String(x._id), x.name]));
+    Promise.all([api.listProfessions({ limit: 200 }), api.listZones({ limit: 200 })])
+      .then(([p, z]) => setNames({ professions: byId(p?.professions), zones: byId(z?.zones) }))
+      .catch(() => {});
+  }, []);
+
+  const openAssign = (row) => navigate(`/admin/amc/contractors/${row._id || row.id}/edit`);
+
+  const chips = (ids, map, color, missingText) => {
+    const labels = (ids || []).map((id) => map[id]).filter(Boolean);
+    if (!labels.length) return <p className="text-xs font-semibold text-amber-600">{missingText}</p>;
+    return (
+      <div className="flex flex-wrap gap-1">
+        {labels.map((label) => <span key={label} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${color}`}>{label}</span>)}
+      </div>
+    );
+  };
+
+  const workCell = (row) => (
+    <div className="max-w-[15rem] space-y-1.5">
+      {chips(row.professions, names.professions, "bg-orange-50 text-orange-700", "No profession")}
+      {chips(row.zones, names.zones, "bg-blue-50 text-blue-700", "No zone")}
+    </div>
+  );
 
   const openHistory = async (row) => {
     setHistoryOf(row);
@@ -139,25 +167,12 @@ export default function Contractors() {
         <div className="min-w-0">
           <p className="truncate font-semibold text-gray-900">{row.businessName}</p>
           <p className="truncate text-xs text-gray-500">{row.ownerName}{row.contractorCode ? ` · ${row.contractorCode}` : ""}</p>
-        </div>
-      ),
-    },
-    {
-      key: "phone",
-      header: "Contact",
-      cell: (row) => (
-        <div className="text-sm">
-          {row.phone ? <a href={`tel:${row.phone}`} className="inline-flex items-center gap-1 text-[#FF6A00] hover:underline"><Phone className="h-3 w-3" />{row.phone}</a> : "—"}
-          {row.email ? <p className="truncate text-xs text-gray-500">{row.email}</p> : null}
+          {row.phone ? <a href={`tel:${row.phone}`} className="inline-flex items-center gap-1 text-xs text-[#FF6A00] hover:underline"><Phone className="h-3 w-3" />{row.phone}</a> : null}
         </div>
       ),
     },
     { key: "address", header: "Base location", cell: locationCell },
-    {
-      key: "radius",
-      header: "Travels",
-      cell: (row) => <span className="text-sm text-gray-800">{row.travelRadiusKm ? `${row.travelRadiusKm} km` : "Office range"}</span>,
-    },
+    { key: "work", header: "Profession & zone", cell: workCell },
     {
       key: "status",
       header: "Status",
@@ -178,15 +193,10 @@ export default function Contractors() {
             <History className="h-3.5 w-3.5" />
           </Button>
           <Button variant="outline" size="sm" onClick={() => openLocation(row)} title="Set base location">
-            <Pencil className="mr-1.5 h-3.5 w-3.5" /> Location
+            <MapPin className="mr-1.5 h-3.5 w-3.5" /> Location
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setCoverageFor(row)}
-            title="Professions and zones — what work reaches this contractor"
-          >
-            <BriefcaseBusiness className="mr-1.5 h-3.5 w-3.5" /> Coverage
+          <Button size="sm" onClick={() => openAssign(row)} title="Edit profile, zones and professions">
+            <Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit
           </Button>
         </div>
       ),
@@ -203,8 +213,11 @@ export default function Contractors() {
         <StatusBadge tone={STATUS_TONE[row.status] || "neutral"} label={STATUS_LABEL[row.status] || row.status} />
       </div>
       <div className="mt-2">{locationCell(row)}</div>
-      <p className="mt-1 text-xs text-gray-500">Travels: {row.travelRadiusKm ? `${row.travelRadiusKm} km` : "office range"}</p>
+      <div className="mt-2">{workCell(row)}</div>
       <div className="mt-3 flex gap-1.5 border-t border-gray-200/80 pt-2">
+        <Button size="sm" className="h-8 flex-1 text-xs" onClick={() => openAssign(row)}>
+          <Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit
+        </Button>
         <Button size="sm" variant="outline" className="h-8 flex-1 text-xs" onClick={() => openLocation(row)}>
           <Pencil className="mr-1.5 h-3.5 w-3.5" /> Set location
         </Button>
@@ -315,15 +328,6 @@ export default function Contractors() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {coverageFor ? (
-        <ContractorCoverageDialog
-          contractor={coverageFor}
-          moduleKey="amc"
-          onClose={() => setCoverageFor(null)}
-          onSaved={load}
-        />
-      ) : null}
     </div>
   );
 }

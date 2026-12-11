@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { pickedAddonSchema } from './amcAddon.model.js';
 
 export const AMC_SUBSCRIPTION_STATUSES = ['pending_payment', 'active', 'cancelled'];
 
@@ -61,12 +62,20 @@ const amcSubscriptionSchema = new mongoose.Schema(
     /** On an inspection booking: the price the office sent afterwards. */
     quote: {
       status: { type: String, enum: ['none', 'sent', 'accepted', 'declined'], default: 'none' },
+      /** The total: yearly cover + add-ons - the inspection fee if the office gave it back. */
       price: { type: Number, default: 0 },
+      coverPrice: { type: Number, default: 0 },
+      addons: { type: [pickedAddonSchema], default: [] },
+      feeDiscount: { type: Number, default: 0 },
       note: { type: String, default: '', maxlength: 600 },
       sentAt: { type: Date, default: null },
       respondedAt: { type: Date, default: null },
       coverId: { type: mongoose.Schema.Types.ObjectId, default: null },
     },
+
+    /** One-time parts or work bought with this cover; the contractor is paid for them with the first visit. */
+    addons: { type: [pickedAddonSchema], default: [] },
+    addonPayoutVisitId: { type: mongoose.Schema.Types.ObjectId, default: null },
 
     plan: {
       name: { type: String, required: true, trim: true },

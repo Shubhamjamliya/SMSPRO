@@ -8,6 +8,7 @@ import '../models/amcCategory.model.js';
 import { AmcPlan } from '../models/amcPlan.model.js';
 import { AmcSubscription } from '../models/amcSubscription.model.js';
 import { isServiceSoldAt } from './amcCatalog.service.js';
+import { pickAddons } from './amcAddon.service.js';
 import { addMonths, ensureOrder, toCustomerSubscription } from './amcMembership.service.js';
 import { setUpSubscription } from './amcMembershipVisits.service.js';
 import { tell } from './amcMembershipJobs.service.js';
@@ -189,17 +190,25 @@ export const bookPlan = async (customerId, planId, type, dto) => {
 
 // ---------------------------------------------------------------- after the inspection
 
-export const sendQuote = async (subscriptionId, { price, note = '' }, performer = null) => {
-  const amount = Math.round(Number(price) * 100) / 100;
-  if (!Number.isFinite(amount) || amount < 1 || amount > 10000000) throw new ValidationError('Enter the price for the yearly cover');
+const round2 = (n) => Math.round(n * 100) / 100;
+
+export const sendQuote = async (subscriptionId, { price, addons, deductFee = false, note = '' }, performer = null) => {
+  const coverPrice = round2(Number(price));
+  if (!Number.isFinite(coverPrice) || coverPrice < 1 || coverPrice > 10000000) throw new ValidationError('Enter the price for the yearly cover');
+  const items = await pickAddons(addons);
   const doc = await AmcSubscription.findOne({ _id: subscriptionId, bookingType: 'inspection', status: 'active' }).lean();
   if (!doc) throw new ValidationError('This is not an inspection booking');
   if (!(doc.services[0]?.visitsUsed > 0)) throw new ValidationError('Send the price after the inspection visit is done');
   if (doc.quote?.status === 'accepted') throw new ValidationError('The customer has already paid for this price');
 
+  const extras = round2(items.reduce((n, a) => n + a.price * a.qty, 0));
+  const feeDiscount = deductFee ? round2(doc.payment.amount || 0) : 0;
+  const amount = round2(coverPrice + extras - feeDiscount);
+  if (!(amount >= 1)) throw new ValidationError('The total has to be at least ₹1');
+
   await AmcSubscription.updateOne(
     { _id: doc._id, 'quote.status': { $ne: 'accepted' } },
-    { $set: { 'quote.status': 'sent', 'quote.price': amount, 'quote.note': String(note).trim().slice(0, 600), 'quote.sentAt': new Date(), 'quote.respondedAt': null } },
+    { $set: { 'quote.coverPrice': coverPrice, 'quote.addons': items, 'quote.feeDiscount': feeDiscount, 'quote.status': 'sent', 'quote.price': amount, 'quote.note': String(note).trim().slice(0, 600), 'quote.sentAt': new Date(), 'quote.respondedAt': null } },
   );
   await audit('amc_subscription.quote_sent', doc._id, { price: amount }, performer);
   tell('USER', doc.customerId, 'Your AMC price is ready', `₹${amount} after inspection. Open your plan to accept.`, `/amc/my-plans/${doc._id}`);
@@ -263,6 +272,7 @@ export const acceptQuote = async (customerId, subscriptionId) => {
       assignment: inspector ? 'assigned' : 'offering',
       assignedAt: inspector ? new Date() : null,
     }],
+    addons: doc.quote.addons || [],
     contact: doc.contact,
     site: doc.site,
   };
@@ -281,6 +291,10 @@ export const acceptQuote = async (customerId, subscriptionId) => {
       payment: { status: 'pending', amount: payNow },
     });
     await AmcSubscription.updateOne({ _id: doc._id }, { $set: { 'quote.coverId': cover._id } });
+  } else {
+    // The office may have re-sent the same total with different add-ons.
+    cover.addons = snapshot.addons;
+    await cover.save();
   }
   return openCheckout(cover, created);
 };

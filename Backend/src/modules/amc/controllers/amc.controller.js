@@ -243,6 +243,12 @@ export const getAmcContractorController = wrap(async (req, res) => {
   return sendResponse(res, 200, 'Contractor', await contractorAdmin.getContractorById(id));
 });
 
+export const updateAmcContractorController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'contractor id');
+  const contractor = await contractorAdmin.updateContractorProfile(id, req.body || {}, req.user);
+  return sendResponse(res, 200, 'Contractor updated', { contractor });
+});
+
 export const setAmcContractorLocationController = wrap(async (req, res) => {
   const id = validateObjectId(req.params.id, 'contractor id');
   const contractor = await contractorAdmin.setContractorBaseLocation(id, req.body, req.user);

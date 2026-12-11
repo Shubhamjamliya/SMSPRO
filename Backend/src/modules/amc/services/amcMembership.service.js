@@ -373,11 +373,16 @@ export const toCustomerSubscription = (doc, now = new Date()) => {
       ? {
         status: doc.quote.status,
         price: doc.quote.price,
+        // Contractor prices stay on the server: only what the customer pays goes out.
+        coverPrice: doc.quote.coverPrice || doc.quote.price,
+        addons: (doc.quote.addons || []).map((a) => ({ name: a.name, qty: a.qty, price: a.price })),
+        feeDiscount: doc.quote.feeDiscount || 0,
         note: doc.quote.note || '',
         coverId: doc.quote.status === 'accepted' && doc.quote.coverId ? String(doc.quote.coverId) : null,
       }
       : null,
     plan: doc.plan,
+    addons: (doc.addons || []).map((a) => ({ name: a.name, qty: a.qty, price: a.price })),
     services,
     visitsTotal: services.reduce((n, s) => n + s.visitsTotal, 0),
     visitsUsed: services.reduce((n, s) => n + s.visitsUsed, 0),

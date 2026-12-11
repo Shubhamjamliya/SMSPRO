@@ -22,6 +22,8 @@ const PackageRequests = React.lazy(() => import("@/modules/construction/admin/pa
 const AmcQuotations = React.lazy(() => import("../pages/AmcQuotations"));
 const Visits = React.lazy(() => import("../pages/Visits"));
 const Contractors = React.lazy(() => import("../pages/Contractors"));
+const Addons = React.lazy(() => import("../pages/Addons"));
+const ContractorAssign = React.lazy(() => import("../pages/ContractorAssign"));
 const ContractorRequests = React.lazy(() => import("../pages/ContractorRequests"));
 const Dashboard = React.lazy(() => import("../pages/Dashboard"));
 const FinanceOverview = React.lazy(() => import("../pages/finance/FinanceOverview"));
@@ -58,6 +60,8 @@ export default function AmcAdminRoutes() {
         <Route path="plans/new" element={<PlanForm />} />
         <Route path="plans/:id/edit" element={<PlanForm />} />
 
+        <Route path="addons" element={<Addons />} />
+
         <Route path="memberships" element={<Memberships />} />
         <Route path="memberships/new" element={<MembershipForm />} />
         <Route path="memberships/:id/edit" element={<MembershipForm />} />
@@ -77,6 +81,7 @@ export default function AmcAdminRoutes() {
         <Route path="quotations" element={<AmcQuotations />} />
         <Route path="visits" element={<Visits />} />
         <Route path="contractors" element={<Contractors />} />
+        <Route path="contractors/:id/edit" element={<ContractorAssign />} />
         <Route path="contractor-requests" element={<ContractorRequests />} />
         <Route path="home-management" element={<HomeManagement />} />
         {/* Field operations. `new` before `:id` so it is never read as an id. */}

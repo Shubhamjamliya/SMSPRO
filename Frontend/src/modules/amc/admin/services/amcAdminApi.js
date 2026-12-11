@@ -71,8 +71,8 @@ const amcAdminApi = {
   getSubscription: async (id) => unwrap(await axiosInstance.get(`${BASE}/subscriptions/${id}`))?.subscription,
   /** Contractors, visits, balance rows and refunds of one bought plan. */
   getSubscriptionWork: async (id) => unwrap(await axiosInstance.get(`${BASE}/subscriptions/${id}/work`)),
-  sendInspectionPrice: async (id, price, note) =>
-    unwrap(await axiosInstance.post(`${BASE}/subscriptions/${id}/quote`, { price, note })),
+  sendInspectionPrice: async (id, body) =>
+    unwrap(await axiosInstance.post(`${BASE}/subscriptions/${id}/quote`, body)),
   getServiceContractors: async (id, serviceId) =>
     unwrap(await axiosInstance.get(`${BASE}/subscriptions/${id}/services/${serviceId}/contractors`))?.contractors || [],
   assignServiceContractor: async (id, serviceId, contractorId) =>
@@ -139,6 +139,8 @@ const amcAdminApi = {
     };
   },
   getContractor: async (id) => unwrap(await axiosInstance.get(`${BASE}/contractors/${id}`)),
+  updateContractor: async (id, body) =>
+    unwrap(await axiosInstance.patch(`${BASE}/contractors/${id}`, body))?.contractor,
   setContractorLocation: async (id, body) =>
     unwrap(await axiosInstance.patch(`${BASE}/contractors/${id}/location`, body))?.contractor,
 
@@ -146,6 +148,11 @@ const amcAdminApi = {
   getDashboard: async () => unwrap(await axiosInstance.get(`${BASE}/dashboard`)),
   getFinanceSummary: async (params) => unwrap(await axiosInstance.get(`${BASE}/finance/summary`, { params })),
   listFinanceTransactions: async (params) => unwrap(await axiosInstance.get(`${BASE}/finance/transactions`, { params })),
+
+  listAddons: async () => unwrap(await axiosInstance.get(`${BASE}/addons`))?.addons || [],
+  createAddon: async (body) => unwrap(await axiosInstance.post(`${BASE}/addons`, body))?.addon,
+  updateAddon: async (id, body) => unwrap(await axiosInstance.patch(`${BASE}/addons/${id}`, body))?.addon,
+  removeAddon: async (id) => unwrap(await axiosInstance.delete(`${BASE}/addons/${id}`)),
 
   getSettings: async () => unwrap(await axiosInstance.get(`${BASE}/settings`)),
   saveSettings: async (body) => unwrap(await axiosInstance.put(`${BASE}/settings`, body)),

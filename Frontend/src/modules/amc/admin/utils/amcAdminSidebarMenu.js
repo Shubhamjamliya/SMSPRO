@@ -88,6 +88,7 @@ export const amcAdminSidebarMenu = [
       { type: "link", label: "Categories", icon: "LayoutGrid", path: "/admin/amc/categories", permissionKey: "list" },
       { type: "link", label: "Services", icon: "FolderTree", path: "/admin/amc/services", permissionKey: "list" },
       { type: "link", label: "Plans", icon: "Package", path: "/admin/amc/plans", permissionKey: "list" },
+      { type: "link", label: "Add-ons", icon: "Plus", path: "/admin/amc/addons", permissionKey: "list" },
     ],
   },
   {

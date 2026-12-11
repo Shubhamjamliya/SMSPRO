@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Camera, CheckCircle2, Clock, KeyRound, Loader2, MapPin, Navigation, Phone } from "lucide-react";
 import contractorApi from "../services/contractorApi";
 import ContractorShell from "../components/ContractorShell";
+import AddonPicker from "../components/AddonPicker";
 import { getImageUrl } from "@/shared/utils/getImageUrl";
 import { fullMoney, shortDate } from "../../shared/format";
 
@@ -105,6 +106,7 @@ function PhotoStep({ label, urls, onFile, busy }) {
 function Visit({ visit, run, busy }) {
   const [otp, setOtp] = useState("");
   const [note, setNote] = useState("");
+  const [picked, setPicked] = useState({});
   const done = visit.status === "completed";
   const inProgress = visit.status === "in_progress";
   const ready = visit.status === "scheduled" && dueByToday(visit.date);
@@ -145,6 +147,20 @@ function Visit({ visit, run, busy }) {
           </div>
         ) : null}
       </div>
+
+      {visit.toFit?.length ? (
+        <div className="mt-2.5 rounded-lg bg-orange-50 p-3 text-[13px]">
+          <p className="font-bold text-orange-800">Also fit on this plan</p>
+          {visit.toFit.map((a) => (
+            <p key={a.name} className="flex justify-between gap-3 text-gray-800">
+              <span>{a.name} × {a.qty}</span><span className="font-semibold">+{fullMoney(a.amount)}</span>
+            </p>
+          ))}
+        </div>
+      ) : null}
+      {done && visit.reported?.length ? (
+        <p className="mt-2 text-[12.5px] text-gray-600">Reported: {visit.reported.map((a) => `${a.name} × ${a.qty}`).join(", ")}</p>
+      ) : null}
 
       {done ? (
         <p className="mt-2.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-emerald-700">
@@ -195,6 +211,9 @@ function Visit({ visit, run, busy }) {
       ) : inProgress ? (
         <div className="mt-3 space-y-3 border-t border-gray-100 pt-3">
           <PhotoStep label="3. Work finished? Take the AFTER photo" urls={visit.afterPhotos} onFile={photo("after")} busy={busy} />
+          {visit.isInspection ? (
+            <AddonPicker visitId={visit.id} serviceName={visit.serviceName} value={picked} onChange={setPicked} />
+          ) : null}
           <textarea
             rows={2}
             maxLength={1000}
@@ -207,7 +226,10 @@ function Visit({ visit, run, busy }) {
             type="button"
             className={`${primary} w-full`}
             disabled={busy || !visit.afterPhotos.length}
-            onClick={() => run(() => contractorApi.completeMembershipVisit(visit.id, note.trim()), "Visit completed")}
+            onClick={() => run(
+              () => contractorApi.completeMembershipVisit(visit.id, note.trim(), Object.entries(picked).map(([addonId, qty]) => ({ addonId, qty }))),
+              "Visit completed",
+            )}
           >
             Complete visit
           </button>

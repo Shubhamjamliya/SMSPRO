@@ -10,6 +10,7 @@ import amcAdminApi from "../services/amcAdminApi";
 import { getImageUrl } from "@/shared/utils/getImageUrl";
 import { shortDate, fullMoney } from "@/modules/construction/shared/format";
 import { CN_ADMIN_PAGE_CLASS } from "@/modules/construction/admin/utils/adminTheme";
+import QuotePanel from "../components/QuotePanel";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
@@ -260,54 +261,6 @@ function ServiceCard({ subscriptionId, service, visits, running, run, busy }) {
   );
 }
 
-/** After the inspection visit: the office sends the price of the yearly cover. */
-function QuotePanel({ sub, run, busy }) {
-  const [price, setPrice] = useState("");
-  const [note, setNote] = useState("");
-  const quote = sub.quote;
-
-  if (!sub.inspected) {
-    return (
-      <p className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-900">
-        Inspection booking. Set the visit date below; you can send the price once the visit is done.
-      </p>
-    );
-  }
-
-  return (
-    <section className="rounded-xl border border-blue-200 bg-white p-4">
-      <h2 className="text-sm font-bold text-slate-900">Price after inspection</h2>
-      {quote ? (
-        <p className="mt-1 text-sm text-slate-700">
-          <b>{fullMoney(quote.price)}</b> —{" "}
-          {quote.status === "sent" ? "waiting for the customer" : quote.status === "accepted" ? "accepted and paid" : "declined by the customer"}
-          {quote.status === "accepted" && quote.coverId ? (
-            <a href={`/admin/amc/members/${quote.coverId}`} className="ml-2 font-semibold text-[#FF6A00] hover:underline">Open the plan</a>
-          ) : null}
-        </p>
-      ) : (
-        <p className="mt-1 text-sm text-slate-500">The visit is done. Enter the price of the cover.</p>
-      )}
-      {quote?.status !== "accepted" && sub.status === "active" ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <input type="number" min={1} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Price ₹" aria-label="Price" className={`${inputClass} w-32`} />
-          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={600} placeholder="What the inspection found (customer sees this)" className={`${inputClass} min-w-[16rem] flex-1`} />
-          <Button
-            size="sm"
-            disabled={busy || !(Number(price) >= 1)}
-            onClick={async () => {
-              const ok = await run(() => amcAdminApi.sendInspectionPrice(sub.id, Number(price), note.trim()), "Price sent to the customer");
-              if (ok) setPrice("");
-            }}
-          >
-            {quote ? "Send new price" : "Send price"}
-          </Button>
-        </div>
-      ) : null}
-    </section>
-  );
-}
-
 /** Everything the office does for one member: contractors, visit dates, money. */
 export default function MemberWork() {
   const { id } = useParams();
@@ -405,7 +358,7 @@ export default function MemberWork() {
         </p>
       ) : null}
 
-      {sub.bookingType === "inspection" && sub.status !== "pending_payment" ? <QuotePanel sub={sub} run={run} busy={busy} /> : null}
+      {sub.bookingType === "inspection" && sub.status !== "pending_payment" ? <QuotePanel key={sub.id} sub={sub} work={work} run={run} busy={busy} /> : null}
 
       {sub.status === "pending_payment" ? (
         <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">The customer has not paid yet, so there are no visits.</p>

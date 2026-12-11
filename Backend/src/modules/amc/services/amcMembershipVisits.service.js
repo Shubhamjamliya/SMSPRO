@@ -1,3 +1,5 @@
+import { addonsFor, pickAddons } from './amcAddon.service.js';
+import { AmcPlan } from '../models/amcPlan.model.js';
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { ValidationError } from '../../../core/auth/errors.js';
@@ -253,7 +255,12 @@ export const adminPlanExtras = async (subscriptionId) => {
     ...visits.map((v) => v.contractorId),
     ...sub.offers.map((o) => o.contractorId),
   ]);
+  const inspecting = sub.bookingType === 'inspection';
+  const plan = inspecting && sub.planId ? await AmcPlan.findById(sub.planId).select('directPrice').lean() : null;
   return {
+    // Where the office's price after inspection starts from.
+    suggestedPrice: plan?.directPrice || 0,
+    inspectionFee: inspecting ? sub.payment?.amount || 0 : 0,
     services: sub.services.map((s) => ({
       subcategoryId: String(s.subcategoryId),
       name: s.name,
@@ -268,6 +275,7 @@ export const adminPlanExtras = async (subscriptionId) => {
     })),
     visits: visits.map((v) => ({
       ...baseVisit(v),
+      addons: v.addons || [],
       contractor: v.contractorId ? names.get(String(v.contractorId))?.name || '' : '',
       payout: v.payout,
       otpAttempts: v.otp?.attempts || 0,
@@ -282,7 +290,7 @@ export const listContractorVisits = async (contractorId) => {
     .sort({ date: 1, createdAt: 1 }).lean();
   // Address and phone are shown only here: a visit has a contractorId only once the job is theirs.
   const subs = await AmcSubscription.find({ _id: { $in: visits.map((v) => v.subscriptionId) } })
-    .select('contact site dues services.subcategoryId services.contractorAmount').lean();
+    .select('contact site dues bookingType addons addonPayoutVisitId services.subcategoryId services.contractorAmount').lean();
   const byId = new Map(subs.map((s) => [String(s._id), s]));
   const out = [];
   for (const v of visits) {
@@ -294,7 +302,16 @@ export const listContractorVisits = async (contractorId) => {
       customer: { name: sub.contact?.name || '', phone: sub.contact?.phone || '' },
       address: [sub.site?.address, sub.site?.landmark, sub.site?.area, sub.site?.city].filter(Boolean).join(', '),
       location: lat != null ? { lat, lng } : null,
-      amount: sub.services.find((s) => same(s.subcategoryId, v.subcategoryId))?.contractorAmount || 0,
+      amount: round2(
+        (sub.services.find((s) => same(s.subcategoryId, v.subcategoryId))?.contractorAmount || 0)
+        + (same(sub.addonPayoutVisitId, v._id) ? addonPay(sub.addons) : 0),
+      ),
+      isInspection: sub.bookingType === 'inspection',
+      // Inspection: what they reported. Paid cover: what still has to be fitted.
+      reported: (v.addons || []).map((a) => ({ name: a.name, qty: a.qty })),
+      toFit: !sub.addonPayoutVisitId && v.status !== 'completed'
+        ? (sub.addons || []).map((a) => ({ name: a.name, qty: a.qty, amount: round2(a.contractorPrice * a.qty) }))
+        : [],
       paymentPending: v.status === 'scheduled' ? Boolean(await blockingDue(sub, v)) : false,
       otpLocked: (v.otp?.attempts || 0) >= MAX_OTP_ATTEMPTS,
     });
@@ -379,10 +396,21 @@ export const startVisit = async (contractorId, visitId, { otp }) => {
 };
 
 /** Pay the contractor for a completed visit, once. */
+const addonPay = (addons = []) => round2(addons.reduce((n, a) => n + a.contractorPrice * a.qty, 0));
+
 const payContractor = async (visit) => {
   if (!visit.contractorId) return;
-  const sub = await AmcSubscription.findById(visit.subscriptionId).select('services plan').lean();
-  const amount = sub?.services.find((s) => same(s.subcategoryId, visit.subcategoryId))?.contractorAmount || 0;
+  const sub = await AmcSubscription.findById(visit.subscriptionId).select('services plan addons').lean();
+  let amount = sub?.services.find((s) => same(s.subcategoryId, visit.subcategoryId))?.contractorAmount || 0;
+  // Add-ons are fitted once, so they are paid with whichever visit is completed first.
+  const extra = addonPay(sub?.addons);
+  if (extra > 0) {
+    const mine = await AmcSubscription.updateOne(
+      { _id: visit.subscriptionId, $or: [{ addonPayoutVisitId: null }, { addonPayoutVisitId: visit._id }] },
+      { $set: { addonPayoutVisitId: visit._id } },
+    );
+    if (mine.matchedCount) amount = round2(amount + extra);
+  }
   if (!(amount > 0)) return;
   const claim = await AmcMembershipVisit.updateOne(
     { _id: visit._id, 'payout.status': { $in: ['none', 'failed'] } },
@@ -435,10 +463,21 @@ const finishVisit = async (visit, { role, note = '', performer = null }) => {
   tell('USER', done.customerId, 'Visit completed', `${done.serviceName} visit ${done.sequence} is done.`, `/amc/my-plans/${done.subscriptionId}`);
 };
 
-export const completeVisit = async (contractorId, visitId, { note = '' } = {}) => {
+/** The add-on list a contractor picks from while inspecting: this service's first. */
+export const contractorAddonOptions = async (contractorId, visitId) => {
+  const visit = await ownVisit(contractorId, visitId);
+  return addonsFor(visit.subcategoryId, { forContractor: true });
+};
+
+export const completeVisit = async (contractorId, visitId, { note = '', addons } = {}) => {
   const visit = await ownVisit(contractorId, visitId);
   if (visit.status !== 'in_progress') throw new ValidationError('Start the visit first');
   if (!visit.afterPhotos.length) throw new ValidationError('Add the after photo first');
+  if (addons?.length) {
+    const sub = await AmcSubscription.findById(visit.subscriptionId).select('bookingType').lean();
+    if (sub?.bookingType !== 'inspection') throw new ValidationError('Add-ons are reported on inspection visits only');
+    await AmcMembershipVisit.updateOne({ _id: visit._id, status: 'in_progress' }, { $set: { addons: await pickAddons(addons) } });
+  }
   await finishVisit(visit, { role: 'CONTRACTOR', note });
 };
 
