@@ -10,6 +10,7 @@ import MediaUploadField from "@/shared/components/MediaUploadField";
 import ChipListEditor from "@/modules/construction/admin/components/ChipListEditor";
 import amcAdminApi from "../services/amcAdminApi";
 import IconPicker from "../components/IconPicker";
+import ZoneChooser from "../components/ZoneChooser";
 import { serviceIcon } from "../../shared/serviceIcons";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
@@ -25,6 +26,7 @@ const EMPTY = {
   inclusions: [],
   exclusions: [],
   faqs: [],
+  zoneIds: [],
   displayOrder: 0,
   status: "active",
 };
@@ -35,15 +37,22 @@ const EMPTY = {
  * This page owns the "what we provide" content the customer reads before choosing a
  * plan: the highlight cards, what is and is not covered, and the common questions.
  * The price never appears here — that belongs to the plans underneath.
+ *
+ * It is also opened inside the membership plan form, which passes `serviceId` and
+ * `onClose` so Back, Cancel and Save all return to the plan instead of the list.
  */
-export default function SubcategoryForm() {
-  const { id } = useParams();
+export default function SubcategoryForm({ serviceId, onClose }) {
+  const route = useParams();
+  const id = serviceId || route.id;
+  const embedded = Boolean(onClose);
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const editing = Boolean(id);
+  const leave = () => (embedded ? onClose() : navigate("/admin/amc/services"));
 
   const [form, setForm] = useState({ ...EMPTY, categoryId: params.get("categoryId") || "" });
   const [categories, setCategories] = useState([]);
+  const [zones, setZones] = useState([]);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -52,12 +61,14 @@ export default function SubcategoryForm() {
     let cancelled = false;
     const run = async () => {
       try {
-        const [cats, row] = await Promise.all([
+        const [cats, zoneRows, row] = await Promise.all([
           amcAdminApi.getCategories(),
+          amcAdminApi.getCatalogZones().catch(() => []),
           editing ? amcAdminApi.getSubcategory(id) : Promise.resolve(null),
         ]);
         if (cancelled) return;
         setCategories(cats);
+        setZones(zoneRows);
         if (row) {
           setForm({
             categoryId: String(row.categoryId?._id || row.categoryId || ""),
@@ -70,6 +81,7 @@ export default function SubcategoryForm() {
             inclusions: row.inclusions || [],
             exclusions: row.exclusions || [],
             faqs: row.faqs || [],
+            zoneIds: (row.zoneIds || []).map(String),
             displayOrder: row.displayOrder ?? 0,
             status: row.status || "active",
           });
@@ -80,7 +92,7 @@ export default function SubcategoryForm() {
       } catch (error) {
         if (cancelled) return;
         toast.error(errorMessage(error, "Could not load this service"));
-        navigate("/admin/amc/services");
+        if (!embedded) navigate("/admin/amc/services");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -89,7 +101,7 @@ export default function SubcategoryForm() {
     return () => {
       cancelled = true;
     };
-  }, [editing, id, navigate, params]);
+  }, [editing, embedded, id, navigate, params]);
 
   const setField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -128,7 +140,8 @@ export default function SubcategoryForm() {
         await amcAdminApi.createSubcategory(body);
         toast.success("Service created");
       }
-      navigate(`/admin/amc/services${form.categoryId ? `?categoryId=${form.categoryId}` : ""}`);
+      if (embedded) onClose(true);
+      else navigate(`/admin/amc/services${form.categoryId ? `?categoryId=${form.categoryId}` : ""}`);
     } catch (error) {
       toast.error(errorMessage(error, "Could not save this service"));
     } finally {
@@ -149,10 +162,14 @@ export default function SubcategoryForm() {
   return (
     <FormPageShell
       title={editing ? "Edit service" : "Add service"}
-      description="What the cover includes. Prices and visit counts live on the plans underneath."
+      description={
+        embedded
+          ? "Saving here updates this service everywhere. What you changed in the plan is kept."
+          : "What the cover includes. Prices and visit counts live on the plans underneath."
+      }
       icon={<ListTree className="h-5 w-5" />}
       iconClassName="bg-emerald-600"
-      onBack={() => navigate("/admin/amc/services")}
+      onBack={leave}
     >
       <form onSubmit={submit} className="space-y-6">
         <FormSection title="Basics" description="Where this service sits and what it is called.">
@@ -390,6 +407,19 @@ export default function SubcategoryForm() {
           )}
         </FormSection>
 
+        <FormSection
+          title="Where it is sold"
+          description="Choose the zones where customers can see and buy this service."
+          bodyClassName="grid-cols-1 md:grid-cols-1"
+        >
+          <ZoneChooser
+            zones={zones}
+            value={form.zoneIds}
+            onChange={(zoneIds) => setField("zoneIds", zoneIds)}
+            allHint="Shown in every zone that has this service's category switched on."
+          />
+        </FormSection>
+
         <FormSection title="Visibility">
           <FormField label="Display order" htmlFor="displayOrder" error={errors.displayOrder} helperText="Lower numbers appear first.">
             <input
@@ -416,7 +446,7 @@ export default function SubcategoryForm() {
 
         <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <FormActions
-            onCancel={() => navigate("/admin/amc/services")}
+            onCancel={leave}
             submitLabel={editing ? "Save changes" : "Create service"}
             submitting={saving}
           />

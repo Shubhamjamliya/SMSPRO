@@ -1,5 +1,6 @@
 import cron from 'node-cron';
 import { sendDueReminders } from '../services/amcVisit.service.js';
+import { advanceExpiredOffers } from '../services/amcMembershipJobs.service.js';
 import { logger } from '../../../utils/logger.js';
 
 /**
@@ -18,4 +19,13 @@ export function startAmcVisitReminderCron() {
         }
     });
     logger.info('[amc] visit reminder cron scheduled (daily 08:00)');
+
+    // Membership job offers that ran out of time move on to the next contractors, or the office.
+    cron.schedule('*/5 * * * *', async () => {
+        try {
+            await advanceExpiredOffers();
+        } catch (error) {
+            logger.error(`[amc] offer sweep failed: ${error.message}`);
+        }
+    });
 }

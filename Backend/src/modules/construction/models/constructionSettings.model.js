@@ -72,6 +72,8 @@ const constructionSettingsSchema = new mongoose.Schema(
        * visits and paid after each one ('per_visit') or only after the last ('after_all').
        */
       taxPercent: { type: Number, default: 0, min: 0, max: 50 },
+      /** Every GST rate and the day it started, so the finance report taxes old sales at their own rate. */
+      gstHistory: { type: [{ percent: Number, from: Date, _id: false }], default: [] },
       adminCommissionPercent: { type: Number, default: 10, min: 0, max: 60 },
       advanceSharePercent: { type: Number, default: 0, min: 0, max: 100 },
       payoutMode: { type: String, enum: ['per_visit', 'after_all'], default: 'per_visit' },
@@ -91,6 +93,8 @@ const constructionSettingsSchema = new mongoose.Schema(
         type: new mongoose.Schema(
           {
             homeSubtitle: { type: String, trim: true, maxlength: 160 },
+            bannerImage: { type: String, trim: true, maxlength: 1000 },
+            bannerLink: { type: String, trim: true, maxlength: 300 },
             bannerEyebrow: { type: String, trim: true, maxlength: 40 },
             bannerTitle: { type: String, trim: true, maxlength: 160 },
             bannerSubtitle: { type: String, trim: true, maxlength: 300 },

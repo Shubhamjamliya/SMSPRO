@@ -203,6 +203,10 @@ export const createPackageRequest = async (customerId, data) => {
       name: source.name,
       price: source.price,
       unit: source.unit,
+      // Frozen so dispatch can route on trade and zone without re-reading the
+      // catalogue, and so recategorising later cannot re-route a live request.
+      categoryId: source.categoryId || null,
+      categoryModule: source.categoryModule || '',
       ...(source.segment === 'amc'
         ? { services: source.services, durationMonths: source.durationMonths }
         : {}),

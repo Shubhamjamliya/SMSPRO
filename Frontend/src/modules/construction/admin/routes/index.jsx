@@ -25,6 +25,12 @@ const BudgetServices = React.lazy(() => import("../pages/BudgetServices"));
 const Materials = React.lazy(() => import("../pages/Materials"));
 const MaterialRequests = React.lazy(() => import("../pages/MaterialRequests"));
 
+// Field operations, shared with AMC — same screens, pointed at the construction API.
+const Zones = React.lazy(() => import("../pages/fieldOps/Zones"));
+const ZoneForm = React.lazy(() => import("../pages/fieldOps/ZoneForm"));
+const Professions = React.lazy(() => import("../pages/fieldOps/Professions"));
+const ProfessionForm = React.lazy(() => import("../pages/fieldOps/ProfessionForm"));
+
 /**
  * Construction admin routes.
  *
@@ -114,6 +120,15 @@ function ConstructionAdminRoutesInner() {
       />
       <Route path="materials" element={<Materials />} />
       <Route path="material-requests" element={<MaterialRequests />} />
+      {/* Field operations. `new` before `:id` so it is never read as an id. */}
+      <Route path="zones" element={<Zones moduleKey="construction" />} />
+      <Route path="zones/new" element={<ZoneForm moduleKey="construction" />} />
+      <Route path="zones/:id/edit" element={<ZoneForm moduleKey="construction" />} />
+
+      <Route path="professions" element={<Professions moduleKey="construction" />} />
+      <Route path="professions/new" element={<ProfessionForm moduleKey="construction" />} />
+      <Route path="professions/:id/edit" element={<ProfessionForm moduleKey="construction" />} />
+
       <Route path="settings" element={<Settings />} />
       <Route path="*" element={<Navigate to="/admin/construction/dashboard" replace />} />
     </Routes>

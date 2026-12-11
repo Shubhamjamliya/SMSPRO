@@ -18,6 +18,9 @@ import { loadGoogleMaps } from "@core/services/googleMapsLoader";
  */
 
 const DEFAULT_CENTER = { lat: 22.7196, lng: 75.8577 }; // Indore, until we know better
+
+// An empty pin is null, and Number(null) is 0: without this it reads as a pin in the sea at 0,0.
+const isPoint = (p) => p?.lat != null && p?.lng != null && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng));
 const PIN_ZOOM = 17;
 
 /** Google's address components, boiled down to the fields the booking stores. */
@@ -118,7 +121,7 @@ const SiteLocationPicker = forwardRef(function SiteLocationPicker({ value, onPic
 
         const google = window.google;
         const start = valueRef.current;
-        const hasStart = Number.isFinite(Number(start?.lat)) && Number.isFinite(Number(start?.lng));
+        const hasStart = isPoint(start);
 
         const map = new google.maps.Map(mapElRef.current, {
           center: hasStart ? { lat: Number(start.lat), lng: Number(start.lng) } : DEFAULT_CENTER,
@@ -251,7 +254,7 @@ const SiteLocationPicker = forwardRef(function SiteLocationPicker({ value, onPic
 
   useImperativeHandle(ref, () => ({ locate: useMyLocation }));
 
-  const hasPin = Number.isFinite(Number(value?.lat)) && Number.isFinite(Number(value?.lng));
+  const hasPin = isPoint(value);
 
   if (status === "error") {
     return (

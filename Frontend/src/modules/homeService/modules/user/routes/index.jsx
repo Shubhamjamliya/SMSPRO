@@ -4,6 +4,7 @@ import { Navigate as RRNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import PageTransition from '../components/common/PageTransition';
 import BottomNav from '../components/layout/BottomNav';
+import FloatingServiceSwitcher from '@/modules/common/components/FloatingServiceSwitcher';
 import Footer from '../components/layout/Footer';
 import ErrorBoundary from '../components/common/ErrorBoundary';
 import ProtectedRoute from '../../../components/auth/ProtectedRoute';
@@ -191,6 +192,9 @@ const UserRoutes = () => {
 
   const shouldShowBottomNav = bottomNavPages.includes(normalizedPath) || location.pathname === '/user/home/';
 
+  // The Switch Service button, like in the other modules, belongs on this service's home only.
+  const isHomeServiceHome = normalizedPath === '/user/home' || location.pathname === '/user/home/';
+
   // Check if we hide the live booking card
   const isBookingDetailsPage = location.pathname.match(/^\/user\/booking\/[a-zA-Z0-9]+(\/track)?$/);
   const isBookingConfirmationPage = location.pathname.includes('/booking-confirmation');
@@ -299,6 +303,9 @@ const UserRoutes = () => {
         {/* Components OUTSIDE Suspense */}
         {!isBookingDetailsPage && !isBookingConfirmationPage && !isPublicPage && <LiveBookingCard hasBottomNav={shouldShowBottomNav} />}
         {shouldShowBottomNav && <BottomNav />}
+        {/* Switch Service, on the same pages as the bottom nav. Rendered here rather than
+            matched by path, because this module keeps the ported /user/* addresses. */}
+        {isHomeServiceHome && <FloatingServiceSwitcher forceShow activeModuleKey="serviceProvider" />}
         {(location.pathname === '/user/home' || 
           location.pathname === '/user/home/' || 
           location.pathname === '/user/about' || 
