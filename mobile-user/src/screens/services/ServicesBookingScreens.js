@@ -1,6 +1,6 @@
 // Web MyBookings + BookingDetails (/services/bookings, /services/booking/:id): list with
 // Active / Past tabs; detail with status, items, bill, bids, pay-now and cancel.
-// Includes reschedule and rating. Not ported yet: live tracking map, invoice.
+// Includes reschedule, rating and a link to live tracking. Not ported yet: invoice.
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -80,7 +80,7 @@ export function ServicesBookingDetailScreen() {
   const { id } = useLocalSearchParams();
   const { user } = useAuth();
   const [busy, run] = useAction();
-  const { data, setData, loading, refreshing, refresh, reload } = useLoad(async () => (await hs.getBooking(id))?.data, [id]);
+  const { data, loading, refreshing, refresh, reload } = useLoad(async () => (await hs.getBooking(id))?.data, [id]);
   const [bids, setBids] = useState([]);
   const b = data;
 
@@ -228,6 +228,9 @@ export function ServicesBookingDetailScreen() {
           ) : null}
 
           <View style={{ gap: 10, marginTop: 18 }}>
+            {["accepted", "assigned", "confirmed", "journey_started", "visited", "in_progress"].includes(b.status) ? (
+              <PrimaryButton title="Track professional" onPress={() => router.push(`/services/track/${b._id}`)} />
+            ) : null}
             {!isDone(b) && !["in_progress", "work_done", "visited"].includes(b.status) ? (
               <PrimaryButton title="Reschedule" variant="outline" disabled={busy} onPress={() => router.push(`/services/reschedule/${b._id}`)} />
             ) : null}

@@ -1,6 +1,6 @@
 // Web CartPage + CheckoutPage (/quick/cart, /quick/checkout). The server prices the cart (fees,
 // GST, coupon) and the order; checkout sends those figures back like the web does. Not ported:
-// coupon picker, delivery time slots, saved-recipient flow.
+// coupon list picker (codes are typed), delivery time slots, saved-recipient flow.
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
@@ -8,14 +8,14 @@ import { Minus, Plus, ShoppingCart } from "lucide-react-native";
 import { Text, toast } from "../../components/ui";
 import AppImage from "../../components/ui/AppImage";
 import {
-  Card, Chips, Divider, EmptyState, Field, KeyValue, Loader, Page, PrimaryButton, Section, SLATE, errorMessage, rupees, useModuleTheme,
+  Card, Chips, Divider, EmptyState, Field, KeyValue, Loader, Page, PrimaryButton, Section, SLATE, errorMessage, rupees, useAction, useModuleTheme,
 } from "../../components/kit";
 import SiteForm, { EMPTY_SITE, validateSite } from "../../components/kit/SiteForm";
 import { useAuth } from "../../context/AuthContext";
 import { payAndVerify } from "../../lib/razorpay";
 import { getWallet } from "../../api/wallet";
 import quick from "../../api/quick";
-import useQuickCart from "./useQuickCart";
+import useQuickCart, { clearQuickCoupon } from "./useQuickCart";
 
 function BillCard({ bill }) {
   const row = (label, value) => (Number(value) > 0 ? <KeyValue label={label} value={rupees(value)} /> : null);
@@ -30,6 +30,34 @@ function BillCard({ bill }) {
       {Number(bill.discount) > 0 ? <KeyValue label={`Discount${bill.couponCode ? ` (${bill.couponCode})` : ""}`} value={`- ${rupees(bill.discount)}`} /> : null}
       <Divider />
       <KeyValue label="To pay" value={rupees(bill.total)} strong />
+    </Card>
+  );
+}
+
+function CouponCard({ cart }) {
+  const [code, setCode] = useState("");
+  const [busy, run] = useAction();
+  const apply = () =>
+    run(async () => {
+      const r = await cart.applyCoupon(code);
+      if (!r.ok) throw new Error(r.message);
+      toast.success("Coupon applied.");
+    });
+  return (
+    <Card>
+      {cart.coupon ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Text style={{ flex: 1, fontWeight: "700", color: "#15803D" }}>
+            {cart.coupon} applied · you save {rupees(cart.bill.discount)}
+          </Text>
+          <Text style={{ color: "#DC2626", fontWeight: "700" }} onPress={() => run(() => cart.applyCoupon(""))}>Remove</Text>
+        </View>
+      ) : (
+        <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end" }}>
+          <Field placeholder="Coupon code" value={code} onChangeText={setCode} autoCapitalize="characters" style={{ flex: 1 }} />
+          <PrimaryButton title="Apply" variant="outline" loading={busy} onPress={apply} />
+        </View>
+      )}
     </Card>
   );
 }
@@ -82,6 +110,9 @@ export function QuickCartScreen() {
               );
             })}
           </Card>
+          <Section title="Coupon">
+            <CouponCard cart={cart} />
+          </Section>
           <Section title="Bill details">
             <BillCard bill={cart.bill} />
           </Section>
@@ -177,7 +208,8 @@ export function QuickCheckoutScreen() {
         orderKey = created.orderId || created._id || orderKey;
       }
       toast.success("Order placed.");
-      await cart.reload();
+      clearQuickCoupon();
+      await cart.reload("");
       router.replace(orderKey ? `/quick/orders/${orderKey}` : "/quick/orders");
     } catch (e) {
       toast.error(errorMessage(e, "Could not place your order."));

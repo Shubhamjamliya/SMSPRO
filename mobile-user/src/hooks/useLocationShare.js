@@ -1,8 +1,9 @@
 // Foreground location sharing for QR Security (web hooks/useDutyTracker.js and useFamilySharing.js):
 // watch GPS while active, send a point at most every `everyMs` (or after moving `everyM`), buffer
 // points that fail and flush them with the next send. Sharing runs while the app is open, as on web.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import * as Location from "expo-location";
+import useLatest from "./useLatest";
 
 const distanceM = (a, b) => {
   const R = 6371000;
@@ -15,8 +16,7 @@ const distanceM = (a, b) => {
 
 export function useLocationShare(active, send, { everyMs = 5000, everyM = 20, maxBuffer = 500 } = {}) {
   const [state, setState] = useState({ status: "idle", lastSentAt: null, accuracy: null, error: "", buffered: 0 });
-  const sendRef = useRef(send);
-  sendRef.current = send;
+  const sendRef = useLatest(send);
 
   useEffect(() => {
     if (!active) {

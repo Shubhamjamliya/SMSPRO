@@ -29,6 +29,11 @@ import { useLocationShare } from "../../hooks/useLocationShare";
 import { formatCodeInput, formatDuration, formatKm, publicSecurityApi, securityApi, timeAgo } from "../../api/security";
 import { GOLD_DEEP, INK, QrImage } from "./SecurityScreens";
 
+// True when a last-known position is older than maxAgeMs (read outside render purity checks).
+function isStale(at, maxAgeMs) {
+  return Boolean(at) && Date.now() - new Date(at).getTime() > maxAgeMs;
+}
+
 const BG = "#FBF8F3";
 const codeOk = (code) => String(code).replace(/[^0-9A-Z]/gi, "").length === 12;
 
@@ -256,7 +261,7 @@ export function DriverLiveScreen() {
   if (!driver) return <Page title="Driver" backTo="/security/drivers"><EmptyState title="Driver not found" /></Page>;
   const session = data.session;
   const pos = driver.lastLocation;
-  const stale = pos?.at && Date.now() - new Date(pos.at).getTime() > 2 * 60 * 1000;
+  const stale = isStale(pos?.at, 2 * 60 * 1000);
   const linkedIds = (driver.vehicles || []).map((v) => v.id);
 
   const update = async (body, msg) => {
@@ -633,7 +638,7 @@ export function FamilyLiveScreen({ group = "family" }) {
   if (loading) return <Page title={GROUP_UI[group].title} backTo={`/security/${group}`}><Loader /></Page>;
   if (!member) return <Page title={GROUP_UI[group].title} backTo={`/security/${group}`}><EmptyState title="Not found" /></Page>;
   const pos = member.lastLocation;
-  const stale = pos?.at && Date.now() - new Date(pos.at).getTime() > 3 * 60 * 1000;
+  const stale = isStale(pos?.at, 3 * 60 * 1000);
   return (
     <Page title={member.name} subtitle={roleLabel(member.relation)} backTo={`/security/${group}`} refreshing={refreshing} onRefresh={refresh} background={BG}>
       {!member.sharing ? (
@@ -900,7 +905,7 @@ export function DriverPassScreen() {
   const [pass, setPass] = useState(null);
   const [error, setError] = useState("");
   const [skew, setSkew] = useState(0);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
 
   const load = async () => {
     try {
@@ -940,7 +945,7 @@ export function DriverPassScreen() {
         </View>
         <Text style={{ marginTop: 12, fontSize: 24, fontWeight: "700", color: "#fff" }}>{pass?.driverName || " "}</Text>
         <Text style={{ marginTop: 4, fontSize: 12.5, color: "rgba(255,255,255,0.6)", textAlign: "center" }}>
-          Show this to security or your employer's family. They scan it to verify you.
+          {"Show this to security or your employer's family. They scan it to verify you."}
         </Text>
         <View style={styles.passQr}>
           {current ? (

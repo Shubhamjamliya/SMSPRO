@@ -18,6 +18,7 @@ import { router } from "expo-router";
 import { ArrowLeft, ChevronRight, Inbox } from "lucide-react-native";
 import { FontScope, Text, toast } from "../ui";
 import AppImage from "../ui/AppImage";
+import useLatest from "../../hooks/useLatest";
 
 // ---------- Theme ----------
 
@@ -90,8 +91,7 @@ export function useLoad(loader, deps = [], { initial = null, silent = false } = 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
-  const loaderRef = useRef(loader);
-  loaderRef.current = loader;
+  const loaderRef = useLatest(loader);
   const seq = useRef(0);
 
   const run = useCallback(

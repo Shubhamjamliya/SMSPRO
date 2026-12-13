@@ -43,10 +43,14 @@ Each row ends with one status:
 | Profile sub-pages | `src/app/profile/*` | Built, not tested |
 | Address picker, notifications, wallet, support | `src/app/*.js` | Built, not tested |
 | `/services/*` (Home Services) stage 1 | `src/app/services/*`: home, category, cart + checkout, bookings, booking detail (bids, pay, cancel) | Built, not tested |
-| Home Services stage 2 (part 1) | `src/app/services/service/[id].js` (service detail with variants), reschedule (`services/reschedule/[id].js`), rating on booking detail | Built, not tested |
-| Home Services stage 2 (part 2) | promo / wallet at checkout, live tracking, painting consultation, premium / interior pages | To do |
-| `/quick/*` (Groceries) | none | To do |
-| `/taxi/*` | none | To do |
+| Home Services stage 2 | service detail (variants), reschedule, rating, live tracking (`/home-service` socket + polling), checkout promo code / loyalty points / wallet / instant + small-cart charges / penalty, brand page, my ratings, refer & earn | Built, not tested (lint clean) |
+| Home Services: web pages not routed on web | painting consultation, premium / interior pages, plans, shop / scrap, support tickets exist in `Frontend/src/modules/homeService/modules/user/pages` but no live web route reaches them, so they are not ported | Skipped (dead code on web) |
+| `/quick/*` (Groceries) | `src/app/quick/*`: home, categories, category, search, product (variants, wishlist heart), wishlist, cart with coupon code, checkout (online / wallet / COD), orders, order detail (OTP, cancel, rating), returns (wallet / UPI / bank refund). Web has no time-slot picker (always "now") and its LiveTrackingMap is not used by any page | Built, not tested (lint clean) |
+| `/taxi/*` | `src/app/taxi/*`: book (pickup / drop search, fare per vehicle, promo code, cash), live ride view (status poll, driver, PIN, map, cancel, pay online / wallet, SOS + support shortcuts), my rides. Not ported: in-ride chat, surge preview, route line | Built, not tested (lint clean) |
+
+## Lint
+
+`npx eslint src`: 0 errors (warnings remain, mostly the existing latest-ref pattern).
 
 ## Not built yet
 

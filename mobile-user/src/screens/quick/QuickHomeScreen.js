@@ -1,8 +1,7 @@
 // Web Quick Home (/quick/home): search, category rail and a product grid near the user.
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { Search, ShoppingCart } from "lucide-react-native";
-import { ScrollView } from "react-native";
 import { Text } from "../../components/ui";
 import AppImage from "../../components/ui/AppImage";
 import { EmptyState, Loader, Page, PrimaryButton, Section, SLATE, rupees, useLoad } from "../../components/kit";
@@ -63,6 +62,10 @@ export default function QuickHomeScreen() {
         <Search size={18} color={SLATE[500]} />
         <Text style={{ color: SLATE[500] }}>Search for groceries…</Text>
       </Pressable>
+      <View style={{ flexDirection: "row", gap: 18, marginTop: 6 }}>
+        <Text style={styles.link} onPress={() => router.push("/quick/orders")}>My orders</Text>
+        <Text style={styles.link} onPress={() => router.push("/quick/wishlist")}>Wishlist</Text>
+      </View>
       {loading && !data ? (
         <Loader />
       ) : (

@@ -1,9 +1,9 @@
-// Web CategoriesPage, CategoryProductsPage, SearchPage and ProductDetailPage (/quick/*).
+// Web CategoriesPage, CategoryProductsPage, SearchPage, ProductDetailPage and WishlistPage (/quick/*).
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Minus, Plus } from "lucide-react-native";
-import { Text } from "../../components/ui";
+import { Heart, Minus, Plus } from "lucide-react-native";
+import { Text, toast } from "../../components/ui";
 import AppImage from "../../components/ui/AppImage";
 import { Card, Chips, EmptyState, Field, Loader, Page, PrimaryButton, Section, SLATE, rupees, useLoad, useModuleTheme } from "../../components/kit";
 import { useAuth } from "../../context/AuthContext";
@@ -104,6 +104,26 @@ export function QuickProductScreen() {
   const cart = useQuickCart();
   const { data: p, loading } = useLoad(async () => (await quick.getProduct(id))?.result, [id]);
   const [variantKey, setVariantKey] = useState(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    quick
+      .getWishlist({ idsOnly: true })
+      .then((res) => setSaved((res?.result?.products || []).some((e) => String(e.productId) === String(id))))
+      .catch(() => {});
+  }, [id, isAuthenticated]);
+
+  const toggleSaved = async () => {
+    if (!isAuthenticated) return router.push({ pathname: "/login", params: { from: `/quick/product/${id}` } });
+    setSaved((v) => !v);
+    try {
+      await quick.toggleWishlist({ productId: id });
+    } catch {
+      setSaved((v) => !v);
+      toast.error("Could not update your wishlist.");
+    }
+  };
 
   const variants = Array.isArray(p?.variants) ? p.variants : [];
   const variant = variants.find((v) => variantKeyOf(v) === variantKey) || variants[0] || null;
@@ -118,7 +138,16 @@ export function QuickProductScreen() {
   };
 
   return (
-    <Page title={p?.name || "Product"} backTo="/quick" footer={<CartBar cart={cart} />}>
+    <Page
+      title={p?.name || "Product"}
+      backTo="/quick"
+      footer={<CartBar cart={cart} />}
+      right={
+        <Pressable hitSlop={8} onPress={toggleSaved} accessibilityLabel={saved ? "Remove from wishlist" : "Add to wishlist"}>
+          <Heart size={22} color={saved ? "#DC2626" : SLATE[700]} fill={saved ? "#DC2626" : "transparent"} />
+        </Pressable>
+      }
+    >
       {loading && !p ? (
         <Loader />
       ) : !p ? (
@@ -166,6 +195,16 @@ export function QuickProductScreen() {
           </View>
         </>
       )}
+    </Page>
+  );
+}
+
+export function QuickWishlistScreen() {
+  const cart = useQuickCart();
+  const { data, loading, refreshing, refresh } = useLoad(async () => (await quick.getWishlist())?.result?.products || []);
+  return (
+    <Page title="Wishlist" backTo="/quick" refreshing={refreshing} onRefresh={refresh} footer={<CartBar cart={cart} />}>
+      {loading && !data ? <Loader /> : <Grid products={data || []} cart={cart} />}
     </Page>
   );
 }

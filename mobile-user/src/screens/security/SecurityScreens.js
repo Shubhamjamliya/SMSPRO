@@ -487,7 +487,7 @@ export function AddAssetScreen() {
           />
           <Pressable onPress={() => setForm((f) => ({ ...f, guardianConsent: !f.guardianConsent }))} style={styles.consent}>
             <Switch value={form.guardianConsent} onValueChange={(v) => setForm((f) => ({ ...f, guardianConsent: v }))} />
-            <Text style={[styles.body, { flex: 1 }]}>I am this person's parent or guardian, or they agreed to this QR.</Text>
+            <Text style={[styles.body, { flex: 1 }]}>{"I am this person's parent or guardian, or they agreed to this QR."}</Text>
           </Pressable>
           {errors.consent ? <Text style={{ fontSize: 12, color: "#DC2626" }}>{errors.consent}</Text> : null}
         </>

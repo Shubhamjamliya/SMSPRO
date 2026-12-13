@@ -1,1 +1,1 @@
-export { default } from "../../screens/services/ServicesCategoryScreen";
+export { default } from "../../../screens/services/ServicesCategoryScreen";

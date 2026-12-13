@@ -10,7 +10,7 @@ import { SLOTS, dayOptions } from "./slots";
 export default function ServicesRescheduleScreen() {
   const { id } = useLocalSearchParams();
   const { data: b, loading } = useLoad(async () => (await hs.getBooking(id))?.data, [id]);
-  const days = useMemo(dayOptions, []);
+  const days = useMemo(() => dayOptions(), []);
   const [day, setDay] = useState(days[0].value);
   const [slot, setSlot] = useState(null);
   const [busy, run] = useAction();

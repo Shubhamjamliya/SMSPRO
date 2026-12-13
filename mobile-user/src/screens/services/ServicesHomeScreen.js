@@ -1,7 +1,7 @@
 // Web Home (/services/home): location, banners, category grid, curated / most-booked rows.
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
-import { CalendarClock, ChevronDown, MapPin, ShoppingCart, Wrench } from "lucide-react-native";
+import { CalendarClock, ChevronDown, Gift, MapPin, ShoppingCart, Star, Wrench } from "lucide-react-native";
 import { Text, toast } from "../../components/ui";
 import AppImage from "../../components/ui/AppImage";
 import { Card, EmptyState, Loader, Page, Section, SLATE, rupees, useLoad, useModuleTheme } from "../../components/kit";
@@ -138,6 +138,14 @@ export default function ServicesHomeScreen() {
           <Pressable style={styles.bookings} onPress={() => requireLogin("/services/bookings")}>
             <CalendarClock size={18} color={theme.primary} />
             <Text style={styles.bookingsText}>My bookings</Text>
+          </Pressable>
+          <Pressable style={styles.bookings} onPress={() => requireLogin("/services/my-rating")}>
+            <Star size={18} color={theme.primary} />
+            <Text style={styles.bookingsText}>My ratings</Text>
+          </Pressable>
+          <Pressable style={styles.bookings} onPress={() => requireLogin("/services/rewards")}>
+            <Gift size={18} color={theme.primary} />
+            <Text style={styles.bookingsText}>Refer & earn</Text>
           </Pressable>
         </>
       )}

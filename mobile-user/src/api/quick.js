@@ -2,7 +2,7 @@
 // (customerApi); backend is mounted at /api/v1/quick-commerce. The shared client already returns
 // the response body. Cart and orders are server-side and need a signed-in user here, so the
 // web's guest session id (x-quick-session) is not used.
-import api from "./client";
+import { api } from "./client";
 
 const BASE = "/quick-commerce";
 
@@ -44,9 +44,11 @@ const quick = {
   getOrders: () => api.get(`${BASE}/orders`),
   getOrder: (id) => api.get(`${BASE}/orders/${id}`),
   cancelOrder: (id, body = {}) => api.post(`${BASE}/orders/${id}/cancel`, body),
+  createReturn: (id, body) => api.post(`${BASE}/orders/${id}/returns`, body),
+  getReturnStatus: (id) => api.get(`${BASE}/orders/${id}/returns`),
   rateOrder: (id, body) => api.patch(`${BASE}/orders/${id}/ratings`, body),
 
-  getWishlist: () => api.get(`${BASE}/wishlist`),
+  getWishlist: (params = {}) => api.get(`${BASE}/wishlist`, { params }),
   toggleWishlist: (body) => api.post(`${BASE}/wishlist/toggle`, body),
 
   getWalletBalance: () => api.get(`${BASE}/wallet/balance`),

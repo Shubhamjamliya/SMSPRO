@@ -2,7 +2,7 @@
 // (catalogService, cartService, bookingService, paymentService); backend is mounted at
 // /api/v1/home-service. Responses keep the Doormeets {success, data|...} shape; the shared
 // client already returns the response body.
-import api from "./client";
+import { api } from "./client";
 
 const BASE = "/home-service";
 
@@ -20,8 +20,16 @@ const hs = {
   getServices: (params = {}, location) => api.get(`${BASE}/public/services`, { params: { ...params, ...pin(location) } }),
   getServiceDetails: (idOrSlug, zoneId) =>
     api.get(`${BASE}/public/services/${idOrSlug}/dynamic-details`, { params: zoneId ? { zoneId } : {} }),
+  getBrandBySlug: (slug, location) => api.get(`${BASE}/public/brands/slug/${slug}`, { params: pin(location) }),
+  getRatings: (params = {}) => api.get(`${BASE}/users/bookings/ratings`, { params }),
+  getReferralDetails: () => api.get(`${BASE}/users/profile/referral/details`),
   getBanners: () => api.get(`${BASE}/public/banners`),
   getSettings: () => api.get(`${BASE}/public/settings`),
+
+  // Checkout data: {settings, user: {loyaltyPoints, wallet: {balance, penalty}}}
+  getCheckoutData: () => api.get(`${BASE}/users/checkout-data`),
+  getActivePromos: (coords) => api.get(`${BASE}/public/promos`, { params: pin(coords) }),
+  applyPromo: (body) => api.post(`${BASE}/public/promos/apply`, body),
 
   // Cart
   getCart: () => api.get(`${BASE}/users/cart`),

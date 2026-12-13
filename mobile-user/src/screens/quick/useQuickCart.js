@@ -11,6 +11,13 @@ const pidOf = (line) => String(line?.productId || line?.itemId || line?._id || "
 const keyOf = (line) => String(line?.variantKey || line?.selectedVariant?._id || "");
 const sameLine = (line, productId, variantKey) => pidOf(line) === String(productId) && keyOf(line) === String(variantKey || "");
 
+// The applied coupon is shared by every screen's cart (cart → checkout), like the web's stored
+// active coupon; it is cleared after an order is placed.
+let activeCoupon = "";
+export const clearQuickCoupon = () => {
+  activeCoupon = "";
+};
+
 export default function useQuickCart() {
   const { isAuthenticated } = useAuth();
   const { location } = useAppLocation();
@@ -18,6 +25,11 @@ export default function useQuickCart() {
   const [bill, setBill] = useState({});
   const [loading, setLoading] = useState(isAuthenticated);
   const [busyKey, setBusyKey] = useState(null);
+  const [coupon, setCouponState] = useState(activeCoupon);
+  const setCoupon = useCallback((c) => {
+    activeCoupon = c;
+    setCouponState(c);
+  }, []);
 
   const apply = useCallback((res) => {
     const r = res?.result || {};
@@ -27,7 +39,7 @@ export default function useQuickCart() {
   }, []);
 
   const reload = useCallback(
-    async (couponCode) => {
+    async (couponCode = coupon) => {
       if (!isAuthenticated) {
         setItems([]);
         setBill({});
@@ -42,7 +54,7 @@ export default function useQuickCart() {
         setLoading(false);
       }
     },
-    [isAuthenticated, location, apply],
+    [isAuthenticated, location, apply, coupon],
   );
 
   useEffect(() => {
@@ -68,10 +80,30 @@ export default function useQuickCart() {
     [apply, reload],
   );
 
+  // Every cart call carries the active coupon so the returned bill stays discounted (web
+  // withActiveCouponParams).
   const coords = () => {
     const lat = Number(location?.latitude);
     const lng = Number(location?.longitude);
-    return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : {};
+    return { ...(Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : {}), ...(coupon ? { couponCode: coupon } : {}) };
+  };
+
+  // Applies a code by re-pricing the cart with it; the server reports couponError when it does
+  // not qualify, and the code is dropped again.
+  const applyCoupon = async (code) => {
+    const c = String(code || "").trim().toUpperCase();
+    const r = await reload(c);
+    if (!c) {
+      setCoupon("");
+      return { ok: true };
+    }
+    if (!r || r.couponError || !Number(r.discount)) {
+      setCoupon("");
+      await reload("");
+      return { ok: false, message: r?.couponError || "This coupon can't be applied to your cart." };
+    }
+    setCoupon(c);
+    return { ok: true };
   };
 
   const lineFor = (productId, variant) => items.find((l) => sameLine(l, productId, variant ? variantKeyOf(variant) : ""));
@@ -95,7 +127,9 @@ export default function useQuickCart() {
   const setQty = (line, quantity) => {
     const key = `${pidOf(line)}:${keyOf(line)}`;
     if (quantity <= 0) {
-      return run(key, () => quick.removeFromCart(pidOf(line), { variantKey: keyOf(line), variantName: line.variantName || "" }));
+      return run(key, () =>
+        quick.removeFromCart(pidOf(line), { variantKey: keyOf(line), variantName: line.variantName || "", ...(coupon ? { couponCode: coupon } : {}) }),
+      );
     }
     return run(key, () =>
       quick.updateCart({ productId: pidOf(line), quantity, variantKey: keyOf(line), variantName: line.variantName || "", ...coords() }),
@@ -107,5 +141,5 @@ export default function useQuickCart() {
   const count = items.reduce((n, l) => n + (l.quantity || 0), 0);
   const total = Number(bill.total ?? bill.subtotal ?? items.reduce((n, l) => n + Number(l.price || 0) * (l.quantity || 0), 0));
 
-  return { items, bill, loading, busyKey, count, total, reload, lineFor, qtyOf, add, setQty, clear, pidOf, keyOf };
+  return { items, bill, coupon, applyCoupon, loading, busyKey, count, total, reload, lineFor, qtyOf, add, setQty, clear, pidOf, keyOf };
 }
