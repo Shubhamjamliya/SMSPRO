@@ -1,0 +1,49 @@
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import Screen from "../components/ui/Screen";
+import { colors, radius } from "../theme/tokens";
+
+// Mirrors the web's /all/vendorapps picker (VendorAppsScreen.jsx). Each card opens that
+// partner app's login; the route folders are added as each role is converted.
+const VENDOR_APPS = [
+  { id: "restaurant", title: "Login to Restaurant", tagline: "Manage menu & orders", href: "/restaurant/login" },
+  { id: "seller", title: "Login to Seller App", tagline: "Sell your products", href: "/seller/login" },
+  { id: "service_provider", title: "Login to Vendor App", tagline: "Home service provider", href: "/service-provider/login" },
+  { id: "contractor", title: "Login to Contractor", tagline: "Construction projects", href: "/contractor/login" },
+];
+
+export default function RolePicker() {
+  const router = useRouter();
+  return (
+    <Screen>
+      <Text style={styles.brand}>
+        SMS<Text style={{ color: colors.primary }}>PRO</Text>
+      </Text>
+      <Text style={styles.sub}>PARTNER APPS</Text>
+      <Text style={styles.heading}>Choose your app</Text>
+      <View style={{ gap: 12 }}>
+        {VENDOR_APPS.map((app) => (
+          <Pressable key={app.id} style={styles.card} onPress={() => router.push(app.href)}>
+            <Text style={styles.title}>{app.title}</Text>
+            <Text style={styles.tagline}>{app.tagline}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  brand: { fontSize: 26, fontWeight: "800", color: colors.text },
+  sub: { fontSize: 9, letterSpacing: 2, color: colors.muted, marginTop: 4 },
+  heading: { fontSize: 22, fontWeight: "700", color: colors.text, marginTop: 24, marginBottom: 12 },
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 18,
+  },
+  title: { fontSize: 16, fontWeight: "700", color: colors.text },
+  tagline: { fontSize: 13, color: colors.muted, marginTop: 4 },
+});

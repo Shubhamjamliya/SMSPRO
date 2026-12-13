@@ -1,0 +1,54 @@
+# SMSPRO user app: conversion checklist
+
+Converts the SMSPRO customer web app (web route `/`) to an Expo Android app, following the CityFood `mobile-user` pattern.
+
+Each row ends with one status:
+- **Verified**: run and seen working on a device or emulator.
+- **Built, not tested**: the code is written but hasn't been run yet.
+- **Blocked**: can't be finished yet; the row says what is needed.
+
+## Inputs
+
+| Item | Value |
+|---|---|
+| Android package | `com.smspro.user` |
+| API base URL | `https://smsproventure.tech/api/v1` (`/health` returns UP) |
+| Socket URL | `https://smsproventure.tech` |
+| OTP | Backend OTP, 4 digits (`Backend/src/core/otp/otp.service.js`). Override with `EXPO_PUBLIC_OTP_LENGTH`. |
+| Firebase / FCM | **Blocked**: needs `google-services.json` for `com.smspro.user` |
+| Icons / splash | **Blocked**: placeholders copied from CityFood; need SMSPRO art |
+
+## Foundation
+
+| Item | Status |
+|---|---|
+| API client: role tokens, 401 refresh (`src/api/client.js`) | Built, not tested |
+| SecureStore / AsyncStorage (`src/storage`) | Built, not tested |
+| AuthContext (`src/context/AuthContext.js`) | Built, not tested |
+| Socket client (`src/lib/socket.js`) | Built, not tested |
+
+## Screens
+
+| Web route | App route | Status |
+|---|---|---|
+| `/` (ModuleSelectionScreen) | `src/app/index.js` | Built, not tested |
+| `/user/auth/login` (phone → OTP → name) | `src/app/login.js` | Built, not tested |
+| `/profile` | `src/app/profile/index.js` (basic: name, phone, logout) | Built, not tested |
+| `/food/user/*` | `src/app/food/*` | Built, not tested |
+| `/porter/*` | `src/app/porter/*` | Built, not tested |
+| `/construction/*` | `src/app/construction/*` | Built, not tested |
+| `/amc/*` | `src/app/amc/*` | Built, not tested |
+| `/security/*` | `src/app/security/*` | Built, not tested |
+| Food cart (home header cart icon) | `src/app/food/cart.js` | Built, not tested |
+| Profile sub-pages | `src/app/profile/*` | Built, not tested |
+| Address picker, notifications, wallet, support | `src/app/*.js` | Built, not tested |
+| `/services/*` (Home Services) stage 1 | `src/app/services/*`: home, category, cart + checkout, bookings, booking detail (bids, pay, cancel) | Built, not tested |
+| Home Services stage 2 (part 1) | `src/app/services/service/[id].js` (service detail with variants), reschedule (`services/reschedule/[id].js`), rating on booking detail | Built, not tested |
+| Home Services stage 2 (part 2) | promo / wallet at checkout, live tracking, painting consultation, premium / interior pages | To do |
+| `/quick/*` (Groceries) | none | To do |
+| `/taxi/*` | none | To do |
+
+## Not built yet
+
+- Firebase phone OTP. When the server runs with `FIREBASE_OTP_ENABLED=true`, verify needs a Firebase ID token (`firebaseToken`) and a 6-digit code, so `@react-native-firebase/auth` would be required.
+- FCM token on login (`fcmToken`, `platform: "mobile"`).

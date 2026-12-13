@@ -1,0 +1,10 @@
+node_modules/
+.expo/
+dist/
+android/
+ios/
+.env
+google-services.json
+credentials.json
+*.jks
+*.keystore
