@@ -1,10 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
+import { useAuth } from "../context/AuthContext";
 import Screen from "../components/ui/Screen";
 import { colors, radius } from "../theme/tokens";
 
 // Mirrors the web's /all/vendorapps picker (VendorAppsScreen.jsx). Each card opens that
-// partner app's login; the route folders are added as each role is converted.
+// partner app's login; a signed-in partner goes straight to their own app.
 const VENDOR_APPS = [
   { id: "restaurant", title: "Login to Restaurant", tagline: "Manage menu & orders", href: "/restaurant/login" },
   { id: "seller", title: "Login to Seller App", tagline: "Sell your products", href: "/seller/login" },
@@ -12,8 +13,12 @@ const VENDOR_APPS = [
   { id: "contractor", title: "Login to Contractor", tagline: "Construction projects", href: "/contractor/login" },
 ];
 
+const HOME = { seller: "/seller", contractor: "/contractor" };
+
 export default function RolePicker() {
   const router = useRouter();
+  const { ready, role } = useAuth();
+  if (ready && role && HOME[role]) return <Redirect href={HOME[role]} />;
   return (
     <Screen>
       <Text style={styles.brand}>

@@ -42,6 +42,7 @@ module.exports = {
       "expo-image",
       ["expo-splash-screen", { image: "./assets/splash-native.png", imageWidth: 288, resizeMode: "contain", backgroundColor: "#ffffff" }],
       ["expo-location", { locationWhenInUsePermission: "SMSPRO Vendor uses your location." }],
+      ["expo-image-picker", { photosPermission: "SMSPRO Vendor uses your photos for product images and documents.", cameraPermission: "SMSPRO Vendor uses the camera for product photos and documents." }],
       ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#C9A04A", defaultChannel: "default" }],
     ],
     experiments: { typedRoutes: false },
