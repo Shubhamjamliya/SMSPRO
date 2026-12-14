@@ -64,6 +64,12 @@ const amcSubscriptionSchema = new mongoose.Schema(
     schedule: {
       mode: { type: String, enum: ['', 'instant', 'slot'], default: '' },
       at: { type: Date, default: null },
+      windowHours: { type: Number, default: null },
+    },
+    /** What instant booking added to the price, and the contractor's part of it. Frozen at booking. */
+    instant: {
+      charge: { type: Number, default: 0, min: 0 },
+      contractorShare: { type: Number, default: 0, min: 0 },
     },
     /** On a cover bought after an inspection: the inspection booking it came from. */
     inspectionId: { type: mongoose.Schema.Types.ObjectId, ref: 'AmcSubscription', default: null },
