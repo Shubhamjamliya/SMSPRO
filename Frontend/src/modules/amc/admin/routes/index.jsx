@@ -19,6 +19,8 @@ const MemberWork = React.lazy(() => import("../pages/MemberWork"));
 
 // The request and quotation screens are the Construction ones, pointed at the AMC API.
 const PackageRequests = React.lazy(() => import("@/modules/construction/admin/pages/PackageRequests"));
+const AllBookings = React.lazy(() => import("@/modules/construction/admin/pages/AllBookings"));
+const BookingDetail = React.lazy(() => import("@/modules/construction/admin/pages/BookingDetail"));
 const AmcQuotations = React.lazy(() => import("../pages/AmcQuotations"));
 const Visits = React.lazy(() => import("../pages/Visits"));
 const Contractors = React.lazy(() => import("../pages/Contractors"));
@@ -79,6 +81,8 @@ export default function AmcAdminRoutes() {
         <Route path="finance/refunds" element={<FinanceTransactions key="refunds" refundsOnly />} />
         <Route path="finance/gst" element={<GstReport />} />
 
+        <Route path="all-bookings" element={<AllBookings />} />
+        <Route path="all-bookings/:kind/:id" element={<BookingDetail />} />
         <Route path="requests" element={<PackageRequests key="amc" segment="amc" api={amcAdminApi} />} />
         <Route path="quotations" element={<AmcQuotations />} />
         <Route path="visits" element={<Visits />} />

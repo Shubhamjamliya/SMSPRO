@@ -59,6 +59,7 @@ export const amcAdminSidebarMenu = [
     title: "Bookings",
     permissionKey: "requests",
     items: [
+      { type: "link", label: "All bookings", icon: "LayoutGrid", path: "/admin/amc/all-bookings", permissionKey: "list" },
       { type: "link", label: "Requests", icon: "ClipboardCheck", path: "/admin/amc/requests", permissionKey: "list" },
     ],
   },

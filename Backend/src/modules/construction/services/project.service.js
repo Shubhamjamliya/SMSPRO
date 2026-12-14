@@ -97,6 +97,8 @@ export const createProjectFromPackageContract = async (packageRequestId) => {
       contractorId: request.assignedContractorId,
       title: request.package?.name || 'Construction project',
       agreedValue,
+      taxRatio: request.contract.price > 0 ? Math.round((request.contract.gstAmount || 0) / request.contract.price * 1e6) / 1e6 : 0,
+      gstPercent: request.contract.gstPercent || 0,
       // AMC pays per visit, so there is no retention to hold back.
       retentionPercent: segment === 'amc' ? 0 : (Number(money.retentionPercent) || 0),
       defectLiabilityDays: Number(money.defectLiabilityDays) || 0,
@@ -136,33 +138,47 @@ export const createProjectFromPackageContract = async (packageRequestId) => {
     throw err;
   }
 
+  // An itemised quotation carries its own payment plan — that is what the customer agreed to.
+  // A lump-sum one falls back to an advance/balance split, or a single full-value stage.
   const advance = round2(request.contract.advanceAmount || 0);
+  const quotedStages = request.contract.stages || [];
+  const hasSplit = advance > 0 && advance < agreedValue;
   // An AMC contract is paid for the maintenance that follows: whatever is not advance opens
-  // once the last visit is done, so the stages are named for that rather than for building work.
-  const proposedStages = segment === 'amc' && !(advance > 0 && advance < agreedValue)
-    ? [{
-      name: advance >= agreedValue ? 'Full payment (advance)' : 'Payment after completion',
-      percentage: 100,
-      description: advance >= agreedValue ? 'Paid up front' : 'Paid once every maintenance visit is completed',
-    }]
-    : advance > 0 && advance < agreedValue
-    ? [
-      {
-        name: 'Advance',
-        percentage: round2((advance / agreedValue) * 100),
-        description: 'Booking advance',
-      },
-      {
-        // Subtracted from 100 rather than computed independently, so the two
-        // percentages always sum to exactly 100 regardless of rounding.
-        name: segment === 'amc' ? 'Balance after completion' : 'Balance on completion',
-        percentage: round2(100 - round2((advance / agreedValue) * 100)),
-        description: segment === 'amc'
-          ? 'Paid once every maintenance visit is completed'
-          : 'Remaining balance on completion',
-      },
-    ]
-    : [];
+  // once the last visit is done, so the fallback stages are named for that rather than for building work.
+  const proposedStages = quotedStages.length > 0
+    ? quotedStages.map((stage) => ({
+      name: stage.name,
+      percentage: stage.percentage,
+      amount: stage.amount,
+      description: stage.description || '',
+    }))
+    : segment === 'amc' && !hasSplit
+      ? [{
+        name: advance >= agreedValue ? 'Full payment (advance)' : 'Payment after completion',
+        percentage: 100,
+        amount: agreedValue,
+        description: advance >= agreedValue ? 'Paid up front' : 'Paid once every maintenance visit is completed',
+      }]
+      : hasSplit
+        ? [
+          {
+            name: 'Advance',
+            percentage: round2((advance / agreedValue) * 100),
+            amount: advance,
+            description: 'Booking advance',
+          },
+          {
+            // Subtracted from 100 rather than computed independently, so the two
+            // percentages always sum to exactly 100 regardless of rounding.
+            name: segment === 'amc' ? 'Balance after completion' : 'Balance on completion',
+            percentage: round2(100 - round2((advance / agreedValue) * 100)),
+            amount: round2(agreedValue - advance),
+            description: segment === 'amc'
+              ? 'Paid once every maintenance visit is completed'
+              : 'Remaining balance on completion',
+          },
+        ]
+        : [];
   await buildStages(project, proposedStages);
 
   await PackageRequest.updateOne({ _id: request._id }, { $set: { projectId: project._id } });
@@ -204,9 +220,12 @@ const buildStages = async (project, proposedStages) => {
 
   stages.forEach((stage, index) => {
     const isLast = index === stages.length - 1;
+    const explicitAmount = stage.amount != null && Number.isFinite(Number(stage.amount))
+      ? round2(stage.amount)
+      : null;
     const amount = isLast
       ? round2(project.agreedValue - allocated)
-      : round2((project.agreedValue * Number(stage.percentage)) / 100);
+      : (explicitAmount !== null ? explicitAmount : round2((project.agreedValue * Number(stage.percentage)) / 100));
     allocated = round2(allocated + amount);
 
     rows.push({
@@ -218,6 +237,7 @@ const buildStages = async (project, proposedStages) => {
       description: stage.description || '',
       percentage: Number(stage.percentage) || 0,
       amount,
+      taxAmount: round2(amount * (Number(project.taxRatio) || 0)),
       targetDate: stage.targetDays
         ? new Date(Date.now() + Number(stage.targetDays) * 86400000)
         : null,

@@ -58,6 +58,17 @@ import {
   acceptContractController,
   declineContractController,
   sendPackageContractController,
+  startVideoCallController,
+  getVideoCallController,
+  endVideoCallController,
+  incomingVideoCallController,
+  acceptVideoCallController,
+  declineVideoCallController,
+  contractorEndVideoCallController,
+  resolveVideoSupportController,
+  listAllBookingsController,
+  getBookingDetailController,
+  cancelBookingController,
 } from '../controllers/packageRequest.controller.js';
 import {
   listBannersController,
@@ -75,6 +86,16 @@ import {
   deleteBudgetServiceController,
   getCustomerBudgetServicesController,
 } from '../controllers/budgetService.controller.js';
+import {
+  listQuoteItemsController,
+  createQuoteItemController,
+  updateQuoteItemController,
+  updateQuoteItemStatusController,
+  deleteQuoteItemController,
+  getQuotationConfigController,
+  customerQuotationPdfController,
+  adminQuotationPdfController,
+} from '../controllers/quotation.controller.js';
 import {
   listMaterialsController,
   createMaterialController,
@@ -328,6 +349,11 @@ router.post('/contractor/notifications/read', ...contractorAuth, markContractorN
 router.delete('/contractor/notifications', ...contractorAuth, clearContractorNotificationsController);
 // The booking page: start the journey, confirm arrival with the customer's OTP, send the report.
 router.patch('/contractor/availability', ...contractorAuth, updateAvailabilityController);
+// The customer's video call ringing on the contractor's phone.
+router.get('/contractor/video-calls/incoming', ...contractorAuth, incomingVideoCallController);
+router.post('/contractor/video-calls/:callId/accept', ...contractorAuth, acceptVideoCallController);
+router.post('/contractor/video-calls/:callId/decline', ...contractorAuth, declineVideoCallController);
+router.post('/contractor/video-calls/:callId/end', ...contractorAuth, contractorEndVideoCallController);
 router.get('/contractor/package-visits', ...contractorAuth, listContractorAssignedVisitsController);
 router.get('/contractor/package-requests/:id', ...contractorAuth, getContractorPackageRequestController);
 router.get('/contractor/package-requests/:id/route', ...contractorAuth, getContractorRequestRouteController);
@@ -343,6 +369,11 @@ router.post('/contractor/package-requests/:id/contract/decline', ...contractorAu
 router.get('/package-requests', ...customerAuth, listMyPackageRequestsController);
 router.get('/package-requests/:id', ...customerAuth, getMyPackageRequestController);
 router.post('/package-requests/:id/visit-otp', ...customerAuth, regenerateVisitOtpController);
+// Video call to the contractor who is visiting: ring, poll, hang up.
+router.post('/package-requests/:id/video-call', ...customerAuth, startVideoCallController);
+router.get('/package-requests/:id/video-call/:callId', ...customerAuth, getVideoCallController);
+router.post('/package-requests/:id/video-call/:callId/end', ...customerAuth, endVideoCallController);
+router.get('/package-requests/:id/quotation.pdf', ...customerAuth, customerQuotationPdfController);
 router.post('/package-requests/:id/contract/accept', ...customerAuth, acceptContractController);
 router.post('/package-requests/:id/contract/decline', ...customerAuth, declineContractController);
 router.get('/banners', ...customerAuth, getCustomerBannersController);
@@ -481,6 +512,30 @@ router.delete(
   deletePackageController,
 );
 
+// Construction and AMC bookings in one list, so it needs the right to see both.
+router.get(
+  '/admin/all-bookings',
+  ...adminAuth,
+  checkPermission('construction::settings', 'view'),
+  checkPermission('amc::requests', 'view'),
+  listAllBookingsController,
+);
+router.get(
+  '/admin/all-bookings/:kind/:id',
+  ...adminAuth,
+  checkPermission('construction::settings', 'view'),
+  checkPermission('amc::requests', 'view'),
+  getBookingDetailController,
+);
+// Cancelling can move money back, so it needs both modules' money rights.
+router.post(
+  '/admin/all-bookings/:kind/:id/cancel',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  checkPermission('amc::subscriptions', 'edit'),
+  cancelBookingController,
+);
+
 // ---------- Admin: package requests (customers selecting a package) ----------
 // Handled from the End to End section, under the same permission as its packages.
 
@@ -525,6 +580,14 @@ router.post(
   checkPermission('construction::settings', 'edit'),
   requireModuleEnabled,
   sendPackageContractController,
+);
+// Two unanswered video calls put a booking here; the office clears it once they have called the customer.
+router.post(
+  '/admin/package-requests/:id/video-support/resolve',
+  ...adminAuth,
+  checkPermission('construction::settings', 'edit'),
+  requireModuleEnabled,
+  resolveVideoSupportController,
 );
 // Giving money back sits behind the payments permission, like every other money action here.
 router.post(
@@ -608,6 +671,57 @@ router.delete(
   checkPermission('construction::settings', 'delete'),
   requireModuleEnabled,
   deleteBudgetServiceController,
+);
+
+// ---------- Admin: quotation rate card and builder config ----------
+// Same catalogue permission as materials: the rate card is catalogue data.
+
+router.get(
+  '/admin/quotation/items',
+  ...adminAuth,
+  checkPermission('construction::settings', 'view'),
+  listQuoteItemsController,
+);
+router.post(
+  '/admin/quotation/items',
+  ...adminAuth,
+  checkPermission('construction::settings', 'create'),
+  requireModuleEnabled,
+  createQuoteItemController,
+);
+router.patch(
+  '/admin/quotation/items/:id',
+  ...adminAuth,
+  checkPermission('construction::settings', 'edit'),
+  requireModuleEnabled,
+  updateQuoteItemController,
+);
+router.patch(
+  '/admin/quotation/items/:id/status',
+  ...adminAuth,
+  checkPermission('construction::settings', 'edit'),
+  requireModuleEnabled,
+  updateQuoteItemStatusController,
+);
+router.delete(
+  '/admin/quotation/items/:id',
+  ...adminAuth,
+  checkPermission('construction::settings', 'delete'),
+  requireModuleEnabled,
+  deleteQuoteItemController,
+);
+router.get(
+  '/admin/package-requests/:id/quotation.pdf',
+  ...adminAuth,
+  checkPermission('construction::settings', 'view'),
+  adminQuotationPdfController,
+);
+// What the builder opens with: the rate card for this kind of project, plus the admin's defaults.
+router.get(
+  '/admin/quotation/config',
+  ...adminAuth,
+  checkPermission('construction::settings', 'view'),
+  getQuotationConfigController,
 );
 
 // ---------- Admin: materials and material quote requests ----------

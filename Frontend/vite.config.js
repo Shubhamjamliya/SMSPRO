@@ -3,9 +3,6 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { createRequire } from 'module';
-
-const require = createRequire(import.meta.url);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -147,7 +144,7 @@ export default defineConfig({
     },
     proxy: {
       '/api/v1': {
-        target: process.env.VITE_BACKEND_PROXY_TARGET || 'http://localhost:5001',
+        target: process.env.VITE_BACKEND_PROXY_TARGET || 'http://localhost:5000',
         changeOrigin: true,
       },
     },

@@ -11,6 +11,13 @@ export const constructionAdminSidebarMenu = [
         path: "/admin/construction/dashboard",
         permissionKey: "list",
       },
+      {
+        type: "link",
+        label: "All bookings",
+        icon: "LayoutGrid",
+        path: "/admin/construction/all-bookings",
+        permissionKey: "list",
+      },
     ],
   },
   {
@@ -267,6 +274,13 @@ export const constructionAdminSidebarMenu = [
         label: "Module Settings",
         icon: "SlidersHorizontal",
         path: "/admin/construction/settings",
+        permissionKey: "list",
+      },
+      {
+        type: "link",
+        label: "Quotation Setup",
+        icon: "FileSignature",
+        path: "/admin/construction/quotation-setup",
         permissionKey: "list",
       },
       {

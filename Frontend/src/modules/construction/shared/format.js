@@ -96,6 +96,9 @@ export const siteVisitStatus = (r) => {
     case "arrived": return { text: "Visit in progress", tone: "bg-blue-50 text-blue-700" };
     case "report_submitted": return { text: "Visit complete", tone: "bg-emerald-50 text-emerald-700" };
     case "assigned": return { text: "Contractor assigned", tone: "bg-emerald-50 text-emerald-700" };
-    default: return { text: "Finding a contractor", tone: "bg-amber-50 text-amber-700" };
+    default:
+      return r.dispatchState === "awaiting_admin" || r.dispatch?.state === "awaiting_admin"
+        ? { text: "Assigning a contractor", tone: "bg-amber-50 text-amber-700" }
+        : { text: "Finding a contractor", tone: "bg-amber-50 text-amber-700" };
   }
 };

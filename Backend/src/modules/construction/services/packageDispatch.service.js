@@ -55,6 +55,17 @@ const alertOffice = (request, title, message) => notifyAdmins({
 /** Array filters and positional updates are not always cast by Mongoose, so ids are made real ObjectIds up front. */
 const oid = (value) => new mongoose.Types.ObjectId(String(value));
 
+/** How long a site-visit offer rings. Unanswered after this, the office assigns it. */
+const OFFER_SECONDS = Number(process.env.PACKAGE_OFFER_SECONDS) > 0 ? Number(process.env.PACKAGE_OFFER_SECONDS) : 60;
+
+/** Act the moment offers lapse; the every-minute cron only catches what a restart missed. */
+const sweepWhenOffersLapse = () => {
+  setTimeout(
+    () => expireStalePackageOffers().catch((e) => logger.warn(`[construction] offer sweep failed: ${e.message}`)),
+    OFFER_SECONDS * 1000 + 1000,
+  ).unref?.();
+};
+
 const audit = (action, extra) => recordAudit({
   module: 'construction',
   entityType: 'package_request',
@@ -345,9 +356,6 @@ export const dispatchRequest = async (requestId) => {
   // AMC: offer to everyone in range at once and hand it to the office if nobody takes it — never a "next batch".
   const isAmc = request.package?.segment === 'amc';
   const batchSize = isAmc ? Number.MAX_SAFE_INTEGER : (Number(settings.matching?.shortlistSize) || 5);
-  const responseHours = isAmc
-    ? (Number(settings.amc?.dispatchWaitHours) || 6)
-    : (Number(settings.matching?.leadResponseHours) || 24);
 
   const alreadyOffered = new Set((request.offers || []).map((o) => String(o.contractorId)));
   const everyone = await matchNearbyContractors(request);
@@ -383,7 +391,8 @@ export const dispatchRequest = async (requestId) => {
 
   const chosen = ranked.slice(0, batchSize);
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + responseHours * 60 * 60 * 1000);
+  const expiresAt = new Date(now.getTime() + OFFER_SECONDS * 1000);
+  sweepWhenOffersLapse();
 
   // Conditional on nobody having accepted meanwhile, so a slow re-send can never
   // push new offers onto a request that has just been taken.
@@ -417,7 +426,7 @@ export const dispatchRequest = async (requestId) => {
       source: 'NEW_LEAD',
       title: 'New site visit request — accept now',
       message: `${request.package?.name || 'Package'} in ${request.site?.city}`
-        + ` — first to accept gets it. Reply within ${responseHours}h`,
+        + ` — first to accept gets it. Reply within ${OFFER_SECONDS} seconds`,
       link: `/contractor/package-requests/${requestId}`,
       metadata: { packageRequestId: String(requestId) },
     }).catch(() => {});
@@ -462,9 +471,6 @@ export const resendToAll = async (requestId) => {
   }
 
   const settings = await getSettings();
-  const responseHours = request.package?.segment === 'amc'
-    ? (Number(settings.amc?.dispatchWaitHours) || 6)
-    : (Number(settings.matching?.leadResponseHours) || 24);
 
   const everyone = await matchNearbyContractors(request);
   const coverage = everyone.length;
@@ -497,7 +503,8 @@ export const resendToAll = async (requestId) => {
   }
 
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + responseHours * 60 * 60 * 1000);
+  const expiresAt = new Date(now.getTime() + OFFER_SECONDS * 1000);
+  sweepWhenOffersLapse();
 
   // Two separate writes: Mongo will not take a push and a positional update on the
   // same array in one statement. Each is conditional on nobody having accepted meanwhile.
@@ -549,7 +556,7 @@ export const resendToAll = async (requestId) => {
     ownerId: String(entry.contractor._id),
     source: 'NEW_LEAD',
     title,
-    message: `${request.package?.name || 'Package'} in ${request.site?.city} — reply within ${responseHours}h`,
+    message: `${request.package?.name || 'Package'} in ${request.site?.city} — reply within ${OFFER_SECONDS} seconds`,
     link: `/contractor/package-requests/${requestId}`,
     metadata: { packageRequestId: String(requestId) },
   }).catch(() => {});
@@ -638,6 +645,12 @@ export const acceptOffer = async (contractorIdRaw, requestId) => {
     throw new ValidationError('This request has expired');
   }
 
+  const byOffice = Boolean((won.offers || []).find((o) => String(o.contractorId) === String(contractorId))?.byOffice);
+  if (byOffice) {
+    won.assignedBy = 'admin';
+    await PackageRequest.updateOne({ _id: requestId }, { $set: { assignedBy: 'admin' } });
+  }
+
   // The others no longer need to see it as open — and should be told, so nobody keeps
   // tapping on an offer that is already gone.
   const losers = (won.offers || []).filter((o) => o.status === 'offered');
@@ -654,7 +667,8 @@ export const acceptOffer = async (contractorIdRaw, requestId) => {
   // allowed to go negative here and nets out automatically the next time
   // they are paid out, so this can never brick a brand-new contractor who
   // has not earned anything yet.
-  if (feeAmount > 0) {
+  // No fee when the office chose them.
+  if (feeAmount > 0 && !byOffice) {
     try {
       const { transaction } = await debitWallet({
         entityType: 'contractor',
@@ -693,7 +707,7 @@ export const acceptOffer = async (contractorIdRaw, requestId) => {
 
   await audit('package_request.accepted', {
     entityId: requestId,
-    after: { contractorId: String(contractorId), acceptanceFee: feeAmount || 0 },
+    after: { contractorId: String(contractorId), acceptanceFee: byOffice ? 0 : feeAmount || 0 },
     performedBy: { userId: contractorId, role: 'CONTRACTOR', actionAt: now },
   });
 
@@ -713,7 +727,21 @@ export const acceptOffer = async (contractorIdRaw, requestId) => {
   return won;
 };
 
-/** Turn a request down. If that was the last open offer, the next batch is tried. */
+/** Nobody took it: it is the office's to place (again). */
+const backToOffice = async (request, what) => {
+  await PackageRequest.updateOne(
+    { _id: request._id, assignedContractorId: null },
+    { $set: { 'dispatch.state': 'awaiting_admin' } },
+  );
+  const chosen = (request.offers || []).some((o) => o.byOffice);
+  alertOffice(
+    request,
+    'Assign a contractor to this site visit',
+    `${chosen ? 'The contractor you chose' : 'No contractor'} for ${request.package?.name || 'the package'} in ${request.site?.city} (${shortRef(request._id)}) ${chosen ? what : 'accepted it'}.`,
+  );
+};
+
+/** Turn a request down. If that was the last open offer, it goes to the office. */
 export const declineOffer = async (contractorIdRaw, requestId, { reason = 'other', note = '' } = {}) => {
   const contractorId = oid(contractorIdRaw);
   const now = new Date();
@@ -737,12 +765,7 @@ export const declineOffer = async (contractorIdRaw, requestId, { reason = 'other
   if (!updated) throw new ValidationError('This request is no longer open to you');
 
   const stillOpen = (updated.offers || []).some((o) => o.status === 'offered');
-  if (!stillOpen) {
-    // Everyone asked so far has said no — do not wait for the sweep, try the next batch.
-    dispatchRequest(requestId).catch((err) => {
-      logger.warn(`[construction] next batch failed for package request ${requestId}: ${err.message}`);
-    });
-  }
+  if (!stillOpen) await backToOffice(updated, 'rejected it');
   return { id: String(requestId) };
 };
 
@@ -759,7 +782,6 @@ export const expireStalePackageOffers = async () => {
   }).select('_id').lean();
 
   let expired = 0;
-  let resent = 0;
   for (const { _id } of stale) {
     const result = await PackageRequest.updateOne(
       { _id },
@@ -768,18 +790,11 @@ export const expireStalePackageOffers = async () => {
     );
     expired += result.modifiedCount ? 1 : 0;
 
-    const after = await PackageRequest.findById(_id).select('offers').lean();
+    const after = await PackageRequest.findById(_id).select('offers package site').lean();
     const stillOpen = (after?.offers || []).some((o) => o.status === 'offered');
-    if (!stillOpen) {
-      try {
-        const outcome = await dispatchRequest(_id);
-        if (outcome.sent > 0) resent += 1;
-      } catch (err) {
-        logger.warn(`[construction] re-send failed for package request ${_id}: ${err.message}`);
-      }
-    }
+    if (!stillOpen) await backToOffice(after, 'did not answer');
   }
-  return { expired, resent };
+  return { expired };
 };
 
 /**
@@ -908,7 +923,10 @@ export const assignContractor = async (requestId, contractorIdRaw, reqUser = nul
     throw new ValidationError('Choose an approved, active contractor');
   }
 
+  // The office picking someone SENDS them the request; it is theirs only once they accept.
   const now = new Date();
+  const expiresAt = new Date(now.getTime() + OFFER_SECONDS * 1000);
+  sweepWhenOffersLapse();
   const claimed = await PackageRequest.findOneAndUpdate(
     {
       _id: requestId,
@@ -916,15 +934,7 @@ export const assignContractor = async (requestId, contractorIdRaw, reqUser = nul
       'payment.status': { $in: ['paid', 'not_required'] },
       status: { $nin: ['awaiting_payment', 'lost'] },
     },
-    {
-      $set: {
-        assignedContractorId: contractorId,
-        assignedAt: now,
-        assignedBy: 'admin',
-        'dispatch.state': 'accepted',
-        'dispatch.lastDispatchedAt': now,
-      },
-    },
+    { $set: { 'dispatch.state': 'sent', 'dispatch.lastDispatchedAt': now } },
     { new: true },
   ).lean();
 
@@ -936,62 +946,49 @@ export const assignContractor = async (requestId, contractorIdRaw, reqUser = nul
     throw new ValidationError('This request has not been paid for, so it cannot be assigned yet');
   }
 
-  // Make the chosen contractor's offer an accepted one, adding it if they were never asked.
-  const upgraded = await PackageRequest.updateOne(
-    { _id: requestId, 'offers.contractorId': contractorId },
-    { $set: { 'offers.$[mine].status': 'accepted', 'offers.$[mine].respondedAt': now } },
-    { arrayFilters: [{ 'mine.contractorId': contractorId }] },
-  );
-  if (!upgraded.matchedCount) {
-    await PackageRequest.updateOne(
-      { _id: requestId },
-      {
-        $push: {
-          offers: {
-            contractorId,
-            status: 'accepted',
-            offeredAt: now,
-            respondedAt: now,
-            matchReasons: ['Assigned by the office'],
-          },
-        },
-      },
-    );
-  }
-
-  const losers = (claimed.offers || []).filter(
+  // Nobody else may take it while the chosen contractor is deciding.
+  const others = (claimed.offers || []).filter(
     (o) => o.status === 'offered' && String(o.contractorId) !== String(contractorId),
   );
   await PackageRequest.updateOne(
     { _id: requestId },
     { $set: { 'offers.$[o].status': 'withdrawn', 'offers.$[o].respondedAt': now } },
-    { arrayFilters: [{ 'o.status': 'offered' }] },
+    { arrayFilters: [{ 'o.status': 'offered', 'o.contractorId': { $ne: oid(contractorId) } }] },
   );
-  notifyOffersTaken(claimed, losers);
+  notifyOffersTaken(claimed, others);
 
-  const where = claimed.site?.city;
+  const offer = {
+    status: 'offered',
+    offeredAt: now,
+    expiresAt,
+    respondedAt: null,
+    reminderSentAt: null,
+    declineReason: '',
+    byOffice: true,
+    matchReasons: ['Chosen by the office'],
+  };
+  const updated = await PackageRequest.updateOne(
+    { _id: requestId, 'offers.contractorId': contractorId },
+    { $set: Object.fromEntries(Object.entries(offer).map(([k, v]) => [`offers.$[mine].${k}`, v])) },
+    { arrayFilters: [{ 'mine.contractorId': oid(contractorId) }] },
+  );
+  if (!updated.matchedCount) {
+    await PackageRequest.updateOne({ _id: requestId }, { $push: { offers: { contractorId, ...offer } } });
+  }
+
   notify({
     ownerType: 'CONTRACTOR',
     ownerId: String(contractorId),
     source: 'NEW_LEAD',
-    title: 'A site visit has been assigned to you',
-    message: `${claimed.package?.name || 'Package'} in ${where} (${shortRef(requestId)}) — open it for the customer's details.`,
+    title: 'The office has sent you a site visit',
+    message: `${claimed.package?.name || 'Package'} in ${claimed.site?.city} (${shortRef(requestId)}). Accept or reject it within ${OFFER_SECONDS} seconds.`,
     link: `/contractor/package-requests/${requestId}`,
     metadata: { packageRequestId: String(requestId) },
   }).catch(() => {});
-  notify({
-    ownerType: 'USER',
-    ownerId: String(claimed.customerId),
-    source: 'NEW_LEAD',
-    title: 'A contractor will visit your site',
-    message: `${contractor.businessName || 'A contractor'} has been assigned to your ${claimed.package?.name || 'package'} request in ${where}.`,
-    link: customerVisitLink(claimed, requestId),
-    metadata: { packageRequestId: String(requestId) },
-  }).catch(() => {});
 
-  await audit('package_request.assigned', {
+  await audit('package_request.offered_by_office', {
     entityId: requestId,
-    after: { contractorId: String(contractorId), by: 'admin' },
+    after: { contractorId: String(contractorId) },
     performedBy: reqUser ? extractPerformer(reqUser) : undefined,
   });
   return PackageRequest.findById(requestId).lean();
@@ -1050,7 +1047,8 @@ const toContractorView = (request, contractorId, now = new Date(), prospectiveFe
     assignedToMe,
     cancelled,
     // What accepting costs from the wallet (open offer) or already cost (assigned) — 0/null otherwise.
-    acceptanceFee: assignedToMe ? (request.acceptanceFee?.amount || 0) : (open ? prospectiveFee : null),
+    acceptanceFee: assignedToMe ? (request.acceptanceFee?.amount || 0) : (open ? (mine.byOffice ? 0 : prospectiveFee) : null),
+    fromOffice: Boolean(mine?.byOffice),
     // Refunded once the customer accepts this request's contract — see `packageVisit.service.js#respond`.
     acceptanceFeeRefunded: assignedToMe ? Boolean(request.acceptanceFee?.refundedAt) : false,
     // Where the site visit has got to, so the list can show "On the way" / "Report sent".

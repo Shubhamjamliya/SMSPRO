@@ -5,6 +5,9 @@ import { BadgeCheck, CheckCircle2, ShieldCheck } from "lucide-react";
 import { useLocation as useAppLocation } from "@food/hooks/useLocation";
 import { initRazorpayPayment } from "@food/utils/razorpay";
 import amcApi from "../services/api";
+import useProfileContact from "../services/useProfileContact";
+import SchedulePicker from "../components/SchedulePicker";
+import { whenLabel } from "../../shared/schedule";
 import { ConstructionPageShell, ConstructionPageHeader, EmptyState } from "@/modules/construction/user/components/ui";
 import SiteLocationPicker from "@/modules/construction/shared/SiteLocationPicker";
 import { serviceIcon } from "../../shared/serviceIcons";
@@ -46,6 +49,8 @@ export default function AmcMembershipBuy({ single = false }) {
     name: "", phone: "", city: "", area: "", address: "", lat: null, lng: null,
     state: "", pincode: "", landmark: "",
   });
+  useProfileContact(setInfo);
+  const [schedule, setSchedule] = useState({ mode: "instant", at: null });
   const [submitting, setSubmitting] = useState(false);
   const [mapAvailable, setMapAvailable] = useState(null);
   const [pending, setPending] = useState(null);
@@ -144,6 +149,11 @@ export default function AmcMembershipBuy({ single = false }) {
       toast.error("Please enter the city.");
       return;
     }
+    if (inspecting && schedule.mode === "slot" && !schedule.at) {
+      toast.error("Choose a day and time for the visit.");
+      document.getElementById("schedule-picker")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     setSubmitting(true);
     try {
       const body = {
@@ -157,7 +167,11 @@ export default function AmcMembershipBuy({ single = false }) {
         location: hasPin ? { lat: info.lat, lng: info.lng } : null,
       };
       const { subscription, razorpay } = single
-        ? await amcApi.bookPlan(plan.id, { ...body, type })
+        ? await amcApi.bookPlan(plan.id, {
+          ...body,
+          type,
+          ...(inspecting ? { scheduleMode: schedule.mode, scheduledAt: schedule.at?.toISOString() } : {}),
+        })
         : await amcApi.purchaseMembership({ ...body, membershipId: plan.id });
       if (razorpay) await openCheckout(subscription, razorpay);
       else {
@@ -204,7 +218,9 @@ export default function AmcMembershipBuy({ single = false }) {
             <h1 className="mt-2 text-lg font-extrabold text-slate-900">{done.plan?.name} {done.bookingType === "inspection" ? "booked" : "is active"}</h1>
             <p className="mt-1 text-xs font-medium text-slate-500">
               {done.bookingType === "inspection"
-                ? "We will set the visit date and tell you."
+                ? done.schedule?.mode === "slot"
+                  ? `Your visit is booked for ${whenLabel(done.schedule.at)}.`
+                  : "A technician is being sent to you as soon as possible."
                 : `Covered until ${longDate(done.endsAt)} · ${done.daysLeft} days`}
             </p>
           </div>
@@ -412,6 +428,8 @@ export default function AmcMembershipBuy({ single = false }) {
               <input id="state" type="text" value={info.state} onChange={(e) => setInfo((c) => ({ ...c, state: e.target.value }))} className={inputClass} />
             </div>
           </div>
+
+          {inspecting ? <SchedulePicker value={schedule} onChange={setSchedule} /> : null}
 
           <button type="submit" disabled={submitting || verifying} className={`${primaryButton} w-full`}>
             {submitting || verifying

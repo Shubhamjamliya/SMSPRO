@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { useLocation as useAppLocation } from "@food/hooks/useLocation";
 import { initRazorpayPayment } from "@food/utils/razorpay";
 import constructionApi from "../services/api";
 import { ConstructionPageShell, ConstructionPageHeader } from "../components/ui";
 import { toDisplayPackage } from "../../shared/packageTheme";
 import SiteLocationPicker from "../../shared/SiteLocationPicker";
 import { END_TO_END_PATH } from "../serviceTypes";
+import { useCustomerAutofill } from "../useCustomerAutofill";
 
 const labelClass = "mb-1 block text-sm font-medium text-gray-700";
 const inputClass =
@@ -56,7 +56,6 @@ const rupees = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
 export default function RequirementBuilder() {
   const { packageId } = useParams();
   const navigate = useNavigate();
-  const { location } = useAppLocation();
 
   const [allPackages, setAllPackages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -130,12 +129,8 @@ export default function RequirementBuilder() {
     setBuilderPackage(residential.find((p) => p.popular) || residential[0] || null);
   }, [loading, allPackages, packageId]);
 
-  // Start the site city from the customer's saved location; whatever they type wins.
-  useEffect(() => {
-    if (location?.city) {
-      setCustomerInfo((c) => (c.city ? c : { ...c, city: location.city }));
-    }
-  }, [location?.city]);
+  // Start the contact and site fields from the logged-in user and saved location; edits win.
+  useCustomerAutofill(setCustomerInfo);
 
   /** A place was chosen on the map (suggestion, tap, drag or "my location"): fill the fields it knows. */
   const handlePick = (place) => {
@@ -301,7 +296,7 @@ export default function RequirementBuilder() {
 
 *Customer Name:* ${customerInfo.name || "Customer"}
 *Phone:* ${customerInfo.phone || "N/A"}
-*Location:* ${customerInfo.address || customerInfo.city || location?.city || "N/A"}${
+*Location:* ${customerInfo.address || customerInfo.city || "N/A"}${
   Number.isFinite(customerInfo.lat) ? `\n*Map pin:* https://www.google.com/maps?q=${customerInfo.lat},${customerInfo.lng}` : ""}
 *Start Date:* ${customerInfo.startDate}
 ${customerInfo.notes ? `*Notes:* ${customerInfo.notes}` : ""}`;
@@ -362,7 +357,7 @@ ${customerInfo.notes ? `*Notes:* ${customerInfo.notes}` : ""}`;
             <button
               type="button"
               onClick={() => navigate(`/construction/site-visits/${sent.id}`)}
-              className={`${primaryButton} mt-5`}
+              className={`${primaryButton} mt-5 w-full`}
             >
               Track my site visit
             </button>
@@ -433,47 +428,59 @@ ${customerInfo.notes ? `*Notes:* ${customerInfo.notes}` : ""}`;
     <ConstructionPageShell showBottomNav={false}>
       <ConstructionPageHeader title="Select Package" backTo={END_TO_END_PATH} />
 
-      <div className="mx-auto w-full max-w-xl px-4 py-5">
-        <h1 className="text-lg font-semibold text-gray-900">{segmentLabel} Requirement</h1>
-        <p className="mt-1 text-sm text-gray-500">
+      <div className="mx-auto w-full max-w-xl px-4 py-4">
+        <h1 className="text-lg font-bold text-gray-900">{segmentLabel} Requirement</h1>
+        <p className="mt-0.5 text-xs text-gray-500">
           {packageId
             ? "Enter your built-up area and floors to see an estimate."
             : "Choose a package, then enter your built-up area and floors to see an estimate."}
         </p>
 
-        <form onSubmit={handleSubmitRequirement} className="mt-5 space-y-5">
+        <form onSubmit={handleSubmitRequirement} className="mt-4 space-y-4">
           {/* Package: picked here only when none came from the address. */}
           {packageId ? (
-            <div>
-              <span className={labelClass}>Package</span>
-              <p className="text-sm text-gray-900">
-                {builderPackage.name} — {builderPackage.price} per sq.ft
+            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
+              <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Package</span>
+              <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                {builderPackage.name} · {builderPackage.price} / sq.ft
               </p>
             </div>
           ) : (
             <fieldset>
               <legend className={labelClass}>Package</legend>
-              <div className="space-y-2">
-                {tiers.map((pkg) => (
-                  <label
-                    key={pkg.id}
-                    className="flex cursor-pointer items-center gap-3 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
-                  >
-                    <input
-                      type="radio"
-                      name="package"
-                      checked={builderPackage.id === pkg.id}
-                      onChange={() => setBuilderPackage(pkg)}
-                    />
-                    <span className="flex-1 text-gray-900">{pkg.name}</span>
-                    <span className="text-gray-500">{pkg.price} per sq.ft</span>
-                  </label>
-                ))}
+              <div className="grid grid-cols-2 gap-2">
+                {tiers.map((pkg) => {
+                  const selected = builderPackage.id === pkg.id;
+                  return (
+                    <label
+                      key={pkg.id}
+                      className={`flex cursor-pointer flex-col justify-between rounded-xl border px-3 py-2.5 text-left transition-all ${
+                        selected
+                          ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900"
+                          : "border-gray-200 bg-white hover:border-gray-300"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[13px] font-semibold leading-tight text-gray-900">{pkg.name}</span>
+                        <input
+                          type="radio"
+                          name="package"
+                          checked={selected}
+                          onChange={() => setBuilderPackage(pkg)}
+                          className="mt-0.5 shrink-0 accent-slate-900"
+                        />
+                      </div>
+                      <span className="mt-1.5 text-xs font-bold text-slate-600">
+                        {pkg.price} <span className="font-medium text-slate-400">/ sq.ft</span>
+                      </span>
+                    </label>
+                  );
+                })}
               </div>
             </fieldset>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-4">
             <div>
               <label htmlFor="plotArea" className={labelClass}>
                 Built-up area per floor (sq.ft)
@@ -492,66 +499,85 @@ ${customerInfo.notes ? `*Notes:* ${customerInfo.notes}` : ""}`;
               />
             </div>
             <div>
-              <label htmlFor="floors" className={labelClass}>
-                Number of floors
-              </label>
-              <select
+              <span className={labelClass}>Number of floors</span>
+              <div
                 id="floors"
-                value={floors}
-                onChange={(e) => setFloors(e.target.value === "" ? "" : Number(e.target.value))}
-                className={inputClass}
-                required
+                tabIndex={-1}
+                role="radiogroup"
+                aria-label="Number of floors"
+                className="grid grid-cols-4 gap-2 outline-none"
               >
-                <option value="" disabled>Select number of floors</option>
-                <option value={1}>Ground (G)</option>
-                <option value={2}>Ground + 1</option>
-                <option value={3}>Ground + 2</option>
-                <option value={4}>Ground + 3</option>
-              </select>
+                {[
+                  { value: 1, label: "G", sub: "1 floor" },
+                  { value: 2, label: "G + 1", sub: "2 floors" },
+                  { value: 3, label: "G + 2", sub: "3 floors" },
+                  { value: 4, label: "G + 3", sub: "4 floors" },
+                ].map((opt) => {
+                  const active = floorCount === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setFloors(opt.value)}
+                      className={`rounded-xl border px-2 py-2 text-center transition-all ${
+                        active
+                          ? "border-slate-900 bg-slate-900 text-white shadow-2xs"
+                          : "border-gray-200 bg-white text-slate-800 hover:border-gray-300"
+                      }`}
+                    >
+                      <span className="block text-xs font-bold leading-tight">{opt.label}</span>
+                      <span className={`block text-[10px] ${active ? "text-slate-300" : "text-slate-400"}`}>
+                        {opt.sub}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
-          {/* Estimate */}
-          <div className="rounded-md border border-gray-200 bg-gray-50 p-4 text-sm">
+          {/* Combined Estimate & Visiting Fee Summary */}
+          <div className="rounded-xl border border-gray-200 bg-white p-3.5 text-sm shadow-2xs">
             <div className="flex justify-between text-gray-600">
               <span>Rate</span>
-              <span>₹{ratePerSqft.toLocaleString("en-IN")} / sq.ft</span>
+              <span className="font-semibold text-gray-900">₹{ratePerSqft.toLocaleString("en-IN")} / sq.ft</span>
             </div>
             {hasArea ? (
               <>
-                <div className="mt-1 flex justify-between text-gray-600">
+                <div className="mt-1 flex justify-between text-xs text-gray-500">
                   <span>
                     {areaPerFloor.toLocaleString("en-IN")} sq.ft × {floorCount} floor{floorCount === 1 ? "" : "s"}
                   </span>
                   <span>{totalBuiltupArea.toLocaleString("en-IN")} sq.ft</span>
                 </div>
-                <div className="mt-3 flex justify-between border-t border-gray-200 pt-3 font-semibold text-gray-900">
+                <div className="mt-2.5 flex justify-between border-t border-gray-100 pt-2.5 font-semibold text-gray-900">
                   <span>Estimated cost</span>
                   <span>₹{estimatedCost.toLocaleString("en-IN")}</span>
                 </div>
               </>
             ) : (
-              <p className="mt-2 border-t border-gray-200 pt-3 text-gray-500">
-                Enter the built-up area per floor and choose the number of floors to see your estimate.
+              <p className="mt-1.5 text-xs text-gray-500">
+                Enter area per floor and choose floors to see your estimate.
               </p>
             )}
-          </div>
 
-          {/* Visiting fee: what is charged now, separate from the estimate above. */}
-          <div className="rounded-md border border-gray-200 p-4 text-sm">
-            <div className="flex justify-between font-medium text-gray-900">
-              <span>Site visiting fee</span>
-              <span>{visitingFee > 0 ? rupees(visitingFee) : "Free"}</span>
+            <div className="mt-3 border-t border-gray-100 pt-3">
+              <div className="flex justify-between font-medium text-gray-900">
+                <span>Site visiting fee</span>
+                <span className="font-bold">{visitingFee > 0 ? rupees(visitingFee) : "Free"}</span>
+              </div>
+              <p className="mt-0.5 text-xs text-gray-500">
+                {visitingFee > 0
+                  ? segment === "commercial"
+                    ? "Paid now. Once confirmed, our team assigns a contractor to your site visit."
+                    : "Paid now. Your request goes to nearby contractors once payment is confirmed."
+                  : segment === "commercial"
+                    ? "No charge for the site visit. Our team will assign a contractor shortly."
+                    : "No charge for the site visit. Sent to contractors near your site straight away."}
+              </p>
             </div>
-            <p className="mt-1 text-xs text-gray-500">
-              {visitingFee > 0
-                ? segment === "commercial"
-                  ? "Paid now. Once the payment is confirmed, our team assigns a contractor to your site visit."
-                  : "Paid now. Your request is sent to contractors near your site once the payment is confirmed."
-                : segment === "commercial"
-                  ? "There is no charge for the site visit. Our team will assign a contractor to it shortly."
-                  : "There is no charge for the site visit. Your request is sent to contractors near your site straight away."}
-            </p>
           </div>
 
           {/* Contact */}

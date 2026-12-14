@@ -3,8 +3,8 @@ import app from './src/app.js';
 import { config } from './src/config/env.js';
 import { validateConfig } from './src/config/validateEnv.js';
 import { connectDB, disconnectDB } from './src/config/db.js';
-import { connectRedis, closeRedis } from './src/config/redis.js';
-import { initSocket } from './src/config/socket.js';
+import { connectRedis, closeRedis, getRedisClient } from './src/config/redis.js';
+import { initSocket, initRedisEmitter, getIO, shouldUseSeparateSocketServer } from './src/config/socket.js';
 import { initializeQueues, closeBullMQConnection } from './src/queues/index.js';
 import { expireExpiredOffers } from './src/modules/food/admin/services/admin.service.js';
 import { syncExpiredFssaiNotifications } from './src/modules/food/restaurant/services/fssaiExpiry.service.js';
@@ -65,23 +65,48 @@ const startServer = async () => {
         // 2. Create HTTP server from Express app
         const httpServer = http.createServer(app);
 
-        // 3. Initialize Socket.IO with the HTTP server (Redis adapter when Redis enabled)
-        await initSocket(httpServer);
+        if (config.redisEnabled) {
+            await connectRedis();
+        }
+
+        // 3. Socket.IO. Normally it runs in socket-server.js on SOCKET_PORT and the API
+        // broadcasts through the Redis emitter; without Redis it stays on this server.
+        //
+        // shouldUseSeparateSocketServer() reads only the flags, so REDIS_ENABLED=true
+        // with an unreachable Redis used to hand off to a socket server that could not
+        // start, while the API skipped Socket.IO entirely — real-time went fully dark.
+        // Verify the client actually connected before giving up local Socket.IO.
+        const redisLive = !config.redisEnabled || Boolean(getRedisClient()?.isReady);
+        const separateSocket = shouldUseSeparateSocketServer() && redisLive;
+
+        if (shouldUseSeparateSocketServer() && !redisLive) {
+            logger.error(
+                '[Socket] REDIS_ENABLED=true but Redis is not reachable — keeping Socket.IO on the API ' +
+                'server instead of handing off to socket-server.js. Fix REDIS_URL, then restart.',
+            );
+        }
+
+        if (separateSocket) {
+            initRedisEmitter(getRedisClient());
+            logger.info(`[Socket] Socket.IO runs in socket-server.js on port ${config.socketPort}; API emits via Redis`);
+        } else {
+            if (config.socketSeparate) {
+                logger.warn('[Socket] Redis is disabled — Socket.IO attached to the API server instead of socket-server.js');
+            }
+            await initSocket(httpServer);
+        }
 
         // 3a. Home Service realtime (its own /home-service namespace) + booking schedulers
         try {
-            const { getIO } = await import('./src/config/socket.js');
             const { createRequire } = await import('module');
             const requireCjs = createRequire(import.meta.url);
-            requireCjs('./src/modules/home-service/index.js').startHomeServiceRealtime(getIO());
+            requireCjs('./src/modules/home-service/index.js').startHomeServiceRealtime(getIO(), {
+                connections: !separateSocket,
+            });
         } catch (err) {
             logger.error(`Home Service realtime startup error: ${err.message}`);
         }
 
-        if (config.redisEnabled) {
-            await connectRedis();
-        }
-        
         // 5a. Watchdog: Recover stuck orders from previous run
         try {
             const { recoverStuckOrders } = await import('./src/modules/food/orders/services/order.service.js');

@@ -60,6 +60,8 @@ function resolveNativeInitialRoute() {
   if (isCustomerModulePath(pathname)) return pathname
 
   if (pathname.startsWith('/seller')) return pathname
+  if (pathname.startsWith('/contractor')) return pathname
+  if (pathname.startsWith('/user/auth')) return pathname
 
   if (pathname.startsWith('/restaurant')) return `/food${pathname}`
   if (pathname.startsWith('/delivery')) return `/food${pathname}`

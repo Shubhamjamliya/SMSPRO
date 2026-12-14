@@ -2,7 +2,7 @@ import { takingWork } from '../../construction/utils/availability.js';
 import mongoose from 'mongoose';
 import { ValidationError } from '../../../core/auth/errors.js';
 import { recordAudit } from '../../../core/audit/audit.service.js';
-import { creditWallet } from '../../../core/payments/wallet.service.js';
+import { refundWalletBalance } from '../../food/user/services/userWallet.service.js';
 import { logger } from '../../../utils/logger.js';
 import { Profession } from '../../construction/models/profession.model.js';
 import { ContractorProfile } from '../../construction/models/contractorProfile.model.js';
@@ -25,7 +25,7 @@ import { AmcMembershipVisit } from '../models/amcMembershipVisit.model.js';
  * A contractor with no zone is never offered anything.
  */
 
-export const OFFER_MINUTES = Number(process.env.AMC_OFFER_MINUTES) > 0 ? Number(process.env.AMC_OFFER_MINUTES) : 30;
+export const OFFER_MINUTES = Number(process.env.AMC_OFFER_MINUTES) > 0 ? Number(process.env.AMC_OFFER_MINUTES) : 1;
 const alive = { isDeleted: { $ne: true } };
 const oid = (v) => new mongoose.Types.ObjectId(String(v));
 const same = (a, b) => String(a) === String(b);
@@ -96,7 +96,7 @@ const contractorsInZones = async (zoneIds) => {
 
 const waiting = (sub) => sub.services.filter((s) => s.assignment === 'offering' && !s.contractorId);
 
-const sendOffers = async (sub, contractors, serviceIds, stage) => {
+const sendOffers = async (sub, contractors, serviceIds, stage, title = 'New AMC job') => {
   const expiresAt = new Date(Date.now() + OFFER_MINUTES * 60 * 1000);
   const offers = contractors.map((c) => ({
     contractorId: c._id, subcategoryIds: serviceIds.map(oid), stage, status: 'pending', sentAt: new Date(), expiresAt,
@@ -105,10 +105,15 @@ const sendOffers = async (sub, contractors, serviceIds, stage) => {
   contractors.forEach((c) => tell(
     'CONTRACTOR',
     c._id,
-    'New AMC job',
-    `${sub.plan.name} in ${sub.site?.city || 'your zone'}. Accept it within ${OFFER_MINUTES} minutes.`,
+    title,
+    `${sub.plan.name} in ${sub.site?.city || 'your zone'}. Accept it within ${OFFER_MINUTES} minute${OFFER_MINUTES === 1 ? '' : 's'}.`,
     '/contractor/amc-jobs',
   ));
+  // Move on the moment the offer lapses; the cron only catches what a restart missed.
+  setTimeout(
+    () => advanceDispatch(sub._id).catch((e) => logger.error(`[amc] dispatch ${sub._id}: ${e.message}`)),
+    OFFER_MINUTES * 60 * 1000 + 1000,
+  ).unref?.();
 };
 
 const toOffice = async (sub, serviceIds) => {
@@ -154,7 +159,8 @@ export const advanceDispatch = async (subscriptionId) => {
   const idle = open.filter((s) => !covered(s.subcategoryId));
   if (!idle.length) return;
 
-  const triedSingle = (id) => (sub.offers || []).some((o) => o.stage === 'single' && o.subcategoryIds.some((s) => same(s, id)));
+  // An office pick that was turned down goes back to the office, not out to everyone again.
+  const triedSingle = (id) => (sub.offers || []).some((o) => ['all', 'single', 'office'].includes(o.stage) && o.subcategoryIds.some((s) => same(s, id)));
   await toOffice(sub, idle.filter((s) => triedSingle(s.subcategoryId)).map((s) => s.subcategoryId));
   const fresh = idle.filter((s) => !triedSingle(s.subcategoryId));
   if (!fresh.length) return;
@@ -224,6 +230,8 @@ export const listContractorOffers = async (contractorId) => {
         endsAt: sub.endsAt,
         expiresAt: offer.expiresAt,
         wholePlan: offer.stage === 'all',
+        fromOffice: offer.stage === 'office',
+        schedule: sub.schedule?.at ? { mode: sub.schedule.mode, at: sub.schedule.at } : null,
         services: services.map((s) => ({ name: s.name, visits: s.visitsTotal, amountPerVisit: s.contractorAmount || 0 })),
       });
     }
@@ -303,6 +311,11 @@ export const listAssignable = async (subscriptionId, subcategoryId) => {
     .sort((a, b) => (Number(b.inZone) + Number(b.doesService)) - (Number(a.inZone) + Number(a.doesService)));
 };
 
+/**
+ * The office picks a contractor for one service. This SENDS them the job — it is theirs only
+ * once they accept. If they reject it, or do not answer in OFFER_MINUTES, the service comes
+ * back to the office (see `advanceDispatch`).
+ */
 export const adminAssign = async (subscriptionId, subcategoryId, contractorId, performer = null) => {
   const contractor = await ContractorProfile.findOne({ _id: contractorId, ...alive, status: 'approved' })
     .select('businessName zones baseLocation isActive').lean();
@@ -310,21 +323,36 @@ export const adminAssign = async (subscriptionId, subcategoryId, contractorId, p
   const zones = await ensureContractorZones(contractor);
   if (!zones.length) throw new ValidationError('This contractor has no zone. Assign them a zone first.');
 
-  const now = new Date();
-  const result = await AmcSubscription.updateOne(
-    { _id: subscriptionId, status: 'active', services: { $elemMatch: { subcategoryId: oid(subcategoryId), assignment: { $ne: 'cancelled' } } } },
-    {
-      $set: {
-        'services.$.contractorId': oid(contractorId),
-        'services.$.assignment': 'assigned',
-        'services.$.assignedAt': now,
-      },
-    },
+  const sub = await AmcSubscription.findOne({ _id: subscriptionId, status: 'active' }).lean();
+  const service = sub?.services.find((s) => same(s.subcategoryId, subcategoryId));
+  if (!service || service.assignment === 'cancelled') throw new ValidationError('That service cannot be assigned');
+  if (service.contractorId && same(service.contractorId, contractorId)) {
+    throw new ValidationError('This contractor already has this service');
+  }
+  const previous = service.contractorId;
+
+  // Nobody else may take it while this contractor is deciding.
+  await AmcSubscription.updateOne(
+    { _id: subscriptionId },
+    { $set: { 'offers.$[o].status': 'closed' } },
+    { arrayFilters: [{ 'o.status': 'pending', 'o.subcategoryIds': oid(subcategoryId) }] },
   );
-  if (!result.matchedCount) throw new ValidationError('That service cannot be assigned');
-  await settleAssignment(oid(subscriptionId), oid(contractorId), [subcategoryId]);
-  await audit('amc_subscription.assigned_by_office', subscriptionId, { contractorId: String(contractorId), subcategoryId: String(subcategoryId) }, performer);
-  tell('CONTRACTOR', contractorId, 'AMC job assigned to you', 'The office assigned you an AMC service.', '/contractor/amc-jobs');
+  await AmcSubscription.updateOne(
+    { _id: subscriptionId, 'services.subcategoryId': oid(subcategoryId) },
+    { $set: { 'services.$.contractorId': null, 'services.$.assignment': 'offering', 'services.$.assignedAt': null } },
+  );
+  if (previous) {
+    await AmcMembershipVisit.updateMany(
+      { subscriptionId, subcategoryId: oid(subcategoryId), status: OPEN_VISIT },
+      { $set: { contractorId: null } },
+    );
+    tell('CONTRACTOR', previous, 'AMC job moved', 'The office has given this AMC service to someone else.', '/contractor/amc-jobs');
+  }
+
+  await sendOffers(sub, [{ _id: oid(contractorId) }], [String(subcategoryId)], 'office', 'The office has sent you an AMC job');
+  // A combined offer closed above may have covered other services too: keep those moving.
+  await advanceDispatch(subscriptionId);
+  await audit('amc_subscription.offered_by_office', subscriptionId, { contractorId: String(contractorId), subcategoryId: String(subcategoryId) }, performer);
 };
 
 /**
@@ -377,17 +405,13 @@ export const refundService = async (subscriptionId, subcategoryId, { reason = ''
   let transactionId = '';
   try {
     if (amount > 0) {
-      const { transaction } = await creditWallet({
-        entityType: 'user',
-        entityId: String(sub.customerId),
-        amount,
-        description: `Refund: ${service.name} (${sub.plan.name}) — no technician available`,
-        category: 'order_refund',
-        module: 'amc',
-        metadata: { subscriptionId: String(sub._id), subcategoryId: String(subcategoryId) },
-        countAsEarning: false,
+      transactionId = `service-refund-${sub._id}-${subcategoryId}`;
+      await refundWalletBalance(sub.customerId, amount, `Refund: ${service.name} (${sub.plan.name}) — no technician available`, {
+        module: 'construction',
+        reasonCode: 'REFUND',
+        refundTransactionId: transactionId,
+        subscriptionId: String(sub._id),
       });
-      transactionId = String(transaction?._id || '');
     }
   } catch (error) {
     await AmcSubscription.updateOne(

@@ -301,7 +301,7 @@ export const sendMaterialQuotation = async (id, data, reqUser = null) => {
     ownerId: String(updated.customerId),
     source: 'QUOTATION_RECEIVED',
     title: 'Your material quote is ready',
-    message: `${shortRef(id)} — ${grandTotal.toLocaleString('en-IN')} including delivery. Review and accept to go ahead.`,
+    message: `${shortRef(id)} — ₹${grandTotal.toLocaleString('en-IN')} including delivery. Review and accept to go ahead.`,
     link: customerLink(id),
     metadata: { materialRequestId: String(id) },
   }).catch(() => {});
@@ -354,7 +354,7 @@ const respondToQuotation = async (customerId, id, accept, { note = '' } = {}) =>
     source: 'NEW_LEAD',
     title: accept ? 'Material quotation accepted' : 'Material quotation declined',
     message: accept
-      ? `${updated.contact?.name} accepted the quote for ${shortRef(id)} — ${Number(updated.quotation.grandTotal).toLocaleString('en-IN')}. Arrange delivery.`
+      ? `${updated.contact?.name} accepted the quote for ${shortRef(id)} — ₹${Number(updated.quotation.grandTotal).toLocaleString('en-IN')}. Arrange delivery.`
       : `${updated.contact?.name} declined the quote for ${shortRef(id)}${note ? `: ${note}` : '.'}`,
     link: adminLink,
     metadata: { materialRequestId: String(id) },

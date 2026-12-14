@@ -81,7 +81,7 @@ export default function BannerCarousel() {
 
   return (
     <section
-      className="relative overflow-hidden rounded-3xl bg-slate-200 shadow-md"
+      className="relative overflow-hidden rounded-2xl bg-slate-900 shadow-sm"
       aria-roledescription="carousel"
       aria-label="Offers and announcements"
       onMouseEnter={() => setPaused(true)}
@@ -106,7 +106,7 @@ export default function BannerCarousel() {
             <Wrapper
               key={banner._id}
               {...(tappable ? { type: "button", onClick: () => open(banner) } : {})}
-              className={`relative block aspect-[12/5] w-full shrink-0 overflow-hidden text-left ${
+              className={`relative block aspect-[30/11] w-full shrink-0 overflow-hidden text-left ${
                 tappable ? "cursor-pointer" : ""
               }`}
               aria-roledescription="slide"

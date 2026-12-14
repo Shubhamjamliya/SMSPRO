@@ -7,6 +7,14 @@ import { ConstructionPageShell, ConstructionPageHeader } from "../components/ui"
 import { dateTime, fullMoney, shortDate } from "../../shared/format";
 import { AmcQuoteBreakdown, AmcVisitSchedule } from "../components/AmcQuoteView";
 import AdvancePayCard from "../components/AdvancePayCard";
+import { saveBlob } from "../../shared/downloadFile";
+
+const COST_SECTIONS = [
+  ["material", "Materials required"],
+  ["composite", "Work items (materials and labour included)"],
+  ["labour", "Labour"],
+  ["other", "Equipment, transport and other"],
+];
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
@@ -128,6 +136,18 @@ export default function SiteQuotationDetail() {
   const report = request.visit?.report;
   const amc = request.amc;
   const balance = Math.max(0, (contract.price || 0) - (contract.advanceAmount || 0));
+  const itemised = contract.lineItems?.length > 0;
+  const lineGroups = COST_SECTIONS
+    .map(([type, key]) => ({ key, lines: (contract.lineItems || []).filter((l) => (l.costType || "composite") === type) }))
+    .filter((g) => g.lines.length);
+
+  const downloadPdf = async () => {
+    try {
+      saveBlob(await flavor.api.downloadSiteVisitQuotation(id), `${contract.number}.pdf`);
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not download the quotation"));
+    }
+  };
 
   return (
     <ConstructionPageShell showBottomNav={false}>
@@ -155,17 +175,73 @@ export default function SiteQuotationDetail() {
         {amc ? <AmcQuoteBreakdown quote={amc.quote} /> : null}
         {amc ? <AmcVisitSchedule visits={amc.visits} planned={amc.planned} /> : null}
 
+        {itemised ? (
+          <Block title="What is included">
+            <div className="space-y-3">
+              {lineGroups.map((g) => (
+                <div key={g.key}>
+                  <p className="text-[12px] font-extrabold text-slate-700">{g.key}</p>
+                  <div className="mt-1 divide-y divide-slate-100 rounded-lg border border-slate-200">
+                    {g.lines.map((line, i) => (
+                      <div key={i} className="flex items-start justify-between gap-3 px-3 py-2 text-[13px]">
+                        <span className="min-w-0 text-slate-800">
+                          {line.description}
+                          {line.specification ? <span className="ml-1 text-slate-500">({line.specification})</span> : null}
+                          <span className="block text-[12px] text-slate-500">
+                            {line.quantity} {line.unit} × {fullMoney(line.rate)}
+                          </span>
+                        </span>
+                        <span className="shrink-0 font-bold tabular-nums text-slate-900">{fullMoney(line.amount)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Block>
+        ) : null}
+
         {!amc ? (
         <Block title="Price breakdown">
           <div className="overflow-hidden rounded-lg border border-slate-200 text-sm">
-            <Row label="Package estimate at booking">{fullMoney(request.estimatedCost)}</Row>
-            <Row label="Quoted price" strong>{fullMoney(contract.price)}</Row>
+            {itemised ? (
+              <>
+                <Row label="Item total">{fullMoney(contract.subtotal)}</Row>
+                {contract.discountAmount > 0 ? <Row label={`Discount (${contract.discountPercent}%)`}>− {fullMoney(contract.discountAmount)}</Row> : null}
+                {contract.contingencyAmount > 0 ? <Row label={`Contingency (${contract.contingencyPercent}%)`}>{fullMoney(contract.contingencyAmount)}</Row> : null}
+                {contract.gstPercent > 0 ? <Row label={`GST (${contract.gstPercent}%)`}>{fullMoney(contract.gstAmount)}</Row> : null}
+                <Row label="Total payable" strong>{fullMoney(contract.price)}</Row>
+              </>
+            ) : (
+              <>
+                <Row label="Package estimate at booking">{fullMoney(request.estimatedCost)}</Row>
+                <Row label="Quoted price" strong>{fullMoney(contract.price)}</Row>
+              </>
+            )}
             {contract.advanceAmount > 0 ? <Row label="Advance to start work">{fullMoney(contract.advanceAmount)}</Row> : null}
-            {contract.advanceAmount > 0 ? <Row label="Balance, paid in stages">{fullMoney(balance)}</Row> : null}
+            {contract.advanceAmount > 0 && !itemised ? <Row label="Balance, paid in stages">{fullMoney(balance)}</Row> : null}
             {request.visitingFee > 0 ? <Row label="Visiting fee already paid">{fullMoney(request.visitingFee)}</Row> : null}
             {contract.durationDays ? <Row label="Estimated duration">{contract.durationDays} days</Row> : null}
           </div>
         </Block>
+        ) : null}
+
+        {itemised && contract.stages?.length ? (
+          <Block title="Payment schedule">
+            <div className="overflow-hidden rounded-lg border border-slate-200 text-sm">
+              {contract.stages.map((st, i) => (
+                <Row key={i} label={`${i + 1}. ${st.name}${st.isAdvance ? " (advance)" : ""} · ${st.percentage}%`}>{fullMoney(st.amount)}</Row>
+              ))}
+            </div>
+            <p className="mt-2 text-[12px] text-slate-500">The advance starts the work. The rest is paid to the contractor stage by stage, only after you approve each one.</p>
+          </Block>
+        ) : null}
+
+        {/* The PDF is laid out for a construction quotation; an AMC quote's visits are not in it. */}
+        {!amc && flavor.api.downloadSiteVisitQuotation ? (
+          <button type="button" onClick={downloadPdf} className="w-full rounded-xl border border-slate-200 bg-white py-3 text-[13px] font-extrabold text-slate-800">
+            Download quotation (PDF)
+          </button>
         ) : null}
 
         {contract.scope && !amc ? (

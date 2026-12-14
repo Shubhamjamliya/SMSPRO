@@ -28,10 +28,10 @@ export default function UserBottomNav({ items = [], ariaLabel = "Navigation", th
   const capsuleSizing = items.length > 4 ? "w-full min-w-0 px-1" : "min-w-[4.5rem] px-3.5";
   return (
     <nav
-      className="md:hidden pointer-events-none fixed inset-x-0 bottom-0 z-[500] px-5 pb-4"
+      className="md:hidden pointer-events-none fixed inset-x-0 bottom-0 z-[500] px-3 pb-4"
       aria-label={ariaLabel}
     >
-      <div className={`pointer-events-auto mx-auto flex h-[62px] max-w-[400px] items-center rounded-full ${t.bar} p-[5px] shadow-[0_10px_28px_rgba(28,25,23,0.14)] dark:bg-[#1c1c1c] dark:shadow-[0_10px_28px_rgba(0,0,0,0.45)]`}>
+      <div className={`pointer-events-auto mx-auto flex h-[62px] max-w-[420px] items-center rounded-full ${t.bar} p-[5px] shadow-[0_10px_28px_rgba(28,25,23,0.14)] dark:bg-[#1c1c1c] dark:shadow-[0_10px_28px_rgba(0,0,0,0.45)]`}>
         {items.map((item) => {
           const Icon = item.icon;
           const active = Boolean(item.active);
@@ -59,7 +59,7 @@ export default function UserBottomNav({ items = [], ariaLabel = "Navigation", th
                   strokeWidth={active ? 2.4 : 1.75}
                 />
                 <span
-                  className={`whitespace-nowrap text-[11px] leading-none ${
+                  className={`whitespace-nowrap ${items.length > 4 ? "text-[10px] sm:text-[11px]" : "text-[11px]"} leading-none ${
                     active
                       ? `font-semibold ${t.text}`
                       : "font-medium text-[#7A7A7A] dark:text-neutral-400"

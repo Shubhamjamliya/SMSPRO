@@ -13,6 +13,7 @@ import { adminSidebarMenu } from "@food/utils/adminSidebarMenu"
 import { quickAdminSidebarMenu } from "@food/utils/quickAdminSidebarMenu"
 import { commonAdminSidebarMenu } from "@food/utils/commonAdminSidebarMenu"
 import { taxiAdminSidebarMenu } from "@/modules/taxi/admin/utils/taxiAdminSidebarMenu"
+import AdminBookingAlert from "@/modules/construction/admin/components/AdminBookingAlert";
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -140,7 +141,7 @@ export default function AdminLayout() {
       {/* Main Content Area */}
       <div className={`
         flex-1 flex min-h-0 flex-col transition-all duration-300 ease-in-out min-w-0
-        ${isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-80'}
+        ${isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'}
       `}>
         {/* Top Navbar */}
         <AdminNavbar onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
@@ -182,6 +183,7 @@ export default function AdminLayout() {
             ) : (
               <Outlet />
             )}
+            <AdminBookingAlert />
           </div>
         </main>
       </div>

@@ -1,9 +1,10 @@
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import HomeHeader from "@food/components/user/home/HomeHeader";
 import { useLocation as useAppLocation } from "@food/hooks/useLocation";
 import { useLocationSelector } from "@food/components/user/UserLayout";
+import { flavorForPath } from "../flavor";
 import ConstructionBottomNav from "./BottomNav";
 import FloatingServiceSwitcher from "@/modules/common/components/FloatingServiceSwitcher";
 
@@ -20,25 +21,45 @@ export function ConstructionPageShell({
   showServiceSwitcher = false,
 }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { location } = useAppLocation();
   const { openLocationSelector } = useLocationSelector();
+  const notificationsPath =
+    flavorForPath(pathname).key === "amc" ? "/amc/notifications" : "/construction/notifications";
 
   return (
     <AppMobileFrame bgClassName="bg-slate-50">
-      <div className={cn("w-full flex-1 flex flex-col justify-between", showBottomNav ? "pb-20" : "pb-6", className)}>
+      <div
+        className={cn(
+          "w-full flex-1 flex flex-col justify-between",
+          showBottomNav ? (showServiceSwitcher ? "pb-36" : "pb-24") : "pb-6",
+          className,
+        )}
+      >
         <div className="w-full">
           {showServiceSwitcher ? (
-            <HomeHeader
-              activeTab="construction"
-              location={location}
-              handleLocationClick={() => openLocationSelector?.()}
-            />
+            <div className="sticky top-0 z-50 w-full bg-white">
+              <HomeHeader
+                activeTab="construction"
+                location={location}
+                handleLocationClick={() => openLocationSelector?.()}
+                notificationsPath={notificationsPath}
+              />
+            </div>
           ) : null}
 
           {children}
         </div>
 
-        {showBottomNav ? <ConstructionBottomNav /> : null}
+        {showBottomNav ? (
+          <>
+            <div
+              aria-hidden="true"
+              className="md:hidden pointer-events-none fixed inset-x-0 bottom-0 z-[490] h-20 bg-gradient-to-t from-slate-50 via-slate-50/85 to-transparent"
+            />
+            <ConstructionBottomNav />
+          </>
+        ) : null}
       </div>
       <FloatingServiceSwitcher />
     </AppMobileFrame>

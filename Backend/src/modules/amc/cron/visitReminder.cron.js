@@ -21,7 +21,7 @@ export function startAmcVisitReminderCron() {
     logger.info('[amc] visit reminder cron scheduled (daily 08:00)');
 
     // Membership job offers that ran out of time move on to the next contractors, or the office.
-    cron.schedule('*/5 * * * *', async () => {
+    cron.schedule('* * * * *', async () => {
         try {
             await advanceExpiredOffers();
         } catch (error) {

@@ -21,6 +21,10 @@ import {
   validateContractResponseDto,
 } from '../validators/packageVisit.validator.js';
 import { validateObjectId } from '../validators/catalog.validator.js';
+import * as videoCalls from '../services/videoCall.service.js';
+import { listAllBookings } from '../services/allBookings.service.js';
+import { getBookingDetail } from '../services/bookingDetail.service.js';
+import { cancelBooking } from '../services/bookingCancel.service.js';
 
 const handle = (error, res, next) => {
   if (error instanceof ValidationError) {
@@ -213,6 +217,62 @@ export const declineContractController = wrap(async (req, res) => {
   const id = validateObjectId(req.params.id, 'request id');
   const request = await visits.declineContract(req.user.userId, id, validateContractResponseDto(req.body));
   return sendResponse(res, 200, 'Contract declined', { request });
+});
+
+// ---------- Video calls ----------
+
+export const startVideoCallController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'request id');
+  return sendResponse(res, 200, 'Calling your contractor', await videoCalls.startCall(req.user.userId, id));
+});
+
+export const getVideoCallController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'request id');
+  const callId = validateObjectId(req.params.callId, 'call id');
+  return sendResponse(res, 200, 'Video call', await videoCalls.getCallForCustomer(req.user.userId, id, callId));
+});
+
+export const endVideoCallController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'request id');
+  const callId = validateObjectId(req.params.callId, 'call id');
+  return sendResponse(res, 200, 'Call ended', await videoCalls.endCallByCustomer(req.user.userId, id, callId));
+});
+
+export const incomingVideoCallController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Incoming call', await videoCalls.getIncomingForContractor(req.user.userId))
+));
+
+export const acceptVideoCallController = wrap(async (req, res) => {
+  const callId = validateObjectId(req.params.callId, 'call id');
+  return sendResponse(res, 200, 'Call answered', await videoCalls.acceptCall(req.user.userId, callId));
+});
+
+export const declineVideoCallController = wrap(async (req, res) => {
+  const callId = validateObjectId(req.params.callId, 'call id');
+  return sendResponse(res, 200, 'Call declined', await videoCalls.declineCall(req.user.userId, callId));
+});
+
+export const contractorEndVideoCallController = wrap(async (req, res) => {
+  const callId = validateObjectId(req.params.callId, 'call id');
+  return sendResponse(res, 200, 'Call ended', await videoCalls.endCallByContractor(req.user.userId, callId));
+});
+
+export const listAllBookingsController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'All bookings', await listAllBookings(req.query))
+));
+
+export const getBookingDetailController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Booking', { booking: await getBookingDetail(req.params.kind, req.params.id) })
+));
+
+export const cancelBookingController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Booking cancelled', await cancelBooking(req.params.kind, req.params.id, req.body, req.user))
+));
+
+export const resolveVideoSupportController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'request id');
+  const request = await videoCalls.resolveSupport(id);
+  return sendResponse(res, 200, 'Marked as handled', { request });
 });
 
 // ---------- Admin ----------

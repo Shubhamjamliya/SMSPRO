@@ -20,8 +20,11 @@ const ActivityLog = React.lazy(() => import("../pages/ActivityLog"));
 const Packages = React.lazy(() => import("../pages/Packages"));
 const Banners = React.lazy(() => import("../pages/Banners"));
 const PackageRequests = React.lazy(() => import("../pages/PackageRequests"));
+const AllBookings = React.lazy(() => import("../pages/AllBookings"));
+const BookingDetail = React.lazy(() => import("../pages/BookingDetail"));
 const PackageQuotations = React.lazy(() => import("../pages/PackageQuotations"));
 const BudgetServices = React.lazy(() => import("../pages/BudgetServices"));
+const QuotationSetup = React.lazy(() => import("../pages/QuotationSetup"));
 const Materials = React.lazy(() => import("../pages/Materials"));
 const MaterialRequests = React.lazy(() => import("../pages/MaterialRequests"));
 
@@ -79,9 +82,12 @@ function ConstructionAdminRoutesInner() {
       <Route path="disputes" element={<Disputes />} />
       <Route path="disputes/:disputeId" element={<DisputeDetail />} />
       <Route path="dashboard" element={<Dashboard />} />
+      <Route path="all-bookings" element={<AllBookings />} />
+      <Route path="all-bookings/:kind/:id" element={<BookingDetail />} />
       <Route path="payments" element={<Navigate to="/admin/construction/payments/contractor" replace />} />
       <Route path="payments/user" element={<PaymentControl key="user" section="user" />} />
       <Route path="payments/commission" element={<ContractorCommission />} />
+      <Route path="quotation-setup" element={<QuotationSetup />} />
       <Route path="dev-settings" element={<DevSettings />} />
       <Route path="payments/contractor" element={<PaymentControl key="contractor" section="contractor" />} />
       <Route path="reports" element={<Reports />} />

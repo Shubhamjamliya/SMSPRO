@@ -101,7 +101,8 @@ export const getPlanCheckout = async (planId, type, { lat, lng } = {}) => {
   };
 };
 
-const snapshotOf = ({ plan, service, category }, terms, { contact, site, location }) => ({
+const snapshotOf = ({ plan, service, category }, terms, { contact, site, location, schedule }) => ({
+  schedule: schedule || { mode: '', at: null },
   plan: {
     name: `${service.name} · ${terms.name}`,
     tier: plan.tier,

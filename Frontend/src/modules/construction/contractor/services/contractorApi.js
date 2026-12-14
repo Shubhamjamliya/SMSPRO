@@ -10,6 +10,12 @@ const contractorApi = {
   setAvailability: async (body) => unwrap(await axiosInstance.patch(`${BASE}/availability`, body))?.contractor,
   getMe: async () => unwrap(await axiosInstance.get(`${BASE}/auth/me`))?.contractor,
 
+  // ---------- Customer video calls ----------
+  getIncomingVideoCall: async () => unwrap(await axiosInstance.get(`${BASE}/video-calls/incoming`)),
+  acceptVideoCall: async (id) => unwrap(await axiosInstance.post(`${BASE}/video-calls/${id}/accept`)),
+  declineVideoCall: async (id) => unwrap(await axiosInstance.post(`${BASE}/video-calls/${id}/decline`)),
+  endVideoCall: async (id) => unwrap(await axiosInstance.post(`${BASE}/video-calls/${id}/end`)),
+
   // ---------- Registration (BRD W1–W4) ----------
   getDraft: async () => unwrap(await axiosInstance.get(`${BASE}/onboarding/draft`)),
   saveDraft: async (patch) => unwrap(await axiosInstance.patch(`${BASE}/onboarding/draft`, patch)),

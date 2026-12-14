@@ -6,11 +6,10 @@ import amcApi from "../services/api";
 import { SectionLabel } from "@/modules/construction/user/components/ui";
 import { getImageUrl } from "@/shared/utils/getImageUrl";
 import { rupees } from "./MembershipBox";
+import { whenLabel } from "../../shared/schedule";
 
 const card = "rounded-2xl bg-white p-3.5 shadow-xs ring-1 ring-slate-200";
 
-const dayLabel = (value) =>
-  new Date(value).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
 const STATE = {
   pending: { label: "Date coming soon", className: "bg-slate-100 text-slate-600" },
@@ -116,7 +115,7 @@ export default function PlanVisits({ subscriptionId, extras, onPaid }) {
                   </div>
                   {v.date ? (
                     <p className="mt-2 flex items-center gap-1.5 text-[13px] font-bold text-slate-800">
-                      <CalendarDays className="h-3.5 w-3.5 text-orange-500" /> {dayLabel(v.date)}
+                      <CalendarDays className="h-3.5 w-3.5 text-orange-500" /> {whenLabel(v.date)}
                     </p>
                   ) : null}
 

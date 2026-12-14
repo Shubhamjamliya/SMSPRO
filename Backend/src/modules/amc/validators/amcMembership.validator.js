@@ -188,7 +188,22 @@ const purchaseSchema = z.object({
 
 const bookingSchema = purchaseSchema.omit({ membershipId: true }).extend({
   type: z.enum(['direct', 'inspection'], { errorMap: () => ({ message: 'Choose how to book' }) }),
+  /** Inspections: come now, or at `scheduledAt`. */
+  scheduleMode: z.enum(['instant', 'slot']).optional(),
+  scheduledAt: z.string().trim().max(40).optional(),
 });
+
+const SLOT_DAYS_AHEAD = 8;
+
+const scheduleFrom = (data) => {
+  if (data.type !== 'inspection') return null;
+  if (data.scheduleMode !== 'slot') return { mode: 'instant', at: new Date() };
+  const at = new Date(data.scheduledAt || '');
+  if (Number.isNaN(at.getTime())) throw new ValidationError('Choose a day and time for the visit');
+  if (at.getTime() < Date.now() - 5 * 60 * 1000) throw new ValidationError('That time has already passed. Choose another slot.');
+  if (at.getTime() > Date.now() + SLOT_DAYS_AHEAD * 24 * 60 * 60 * 1000) throw new ValidationError('Choose a slot within the next week');
+  return { mode: 'slot', at };
+};
 
 const placeFrom = (data) => {
   const digits = phoneDigits(data.contact.phone);
@@ -218,7 +233,7 @@ export const validatePurchaseDto = (body = {}) => {
 
 export const validateBookingDto = (body = {}) => {
   const data = parse(bookingSchema, body);
-  return { type: data.type, ...placeFrom(data) };
+  return { type: data.type, schedule: scheduleFrom(data), ...placeFrom(data) };
 };
 
 const paymentSchema = z.object({

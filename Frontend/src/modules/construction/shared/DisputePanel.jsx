@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Scale, ShieldAlert, X } from "lucide-react";
 import { PhotoPicker } from "./FilePicker";
+import SelectMenu from "./SelectMenu";
 import { fullMoney, dateTime } from "./format";
 
 /**
@@ -289,17 +290,30 @@ function RaiseDialog({ stages, onClose, onSubmit }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
   const chosen = stages.find((s) => String(s._id) === String(stageId));
   const valid = description.trim().length >= 20;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-black/40 p-3 sm:p-4"
       onClick={onClose}
       role="presentation"
     >
       <div
-        className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-4 sm:rounded-2xl"
+        className="max-h-[82dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-xl"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -326,19 +340,19 @@ function RaiseDialog({ stages, onClose, onSubmit }) {
         <label className="block text-[11px] font-bold text-slate-700" htmlFor="dispute-stage">
           Which stage is this about?
         </label>
-        <select
+        <SelectMenu
           id="dispute-stage"
           value={stageId}
-          onChange={(e) => setStageId(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-slate-500"
-        >
-          <option value="">The project as a whole</option>
-          {stages.map((s) => (
-            <option key={s._id} value={s._id}>
-              {s.sequence}. {s.name} — {fullMoney(s.amount)}
-            </option>
-          ))}
-        </select>
+          onChange={setStageId}
+          options={[
+            { value: "", label: "The project as a whole" },
+            ...stages.map((s) => ({
+              value: s._id,
+              label: `${s.sequence}. ${s.name} — ${fullMoney(s.amount)}`,
+            })),
+          ]}
+          className="mt-1"
+        />
 
         {/* The consequence, stated BEFORE they commit to it. */}
         {chosen ? (
@@ -359,16 +373,13 @@ function RaiseDialog({ stages, onClose, onSubmit }) {
         <label className="mt-3 block text-[11px] font-bold text-slate-700" htmlFor="dispute-reason">
           What is the disagreement about?
         </label>
-        <select
+        <SelectMenu
           id="dispute-reason"
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-slate-500"
-        >
-          {DISPUTE_REASONS.map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
+          onChange={setReason}
+          options={DISPUTE_REASONS.map(([value, label]) => ({ value, label }))}
+          className="mt-1"
+        />
 
         <label className="mt-3 block text-[11px] font-bold text-slate-700" htmlFor="dispute-desc">
           What happened?
@@ -377,7 +388,7 @@ function RaiseDialog({ stages, onClose, onSubmit }) {
           id="dispute-desc"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          rows={4}
+          rows={3}
           placeholder="Be specific — dates, what was expected, what was found."
           className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-slate-500"
         />

@@ -4,7 +4,7 @@ import { extractPerformer } from '../../../core/utils/performer.js';
 import { buildPaginationOptions, buildPaginatedResult } from '../../../utils/helpers.js';
 import { logger } from '../../../utils/logger.js';
 import { Payment } from '../../../core/payments/models/payment.model.js';
-import { creditWallet } from '../../../core/payments/wallet.service.js';
+import { refundWalletBalance } from '../../food/user/services/userWallet.service.js';
 import {
   createRazorpayOrder,
   getRazorpayKeyId,
@@ -413,6 +413,7 @@ export const listPackageRequests = async (query = {}) => {
   if (PACKAGE_REQUEST_STATUSES.includes(query.status)) filter.status = query.status;
   if (PACKAGE_SEGMENTS.includes(query.segment)) filter['package.segment'] = query.segment;
   if (query.needsAssignment === 'true') Object.assign(filter, NEEDS_ASSIGNMENT);
+  if (query.needsSupport === 'true') filter['videoSupport.escalatedAt'] = { $ne: null };
   Object.assign(filter, quotationFilter(query.quotation));
 
   const [docs, total] = await Promise.all([
@@ -467,13 +468,14 @@ export const packageRequestCounts = async (segment = '') => {
   const scope = PACKAGE_SEGMENTS.includes(segment)
     ? { 'package.segment': segment }
     : {};
-  const [rows, needsAssignment] = await Promise.all([
+  const [rows, needsAssignment, needsSupport] = await Promise.all([
     PackageRequest.aggregate([{ $match: scope }, { $group: { _id: '$status', total: { $sum: 1 } } }]),
     PackageRequest.countDocuments({ ...NEEDS_ASSIGNMENT, ...scope }),
+    PackageRequest.countDocuments({ ...scope, 'videoSupport.escalatedAt': { $ne: null } }),
   ]);
   const counts = Object.fromEntries(PACKAGE_REQUEST_STATUSES.map((s) => [s, 0]));
   rows.forEach((row) => { if (row._id in counts) counts[row._id] = row.total; });
-  return { ...counts, needsAssignment, quotations: await quotationCounts(scope) };
+  return { ...counts, needsAssignment, needsSupport, quotations: await quotationCounts(scope) };
 };
 
 export const updatePackageRequestStatus = async (id, { status, adminNote }, reqUser = null) => {
@@ -547,16 +549,12 @@ export const refundVisitingFee = async (id, { reason }, reqUser = null) => {
   }
 
   try {
-    await creditWallet({
-      entityType: 'user',
-      entityId: String(claimed.customerId),
-      amount: claimed.payment.amount,
-      description: `Refund: site visiting fee ${reference(claimed._id)}`,
-      category: 'other',
-      paymentId: claimed.payment.paymentRecordId || null,
-      metadata: { type: 'package_visit_fee_refund', requestId: String(claimed._id), reason },
+    await refundWalletBalance(claimed.customerId, claimed.payment.amount, `Refund: site visiting fee ${reference(claimed._id)}`, {
       module: 'construction',
-      countAsEarning: false,
+      reasonCode: 'CANCELLATION_REFUND',
+      refundTransactionId: `visit-fee-${claimed._id}`,
+      requestId: String(claimed._id),
+      reason,
     });
   } catch (error) {
     await PackageRequest.updateOne(

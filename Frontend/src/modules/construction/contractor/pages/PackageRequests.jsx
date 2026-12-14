@@ -208,7 +208,9 @@ export default function PackageRequests() {
                       }`}
                     >
                       <Clock className="h-3 w-3" />
-                      {left === 0 ? "Expiring" : `${left}h left`}
+                      {new Date(request.expiresAt) - Date.now() < 3600000
+                        ? `${Math.max(0, Math.round((new Date(request.expiresAt) - Date.now()) / 1000))}s left`
+                        : `${left}h left`}
                     </span>
                   ) : request.assignedToMe && VISIT_STAGE_LABEL[request.visitStage] ? (
                     <span

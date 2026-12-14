@@ -57,6 +57,14 @@ const amcSubscriptionSchema = new mongoose.Schema(
     membershipId: { type: mongoose.Schema.Types.ObjectId, ref: 'AmcMembership', default: null, index: true },
     planId: { type: mongoose.Schema.Types.ObjectId, ref: 'AmcPlan', default: null },
     bookingType: { type: String, enum: ['membership', 'plan', 'inspection'], default: 'membership', index: true },
+    /** Set when the office cancels the booking. */
+    cancelledAt: { type: Date, default: null },
+    cancelReason: { type: String, default: '', trim: true, maxlength: 300 },
+    /** Inspections: when the customer wants the visit. The office may move it. */
+    schedule: {
+      mode: { type: String, enum: ['', 'instant', 'slot'], default: '' },
+      at: { type: Date, default: null },
+    },
     /** On a cover bought after an inspection: the inspection booking it came from. */
     inspectionId: { type: mongoose.Schema.Types.ObjectId, ref: 'AmcSubscription', default: null },
     /** On an inspection booking: the price the office sent afterwards. */
@@ -142,8 +150,9 @@ const amcSubscriptionSchema = new mongoose.Schema(
       type: [{
         contractorId: { type: mongoose.Schema.Types.ObjectId, ref: 'ContractorProfile', required: true },
         subcategoryIds: { type: [mongoose.Schema.Types.ObjectId], default: [] },
-        /** 'all' = every service together, to someone who does them all; 'single' = one service. */
-        stage: { type: String, enum: ['all', 'single'], required: true },
+        /** 'all' = every service together, to someone who does them all; 'single' = one service;
+         *  'office' = the office picked this contractor, who still accepts or rejects. */
+        stage: { type: String, enum: ['all', 'single', 'office'], required: true },
         status: { type: String, enum: ['pending', 'accepted', 'rejected', 'expired', 'closed'], default: 'pending' },
         sentAt: { type: Date, default: Date.now },
         expiresAt: { type: Date, required: true },

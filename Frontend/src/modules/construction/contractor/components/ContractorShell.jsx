@@ -4,6 +4,8 @@ import { ArrowLeft, Building2, CalendarClock, FileText, HardHat, Home, Menu } fr
 import { getContractorUser } from "../utils/authContractor";
 import ContractorSidebar from "./ContractorSidebar";
 import ContractorNotifications from "./ContractorNotifications";
+import IncomingVideoCall from "./IncomingVideoCall";
+import NewBookingAlert from "./NewBookingAlert";
 import { CONSTRUCTION_FONT } from "../../shared/fonts";
 
 const TABS = [
@@ -45,6 +47,10 @@ export default function ContractorShell({ title, subtitle, children, action, onB
   return (
     <div className="min-h-screen bg-slate-50 pb-20 antialiased" style={{ fontFamily: CONSTRUCTION_FONT }}>
       <ContractorSidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
+      {/* A customer's video call rings here, on whatever page the contractor is on. */}
+      <IncomingVideoCall />
+      {/* A new job rings until it is looked at. */}
+      <NewBookingAlert />
 
       <header className="sticky top-0 z-10 border-b border-gray-100 bg-white/95 px-4 py-3.5 backdrop-blur">
         <div className={`mx-auto flex items-center justify-between gap-2 ${width}`}>

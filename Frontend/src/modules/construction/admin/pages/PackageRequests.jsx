@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, ClipboardList, Eye, MapPin, Phone, RotateCcw, UserCheck } from "lucide-react";
+import { AlertTriangle, ClipboardList, Eye, MapPin, Phone, RotateCcw, UserCheck, Video } from "lucide-react";
 import { PageHeader, AdminTable, StatusBadge } from "@/shared/components/admin";
 import Button from "@/shared/components/ui/Button";
 import Input from "@/shared/components/ui/Input";
@@ -139,6 +139,8 @@ export default function PackageRequests({ segment = "residential", api = constru
   const [counts, setCounts] = useState({});
   const [status, setStatus] = useState("");
   const [needsAssignment, setNeedsAssignment] = useState(false);
+  const [needsSupport, setNeedsSupport] = useState(false);
+  const [resolving, setResolving] = useState(false);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
 
@@ -165,6 +167,7 @@ export default function PackageRequests({ segment = "residential", api = constru
         status: status || undefined,
         segment,
         needsAssignment: needsAssignment ? "true" : undefined,
+        needsSupport: needsSupport ? "true" : undefined,
         page,
         limit: PAGE_SIZE,
       });
@@ -183,7 +186,7 @@ export default function PackageRequests({ segment = "residential", api = constru
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, segment, needsAssignment, page]);
+  }, [status, segment, needsAssignment, needsSupport, page]);
 
   // `needsAssignment` is a cut across the statuses, not another status, so it is not added in.
   const totalAll = STATUSES.reduce((sum, s) => sum + (counts[s.value] || 0), 0);
@@ -208,7 +211,7 @@ export default function PackageRequests({ segment = "residential", api = constru
     setAssigningId(contractor.id);
     try {
       await api.assignPackageRequest(selected._id, contractor.id);
-      toast.success(`Assigned to ${contractor.businessName}. They have been notified.`);
+      toast.success(`Sent to ${contractor.businessName}. It is theirs once they accept.`);
       setAssignOpen(false);
       setSelected(null);
       load();
@@ -280,6 +283,20 @@ export default function PackageRequests({ segment = "residential", api = constru
     }
   };
 
+  const resolveSupport = async () => {
+    if (!selected) return;
+    setResolving(true);
+    try {
+      await api.resolveVideoSupport(selected._id);
+      toast.success("Marked as handled. The customer can video call again.");
+      load();
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not update this request"));
+    } finally {
+      setResolving(false);
+    }
+  };
+
   const confirmRefund = async () => {
     if (!selected) return;
     setRefundBusy(true);
@@ -309,6 +326,11 @@ export default function PackageRequests({ segment = "residential", api = constru
         <div>
           <p className="font-semibold text-gray-900">{shortRef(row)}</p>
           <p className="text-xs text-gray-500">{dateTime(row.createdAt)}</p>
+          {row.videoSupport?.escalatedAt ? (
+            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 ring-1 ring-red-200">
+              <Video className="h-3 w-3" /> Call the customer
+            </span>
+          ) : null}
         </div>
       ),
     },
@@ -418,10 +440,11 @@ export default function PackageRequests({ segment = "residential", api = constru
       <div className="flex gap-2 overflow-x-auto pb-1">
         <button
           type="button"
-          className={tabClass(status === "" && !needsAssignment)}
+          className={tabClass(status === "" && !needsAssignment && !needsSupport)}
           onClick={() => {
             setStatus("");
             setNeedsAssignment(false);
+            setNeedsSupport(false);
             setPage(1);
           }}
         >
@@ -433,11 +456,26 @@ export default function PackageRequests({ segment = "residential", api = constru
           onClick={() => {
             setStatus("");
             setNeedsAssignment(true);
+            setNeedsSupport(false);
             setPage(1);
           }}
         >
           Needs contractor ({counts.needsAssignment || 0})
         </button>
+        {api.resolveVideoSupport ? (
+          <button
+            type="button"
+            className={tabClass(needsSupport)}
+            onClick={() => {
+              setStatus("");
+              setNeedsAssignment(false);
+              setNeedsSupport(true);
+              setPage(1);
+            }}
+          >
+            Needs a call ({counts.needsSupport || 0})
+          </button>
+        ) : null}
         {STATUSES.map((s) => (
           <button
             key={s.value}
@@ -446,6 +484,7 @@ export default function PackageRequests({ segment = "residential", api = constru
             onClick={() => {
               setStatus(s.value);
               setNeedsAssignment(false);
+              setNeedsSupport(false);
               setPage(1);
             }}
           >
@@ -485,6 +524,22 @@ export default function PackageRequests({ segment = "residential", api = constru
 
           {selected ? (
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+              {selected.videoSupport?.escalatedAt ? (
+                <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+                  <p className="flex items-center gap-1.5 font-semibold">
+                    <Video className="h-4 w-4" /> The customer could not reach their contractor on video
+                  </p>
+                  <p className="mt-1 text-red-800">
+                    They tried {selected.videoSupport.missedCount || 2} times and nobody answered. They have been
+                    told our support team will reach them. Call {selected.contact?.name} on {selected.contact?.phone},
+                    then mark it handled.
+                  </p>
+                  <Button size="sm" className="mt-2 h-8 text-xs" onClick={resolveSupport} disabled={resolving}>
+                    {resolving ? "Saving…" : "I have called them — mark as handled"}
+                  </Button>
+                </div>
+              ) : null}
+
               {isUnpaid ? (
                 <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-900">
                   The customer has not paid the {fullMoney(selected.payment?.amount)} visiting fee yet, so this

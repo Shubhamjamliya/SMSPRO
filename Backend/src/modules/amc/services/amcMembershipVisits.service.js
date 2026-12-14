@@ -114,6 +114,14 @@ export const setUpSubscription = async (subscriptionId) => {
     await AmcSubscription.updateOne({ _id: sub._id, dues: { $size: 0 } }, { $set: { dues } });
   }
 
+  // An inspection is booked for a time the customer chose: the visit starts out on it.
+  if (sub.bookingType === 'inspection' && sub.schedule?.at) {
+    await AmcMembershipVisit.updateOne(
+      { subscriptionId: sub._id, sequence: 1, status: 'pending', date: null },
+      { $set: { status: 'scheduled', date: sub.schedule.at } },
+    );
+  }
+
   await startCoverToday(sub);
   await advanceDispatch(sub._id);
 };
@@ -358,7 +366,14 @@ export const scheduleVisit = async (visitId, { date }, performer = null) => {
   visit.beforePhotos = [];
   await visit.save();
 
-  const label = when.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  // Keep the booking's own time in step, so lists show what the office set.
+  if (sub?.bookingType === 'inspection' && visit.sequence === 1) {
+    await AmcSubscription.updateOne({ _id: sub._id }, { $set: { schedule: { mode: 'slot', at: when } } });
+  }
+
+  const label = when.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+  });
   await audit('amc_membership_visit.scheduled', visit._id, { date: when }, performer);
   tell('USER', visit.customerId, 'Visit scheduled', `${visit.serviceName} on ${label}.`, `/amc/my-plans/${visit.subscriptionId}`);
   if (visit.contractorId) tell('CONTRACTOR', visit.contractorId, 'AMC visit scheduled', `${visit.serviceName} on ${label}.`, '/contractor/amc-jobs');

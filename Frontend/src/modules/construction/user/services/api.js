@@ -32,9 +32,19 @@ const constructionApi = {
     unwrap(await axiosInstance.get('/construction/package-requests'))?.requests || [],
   getMySiteVisit: async (id) =>
     unwrap(await axiosInstance.get(`/construction/package-requests/${id}`))?.request,
+  /** The quotation as a PDF (a Blob). */
+  downloadSiteVisitQuotation: async (id) =>
+    (await axiosInstance.get(`/construction/package-requests/${id}/quotation.pdf`, { responseType: 'blob' })).data,
   /** A fresh visit OTP — for when it was lost or the contractor used up their attempts. */
   regenerateVisitOtp: async (id) =>
     unwrap(await axiosInstance.post(`/construction/package-requests/${id}/visit-otp`))?.request,
+  // Video call to the contractor who is visiting the site.
+  startVideoCall: async (id) =>
+    unwrap(await axiosInstance.post(`/construction/package-requests/${id}/video-call`)),
+  getVideoCall: async (id, callId) =>
+    unwrap(await axiosInstance.get(`/construction/package-requests/${id}/video-call/${callId}`)),
+  endVideoCall: async (id, callId) =>
+    unwrap(await axiosInstance.post(`/construction/package-requests/${id}/video-call/${callId}/end`)),
   acceptSiteVisitContract: async (id, note = '') =>
     unwrap(await axiosInstance.post(`/construction/package-requests/${id}/contract/accept`, { note }))?.request,
   declineSiteVisitContract: async (id, note = '') =>

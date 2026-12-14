@@ -134,14 +134,19 @@ export const config = {
     // RegExp — passing the raw env string meant a comma-separated list was treated
     // as one literal origin, silently rejecting every real handshake.
     socketCorsOrigin: parseCorsOrigins(process.env.SOCKET_CORS_ORIGIN) || '*',
+    // Dedicated Socket.IO process (socket-server.js). The API reaches its clients
+    // through the Redis emitter, so this only takes effect when Redis is enabled —
+    // see shouldUseSeparateSocketServer() in socket.js.
+    socketPort: Number(process.env.SOCKET_PORT) || 5001,
+    socketSeparate: process.env.SOCKET_SEPARATE !== 'false',
 
     // HTTP CORS. Comma-separated; `/regex/` entries are compiled (for preview domains).
     // When unset we keep the historical hardcoded allow-list so an existing deploy
     // that never defined CORS_ORIGIN does not suddenly reject its own frontend;
     // validateEnv warns in production so it gets configured explicitly.
     corsOrigins: parseCorsOrigins(process.env.CORS_ORIGIN) || [
-        'https://dukaanwallah.vercel.app',
-        /^https:\/\/dukaanwallah.*\.vercel\.app$/,
+        'https://smsproventure.tech',
+        'https://www.smsproventure.tech',
         'http://localhost:5173',
         'http://localhost:3000',
     ],
@@ -151,6 +156,10 @@ export const config = {
     razorpayKeyId: process.env.RAZORPAY_KEY_ID,
     razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET,
     razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET, // ✅ NEW
+
+    // Agora (construction video calls). The certificate stays on the server; it signs call tokens.
+    agoraAppId: process.env.AGORA_APP_ID,
+    agoraAppCertificate: process.env.AGORA_APP_CERTIFICATE,
 
     // Email (SMTP) – for admin forgot password OTP etc.
     emailHost: process.env.EMAIL_HOST,

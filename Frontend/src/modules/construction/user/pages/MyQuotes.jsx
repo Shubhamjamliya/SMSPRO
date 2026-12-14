@@ -59,17 +59,17 @@ export default function MyQuotes() {
       />
 
       <div className="space-y-4 px-4 py-6">
-        <div className="flex gap-2 p-1 bg-slate-200/60 rounded-2xl w-fit">
+        <div className="grid w-full grid-cols-3 gap-1 p-1 bg-slate-200/60 rounded-2xl">
           {[
-            ["live", "Waiting on you"],
+            ["live", "Pending"],
             ["accepted", "Accepted"],
-            ["all", "All Quotations"],
+            ["all", "All"],
           ].map(([value, label]) => (
             <button
               key={value}
               type="button"
               onClick={() => setFilter(value)}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition-all ${
+              className={`flex items-center justify-center rounded-xl px-2 py-2 text-center text-xs font-extrabold transition-all ${
                 filter === value
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -132,10 +132,10 @@ export default function MyQuotes() {
                       <FileSignature className="h-5 w-5" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-black text-slate-900 group-hover:text-amber-700 transition-colors">
+                      <span className="line-clamp-2 text-sm font-black leading-snug text-slate-900 group-hover:text-amber-700 transition-colors">
                         {v.package?.name} · site visit contract
                       </span>
-                      <span className="mt-0.5 block truncate text-[11px] font-medium text-slate-500">
+                      <span className="mt-0.5 block break-words text-[11px] font-medium text-slate-500">
                         {c.number} · {v.site?.city}
                         {c.sentAt ? ` · Sent ${shortDate(c.sentAt)}` : ""}
                       </span>

@@ -30,19 +30,21 @@ export function startConstructionPipelineCron() {
                 logger.warn(`[construction] package offer reminders failed: ${err.message}`);
             });
 
-            const packageOffers = await expireStalePackageOffers();
-
-            if (packageOffers.expired) {
-                logger.info(
-                    `[construction] package request sweep: ${packageOffers.expired} request(s) had unanswered offers, `
-                    + `${packageOffers.resent} sent on to new contractors`,
-                );
-            }
         } catch (error) {
             logger.error(`[construction] pipeline sweep failed: ${error.message}`);
         }
     });
-    logger.info('[construction] pipeline cron scheduled (every 15 minutes)');
+    // Site-visit offers ring for a minute, so their sweep cannot wait fifteen.
+    cron.schedule('* * * * *', async () => {
+        try {
+            if (!(await isAnyModuleEnabled(['construction', 'amc']))) return;
+            const { expired } = await expireStalePackageOffers();
+            if (expired) logger.info(`[construction] ${expired} unanswered site visit(s) sent to the office`);
+        } catch (error) {
+            logger.error(`[construction] offer sweep failed: ${error.message}`);
+        }
+    });
+    logger.info('[construction] pipeline cron scheduled (every 15 minutes, offers every minute)');
 }
 
 /**
