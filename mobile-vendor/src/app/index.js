@@ -13,7 +13,7 @@ const VENDOR_APPS = [
   { id: "contractor", title: "Login to Contractor", tagline: "Construction projects", href: "/contractor/login" },
 ];
 
-const HOME = { seller: "/seller", contractor: "/contractor" };
+const HOME = { seller: "/seller", contractor: "/contractor", restaurant: "/restaurant" };
 
 export default function RolePicker() {
   const router = useRouter();

@@ -8,7 +8,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
 import { ImagePlus, Plus, Trash2, X } from "lucide-react-native";
 import {
-  Card, Chips, Divider, EmptyState, Field, Img, KeyValue, ListRow, Loader, Page, PrimaryButton, Section, SLATE, StatusPill, Text, formatDate, rupees, toast, useAction, useLoad,
+  Card, Chips, Divider, EmptyState, Field, Img, KeyValue, Loader, Page, PrimaryButton, Section, SLATE, StatusPill, Text, formatDate, rupees, useAction, useLoad,
 } from "../../components/kit";
 import { pickAndUpload } from "../../lib/upload";
 import c from "../../api/contractor";

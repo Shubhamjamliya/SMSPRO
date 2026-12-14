@@ -4,14 +4,13 @@
 import { Platform } from "react-native";
 import RazorpayCheckout from "react-native-razorpay";
 
-export async function openRazorpay({ key, orderId, amount, currency = "INR", name = "SMSPRO", description = "", prefill = {} }) {
-  if (!key || !orderId) throw new Error("Failed to initialise the payment.");
+// Pass `subscriptionId` instead of `orderId` for a recurring (Razorpay subscription) payment.
+export async function openRazorpay({ key, orderId, subscriptionId, amount, currency = "INR", name = "SMSPRO", description = "", prefill = {} }) {
+  if (!key || !(orderId || subscriptionId)) throw new Error("Failed to initialise the payment.");
   try {
     return await RazorpayCheckout.open({
       key,
-      order_id: orderId,
-      amount,
-      currency,
+      ...(subscriptionId ? { subscription_id: subscriptionId } : { order_id: orderId, amount, currency }),
       name,
       description,
       prefill: { name: prefill.name || "", email: prefill.email || "", contact: String(prefill.contact || "").replace(/\D/g, "").slice(-10) },

@@ -1,6 +1,6 @@
 // Phone → OTP login shared by every partner role (web seller/restaurant/vendor/contractor Auth
 // pages). The role passes its own request / verify calls; verify returns {accessToken,
-// refreshToken, user}. OTP length follows the backend default (4) unless EXPO_PUBLIC_OTP_LENGTH.
+// refreshToken, user}, or null when it already routed elsewhere (registration, review). OTP length follows the backend default (4) unless EXPO_PUBLIC_OTP_LENGTH.
 import { useState } from "react";
 import { View } from "react-native";
 import { Field, Page, PrimaryButton, SLATE, Text, errorMessage, toast } from "./kit";
@@ -34,6 +34,7 @@ export default function PhoneOtpLogin({ title, subtitle, requestOtp, verifyOtp, 
     setBusy(true);
     try {
       const session = await verifyOtp(fullPhone, otp);
+      if (session === null) return;
       if (!session?.accessToken) throw new Error("Login succeeded but no access token was returned.");
       await onSuccess(session);
     } catch (e) {
