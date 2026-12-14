@@ -148,7 +148,9 @@ const planDetail = async (d) => {
   const received = firstPaid + sum(duesPaid, (x) => x.amount);
   const refunded = sum(d.refunds || [], (x) => x.amount);
   const addonTotal = sum(d.addons || [], (a) => (a.price || 0) * (a.qty || a.quantity || 1));
-  const plannedPayout = sum(live, (s) => (s.contractorAmount || 0) * s.visitsTotal);
+  const instantCharge = d.instant?.charge || 0;
+  const instantShare = d.instant?.contractorShare || 0;
+  const plannedPayout = sum(live, (s) => (s.contractorAmount || 0) * s.visitsTotal) + instantShare;
   const paidOut = sum(visits.filter((v) => v.payout?.status === 'paid'), (v) => v.payout.amount);
 
   const trail = [
@@ -207,7 +209,8 @@ const planDetail = async (d) => {
     contractors,
     pricing: {
       rows: [
-        { label: d.bookingType === 'inspection' ? 'Inspection fee' : 'Plan price', value: d.plan?.price || 0 },
+        { label: d.bookingType === 'inspection' ? 'Inspection fee' : 'Plan price', value: (d.plan?.price || 0) - instantCharge },
+        instantCharge > 0 && { label: 'Instant charge', value: instantCharge },
         addonTotal > 0 && { label: 'Add-ons included', value: addonTotal },
         d.quote?.price > 0 && { label: `Price sent after inspection (${words(d.quote.status)})`, value: d.quote.price },
         { label: 'Still to be paid', value: sum(duesOpen, (x) => x.amount) },
@@ -219,6 +222,7 @@ const planDetail = async (d) => {
     },
     split: [
       { label: 'Contractor payout (planned)', value: plannedPayout },
+      ...(instantCharge > 0 ? [{ label: 'of it, instant charge share', value: instantShare }] : []),
       { label: 'Contractor paid so far', value: paidOut },
       { label: 'Platform share (expected)', value: Math.max(0, Math.round(((d.plan?.price || 0) - refunded - plannedPayout) * 100) / 100) },
     ],
