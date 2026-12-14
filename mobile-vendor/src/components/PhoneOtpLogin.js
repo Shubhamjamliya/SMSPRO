@@ -1,13 +1,15 @@
 // Phone → OTP login shared by every partner role (web seller/restaurant/vendor/contractor Auth
 // pages). The role passes its own request / verify calls; verify returns {accessToken,
-// refreshToken, user}, or null when it already routed elsewhere (registration, review). OTP length follows the backend default (4) unless EXPO_PUBLIC_OTP_LENGTH.
+// refreshToken, user}, or null when it already routed elsewhere (registration, review). OTP length follows the backend default (4) unless EXPO_PUBLIC_OTP_LENGTH
+// or the role passes `otpLength` (the service provider's backend sends 6 digits).
 import { useState } from "react";
 import { View } from "react-native";
 import { Field, Page, PrimaryButton, SLATE, Text, errorMessage, toast } from "./kit";
 
-const OTP_LEN = Number(process.env.EXPO_PUBLIC_OTP_LENGTH) || 4;
+const DEFAULT_OTP_LEN = Number(process.env.EXPO_PUBLIC_OTP_LENGTH) || 4;
 
-export default function PhoneOtpLogin({ title, subtitle, requestOtp, verifyOtp, onSuccess }) {
+export default function PhoneOtpLogin({ title, subtitle, requestOtp, verifyOtp, onSuccess, otpLength }) {
+  const OTP_LEN = otpLength || DEFAULT_OTP_LEN;
   const [step, setStep] = useState("phone");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
