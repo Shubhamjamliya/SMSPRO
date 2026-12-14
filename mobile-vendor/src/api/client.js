@@ -88,13 +88,19 @@ http.interceptors.request.use((config) => {
 
 let refreshInFlight = null;
 
+// The service provider (home-service) has its own token issuer: its refresh endpoint answers
+// {accessToken, refreshToken} at the top level instead of under `data`.
+const REFRESH_URL = {
+  service_provider: `${API_BASE_URL}/home-service/vendors/auth/refresh-token`,
+};
+
 async function refreshAccessToken() {
   if (!refreshToken) throw new ApiError("Session expired", { status: 401 });
   if (!refreshInFlight) {
     refreshInFlight = axios
-      .post(`${API_BASE_URL}/food/auth/refresh-token`, { refreshToken }, { timeout: 10000 })
+      .post(REFRESH_URL[activeRole] || `${API_BASE_URL}/food/auth/refresh-token`, { refreshToken }, { timeout: 10000 })
       .then(async (res) => {
-        const data = res.data?.data || {};
+        const data = res.data?.data?.accessToken ? res.data.data : res.data || {};
         if (!data.accessToken) throw new ApiError("Session expired", { status: 401 });
         await setTokens({ accessToken: data.accessToken, ...(data.refreshToken ? { refreshToken: data.refreshToken } : {}) });
         return data.accessToken;
