@@ -23,6 +23,7 @@ import {
   validateUpdatePackageDto,
 } from '../validators/amc.validator.js';
 import { validateObjectId, validateStatusDto } from '../../construction/validators/catalog.validator.js';
+import { instantOf, minutesOf } from '../utils/instant.js';
 
 const handle = (error, res, next) => {
   if (error instanceof ValidationError) {
@@ -279,6 +280,7 @@ const settingsView = async () => {
       waitHours: Number(amc.dispatchWaitHours) || 6,
     },
     cash: { enabled: amc.cashEnabled !== false },
+    instant: instantOf(amc),
     payout: {
       taxPercent: Number.isFinite(Number(amc.taxPercent)) ? Number(amc.taxPercent) : 0,
       commissionPercent: Number.isFinite(Number(amc.adminCommissionPercent)) ? Number(amc.adminCommissionPercent) : 10,
@@ -360,11 +362,36 @@ export const getAmcSettingsController = wrap(async (_req, res) => {
  * the quotation defaults are AMC's own. Saved together so the page has a single Save.
  */
 export const updateAmcSettingsController = wrap(async (req, res) => {
-  const { dispatch = {}, quotation = {}, cash = {}, payout = {}, content } = req.body || {};
+  const { dispatch = {}, quotation = {}, cash = {}, payout = {}, instant = {}, content } = req.body || {};
   const patch = { matching: {}, amc: {} };
   if (dispatch.radiusKm !== undefined) patch.matching.dispatchRadiusKm = num(dispatch.radiusKm, 'Dispatch radius', 1, 500);
   if (dispatch.waitHours !== undefined) patch.amc.dispatchWaitHours = num(dispatch.waitHours, 'Waiting time', 1, 168, { int: true });
   if (cash.enabled !== undefined) patch.amc.cashEnabled = Boolean(cash.enabled);
+  if (instant.slotMinutes !== undefined) patch.amc.slotMinutes = num(instant.slotMinutes, 'Slot length', 15, 240, { int: true });
+  for (const [field, key, label] of [['openTime', 'slotOpenTime', 'Opening time'], ['closeTime', 'slotCloseTime', 'Closing time']]) {
+    if (instant[field] === undefined) continue;
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(instant[field])) throw new ValidationError(`${label} is not a valid time`);
+    patch.amc[key] = instant[field];
+  }
+  if (['slotOpenTime', 'slotCloseTime', 'slotMinutes'].some((key) => patch.amc[key] !== undefined)) {
+    const current = instantOf((await getSettings()).amc || {});
+    const length = patch.amc.slotMinutes ?? current.slotMinutes;
+    if (minutesOf(patch.amc.slotCloseTime ?? current.closeTime) - minutesOf(patch.amc.slotOpenTime ?? current.openTime) < length) {
+      throw new ValidationError('The closing time must leave room for at least one slot after the opening time');
+    }
+  }
+  if (instant.windowHours !== undefined) patch.amc.instantWindowHours = num(instant.windowHours, 'Instant time', 0, 12, { int: true });
+  if (instant.charge !== undefined) patch.amc.instantCharge = num(instant.charge, 'Instant charge', 0, 10000);
+  if (instant.contractorShare !== undefined) {
+    patch.amc.instantContractorShare = num(instant.contractorShare, 'Contractor share of the instant charge', 0, 10000);
+  }
+  if (patch.amc.instantCharge !== undefined || patch.amc.instantContractorShare !== undefined) {
+    const current = instantOf((await getSettings()).amc || {});
+    const charge = patch.amc.instantCharge ?? current.charge;
+    if ((patch.amc.instantContractorShare ?? current.contractorShare) > charge) {
+      throw new ValidationError('The contractor share cannot be more than the instant charge');
+    }
+  }
   if (payout.taxPercent !== undefined) patch.amc.taxPercent = num(payout.taxPercent, 'GST', 0, 50);
   if (payout.commissionPercent !== undefined) patch.amc.adminCommissionPercent = num(payout.commissionPercent, 'Admin share', 0, 60);
   if (payout.advanceSharePercent !== undefined) patch.amc.advanceSharePercent = num(payout.advanceSharePercent, 'Contractor share of the advance', 0, 100);

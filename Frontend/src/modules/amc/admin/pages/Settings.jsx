@@ -64,6 +64,12 @@ export default function Settings() {
       radiusKm: String(data.dispatch.radiusKm),
       waitHours: String(data.dispatch.waitHours),
       cashEnabled: Boolean(data.cash?.enabled),
+      instantHours: String(data.instant?.windowHours ?? 4),
+      instantCharge: String(data.instant?.charge ?? 0),
+      instantShare: String(data.instant?.contractorShare ?? 0),
+      slotMinutes: String(data.instant?.slotMinutes ?? 60),
+      openTime: data.instant?.openTime || "09:00",
+      closeTime: data.instant?.closeTime || "20:00",
       taxPercent: String(data.payout?.taxPercent ?? 0),
       commissionPercent: String(data.payout?.commissionPercent ?? 10),
       advanceSharePercent: String(data.payout?.advanceSharePercent ?? 0),
@@ -90,6 +96,12 @@ export default function Settings() {
     String(loaded.dispatch.radiusKm) !== form.radiusKm
     || String(loaded.dispatch.waitHours) !== form.waitHours
     || Boolean(loaded.cash?.enabled) !== form.cashEnabled
+    || String(loaded.instant?.windowHours ?? 4) !== form.instantHours
+    || String(loaded.instant?.charge ?? 0) !== form.instantCharge
+    || String(loaded.instant?.contractorShare ?? 0) !== form.instantShare
+    || String(loaded.instant?.slotMinutes ?? 60) !== form.slotMinutes
+    || (loaded.instant?.openTime || "09:00") !== form.openTime
+    || (loaded.instant?.closeTime || "20:00") !== form.closeTime
     || String(loaded.payout?.taxPercent ?? 0) !== form.taxPercent
     || String(loaded.payout?.commissionPercent ?? 10) !== form.commissionPercent
     || String(loaded.payout?.advanceSharePercent ?? 0) !== form.advanceSharePercent
@@ -105,6 +117,16 @@ export default function Settings() {
     if (!(radius >= 1 && radius <= 500)) return toast.error("Dispatch radius must be between 1 and 500 km");
     const hours = Number(form.waitHours);
     if (!Number.isInteger(hours) || hours < 1 || hours > 168) return toast.error("Waiting time: 1 to 168 hours");
+    const windowHours = Number(form.instantHours);
+    if (!Number.isInteger(windowHours) || windowHours < 0 || windowHours > 12) return toast.error("Instant time: 0 to 12 hours");
+    const charge = Number(form.instantCharge);
+    const contractorShare = Number(form.instantShare);
+    if (!(charge >= 0 && charge <= 10000)) return toast.error("Instant charge: ₹0 to ₹10,000");
+    if (!(contractorShare >= 0 && contractorShare <= charge)) return toast.error("Contractor share cannot be more than the instant charge");
+    const slotMinutes = Number(form.slotMinutes);
+    if (!Number.isInteger(slotMinutes) || slotMinutes < 15 || slotMinutes > 240) return toast.error("Slot length: 15 to 240 minutes");
+    const { openTime, closeTime } = form;
+    if (!openTime || !closeTime || openTime >= closeTime) return toast.error("Closing time must be after opening time");
     const advance = Number(form.advancePercent);
     if (!(advance >= 0 && advance <= 100)) return toast.error("Advance must be between 0 and 100%");
     const tax = Number(form.taxPercent);
@@ -132,6 +154,7 @@ export default function Settings() {
       hydrate(await amcAdminApi.saveSettings({
         dispatch: { radiusKm: radius, waitHours: hours },
         cash: { enabled: form.cashEnabled },
+        instant: { windowHours, charge, contractorShare, slotMinutes, openTime, closeTime },
         payout: { taxPercent: tax, commissionPercent: share, advanceSharePercent: upfront, mode: form.payoutMode },
         quotation: { advancePercent: advance, validDays: valid, terms: form.terms.trim() },
         // Only sent when the wording actually changed, so saving an unrelated setting
@@ -216,6 +239,71 @@ export default function Settings() {
             <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
               The radius is shared with Construction. A contractor who set a shorter travel distance of their own is only
               asked inside that distance, and one with no base location is never asked.
+            </p>
+          </Card>
+
+          <Card
+            icon={HandCoins}
+            title="Instant and slot booking"
+            subtitle="For customers who want someone now, or at a time they pick. Booked slots start only after the instant time."
+          >
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Input
+                label="Visits open from"
+                type="time"
+                value={form.openTime}
+                onChange={(e) => set("openTime", e.target.value)}
+                helperText="The first slot starts at this time."
+              />
+              <Input
+                label="Visits close at"
+                type="time"
+                value={form.closeTime}
+                onChange={(e) => set("closeTime", e.target.value)}
+                helperText="The last slot finishes by this time."
+              />
+              <Input
+                label="One slot is (minutes)"
+                type="number"
+                min={15}
+                max={240}
+                step={15}
+                value={form.slotMinutes}
+                onChange={(e) => set("slotMinutes", e.target.value)}
+                helperText="30, 60, 90…"
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Input
+                label="Reach within (hours)"
+                type="number"
+                min={0}
+                max={12}
+                value={form.instantHours}
+                onChange={(e) => set("instantHours", e.target.value)}
+                helperText="With 4, at 12 o'clock the first slot is 4 PM."
+              />
+              <Input
+                label="Instant charge (₹)"
+                type="number"
+                min={0}
+                value={form.instantCharge}
+                onChange={(e) => set("instantCharge", e.target.value)}
+                helperText="Paid by the customer on top of the fee."
+              />
+              <Input
+                label="Contractor gets (₹)"
+                type="number"
+                min={0}
+                value={form.instantShare}
+                onChange={(e) => set("instantShare", e.target.value)}
+                helperText="Added to the contractor's pay for that visit."
+              />
+            </div>
+            <p className="rounded-xl bg-gray-50 px-3 py-2.5 text-sm text-gray-700">
+              Customer pays <b>₹{Number(form.instantCharge) || 0}</b> extra · contractor gets{" "}
+              <b>₹{Number(form.instantShare) || 0}</b> · platform keeps{" "}
+              <b>₹{Math.max(0, (Number(form.instantCharge) || 0) - (Number(form.instantShare) || 0))}</b>
             </p>
           </Card>
 
