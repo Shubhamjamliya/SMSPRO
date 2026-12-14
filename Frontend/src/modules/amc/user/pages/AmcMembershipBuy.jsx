@@ -6,7 +6,7 @@ import { useLocation as useAppLocation } from "@food/hooks/useLocation";
 import { initRazorpayPayment } from "@food/utils/razorpay";
 import amcApi from "../services/api";
 import useProfileContact from "../services/useProfileContact";
-import SchedulePicker from "../components/SchedulePicker";
+import SchedulePicker, { isScheduled } from "../components/SchedulePicker";
 import { whenLabel } from "../../shared/schedule";
 import { ConstructionPageShell, ConstructionPageHeader, EmptyState } from "@/modules/construction/user/components/ui";
 import SiteLocationPicker from "@/modules/construction/shared/SiteLocationPicker";
@@ -50,7 +50,8 @@ export default function AmcMembershipBuy({ single = false }) {
     state: "", pincode: "", landmark: "",
   });
   useProfileContact(setInfo);
-  const [schedule, setSchedule] = useState({ mode: "instant", at: null });
+  const [schedule, setSchedule] = useState({ mode: "", at: null });
+  const [choosingSlot, setChoosingSlot] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [mapAvailable, setMapAvailable] = useState(null);
   const [pending, setPending] = useState(null);
@@ -149,9 +150,8 @@ export default function AmcMembershipBuy({ single = false }) {
       toast.error("Please enter the city.");
       return;
     }
-    if (inspecting && schedule.mode === "slot" && !schedule.at) {
-      toast.error("Choose a day and time for the visit.");
-      document.getElementById("schedule-picker")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (inspecting && !isScheduled(schedule)) {
+      setChoosingSlot(true);
       return;
     }
     setSubmitting(true);
@@ -220,7 +220,9 @@ export default function AmcMembershipBuy({ single = false }) {
               {done.bookingType === "inspection"
                 ? done.schedule?.mode === "slot"
                   ? `Your visit is booked for ${whenLabel(done.schedule.at)}.`
-                  : "A technician is being sent to you as soon as possible."
+                  : done.schedule?.windowHours > 0
+                    ? `A technician will reach you within ${done.schedule.windowHours} hours.`
+                    : "A technician is being sent to you as soon as possible."
                 : `Covered until ${longDate(done.endsAt)} · ${done.daysLeft} days`}
             </p>
           </div>
@@ -306,6 +308,8 @@ export default function AmcMembershipBuy({ single = false }) {
   }
 
   const theme = memberTheme(plan.tier);
+  const instantCharge = inspecting && schedule.mode === "instant" ? plan.instant?.charge || 0 : 0;
+  const payable = (plan.advanceAmount || plan.price) + instantCharge;
 
   return (
     <ConstructionPageShell showBottomNav={false}>
@@ -340,8 +344,14 @@ export default function AmcMembershipBuy({ single = false }) {
           <div className="rounded-md border border-gray-200 p-4 text-sm">
             <div className="flex justify-between font-medium text-gray-900">
               <span>{plan.advanceAmount ? "Advance to pay now" : "Pay now"}</span>
-              <span>{plan.price > 0 ? rupees(plan.advanceAmount || plan.price) : "Free"}</span>
+              <span>{payable > 0 ? rupees(payable) : "Free"}</span>
             </div>
+            {instantCharge > 0 ? (
+              <div className="mt-1 flex justify-between text-gray-600">
+                <span>Includes instant charge</span>
+                <span>{rupees(instantCharge)}</span>
+              </div>
+            ) : null}
             {plan.advanceAmount ? (
               <div className="mt-1 flex justify-between text-gray-600">
                 <span>{plan.balanceMode === "at_end" ? "Balance, before the last visit" : `Balance, over ${plan.totalVisits} visits`}</span>
@@ -429,13 +439,31 @@ export default function AmcMembershipBuy({ single = false }) {
             </div>
           </div>
 
-          {inspecting ? <SchedulePicker value={schedule} onChange={setSchedule} /> : null}
+          {inspecting ? (
+            <SchedulePicker
+              value={schedule}
+              onChange={setSchedule}
+              open={choosingSlot}
+              onOpenChange={setChoosingSlot}
+              windowHours={plan.instant?.windowHours || 0}
+              charge={plan.instant?.charge || 0}
+              slotMinutes={plan.instant?.slotMinutes || 60}
+              openTime={plan.instant?.openTime}
+              closeTime={plan.instant?.closeTime}
+            />
+          ) : null}
 
-          <button type="submit" disabled={submitting || verifying} className={`${primaryButton} w-full`}>
-            {submitting || verifying
-              ? "Please wait…"
-              : plan.price > 0 ? `Pay ${rupees(plan.advanceAmount || plan.price)}` : "Book free inspection"}
-          </button>
+          {inspecting && !isScheduled(schedule) ? (
+            <button type="button" onClick={() => setChoosingSlot(true)} className={`${primaryButton} w-full`}>
+              Select date &amp; time slot
+            </button>
+          ) : (
+            <button type="submit" disabled={submitting || verifying} className={`${primaryButton} w-full`}>
+              {submitting || verifying
+                ? "Please wait…"
+                : payable > 0 ? `Pay ${rupees(payable)}` : "Book free inspection"}
+            </button>
+          )}
         </form>
       </div>
     </ConstructionPageShell>

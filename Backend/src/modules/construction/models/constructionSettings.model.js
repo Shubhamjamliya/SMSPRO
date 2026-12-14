@@ -63,6 +63,19 @@ const constructionSettingsSchema = new mongoose.Schema(
        * there is no automatic "next batch" for AMC.
        */
       dispatchWaitHours: { type: Number, default: 6, min: 1, max: 168 },
+      /**
+       * Instant booking: a technician reaches within this many hours, so bookable slots start after
+       * it. `instantCharge` is paid on top by the customer; `instantContractorShare` of it goes to
+       * the contractor and the rest stays with the platform.
+       */
+      instantWindowHours: { type: Number, default: 4, min: 0, max: 12 },
+      instantCharge: { type: Number, default: 0, min: 0 },
+      instantContractorShare: { type: Number, default: 0, min: 0 },
+      /** Length of one bookable slot. */
+      slotMinutes: { type: Number, default: 60, min: 15, max: 240 },
+      /** Slots are offered between these times of day ('HH:MM', Indian time). */
+      slotOpenTime: { type: String, default: '09:00' },
+      slotCloseTime: { type: String, default: '20:00' },
       /** May an AMC customer pay in cash (to the contractor, confirmed by OTP)? Switch off to allow online payment only. */
       cashEnabled: { type: Boolean, default: true },
       /**

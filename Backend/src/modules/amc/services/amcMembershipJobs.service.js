@@ -232,7 +232,7 @@ export const listContractorOffers = async (contractorId) => {
         wholePlan: offer.stage === 'all',
         fromOffice: offer.stage === 'office',
         schedule: sub.schedule?.at ? { mode: sub.schedule.mode, at: sub.schedule.at } : null,
-        services: services.map((s) => ({ name: s.name, visits: s.visitsTotal, amountPerVisit: s.contractorAmount || 0 })),
+        services: services.map((s) => ({ name: s.name, visits: s.visitsTotal, amountPerVisit: (s.contractorAmount || 0) + (sub.instant?.contractorShare || 0) })),
       });
     }
   }
