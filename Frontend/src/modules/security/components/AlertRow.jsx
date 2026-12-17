@@ -1,5 +1,6 @@
 import React from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, MapPin, Siren } from "lucide-react";
+import getImageUrl from "@/shared/utils/getImageUrl";
 import { SEVERITY, SeverityPill, T, TypeIcon, timeAgo } from "./ui";
 
 /** One alert in a list. Unread alerts carry a severity stripe so they stand out at a glance. */
@@ -21,10 +22,32 @@ export function AlertRow({ alert, onClick, compact = false, focused = false, act
           <p className="mt-0.5 truncate text-[12.5px]" style={{ color: T.inkSoft }}>
             {alert.assetLabel || "Your tag"} · {timeAgo(alert.createdAt)}
           </p>
+          {!compact && alert.kind === "emergency" ? (
+            <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+              <Siren size={12} /> Emergency
+            </p>
+          ) : null}
           {!compact && alert.note ? (
             <p className="mt-2 rounded-xl px-3 py-2 text-[13px] leading-snug" style={{ backgroundColor: "#F7F3EC" }}>
               “{alert.note}”
             </p>
+          ) : null}
+          {!compact && alert.photoUrl ? (
+            <a href={getImageUrl(alert.photoUrl)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="mt-2 block w-fit">
+              <img src={getImageUrl(alert.photoUrl)} alt="Photo sent with the alert" className="h-24 w-24 rounded-xl object-cover" />
+            </a>
+          ) : null}
+          {!compact && alert.location?.mapUrl ? (
+            <a
+              href={alert.location.mapUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-semibold"
+              style={{ color: T.goldDeep }}
+            >
+              <MapPin size={13} /> {alert.trailPoints > 1 ? "Latest location (live)" : "Where they were"}
+            </a>
           ) : null}
           {!compact ? (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">

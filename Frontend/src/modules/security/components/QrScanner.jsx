@@ -18,7 +18,7 @@ export const codeFromQrText = (text) => {
  * Live camera QR reader. Calls onCode once with the first readable tag code.
  * Uses the browser's BarcodeDetector where it exists, jsQR everywhere else.
  */
-export default function QrScanner({ onCode }) {
+export default function QrScanner({ onCode, prompt = "Point the camera at the driver's personal QR" }) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const doneRef = useRef(false);
@@ -122,7 +122,7 @@ export default function QrScanner({ onCode }) {
       </div>
       <canvas ref={canvasRef} className="hidden" />
       <p className="mt-2 text-center text-[12.5px]" style={{ color: hint ? "#B45309" : T.inkSoft }}>
-        {hint || "Point the camera at the driver's personal QR"}
+        {hint || prompt}
       </p>
     </div>
   );

@@ -4,6 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api, clearTokens, getRefreshToken, loadTokens, onSessionExpired, setTokens } from "../api/client";
 import { KEYS, store } from "../storage";
+import * as SosGuard from "../../modules/sos-guard";
 
 const AuthContext = createContext(null);
 
@@ -89,6 +90,12 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(async () => {
+    // A signed-out phone must not keep sending SOS for this account. (Session expiry does
+    // not disarm: the SOS device key works without a login on purpose.)
+    if (SosGuard.getState().armed) {
+      SosGuard.disarm();
+      await api.post("/security/sos/disarm").catch(() => {});
+    }
     const refreshToken = getRefreshToken();
     const fcmToken = await store.get(KEYS.fcmToken);
     if (refreshToken || fcmToken) {

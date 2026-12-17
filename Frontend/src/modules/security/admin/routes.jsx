@@ -4,6 +4,9 @@ import Loader from "@/modules/Food/components/Loader";
 
 const Dashboard = React.lazy(() => import("./pages/Dashboard"));
 const Tags = React.lazy(() => import("./pages/Tags"));
+const QrBatches = React.lazy(() => import("./pages/QrBatches"));
+const Registrations = React.lazy(() => import("./pages/Registrations"));
+const ScanMonitor = React.lazy(() => import("./pages/ScanMonitor"));
 const Alerts = React.lazy(() => import("./pages/Alerts"));
 const Abuse = React.lazy(() => import("./pages/Abuse"));
 const Reasons = React.lazy(() => import("./pages/Reasons"));
@@ -20,6 +23,9 @@ export default function SecurityAdminRoutes() {
         <Route index element={<Navigate to="/admin/security/dashboard" replace />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="tags" element={<Tags />} />
+        <Route path="qr-batches" element={<QrBatches />} />
+        <Route path="registrations" element={<Registrations />} />
+        <Route path="scans" element={<ScanMonitor />} />
         <Route path="alerts" element={<Alerts />} />
         <Route path="abuse" element={<Abuse />} />
         <Route path="reasons" element={<Reasons />} />

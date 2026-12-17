@@ -48,6 +48,12 @@ Each row ends with one status:
 | `/quick/*` (Groceries) | `src/app/quick/*`: home, categories, category, search, product (variants, wishlist heart), wishlist, cart with coupon code, checkout (online / wallet / COD), orders, order detail (OTP, cancel, rating), returns (wallet / UPI / bank refund). Web has no time-slot picker (always "now") and its LiveTrackingMap is not used by any page | Built, not tested (lint clean) |
 | `/taxi/*` | `src/app/taxi/*`: book (pickup / drop search, fare per vehicle, promo code, cash), live ride view (status poll, driver, PIN, map, cancel, pay online / wallet, SOS + support shortcuts), my rides. Not ported: in-ride chat, surge preview, route line | Built, not tested (lint clean) |
 
+## New in the app (not on web)
+
+| Feature | Where | Status |
+|---|---|---|
+| SOS: hold Volume Up + Volume Down for 3 s (app closed / screen locked too), 5 s countdown with Cancel, alert to every active family link both ways, live location until "I'm safe" | native `modules/sos-guard` (Android foreground service + media-session volume listener), `src/screens/security/SosScreens.js` (`/security/sos`, `/security/sos/[id]`), backend `security/services/sos.service.js` | Built, not tested. Needs a real device; Expo Go has no volume-button SOS. Family alert when their app is closed needs FCM (`google-services.json`) or the SOS SMS / WhatsApp templates |
+
 ## Lint
 
 `npx eslint src`: 0 errors (warnings remain, mostly the existing latest-ref pattern).

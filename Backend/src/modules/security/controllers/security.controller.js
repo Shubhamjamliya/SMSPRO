@@ -3,9 +3,14 @@ import { asyncHandler } from '../../../utils/asyncHandler.js';
 import * as assets from '../services/asset.service.js';
 import * as drivers from '../services/driver.service.js';
 import * as family from '../services/family.service.js';
+import * as sos from '../services/sos.service.js';
 import * as publicScan from '../services/public.service.js';
 import * as admin from '../services/admin.service.js';
 import * as settings from '../services/settings.service.js';
+import * as registrations from '../services/registration.service.js';
+import * as batches from '../services/batch.service.js';
+import { verifyAccessToken } from '../../../core/auth/token.util.js';
+import { isMaskingConfigured } from '../security.config.js';
 import { renderSticker } from '../services/sticker.service.js';
 import * as v from '../validators/security.validator.js';
 
@@ -29,7 +34,21 @@ const uid = (req) => req.user.userId;
 
 // ==================== Owner ====================
 
-export const overview = wrap(async (req, res) => sendResponse(res, 200, 'QR Security', await assets.getOverview(uid(req))));
+export const overview = wrap(async (req, res) => {
+  await registrations.syncForUser(uid(req));
+  const data = await assets.getOverview(uid(req));
+  sendResponse(res, 200, 'QR Security', { ...data, selfRequest: await registrations.myLatestRequest(uid(req)) });
+});
+
+/** A scanned code, checked before the "link it" form is shown. */
+export const claimPreview = wrap(async (req, res) => {
+  const preview = await assets.previewClaim(uid(req), v.validateClaimCode(req.params.code));
+  delete preview.tagId;
+  sendResponse(res, 200, preview.message, preview);
+});
+
+export const requestSelf = wrap(async (req, res) =>
+  sendResponse(res, 201, 'Request sent to admin', await registrations.requestFromApp(uid(req), v.validateSelfRequest(req.body), req)));
 
 export const listAssets = wrap(async (req, res) => {
   const type = ['vehicle', 'person', 'item'].includes(req.query.type) ? req.query.type : undefined;
@@ -38,7 +57,7 @@ export const listAssets = wrap(async (req, res) => {
 
 export const createAsset = wrap(async (req, res) => {
   const asset = await assets.createAsset(uid(req), v.validateCreateAsset(req.body), req.user);
-  sendResponse(res, 201, asset.tag?.review?.status === 'approved' ? 'Protected — your QR is ready' : 'Saved — your QR is under review', asset);
+  sendResponse(res, 201, 'QR linked — it is live now', asset);
 });
 
 export const getAsset = wrap(async (req, res) =>
@@ -54,6 +73,12 @@ export const setTagStatus = wrap(async (req, res) => {
   const status = v.validateTagStatus(req.body);
   const tag = await assets.setTagStatus(uid(req), v.validateObjectId(req.params.id, 'asset id'), status, req.user);
   sendResponse(res, 200, status === 'paused' ? 'QR paused' : 'QR active again', tag);
+});
+
+export const setLost = wrap(async (req, res) => {
+  const body = v.validateLost(req.body);
+  const asset = await assets.setLost(uid(req), v.validateObjectId(req.params.id, 'asset id'), body, req.user);
+  sendResponse(res, 200, body.on ? 'Marked as lost — scanners will see your message' : 'Lost mode is off', asset);
 });
 
 export const rotateTag = wrap(async (req, res) =>
@@ -171,12 +196,79 @@ export const setFamilySharing = wrap(async (req, res) =>
 export const familyLocation = wrap(async (req, res) =>
   sendResponse(res, 200, 'OK', await family.recordMemberLocation(uid(req), v.validateLocationBatch(req.body))));
 
+// ==================== SOS ====================
+
+export const sosMe = wrap(async (req, res) => sendResponse(res, 200, 'SOS', await sos.getMySos(uid(req))));
+export const sosArm = wrap(async (req, res) => sendResponse(res, 200, 'SOS is on for this phone', await sos.armDevice(uid(req))));
+export const sosDisarm = wrap(async (req, res) => sendResponse(res, 200, 'SOS is off', await sos.disarmDevice(uid(req))));
+export const sosIncoming = wrap(async (req, res) => sendResponse(res, 200, 'SOS', await sos.listIncomingSos(uid(req))));
+export const sosTrigger = wrap(async (req, res) =>
+  sendResponse(res, 200, 'SOS sent to your family', await sos.triggerSos(uid(req), v.validateSosTrigger(req.body), req.user)));
+export const sosLocations = wrap(async (req, res) => {
+  const { sosId, points } = v.validateSosLocations(req.body);
+  sendResponse(res, 200, 'OK', await sos.addSosLocations(uid(req), sosId, points));
+});
+export const sosGet = wrap(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  sendResponse(res, 200, 'SOS', await sos.getSos(uid(req), v.validateObjectId(req.params.id, 'SOS')));
+});
+export const sosResolve = wrap(async (req, res) =>
+  sendResponse(res, 200, 'Marked safe', await sos.resolveSos(uid(req), v.validateObjectId(req.params.id, 'SOS'), req.user)));
+
+// The phone's background service: authenticated by the device key from sosArm.
+const deviceUser = (req) => sos.userIdFromKey(req.get('x-sos-key'));
+export const sosDeviceTrigger = wrap(async (req, res) =>
+  sendResponse(res, 200, 'SOS sent to your family', await sos.triggerSos(await deviceUser(req), v.validateSosTrigger(req.body))));
+export const sosDeviceLocations = wrap(async (req, res) => {
+  const userId = await deviceUser(req);
+  const { sosId, points } = v.validateSosLocations(req.body);
+  sendResponse(res, 200, 'OK', await sos.addSosLocations(userId, sosId, points));
+});
+export const sosDeviceResolve = wrap(async (req, res) =>
+  sendResponse(res, 200, 'Marked safe', await sos.resolveSos(await deviceUser(req), v.validateSosId(req.body))));
+
 // ==================== Public (no login) ====================
+
+/** The scan page needs no login, but a signed-in customer is recorded as the scanner. */
+const optionalScanner = (req) => {
+  const token = String(req.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!token) return null;
+  try {
+    const decoded = verifyAccessToken(token);
+    return decoded?.role === 'USER' ? decoded.userId : null;
+  } catch {
+    return null;
+  }
+};
 
 export const publicTag = wrap(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  sendResponse(res, 200, 'Tag', await publicScan.getPublicTag(req.params.code, req));
+  sendResponse(res, 200, 'Tag', await publicScan.getPublicTag(req.params.code, req, { scannerUserId: optionalScanner(req) }));
 });
+
+export const publicScanLocation = wrap(async (req, res) =>
+  sendResponse(res, 200, 'OK', await publicScan.recordScanLocation(v.validateObjectId(req.params.id, 'scan'), v.validateScanLocation(req.body), req)));
+
+export const publicCall = wrap(async (req, res) => {
+  const result = await publicScan.requestMaskedCall(req.params.code, v.validateCallRequest(req.body), req);
+  if (!result.ok) return sendError(res, 422, result.error);
+  return sendResponse(res, 200, 'We are calling you now — pick up to be connected', result);
+});
+
+export const publicEmergency = wrap(async (req, res) => {
+  const result = await publicScan.createEmergency(req.params.code, v.validateEmergency(req.body), req);
+  if (result.error) return sendError(res, 422, result.error);
+  return sendResponse(res, 200, 'The family has been alerted', result);
+});
+
+export const publicEmergencyLocation = wrap(async (req, res) =>
+  sendResponse(res, 200, 'OK', await publicScan.addEmergencyLocation(v.validateObjectId(req.params.id, 'alert'), v.validateTrailPoint(req.body), req)));
+
+export const publicRegisterOtp = wrap(async (req, res) =>
+  sendResponse(res, 200, 'OTP sent', await registrations.sendScanOtp(req.params.code, v.validateScanOtp(req.body).phone)));
+
+export const publicRegister = wrap(async (req, res) =>
+  sendResponse(res, 201, 'Your registration request has been sent to the admin', await registrations.registerFromScan(req.params.code, v.validateScanRegister(req.body), req)));
 
 export const publicAlert = wrap(async (req, res) => {
   const result = await publicScan.createPublicAlert(req.params.code, v.validatePublicAlert(req.body), req);
@@ -197,6 +289,34 @@ export const adminTagStatus = wrap(async (req, res) =>
   sendResponse(res, 200, 'Tag updated', await admin.adminSetTagStatus(v.validateObjectId(req.params.id, 'tag'), v.validateAdminTagStatus(req.body), req.user)));
 export const adminReviewTag = wrap(async (req, res) =>
   sendResponse(res, 200, 'Review saved', await admin.adminReviewTag(v.validateObjectId(req.params.id, 'tag'), v.validateTagReview(req.body), req.user)));
+export const adminScans = wrap(async (req, res) => sendResponse(res, 200, 'Scans', await admin.listScans(req.query)));
+export const adminScanMap = wrap(async (req, res) => sendResponse(res, 200, 'Scan map', await admin.scanMap(req.query)));
+
+export const adminBatches = wrap(async (req, res) => sendResponse(res, 200, 'QR batches', await batches.listBatches(req.query)));
+export const adminCreateBatch = wrap(async (req, res) => {
+  const batch = await batches.createBatch(v.validateBatch(req.body), req.user);
+  sendResponse(res, 201, `${batch.count} QRs created`, batch);
+});
+export const adminGetBatch = wrap(async (req, res) =>
+  sendResponse(res, 200, 'QR batch', await batches.getBatch(v.validateObjectId(req.params.id, 'batch'))));
+
+const sendFile = (res, { buffer, contentType, filename }) => {
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.end(buffer);
+};
+export const adminDownloadBatch = wrap(async (req, res) =>
+  sendFile(res, await batches.downloadBatch(v.validateObjectId(req.params.id, 'batch'), v.validateBatchFormat(req.query.format))));
+export const adminDownloadBatchTag = wrap(async (req, res) =>
+  sendFile(res, await batches.downloadBatchTag(v.validateObjectId(req.params.id, 'batch'), v.validateObjectId(req.params.tagId, 'QR'))));
+
+export const adminRegistrations = wrap(async (req, res) => sendResponse(res, 200, 'Registrations', await registrations.adminList(req.query)));
+export const adminReviewRegistration = wrap(async (req, res) => {
+  const reg = await registrations.adminReview(v.validateObjectId(req.params.id, 'request'), v.validateRegistrationReview(req.body), req.user);
+  sendResponse(res, 200, reg.status === 'approved' ? 'Approved — the personal QR is live' : 'Request rejected', reg);
+});
+
 export const adminAlerts = wrap(async (req, res) => sendResponse(res, 200, 'Alerts', await admin.listAllAlerts(req.query)));
 export const adminAbuse = wrap(async (_req, res) => sendResponse(res, 200, 'Abuse', await admin.getAbuse()));
 export const adminReasons = wrap(async (_req, res) =>
@@ -207,6 +327,7 @@ export const adminUpdateReason = wrap(async (req, res) =>
   sendResponse(res, 200, 'Reason saved', await settings.updateReason(v.validateObjectId(req.params.id, 'reason'), v.validateUpdateReason(req.body))));
 export const adminDeleteReason = wrap(async (req, res) =>
   sendResponse(res, 200, 'Reason deleted', await settings.deleteReason(v.validateObjectId(req.params.id, 'reason'))));
-export const adminGetSettings = wrap(async (_req, res) => sendResponse(res, 200, 'Settings', await settings.getSettings(true)));
+const withProviders = (s) => ({ ...s, providers: { masking: isMaskingConfigured() } });
+export const adminGetSettings = wrap(async (_req, res) => sendResponse(res, 200, 'Settings', withProviders(await settings.getSettings(true))));
 export const adminUpdateSettings = wrap(async (req, res) =>
-  sendResponse(res, 200, 'Settings saved', await settings.updateSettings(v.validateSettings(req.body))));
+  sendResponse(res, 200, 'Settings saved', withProviders(await settings.updateSettings(v.validateSettings(req.body)))));

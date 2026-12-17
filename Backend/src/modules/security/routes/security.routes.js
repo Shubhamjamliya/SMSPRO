@@ -9,6 +9,7 @@ import {
   securityPublicReadLimiter,
   securityPublicWriteLimiter,
   securityDriverLookupLimiter,
+  securitySosDeviceLimiter,
 } from '../../../middleware/rateLimit.js';
 import * as c from '../controllers/security.controller.js';
 
@@ -37,10 +38,18 @@ const admin = (key, action) => [authMiddleware, requireRoles('ADMIN', 'EMPLOYEE'
 // ---------- Public: what a stranger's phone calls after scanning. No login. ----------
 router.get('/public/t/:code', securityPublicReadLimiter, c.publicTag);
 router.post('/public/t/:code/alerts', securityPublicWriteLimiter, c.publicAlert);
+router.post('/public/t/:code/register/otp', securityPublicWriteLimiter, c.publicRegisterOtp);
+router.post('/public/t/:code/register', securityPublicWriteLimiter, c.publicRegister);
+router.post('/public/scans/:id/location', securityPublicWriteLimiter, c.publicScanLocation);
+router.post('/public/t/:code/call', securityPublicWriteLimiter, c.publicCall);
+router.post('/public/t/:code/emergency', securityPublicWriteLimiter, c.publicEmergency);
+router.post('/public/emergency/:id/location', securityPublicReadLimiter, c.publicEmergencyLocation);
 router.get('/public/d/:token', securityPublicReadLimiter, c.publicVerifyPass);
 
 // ---------- Owner ----------
 router.get('/me', ...ownerLive, c.overview);
+router.get('/claim/:code', ...ownerLive, c.claimPreview);
+router.post('/self/request', ...ownerCreate, sensitiveActionRateLimiter, c.requestSelf);
 router.get('/assets', ...ownerLive, c.listAssets);
 router.post('/assets', ...ownerCreate, c.createAsset);
 router.get('/assets/:id', ...ownerLive, c.getAsset);
@@ -48,6 +57,7 @@ router.patch('/assets/:id', ...ownerLive, c.updateAsset);
 router.delete('/assets/:id', ...ownerLive, c.archiveAsset);
 router.patch('/assets/:id/tag', ...ownerLive, c.setTagStatus);
 router.post('/assets/:id/tag/rotate', ...ownerLive, c.rotateTag);
+router.patch('/assets/:id/lost', ...ownerLive, c.setLost);
 router.get('/assets/:id/sticker.pdf', ...ownerLive, c.downloadSticker);
 router.get('/assets/:id/scans', ...ownerLive, c.listScans);
 
@@ -90,11 +100,34 @@ router.post('/family/requests/:id/leave', ...ownerLive, c.leaveFamily);
 router.patch('/family/requests/:id/sharing', ...ownerLive, c.setFamilySharing);
 router.post('/family/location', ...ownerLive, realtimeRateLimiter, c.familyLocation);
 
+// ---------- SOS (no module gate: a disabled module must never block a call for help) ----------
+router.get('/sos/me', ...ownerLive, c.sosMe);
+router.post('/sos/arm', ...ownerLive, sensitiveActionRateLimiter, c.sosArm);
+router.post('/sos/disarm', ...ownerLive, c.sosDisarm);
+router.get('/sos/incoming', ...ownerLive, c.sosIncoming);
+router.post('/sos', ...ownerLive, c.sosTrigger);
+router.post('/sos/location', ...ownerLive, realtimeRateLimiter, c.sosLocations);
+// Device-key routes are declared before /sos/:id so "device" is never read as an id.
+router.post('/sos/device/trigger', securitySosDeviceLimiter, c.sosDeviceTrigger);
+router.post('/sos/device/location', securitySosDeviceLimiter, c.sosDeviceLocations);
+router.post('/sos/device/resolve', securitySosDeviceLimiter, c.sosDeviceResolve);
+router.get('/sos/:id', ...ownerLive, c.sosGet);
+router.post('/sos/:id/resolve', ...ownerLive, c.sosResolve);
+
 // ---------- Admin ----------
 router.get('/admin/stats', ...admin('security::dashboard', 'view'), c.adminStats);
 router.get('/admin/tags', ...admin('security::tags', 'view'), c.adminTags);
 router.patch('/admin/tags/:id', ...admin('security::tags', 'edit'), c.adminTagStatus);
 router.patch('/admin/tags/:id/review', ...admin('security::tags', 'edit'), c.adminReviewTag);
+router.get('/admin/qr-batches', ...admin('security::tags', 'view'), c.adminBatches);
+router.post('/admin/qr-batches', ...admin('security::tags', 'create'), c.adminCreateBatch);
+router.get('/admin/qr-batches/:id', ...admin('security::tags', 'view'), c.adminGetBatch);
+router.get('/admin/qr-batches/:id/download', ...admin('security::tags', 'view'), c.adminDownloadBatch);
+router.get('/admin/qr-batches/:id/tags/:tagId/png', ...admin('security::tags', 'view'), c.adminDownloadBatchTag);
+router.get('/admin/registrations', ...admin('security::tags', 'view'), c.adminRegistrations);
+router.patch('/admin/registrations/:id/review', ...admin('security::tags', 'edit'), c.adminReviewRegistration);
+router.get('/admin/scans', ...admin('security::alerts', 'view'), c.adminScans);
+router.get('/admin/scans/map', ...admin('security::alerts', 'view'), c.adminScanMap);
 router.get('/admin/alerts', ...admin('security::alerts', 'view'), c.adminAlerts);
 router.get('/admin/abuse', ...admin('security::abuse', 'view'), c.adminAbuse);
 router.get('/admin/reasons', ...admin('security::settings', 'view'), c.adminReasons);

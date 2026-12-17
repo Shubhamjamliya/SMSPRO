@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
+  AlertTriangle,
   Bell,
+  HeartPulse,
   CirclePause,
   Download,
   ExternalLink,
@@ -28,6 +30,7 @@ import {
   ConfirmSheet,
   ErrorState,
   Field,
+  inputClass,
   QrImage,
   QrUnderReview,
   Section,
@@ -59,7 +62,8 @@ export default function AssetDetail() {
   const [error, setError] = useState("");
   const [sheet, setSheet] = useState(""); // download | edit | rotate | archive
   const [busy, setBusy] = useState(false);
-  const [edit, setEdit] = useState({ label: "", photoUrl: "" });
+  const [edit, setEdit] = useState({ label: "", photoUrl: "", plateNo: "", contact: {}, medical: {} });
+  const [lostForm, setLostForm] = useState({ message: "", reward: "" });
 
   const load = useCallback(async () => {
     try {
@@ -132,9 +136,17 @@ export default function AssetDetail() {
 
   const saveEdit = async () => {
     if (!edit.label.trim()) return toast.error("The name can't be empty");
+    const c = edit.contact;
+    if (c.phone && !/^[6-9]\d{9}$/.test(c.phone)) return toast.error("Enter a valid 10-digit mobile number");
     setBusy(true);
     try {
-      const updated = await securityApi.updateAsset(id, { label: edit.label.trim(), photoUrl: edit.photoUrl });
+      const body = { label: edit.label.trim(), photoUrl: edit.photoUrl, contact: {} };
+      ["name", "phone", "address", "fatherName", "motherName"].forEach((k) => {
+        if (c[k] !== undefined) body.contact[k] = String(c[k]).trim();
+      });
+      if (["person", "self"].includes(asset.type)) body.medical = edit.medical;
+      if (asset.type === "vehicle" && edit.plateNo.trim()) body.vehicle = { plateNo: edit.plateNo.replace(/[\s-]/g, "").toUpperCase() };
+      const updated = await securityApi.updateAsset(id, body);
       setAsset((a) => ({ ...a, ...updated, tag: a.tag }));
       setSheet("");
       toast.success("Saved");
@@ -171,6 +183,49 @@ export default function AssetDetail() {
   }
 
   const isSelf = asset.type === "self";
+  // A printed QR stays linked: details can be edited, but it can't be replaced or removed.
+  const fromBatch = Boolean(asset.tag?.fromBatch);
+  const openEdit = () => {
+    const c = asset.contact || {};
+    setEdit({
+      label: asset.label,
+      photoUrl: asset.photoUrl || "",
+      plateNo: asset.vehicle?.plateNo || "",
+      contact: { name: c.name || "", phone: c.phone || "", address: c.address || "", fatherName: c.fatherName || "", motherName: c.motherName || "" },
+      medical: { bloodGroup: "", allergies: "", conditions: "", medications: "", ...(asset.medical || {}) },
+    });
+    setSheet("edit");
+  };
+  const setMedical = (key) => (e) => setEdit((x) => ({ ...x, medical: { ...x.medical, [key]: e.target.value } }));
+  const lostOn = Boolean(asset.lost?.on);
+  const saveLost = async (on) => {
+    setBusy(true);
+    try {
+      const updated = await securityApi.setLost(id, on ? { on: true, message: lostForm.message.trim(), reward: lostForm.reward.trim() } : { on: false });
+      setAsset((a) => ({ ...a, ...updated, tag: a.tag }));
+      setSheet("");
+      toast.success(on ? "Marked as lost — anyone who scans sees your message" : "Lost mode is off");
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const medicalRows = [
+    ["Blood group", asset.medical?.bloodGroup],
+    ["Allergies", asset.medical?.allergies],
+    ["Conditions", asset.medical?.conditions],
+    ["Medicines", asset.medical?.medications],
+  ].filter(([, v]) => v);
+  const setContact = (key) => (e) =>
+    setEdit((x) => ({ ...x, contact: { ...x.contact, [key]: key === "phone" ? e.target.value.replace(/\D/g, "").slice(0, 10) : e.target.value } }));
+  const shown = [
+    ["Owner", asset.type !== "person" ? asset.contact?.name : ""],
+    ["Father", asset.contact?.fatherName],
+    ["Mother", asset.contact?.motherName],
+    ["Mobile", asset.contact?.phone],
+    ["Address", asset.type !== "vehicle" ? asset.contact?.address : ""],
+  ].filter(([, v]) => v);
 
   return (
     <SecurityShell>
@@ -182,10 +237,7 @@ export default function AssetDetail() {
           <button
             type="button"
             aria-label="Edit"
-            onClick={() => {
-              setEdit({ label: asset.label, photoUrl: asset.photoUrl || "" });
-              setSheet("edit");
-            }}
+            onClick={openEdit}
             className="flex h-10 w-10 items-center justify-center rounded-full bg-white"
             style={{ border: `1px solid ${T.line}` }}
           >
@@ -266,7 +318,98 @@ export default function AssetDetail() {
             {asset.person?.notes ? <p className="mt-1 text-[12.5px]">📝 {asset.person.notes}</p> : null}
           </div>
         </Card>
+        <Card className="mt-2 p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-[13px] font-bold">Shown when someone scans</p>
+            <button type="button" onClick={openEdit} className="text-[12.5px] font-semibold" style={{ color: T.goldDeep }}>
+              Edit
+            </button>
+          </div>
+          {shown.length ? (
+            <dl className="mt-2 space-y-1.5">
+              {shown.map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-4 text-[13px]">
+                  <dt style={{ color: T.inkSoft }}>{k}</dt>
+                  <dd className="text-right font-medium">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="mt-1 text-[12.5px]" style={{ color: T.inkSoft }}>
+              No contact details yet. Add a mobile number so people who scan can call you.
+            </p>
+          )}
+        </Card>
       </Section>
+
+      {/* Lost mode */}
+      {asset.type !== "self" ? (
+        <Section title="Lost mode" className="mt-5">
+          <Card className="p-4" style={lostOn ? { borderColor: "#FCA5A5", backgroundColor: "#FEF2F2" } : undefined}>
+            <div className="flex items-start gap-3">
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${lostOn ? "bg-red-600 text-white" : "bg-red-50 text-red-700"}`}>
+                <AlertTriangle size={18} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[14.5px] font-bold">{lostOn ? "Marked as lost" : "Lost it?"}</p>
+                <p className="text-[12.5px] leading-snug" style={{ color: T.inkSoft }}>
+                  {lostOn
+                    ? asset.lost.message || "Anyone who scans sees a big LOST notice and can call you."
+                    : "Turn on lost mode. Whoever scans it sees a big LOST notice, your message and any reward."}
+                </p>
+                {lostOn && asset.lost.reward ? <p className="mt-1 text-[12.5px] font-semibold text-red-700">Reward: {asset.lost.reward}</p> : null}
+              </div>
+            </div>
+            <div className="mt-3">
+              {lostOn ? (
+                <Button variant="outline" className="w-full" loading={busy && sheet === ""} onClick={() => saveLost(false)}>
+                  Found it — turn off lost mode
+                </Button>
+              ) : (
+                <Button
+                  className="w-full"
+                  onClick={() => {
+                    setLostForm({ message: "", reward: "" });
+                    setSheet("lost");
+                  }}
+                >
+                  Mark as lost
+                </Button>
+              )}
+            </div>
+          </Card>
+        </Section>
+      ) : null}
+
+      {/* Medical info: shown only after someone presses the emergency button */}
+      {["person", "self"].includes(asset.type) ? (
+        <Section title="Emergency medical info" className="mt-5">
+          <Card className="p-4">
+            <div className="flex items-center justify-between">
+              <p className="flex items-center gap-1.5 text-[13px] font-bold">
+                <HeartPulse size={15} className="text-red-600" /> Shown only in an emergency
+              </p>
+              <button type="button" onClick={openEdit} className="text-[12.5px] font-semibold" style={{ color: T.goldDeep }}>
+                Edit
+              </button>
+            </div>
+            {medicalRows.length ? (
+              <dl className="mt-2 space-y-1.5">
+                {medicalRows.map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-4 text-[13px]">
+                    <dt style={{ color: T.inkSoft }}>{k}</dt>
+                    <dd className="text-right font-medium">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="mt-1 text-[12.5px]" style={{ color: T.inkSoft }}>
+                Add blood group, allergies or medicines. A person who finds {isSelf ? "you" : asset.label} sees them only after pressing the emergency button.
+              </p>
+            )}
+          </Card>
+        </Section>
+      ) : null}
 
       {/* Alert preferences */}
       <Section title="How you get alerts" className="mt-5">
@@ -316,7 +459,8 @@ export default function AssetDetail() {
         )}
       </Section>
 
-      {/* Danger zone */}
+      {/* Danger zone — not for printed QRs, which stay linked for good */}
+      {fromBatch ? null : (
       <Section title="Lost or copied sticker?" className="mt-5">
         <Card className="divide-y" style={{ borderColor: T.line }}>
           <button type="button" onClick={() => setSheet("rotate")} className="flex w-full items-center gap-3 p-3.5 text-left">
@@ -341,6 +485,7 @@ export default function AssetDetail() {
           ) : null}
         </Card>
       </Section>
+      )}
 
       {/* Sheets */}
       <Sheet open={sheet === "download"} onClose={() => setSheet("")} title="Download & print">
@@ -361,11 +506,97 @@ export default function AssetDetail() {
         }
       >
         <div className="space-y-4">
-          <Field label="Name shown when scanned" hint={asset.type === "person" ? "First name or nickname only." : undefined}>
+          <Field label="Name shown when scanned">
             <TextInput value={edit.label} maxLength={40} onChange={(e) => setEdit((x) => ({ ...x, label: e.target.value }))} />
           </Field>
+          {asset.type === "vehicle" ? (
+            <Field label="Vehicle number">
+              <TextInput
+                value={edit.plateNo}
+                maxLength={16}
+                className="font-mono tracking-wider"
+                onChange={(e) => setEdit((x) => ({ ...x, plateNo: e.target.value.toUpperCase() }))}
+              />
+            </Field>
+          ) : null}
+          {asset.type === "person" ? (
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Father's name">
+                <TextInput value={edit.contact.fatherName || ""} maxLength={60} onChange={setContact("fatherName")} />
+              </Field>
+              <Field label="Mother's name">
+                <TextInput value={edit.contact.motherName || ""} maxLength={60} onChange={setContact("motherName")} />
+              </Field>
+            </div>
+          ) : (
+            <Field label={isSelf ? "Your name" : "Owner's name"}>
+              <TextInput value={edit.contact.name || ""} maxLength={60} onChange={setContact("name")} />
+            </Field>
+          )}
+          <Field label="Mobile number for the Call button">
+            <TextInput value={edit.contact.phone || ""} inputMode="numeric" maxLength={10} onChange={setContact("phone")} />
+          </Field>
+          {asset.type !== "vehicle" ? (
+            <Field label="Address">
+              <TextInput value={edit.contact.address || ""} maxLength={300} onChange={setContact("address")} />
+            </Field>
+          ) : null}
+          {["person", "self"].includes(asset.type) ? (
+            <div className="space-y-3 rounded-[18px] p-3.5" style={{ backgroundColor: "#FEF2F2" }}>
+              <p className="flex items-center gap-1.5 text-[13px] font-bold text-red-800">
+                <HeartPulse size={14} /> Emergency medical info (optional)
+              </p>
+              <Field label="Blood group" as="div">
+                <select className={`${inputClass} w-full`} value={edit.medical.bloodGroup || ""} onChange={setMedical("bloodGroup")}>
+                  <option value="">Not set</option>
+                  {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Allergies">
+                <TextInput value={edit.medical.allergies || ""} maxLength={200} placeholder="e.g. Peanuts, penicillin" onChange={setMedical("allergies")} />
+              </Field>
+              <Field label="Medical conditions">
+                <TextInput value={edit.medical.conditions || ""} maxLength={200} placeholder="e.g. Asthma, epilepsy" onChange={setMedical("conditions")} />
+              </Field>
+              <Field label="Medicines">
+                <TextInput value={edit.medical.medications || ""} maxLength={200} placeholder="e.g. Inhaler in bag" onChange={setMedical("medications")} />
+              </Field>
+            </div>
+          ) : null}
           <Field label="Photo" optional as="div">
             <PhotoPicker value={edit.photoUrl} onChange={(url) => setEdit((x) => ({ ...x, photoUrl: url }))} />
+          </Field>
+        </div>
+      </Sheet>
+
+      <Sheet
+        open={sheet === "lost"}
+        onClose={() => setSheet("")}
+        title={`Mark ${asset.label} as lost`}
+        footer={
+          <Button className="w-full" loading={busy} onClick={() => saveLost(true)}>
+            Turn on lost mode
+          </Button>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-[13px]" style={{ color: T.inkSoft }}>
+            Anyone who scans the QR sees a big LOST notice with this message, and can call you. You get a priority alert with their location.
+          </p>
+          <Field label="Message for the finder" optional>
+            <TextInput
+              value={lostForm.message}
+              maxLength={200}
+              placeholder="e.g. Please call me, I lost it near the metro station"
+              onChange={(e) => setLostForm((x) => ({ ...x, message: e.target.value }))}
+            />
+          </Field>
+          <Field label="Reward" optional>
+            <TextInput value={lostForm.reward} maxLength={80} placeholder="e.g. ₹500" onChange={(e) => setLostForm((x) => ({ ...x, reward: e.target.value }))} />
           </Field>
         </div>
       </Sheet>

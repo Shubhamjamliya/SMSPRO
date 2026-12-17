@@ -7,6 +7,7 @@ import { SecurityTag, isTagApproved } from '../models/securityTag.model.js';
 import { SecurityAlert } from '../models/securityAlert.model.js';
 import { SecurityScanEvent } from '../models/securityScanEvent.model.js';
 import { SecurityDriverLink } from '../models/securityDriverLink.model.js';
+import { SecurityRegistration } from '../models/securityRegistration.model.js';
 import { normalizeTagCode, formatTagCode, normalizePhone, phoneVariants } from '../utils/code.util.js';
 import { isSmsConfigured, isWhatsAppConfigured } from '../security.config.js';
 import { notifyUser } from './notify.service.js';
@@ -29,7 +30,7 @@ export const getStats = async () => {
   const since = new Date(new Date(`${dayKeys[0]}T00:00:00Z`).getTime() - 864e5);
   const dayKey = { $dateToString: { format: '%Y-%m-%d', date: '$at', timezone: STATS_TZ } };
 
-  const [assetsByType, owners, activeTags, alertsBySeverity, openAlerts, drivers, onDuty, scansDaily, alertsDaily, channelFailures, pendingReview] =
+  const [assetsByType, owners, activeTags, alertsBySeverity, openAlerts, drivers, onDuty, scansDaily, alertsDaily, channelFailures, pendingReview, pendingRegistrations, blankQrs] =
     await Promise.all([
       SecurityAsset.aggregate([{ $match: { status: 'active' } }, { $group: { _id: '$type', n: { $sum: 1 } } }]),
       SecurityAsset.distinct('ownerId', { status: 'active' }).then((r) => r.length),
@@ -45,6 +46,8 @@ export const getStats = async () => {
       ]),
       SecurityAlert.countDocuments({ $or: [{ 'channels.sms.status': 'failed' }, { 'channels.whatsapp.status': 'failed' }] }),
       SecurityTag.countDocuments({ 'review.status': 'pending', status: { $ne: 'revoked' } }),
+      SecurityRegistration.countDocuments({ status: 'pending' }),
+      SecurityTag.countDocuments({ status: 'unassigned' }),
     ]);
 
   const scanMap = new Map(scansDaily.map((d) => [d._id, d.n]));
@@ -62,6 +65,8 @@ export const getStats = async () => {
     onDuty,
     channelFailures,
     pendingReview,
+    pendingRegistrations,
+    blankQrs,
     daily: days,
     providers: { sms: isSmsConfigured(), whatsapp: isWhatsAppConfigured() },
   };
@@ -199,6 +204,9 @@ export const listAllAlerts = async (q = {}) => {
       reasonLabel: a.reasonLabel,
       severity: a.severity,
       note: a.note,
+      kind: a.kind || 'message',
+      photoUrl: a.photoUrl || '',
+      mapUrl: a.location?.lat != null ? `https://maps.google.com/?q=${a.location.lat},${a.location.lng}` : '',
       status: a.status,
       channels: a.channels,
       createdAt: a.createdAt,
@@ -247,3 +255,113 @@ export const getAbuse = async () => {
 };
 
 export const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(String(id || ''));
+
+/**
+ * Safety monitoring: every scan of every QR, blank ones included, with who
+ * scanned (when signed in), from which device and IP, and where.
+ */
+export const listScans = async (q = {}) => {
+  const { limit, skip, page: p } = page(q);
+  const filter = {};
+  const term = String(q.search || '').trim();
+  if (term) {
+    const code = normalizeTagCode(term);
+    const tags = code.length >= 4 ? await SecurityTag.find({ code: new RegExp(`^${escapeRegex(code)}`) }).select('_id').limit(200).lean() : [];
+    const assets = await SecurityAsset.find({
+      $or: [{ label: new RegExp(escapeRegex(term), 'i') }, { assetNo: new RegExp(`^${escapeRegex(term)}`, 'i') }, { 'vehicle.plateNo': new RegExp(escapeRegex(term.replace(/\s/g, '')), 'i') }],
+    }).select('_id').limit(200).lean();
+    filter.$or = [{ tagId: { $in: tags.map((t) => t._id) } }, { assetId: { $in: assets.map((a) => a._id) } }];
+  }
+  if (['shared', 'denied', 'pending', 'unavailable'].includes(q.location)) filter.locationStatus = q.location;
+  if (q.blank === 'true') filter.assetId = null;
+  if (q.signedIn === 'true') filter.scannerUserId = { $ne: null };
+  if (q.suspicious === 'true') filter.suspicious = true;
+  if (q.called === 'true') filter['callRequests.0'] = { $exists: true };
+  const from = q.from ? new Date(q.from) : null;
+  const to = q.to ? new Date(q.to) : null;
+  if ((from && !Number.isNaN(from.getTime())) || (to && !Number.isNaN(to.getTime()))) {
+    filter.at = {};
+    if (from && !Number.isNaN(from.getTime())) filter.at.$gte = from;
+    if (to && !Number.isNaN(to.getTime())) filter.at.$lte = new Date(to.getTime() + 864e5 - 1);
+  }
+
+  const [rows, total, today, withLocation, suspicious] = await Promise.all([
+    SecurityScanEvent.find(filter)
+      .sort({ at: -1 })
+      .skip(skip)
+      .limit(limit)
+      .populate('tagId', 'code status batchId')
+      .populate('assetId', 'type label assetNo vehicle.plateNo')
+      .populate('ownerId', 'name phone')
+      .populate('scannerUserId', 'name phone email')
+      .lean(),
+    SecurityScanEvent.countDocuments(filter),
+    SecurityScanEvent.countDocuments({ at: { $gte: new Date(`${tzDayKey(Date.now())}T00:00:00+05:30`) } }),
+    SecurityScanEvent.countDocuments({ locationStatus: 'shared', at: { $gte: new Date(Date.now() - 7 * 864e5) } }),
+    SecurityScanEvent.countDocuments({ suspicious: true, at: { $gte: new Date(Date.now() - 7 * 864e5) } }),
+  ]);
+
+  return {
+    total,
+    page: p,
+    summary: { today, withLocationLast7d: withLocation, suspiciousLast7d: suspicious },
+    scans: rows.map((s) => ({
+      id: String(s._id),
+      at: s.at,
+      tag: s.tagId ? { code: s.tagId.code, displayCode: formatTagCode(s.tagId.code), printed: Boolean(s.tagId.batchId) } : null,
+      tagState: s.tagState,
+      asset: s.assetId ? { type: s.assetId.type, label: s.assetId.label, assetNo: s.assetId.assetNo, plateNo: s.assetId.vehicle?.plateNo } : null,
+      owner: s.ownerId ? { name: s.ownerId.name || '', phone: s.ownerId.phone || '' } : null,
+      scanner: {
+        user: s.scannerUserId ? { name: s.scannerUserId.name || '', phone: s.scannerUserId.phone || '', email: s.scannerUserId.email || '' } : null,
+        ip: s.ip || '',
+        device: s.device || '',
+        userAgent: s.userAgent || '',
+      },
+      locationStatus: s.locationStatus || 'pending',
+      location: s.location?.lat != null
+        ? { lat: s.location.lat, lng: s.location.lng, accuracy: s.location.accuracy, address: s.location.address || '', mapUrl: `https://maps.google.com/?q=${s.location.lat},${s.location.lng}` }
+        : null,
+      ownerNotified: Boolean(s.ownerNotifiedAt),
+      suspicious: Boolean(s.suspicious),
+      suspiciousReason: s.suspiciousReason || '',
+      // Numbers people gave to be connected through a masked call.
+      calls: (s.callRequests || []).map((c) => ({ phone: c.phone, status: c.status, at: c.at })),
+      resultedInAlert: s.resultedInAlert,
+    })),
+  };
+};
+
+/** Located scans for the admin map (newest first, capped). */
+export const scanMap = async (q = {}) => {
+  const days = Math.min(Math.max(Number(q.days) || 7, 1), 90);
+  const filter = { locationStatus: 'shared', at: { $gte: new Date(Date.now() - days * 864e5) } };
+  if (q.suspicious === 'true') filter.suspicious = true;
+  if (['self', 'vehicle', 'person', 'item'].includes(q.type)) {
+    const assets = await SecurityAsset.find({ type: q.type }).select('_id').limit(5000).lean();
+    filter.assetId = { $in: assets.map((a) => a._id) };
+  }
+  const rows = await SecurityScanEvent.find(filter)
+    .sort({ at: -1 })
+    .limit(2000)
+    .select('at location tagId assetId suspicious suspiciousReason device scannerUserId')
+    .populate('tagId', 'code')
+    .populate('assetId', 'type label')
+    .lean();
+  return {
+    days,
+    points: rows.map((s) => ({
+      id: String(s._id),
+      at: s.at,
+      lat: s.location.lat,
+      lng: s.location.lng,
+      address: s.location.address || '',
+      code: s.tagId ? formatTagCode(s.tagId.code) : '',
+      asset: s.assetId ? { type: s.assetId.type, label: s.assetId.label } : null,
+      suspicious: Boolean(s.suspicious),
+      reason: s.suspiciousReason || '',
+      device: s.device || '',
+      signedIn: Boolean(s.scannerUserId),
+    })),
+  };
+};

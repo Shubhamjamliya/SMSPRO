@@ -46,6 +46,7 @@ import {
   useLoad,
 } from "../../components/kit";
 import { securityApi, tagUnderReview, timeAgo } from "../../api/security";
+import { IncomingSosBanner } from "./SosScreens";
 
 export const INK = "#1C1A17";
 export const GOLD = "#C9A04A";
@@ -129,6 +130,7 @@ export function SecurityHomeScreen() {
 
   return (
     <Page title="QR Security" subtitle="SMSPRO" backTo="/" refreshing={refreshing} onRefresh={refresh} background="#FBF8F3">
+      <IncomingSosBanner />
       {loading && !overview ? (
         <Loader />
       ) : self ? (
@@ -203,6 +205,19 @@ export function SecurityHomeScreen() {
           <ChevronRight size={18} color="#7F1D1D" />
         </Pressable>
       ) : null}
+
+      <Pressable onPress={() => router.push("/security/sos")} style={[styles.banner, { backgroundColor: "#FEF2F2", borderWidth: 1, borderColor: "#FECACA" }]}>
+        <View style={[styles.bannerIcon, { backgroundColor: "#DC2626" }]}>
+          <Siren size={18} color="#fff" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 14, fontWeight: "700", color: "#7F1D1D" }}>SOS</Text>
+          <Text style={{ fontSize: 12, color: "#7F1D1D", opacity: 0.8 }}>
+            Hold both volume buttons for 3 seconds to alert your family with your live location.
+          </Text>
+        </View>
+        <ChevronRight size={18} color="#7F1D1D" />
+      </Pressable>
 
       <Section title="Protect something">
         <View style={styles.grid}>

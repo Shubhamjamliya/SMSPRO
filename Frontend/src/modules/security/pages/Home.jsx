@@ -23,11 +23,12 @@ import { securityApi, errorMessage } from "../services/api";
 import { useSecurity } from "../context/SecurityContext";
 import BottomNav from "../components/BottomNav";
 import { AlertRow } from "../components/AlertRow";
+import RegisterSelfCard from "../components/RegisterSelfCard";
 import { Card, ErrorState, QrImage, QrUnderReview, Section, SecurityShell, Skeleton, T, tagUnderReview } from "../components/ui";
 
 const PROTECT = [
   { key: "vehicle", label: "Vehicle", sub: "Car, bike, scooter", icon: Car, tint: "#E6EEF7", ink: "#1F4E85", to: "/security/tags/new?type=vehicle" },
-  { key: "person", label: "Family", sub: "Child, elder", icon: Users, tint: "#FBEADF", ink: "#9A4A16", to: "/security/family?add=1" },
+  { key: "person", label: "Family", sub: "Child, elder", icon: Users, tint: "#FBEADF", ink: "#9A4A16", to: "/security/family" },
   { key: "school", label: "School", sub: "Students, teachers", icon: GraduationCap, tint: "#E6EEF7", ink: "#1F4E85", to: "/security/school?add=1" },
   { key: "office", label: "Office", sub: "Team, colleagues", icon: Briefcase, tint: "#EDE6F6", ink: "#5B3E96", to: "/security/office?add=1" },
   { key: "driver", label: "Driver", sub: "Your hired driver", icon: IdCard, tint: "#EDE6F6", ink: "#5B3E96", to: "/security/drivers?invite=1" },
@@ -35,9 +36,9 @@ const PROTECT = [
 ];
 
 const STEPS = [
-  { icon: Printer, title: "Add & print", text: "Add a car, child or item. Download the sticker and print it at home." },
-  { icon: ScanLine, title: "Anyone can scan", text: "A stranger scans with any phone camera — no app, no login." },
-  { icon: Bell, title: "You're alerted", text: "You get an instant alert. Your number is never shown." },
+  { icon: Printer, title: "Get a Shuzox QR", text: "Each printed QR can be linked to one thing: your bag, car or child." },
+  { icon: ScanLine, title: "Scan & link", text: "Scan it here, fill in the details, and stick it on. You can edit the details later." },
+  { icon: Bell, title: "Anyone can help", text: "Whoever scans it sees your details and can call you. You're notified with their location." },
 ];
 
 export default function SecurityHome() {
@@ -153,6 +154,8 @@ export default function SecurityHome() {
               </button>
             </div>
           </motion.div>
+        ) : overview ? (
+          <RegisterSelfCard request={overview.selfRequest} onSent={refresh} />
         ) : null}
       </div>
 

@@ -74,6 +74,16 @@ export const securityApi = {
   leaveFamily: async (id) => unwrap(await api.post(`/security/family/requests/${id}/leave`)),
   setFamilySharing: async (id, on) => unwrap(await api.patch(`/security/family/requests/${id}/sharing`, { on })),
   sendFamilyLocation: async (points) => unwrap(await api.post("/security/family/location", { points })),
+
+  // SOS (hold both volume buttons, or the in-app button)
+  sosMe: async () => unwrap(await api.get("/security/sos/me")),
+  sosArm: async () => unwrap(await api.post("/security/sos/arm")),
+  sosDisarm: async () => unwrap(await api.post("/security/sos/disarm")),
+  sosIncoming: async () => unwrap(await api.get("/security/sos/incoming"))?.sos || [],
+  sosTrigger: async (body) => unwrap(await api.post("/security/sos", body)),
+  sosLocations: async (sosId, points) => unwrap(await api.post("/security/sos/location", { sosId, points })),
+  getSos: async (id) => unwrap(await api.get(`/security/sos/${id}`)),
+  resolveSos: async (id) => unwrap(await api.post(`/security/sos/${id}/resolve`)),
 };
 
 /** Public (no login) scan calls — the same ones a stranger's phone browser makes. */

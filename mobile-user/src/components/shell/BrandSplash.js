@@ -1,4 +1,4 @@
-// Branded launch splash: the app logo on white, fading in with a gentle pulse and shown for at
+// Branded launch splash: the app logo on black, fading in with a gentle pulse and shown for at
 // least MIN_MS, then fading out. Mounted once at the root, over the screens, after the native
 // splash (same logo, same size) hides, so the hand-off is seamless.
 import { useEffect, useState } from "react";
@@ -42,6 +42,6 @@ export default function BrandSplash() {
 }
 
 const styles = StyleSheet.create({
-  fill: { ...StyleSheet.absoluteFill, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center", zIndex: 9999, elevation: 9999 },
+  fill: { ...StyleSheet.absoluteFill, backgroundColor: "#000000", alignItems: "center", justifyContent: "center", zIndex: 9999, elevation: 9999 },
   logo: { width: 288, height: 288 },
 });

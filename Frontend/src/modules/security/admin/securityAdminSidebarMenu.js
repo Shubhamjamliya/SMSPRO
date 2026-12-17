@@ -14,13 +14,20 @@ export const securityAdminSidebarMenu = [
     type: "section",
     title: "Operations",
     permissionKey: "tags",
-    items: [{ type: "link", label: "Tags & owners", icon: "ClipboardList", path: "/admin/security/tags", permissionKey: "list" }],
+    items: [
+      { type: "link", label: "Create QR's", icon: "QrCode", path: "/admin/security/qr-batches", permissionKey: "list" },
+      { type: "link", label: "Personal QR requests", icon: "UserCheck", path: "/admin/security/registrations", permissionKey: "list" },
+      { type: "link", label: "Tags & owners", icon: "ClipboardList", path: "/admin/security/tags", permissionKey: "list" },
+    ],
   },
   {
     type: "section",
     title: "Alerts",
     permissionKey: "alerts",
-    items: [{ type: "link", label: "All alerts", icon: "Bell", path: "/admin/security/alerts", permissionKey: "list" }],
+    items: [
+      { type: "link", label: "Scan monitoring", icon: "ScanLine", path: "/admin/security/scans", permissionKey: "list" },
+      { type: "link", label: "All alerts", icon: "Bell", path: "/admin/security/alerts", permissionKey: "list" },
+    ],
   },
   {
     type: "section",

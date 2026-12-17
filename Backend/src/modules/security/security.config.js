@@ -39,6 +39,9 @@ export const securityConfig = {
     apiKey: config.smsApiKey,
     senderId: config.smsSenderId,
     username: config.smsIndiaHubUsername,
+    // SOS text has its own DLT template. Suggested registration:
+    // "SOS from {#var#}: they need help. Location: {#var#} - SMSPRO"
+    sosTemplateId: process.env.SECURITY_SOS_SMS_DLT_TEMPLATE_ID || '',
   },
 
   whatsapp: {
@@ -47,6 +50,8 @@ export const securityConfig = {
     token: process.env.WHATSAPP_CLOUD_TOKEN || '',
     phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || '',
     alertTemplate: process.env.WHATSAPP_SECURITY_ALERT_TEMPLATE || '',
+    // Body params: {{1}} person's name, {{2}} Google Maps link.
+    sosTemplate: process.env.WHATSAPP_SECURITY_SOS_TEMPLATE || '',
     templateLang: process.env.WHATSAPP_TEMPLATE_LANG || 'en',
   },
 };
@@ -56,3 +61,19 @@ export const isSmsConfigured = () =>
 
 export const isWhatsAppConfigured = () =>
   Boolean(securityConfig.whatsapp.token && securityConfig.whatsapp.phoneNumberId && securityConfig.whatsapp.alertTemplate);
+
+/**
+ * Number masking (admin toggle: Settings → Number masking). Exotel's
+ * "connect two numbers" call: it rings the person who scanned first, then
+ * bridges them to the owner. Both see only the ExoPhone, never each other.
+ */
+export const maskingConfig = {
+  sid: process.env.EXOTEL_SID || '',
+  apiKey: process.env.EXOTEL_API_KEY || '',
+  apiToken: process.env.EXOTEL_API_TOKEN || '',
+  callerId: process.env.EXOTEL_CALLER_ID || '', // the ExoPhone both sides see
+  subdomain: process.env.EXOTEL_SUBDOMAIN || 'api.exotel.com', // api.in.exotel.com for the Mumbai cluster
+};
+
+export const isMaskingConfigured = () =>
+  Boolean(maskingConfig.sid && maskingConfig.apiKey && maskingConfig.apiToken && maskingConfig.callerId);

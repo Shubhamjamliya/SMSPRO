@@ -243,6 +243,20 @@ export default function Family({ group = "family" }) {
           <ListSkeleton rows={2} />
         ) : (
           <>
+            {group === "family" ? (
+              <Card onClick={() => navigate("/security/tags/new?type=person")} className="flex items-center gap-3 p-4" style={{ backgroundColor: "#FBEADF", borderColor: "#F3D3BC" }}>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white" style={{ color: "#9A4A16" }}>
+                  <QrCode size={22} />
+                </span>
+                <span className="min-w-0 flex-1 text-left">
+                  <span className="block text-[14.5px] font-bold" style={{ color: "#6B3410" }}>Child without a phone?</span>
+                  <span className="block text-[12.5px] leading-snug" style={{ color: "#6B3410", opacity: 0.85 }}>
+                    Link a Shuzox QR to their bag or ID card. Whoever finds them sees the parents' names and can call you.
+                  </span>
+                </span>
+                <ChevronRight size={18} style={{ color: "#9A4A16" }} />
+              </Card>
+            ) : null}
             {requests.map((r) => (
               <Card key={r.id} className="p-4" style={{ borderColor: T.gold }}>
                 <p className="text-[12px] font-bold uppercase tracking-wider" style={{ color: T.goldDeep }}>{ui.title} request</p>

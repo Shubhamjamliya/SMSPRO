@@ -1,21 +1,45 @@
 import mongoose from 'mongoose';
 
 /**
- * Someone opened a tag's public page. IP and user agent are stored only as
- * salted hashes — enough to spot abuse, not enough to identify the scanner.
+ * Someone opened a tag's public page. Kept for safety monitoring: the admin
+ * sees who scanned what, when, from which device and where.
  *
- * Location of the scan is deliberately not captured yet: how to locate a scan
- * (coarse IP area vs opt-in GPS on child tags) is an open product decision.
+ * Exact location comes only from the scanner's browser, with their permission;
+ * `locationStatus` records whether they shared it. Blank (unassigned) QRs are
+ * logged too, with no asset or owner.
  */
 const SCAN_RETENTION_DAYS = 180;
 
 const securityScanEventSchema = new mongoose.Schema(
   {
     tagId: { type: mongoose.Schema.Types.ObjectId, ref: 'SecurityTag', required: true, index: true },
-    assetId: { type: mongoose.Schema.Types.ObjectId, ref: 'SecurityAsset', required: true, index: true },
-    ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'FoodUser', required: true },
+    assetId: { type: mongoose.Schema.Types.ObjectId, ref: 'SecurityAsset', default: null, index: true },
+    ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'FoodUser', default: null },
+    tagState: { type: String, default: 'active' }, // tag status at scan time
     ipHash: { type: String, default: '' },
     uaHash: { type: String, default: '' },
+    ip: { type: String, default: '' },
+    userAgent: { type: String, default: '' },
+    device: { type: String, default: '' }, // "Android · Chrome"
+    // Set when the scanner was signed in on this browser.
+    scannerUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'FoodUser', default: null },
+    locationStatus: { type: String, enum: ['pending', 'shared', 'denied', 'unavailable'], default: 'pending' },
+    location: {
+      lat: { type: Number, default: undefined },
+      lng: { type: Number, default: undefined },
+      accuracy: { type: Number, default: undefined },
+      address: { type: String, default: undefined },
+      at: { type: Date, default: undefined },
+    },
+    ownerNotifiedAt: { type: Date, default: null },
+    // Many devices or far-apart places in a short time (see public.service → checkSuspicious).
+    suspicious: { type: Boolean, default: false, index: true },
+    suspiciousReason: { type: String, default: '' },
+    // Masked call: the number the scanner gave to be connected to the owner.
+    callRequests: {
+      type: [{ phone: String, status: String, providerId: String, at: Date, _id: false }],
+      default: undefined,
+    },
     resultedInAlert: { type: Boolean, default: false },
     at: { type: Date, default: Date.now },
   },

@@ -14,6 +14,7 @@ export const SOCKET_EVENTS = [
   "admin_notification",
   "tracking-room-joined",
   "resync_complete",
+  "security:sos",
 ];
 
 let socket = null;

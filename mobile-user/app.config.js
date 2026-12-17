@@ -17,14 +17,16 @@ module.exports = {
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     runtimeVersion: "1.0.0",
-    // EAS project: run `eas init` once and add updates.url + extra.eas.projectId here.
+    owner: "riturajsinghchouhan",
+    extra: { eas: { projectId: "65dde54c-f302-48be-9898-a013c07ca4f1" } },
+    updates: { url: "https://u.expo.dev/65dde54c-f302-48be-9898-a013c07ca4f1" },
     android: {
       package: "com.smspro.user",
       versionCode: 1,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
-        backgroundColor: "#ffffff",
+        backgroundColor: "#000000",
       },
       googleServicesFile,
       permissions: [
@@ -61,7 +63,7 @@ module.exports = {
           image: "./assets/splash-native.png",
           imageWidth: 288,
           resizeMode: "contain",
-          backgroundColor: "#ffffff",
+          backgroundColor: "#000000",
         },
       ],
       [
@@ -73,6 +75,10 @@ module.exports = {
         {
           locationWhenInUsePermission:
             "SMSPRO uses your location to show services near you and deliver to your address.",
+          // SOS sends your location to your family even when the app is closed.
+          isAndroidBackgroundLocationEnabled: true,
+          locationAlwaysAndWhenInUsePermission:
+            "SMSPRO SOS sends your location to your family when you hold both volume buttons, even if the app is closed.",
         },
       ],
       [

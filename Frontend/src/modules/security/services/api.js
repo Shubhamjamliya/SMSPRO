@@ -12,6 +12,10 @@ export const errorMessage = (error, fallback = "Something went wrong. Please try
  */
 export const securityApi = {
   overview: async () => unwrap(await axiosInstance.get("/security/me")),
+  /** Checks a scanned printed QR before the link form: available, mine, taken, reserved or invalid. */
+  claimPreview: async (code) => unwrap(await axiosInstance.get(`/security/claim/${encodeURIComponent(code)}`)),
+  /** Personal QR request; an admin approves it. */
+  requestSelf: async (body) => unwrap(await axiosInstance.post("/security/self/request", body)),
 
   listAssets: async (type) =>
     unwrap(await axiosInstance.get("/security/assets", { params: type ? { type } : {} }))?.assets || [],
@@ -20,6 +24,7 @@ export const securityApi = {
   updateAsset: async (id, body) => unwrap(await axiosInstance.patch(`/security/assets/${id}`, body)),
   archiveAsset: async (id) => unwrap(await axiosInstance.delete(`/security/assets/${id}`)),
   setTagStatus: async (id, status) => unwrap(await axiosInstance.patch(`/security/assets/${id}/tag`, { status })),
+  setLost: async (id, body) => unwrap(await axiosInstance.patch(`/security/assets/${id}/lost`, body)),
   rotateTag: async (id) => unwrap(await axiosInstance.post(`/security/assets/${id}/tag/rotate`)),
   listScans: async (id) => unwrap(await axiosInstance.get(`/security/assets/${id}/scans`))?.scans || [],
 

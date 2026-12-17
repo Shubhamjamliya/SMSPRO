@@ -29,6 +29,7 @@ import {
   subscribePushTokenRefresh,
 } from "../lib/push";
 import { HardwareBackBinding } from "../navigation/back";
+import { SosBinding } from "../screens/security/SosScreens";
 import { toNativePath } from "../navigation/links";
 import { useTheme } from "../theme/ThemeContext";
 
@@ -72,7 +73,7 @@ function PushBinding() {
 
 function RootStack() {
   const { colors } = useTheme();
-  const { ready } = useAuth();
+  const { ready, isAuthenticated } = useAuth();
   const pathname = usePathname();
   useEffect(() => {
     if (ready) SplashScreen.hide();
@@ -88,6 +89,7 @@ function RootStack() {
       />
       <HardwareBackBinding />
       <PushBinding />
+      <SosBinding enabled={ready && isAuthenticated} />
       <NotificationToastBinding />
       <SearchOverlayHost />
       <AppIntroSplashHost enabled={isFoodPath(pathname)} />

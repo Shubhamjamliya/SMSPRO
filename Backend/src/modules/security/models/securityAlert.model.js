@@ -21,6 +21,20 @@ const securityAlertSchema = new mongoose.Schema(
     reasonLabel: { type: String, required: true },
     severity: { type: String, enum: ['low', 'high', 'critical'], default: 'low' },
     note: { type: String, default: '', maxlength: 280 },
+    // 'emergency': the scan page's emergency button (child found alone, medical).
+    kind: { type: String, enum: ['message', 'emergency'], default: 'message' },
+    photoUrl: { type: String, default: '' },
+    // Where the person who sent it was, if they allowed it; an emergency keeps a live trail.
+    location: {
+      lat: { type: Number, default: undefined },
+      lng: { type: Number, default: undefined },
+      accuracy: { type: Number, default: undefined },
+      at: { type: Date, default: undefined },
+    },
+    trail: {
+      type: [{ lat: Number, lng: Number, accuracy: Number, at: Date, _id: false }],
+      default: undefined,
+    },
     ipHash: { type: String, default: '' },
     // Client-generated key so a double-tap or network retry creates one alert.
     idemKey: { type: String, default: undefined },
