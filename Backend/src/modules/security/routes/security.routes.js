@@ -124,6 +124,8 @@ router.post('/admin/qr-batches', ...admin('security::tags', 'create'), c.adminCr
 router.get('/admin/qr-batches/:id', ...admin('security::tags', 'view'), c.adminGetBatch);
 router.get('/admin/qr-batches/:id/download', ...admin('security::tags', 'view'), c.adminDownloadBatch);
 router.get('/admin/qr-batches/:id/tags/:tagId/png', ...admin('security::tags', 'view'), c.adminDownloadBatchTag);
+router.delete('/admin/qr-batches/:id', ...admin('security::tags', 'delete'), c.adminDeleteBatch);
+router.delete('/admin/qr-batches/:id/tags/:tagId', ...admin('security::tags', 'delete'), c.adminDeleteBatchTag);
 router.get('/admin/registrations', ...admin('security::tags', 'view'), c.adminRegistrations);
 router.patch('/admin/registrations/:id/review', ...admin('security::tags', 'edit'), c.adminReviewRegistration);
 router.get('/admin/scans', ...admin('security::alerts', 'view'), c.adminScans);

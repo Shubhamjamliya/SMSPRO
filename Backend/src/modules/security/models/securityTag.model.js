@@ -20,6 +20,9 @@ const securityTagSchema = new mongoose.Schema(
     // The personal-QR request holding a `reserved` tag.
     registrationId: { type: mongoose.Schema.Types.ObjectId, ref: 'SecurityRegistration', default: null },
     claimedAt: { type: Date, default: null },
+    // A school/office ID card: the QR belongs to an org member, not to an asset.
+    orgId: { type: mongoose.Schema.Types.ObjectId, ref: 'SecurityOrg', default: null, index: true },
+    orgMemberId: { type: mongoose.Schema.Types.ObjectId, ref: 'SecurityOrgMember', default: null },
     /**
      * Admin approval. A new QR stays 'pending' (no QR shown to the owner, scans
      * look inactive) until an admin approves it. No schema default on purpose:

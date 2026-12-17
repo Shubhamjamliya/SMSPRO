@@ -146,3 +146,35 @@ export const downloadBatchTag = async (batchId, tagId) => {
   if (!tag) throw new NotFoundError('QR not found');
   return { buffer: await renderBatchPng(tag.code), contentType: 'image/png', filename: `shuzox-${tag.code}.png` };
 };
+
+/**
+ * Deletes one QR for good. Only a blank one: a QR already linked to someone's
+ * item, vehicle, child or personal QR is protecting them, so it is revoked from
+ * "Tags & owners" instead, never deleted.
+ */
+export const deleteBatchTag = async (batchId, tagId, reqUser) => {
+  const tag = await SecurityTag.findOne({ _id: tagId, batchId }).select('code status').lean();
+  if (!tag) throw new NotFoundError('QR not found');
+  if (tag.status !== 'unassigned') {
+    throw new ValidationError('This QR is already in use. Only blank QRs can be deleted — revoke it from Tags & owners instead.');
+  }
+  const { deletedCount } = await SecurityTag.deleteOne({ _id: tag._id, status: 'unassigned' });
+  if (!deletedCount) throw new ValidationError('This QR was just linked by someone. It can no longer be deleted.');
+  await SecurityQrBatch.updateOne({ _id: batchId }, { $inc: { count: -1 } });
+  recordAudit({ module: 'security', entityType: 'SecurityTag', entityId: tag._id, action: 'admin_delete', before: { code: tag.code }, reqUser });
+  return { deleted: 1 };
+};
+
+/**
+ * Deletes every blank QR in a batch. Linked ones stay; if none are linked the
+ * whole batch goes.
+ */
+export const deleteBatch = async (batchId, reqUser) => {
+  const batch = await loadBatch(batchId);
+  const { deletedCount } = await SecurityTag.deleteMany({ batchId: batch._id, status: 'unassigned' });
+  const remaining = await SecurityTag.countDocuments({ batchId: batch._id });
+  if (remaining === 0) await SecurityQrBatch.deleteOne({ _id: batch._id });
+  else await SecurityQrBatch.updateOne({ _id: batch._id }, { $set: { count: remaining } });
+  recordAudit({ module: 'security', entityType: 'SecurityQrBatch', entityId: batch._id, action: 'admin_delete_blank', after: { deleted: deletedCount, remaining }, reqUser });
+  return { deleted: deletedCount, remaining, batchDeleted: remaining === 0 };
+};

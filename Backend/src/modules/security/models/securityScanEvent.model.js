@@ -16,6 +16,8 @@ const securityScanEventSchema = new mongoose.Schema(
     assetId: { type: mongoose.Schema.Types.ObjectId, ref: 'SecurityAsset', default: null, index: true },
     ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'FoodUser', default: null },
     tagState: { type: String, default: 'active' }, // tag status at scan time
+    orgId: { type: mongoose.Schema.Types.ObjectId, ref: 'SecurityOrg', default: null },
+    orgMemberId: { type: mongoose.Schema.Types.ObjectId, ref: 'SecurityOrgMember', default: null },
     ipHash: { type: String, default: '' },
     uaHash: { type: String, default: '' },
     ip: { type: String, default: '' },

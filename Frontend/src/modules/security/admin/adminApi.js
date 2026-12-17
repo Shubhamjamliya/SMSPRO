@@ -30,6 +30,8 @@ const securityAdminApi = {
   batch: async (id) => unwrap(await axiosInstance.get(`/security/admin/qr-batches/${id}`)),
   downloadBatch: (id, format, filename) => saveBlob(`/security/admin/qr-batches/${id}/download`, { format }, filename),
   downloadBatchTag: (id, tagId, filename) => saveBlob(`/security/admin/qr-batches/${id}/tags/${tagId}/png`, {}, filename),
+  deleteBatch: async (id) => unwrap(await axiosInstance.delete(`/security/admin/qr-batches/${id}`)),
+  deleteBatchTag: async (id, tagId) => unwrap(await axiosInstance.delete(`/security/admin/qr-batches/${id}/tags/${tagId}`)),
   batchTagBlob: async (id, tagId) =>
     (await axiosInstance.get(`/security/admin/qr-batches/${id}/tags/${tagId}/png`, { responseType: "blob" })).data,
   // Personal QR requests

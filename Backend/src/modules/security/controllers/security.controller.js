@@ -311,6 +311,13 @@ export const adminDownloadBatch = wrap(async (req, res) =>
 export const adminDownloadBatchTag = wrap(async (req, res) =>
   sendFile(res, await batches.downloadBatchTag(v.validateObjectId(req.params.id, 'batch'), v.validateObjectId(req.params.tagId, 'QR'))));
 
+export const adminDeleteBatchTag = wrap(async (req, res) =>
+  sendResponse(res, 200, 'QR deleted', await batches.deleteBatchTag(v.validateObjectId(req.params.id, 'batch'), v.validateObjectId(req.params.tagId, 'QR'), req.user)));
+export const adminDeleteBatch = wrap(async (req, res) => {
+  const r = await batches.deleteBatch(v.validateObjectId(req.params.id, 'batch'), req.user);
+  sendResponse(res, 200, r.batchDeleted ? 'Batch deleted' : `${r.deleted} blank QRs deleted · ${r.remaining} linked QRs kept`, r);
+});
+
 export const adminRegistrations = wrap(async (req, res) => sendResponse(res, 200, 'Registrations', await registrations.adminList(req.query)));
 export const adminReviewRegistration = wrap(async (req, res) => {
   const reg = await registrations.adminReview(v.validateObjectId(req.params.id, 'request'), v.validateRegistrationReview(req.body), req.user);

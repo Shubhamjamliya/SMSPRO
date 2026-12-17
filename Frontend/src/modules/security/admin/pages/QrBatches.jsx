@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Download, FileArchive, FileText, Image, Loader2, QrCode, Share2, X } from "lucide-react";
+import { Download, FileArchive, FileText, Image, Loader2, QrCode, Share2, Trash2, X } from "lucide-react";
 import securityAdminApi, { adminErrorMessage } from "../adminApi";
 import { AdminHeader, AdminPage, Badge, Pager, Panel, Table, btnOutline, btnPrimary, fmtDateTime, inputCls } from "../adminUi";
 
@@ -14,9 +14,48 @@ function BatchDrawer({ id, onClose }) {
   const [batch, setBatch] = useState(null);
   const [busy, setBusy] = useState("");
 
-  useEffect(() => {
+  const reload = useCallback(() => {
     securityAdminApi.batch(id).then(setBatch).catch((e) => toast.error(adminErrorMessage(e)));
   }, [id]);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  const blankCount = batch?.tags?.filter((t) => t.status === "unassigned").length || 0;
+
+  const removeTag = async (tag) => {
+    if (!window.confirm(`Delete QR ${tag.displayCode}? It will stop working permanently. If it is already printed, throw the sticker away.`)) return;
+    setBusy(`del:${tag.id}`);
+    try {
+      await securityAdminApi.deleteBatchTag(id, tag.id);
+      toast.success(`QR ${tag.displayCode} deleted`);
+      reload();
+    } catch (e) {
+      toast.error(adminErrorMessage(e));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const removeBlank = async () => {
+    const linked = (batch?.tags?.length || 0) - blankCount;
+    const text = linked
+      ? `Delete all ${blankCount} blank QRs in ${batch.batchNo}? The ${linked} QRs already in use are kept.`
+      : `Delete the whole batch ${batch.batchNo} (${blankCount} QRs)? They stop working permanently.`;
+    if (!window.confirm(text)) return;
+    setBusy("del:all");
+    try {
+      const r = await securityAdminApi.deleteBatch(id);
+      toast.success(r.batchDeleted ? "Batch deleted" : `${r.deleted} blank QRs deleted`);
+      if (r.batchDeleted) onClose();
+      else reload();
+    } catch (e) {
+      toast.error(adminErrorMessage(e));
+    } finally {
+      setBusy("");
+    }
+  };
 
   const download = async (format) => {
     setBusy(format);
@@ -80,9 +119,25 @@ function BatchDrawer({ id, onClose }) {
       label: "",
       className: "text-right",
       render: (t) => (
-        <button type="button" className={`${btnOutline} h-8 px-2.5 text-xs`} disabled={busy === t.id} onClick={() => share(t)}>
-          {busy === t.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Share2 className="h-3.5 w-3.5" />} PNG
-        </button>
+        <div className="flex justify-end gap-1.5">
+          <button type="button" className={`${btnOutline} h-8 px-2.5 text-xs`} disabled={busy === t.id} onClick={() => share(t)}>
+            {busy === t.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Share2 className="h-3.5 w-3.5" />} PNG
+          </button>
+          {t.status === "unassigned" ? (
+            <button
+              type="button"
+              className={`${btnOutline} h-8 px-2 text-xs text-rose-700`}
+              disabled={busy === `del:${t.id}`}
+              onClick={() => removeTag(t)}
+              aria-label={`Delete QR ${t.displayCode}`}
+              title="Delete this blank QR"
+            >
+              {busy === `del:${t.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+            </button>
+          ) : (
+            <span className="inline-block w-8" title="In use — revoke it from Tags & owners instead" />
+          )}
+        </div>
       ),
     },
   ];
@@ -112,9 +167,16 @@ function BatchDrawer({ id, onClose }) {
           <button type="button" className={btnOutline} disabled={!batch || busy === "zip"} onClick={() => download("zip")}>
             {busy === "zip" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileArchive className="h-4 w-4" />} All as images (ZIP)
           </button>
+          {blankCount ? (
+            <button type="button" className={`${btnOutline} ml-auto text-rose-700`} disabled={busy === "del:all"} onClick={removeBlank}>
+              {busy === "del:all" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              {blankCount === batch.tags.length ? "Delete batch" : `Delete ${blankCount} blank QRs`}
+            </button>
+          ) : null}
         </div>
         <p className="mt-2 text-xs text-gray-500">
           PDF: 9 stickers per A4 page for printing. ZIP: one PNG per QR to send from a phone. Use “PNG” on a row to share a single QR.
+          Only blank QRs can be deleted; a QR already in use is revoked from Tags &amp; owners instead.
         </p>
         <div className="mt-4">
           <Table columns={columns} rows={batch?.tags || []} loading={!batch} empty="No QRs in this batch." />
@@ -170,6 +232,25 @@ export default function SecurityAdminQrBatches() {
     }
   };
 
+  const removeBatch = async (b) => {
+    const blank = b.counts.unassigned;
+    const inUse = b.count - blank;
+    const text = inUse
+      ? `Delete the ${blank} blank QRs in ${b.batchNo}? The ${inUse} QRs already in use are kept.`
+      : `Delete the whole batch ${b.batchNo} (${blank} QRs)? They stop working permanently.`;
+    if (!window.confirm(text)) return;
+    setBusy(`${b.id}:del`);
+    try {
+      const r = await securityAdminApi.deleteBatch(b.id);
+      toast.success(r.batchDeleted ? "Batch deleted" : `${r.deleted} blank QRs deleted`);
+      load();
+    } catch (e) {
+      toast.error(adminErrorMessage(e));
+    } finally {
+      setBusy("");
+    }
+  };
+
   const download = async (b, format) => {
     setBusy(`${b.id}:${format}`);
     try {
@@ -222,6 +303,18 @@ export default function SecurityAdminQrBatches() {
           <button type="button" className={`${btnOutline} h-8 px-2.5 text-xs`} onClick={() => setOpenId(b.id)}>
             View
           </button>
+          {b.counts.unassigned ? (
+            <button
+              type="button"
+              className={`${btnOutline} h-8 px-2 text-xs text-rose-700`}
+              disabled={busy === `${b.id}:del`}
+              onClick={() => removeBatch(b)}
+              aria-label={`Delete blank QRs of ${b.batchNo}`}
+              title={b.counts.unassigned === b.count ? "Delete batch" : "Delete blank QRs"}
+            >
+              {busy === `${b.id}:del` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+            </button>
+          ) : null}
         </div>
       ),
     },
