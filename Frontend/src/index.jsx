@@ -62,7 +62,7 @@ function resolveNativeInitialRoute() {
   // QR Security: a scanned sticker (/s/CODE, /s/d/TOKEN) is often opened inside a
   // scanner app's WebView, which counts as a native shell here. It must land on
   // the scan page, not on the remembered home screen.
-  if (pathname.startsWith('/s/') || pathname.startsWith('/security')) return pathname
+  if (/^\/(?:[^/]+\/)?(?:s|scan)\//.test(pathname) || pathname.startsWith('/security')) return pathname
 
   if (pathname.startsWith('/seller')) return pathname
   if (pathname.startsWith('/contractor')) return pathname

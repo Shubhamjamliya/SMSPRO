@@ -13,7 +13,8 @@ import { SecurityDriverInvite } from '../models/securityDriverInvite.model.js';
 import { generateTagCode, formatTagCode, normalizeTagCode, isWellFormedTagCode, normalizePhone } from '../utils/code.util.js';
 import { getSettings, nextSequence } from './settings.service.js';
 
-export const tagUrl = (code) => `${securityConfig.scanBaseUrl}/s/${code}`;
+// New QRs use /scan/CODE; stickers already printed with /s/CODE keep working (both routes exist).
+export const tagUrl = (code) => `${securityConfig.scanBaseUrl}/scan/${code}`;
 
 export const qrSvg = (text) =>
   QRCode.toString(text, {

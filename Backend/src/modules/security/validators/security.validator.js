@@ -112,8 +112,8 @@ const qrCode = z
   .string({ required_error: 'Scan the QR first' })
   .trim()
   .transform((v) => {
-    // A scanned QR is the whole link (…/s/CODE); a typed one is just the code.
-    const m = v.match(/\/s\/([0-9A-Za-z-]+)\/?$/);
+    // A scanned QR is the whole link (…/scan/CODE, or …/s/CODE on older stickers); a typed one is just the code.
+    const m = v.match(/\/(?:scan|s)\/([0-9A-Za-z-]+)\/?(?:[?#].*)?$/);
     return (m ? m[1] : v).toUpperCase().replace(/[^0-9A-Z]/g, '');
   })
   .pipe(z.string().length(12, 'That QR code is not valid'));

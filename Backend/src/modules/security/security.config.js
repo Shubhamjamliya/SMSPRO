@@ -12,6 +12,28 @@ import { config } from '../../config/env.js';
 
 const trimSlash = (value) => String(value || '').trim().replace(/\/+$/, '');
 
+/**
+ * The site printed QRs point at, cleaned of common env mistakes so a sticker
+ * never carries a broken link: a port typed after a slash
+ * ("https://site.com/:5173" — this put "/:5173/s/CODE" on real stickers),
+ * stray slashes, or a missing scheme. Keeps a real sub-path such as "/app".
+ */
+const cleanBaseUrl = (value) => {
+  let raw = trimSlash(value);
+  if (!raw) return '';
+  if (!/^https?:\/\//i.test(raw)) raw = `https://${raw}`;
+  try {
+    const url = new URL(raw);
+    const path = url.pathname
+      .split('/')
+      .filter((seg) => seg && !/^:\d*$/.test(seg))
+      .join('/');
+    return `${url.origin}${path ? `/${path}` : ''}`;
+  } catch {
+    return raw;
+  }
+};
+
 export const securityConfig = {
   /**
    * The base of every printed QR. Keep it SHORT — a shorter URL makes a less
@@ -19,8 +41,8 @@ export const securityConfig = {
    * after stickers are printed breaks those stickers, so set it once per env.
    */
   scanBaseUrl:
-    trimSlash(process.env.SECURITY_SCAN_BASE_URL) ||
-    trimSlash(process.env.FRONTEND_URL) ||
+    cleanBaseUrl(process.env.SECURITY_SCAN_BASE_URL) ||
+    cleanBaseUrl(process.env.FRONTEND_URL) ||
     'http://localhost:5173',
 
   /** Key that encrypts each driver pass secret at rest (AES-256-GCM). */

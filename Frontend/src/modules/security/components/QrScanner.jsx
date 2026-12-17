@@ -5,11 +5,11 @@ import { T } from "./ui";
 
 /**
  * Pulls the tag code out of whatever a QR holds: our sticker URL
- * (".../s/7K2M9XPAQ3TD") or just the bare code.
+ * (".../scan/7K2M9XPAQ3TD", or ".../s/…" on older stickers) or just the bare code.
  */
 export const codeFromQrText = (text) => {
   const raw = String(text || "").trim();
-  const fromUrl = raw.match(/\/s\/([0-9A-Za-z-]{8,20})(?:[/?#]|$)/);
+  const fromUrl = raw.match(/\/(?:scan|s)\/([0-9A-Za-z-]{8,20})(?:[/?#]|$)/);
   const candidate = (fromUrl ? fromUrl[1] : raw).replace(/[\s-]/g, "").toUpperCase();
   return /^[0-9A-Z]{12}$/.test(candidate) ? candidate : "";
 };
