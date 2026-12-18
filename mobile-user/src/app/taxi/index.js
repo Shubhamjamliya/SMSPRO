@@ -1,4 +1,2 @@
-import { withProtected } from "../../navigation/Protected";
-import TaxiHomeScreen from "../../screens/taxi/TaxiHomeScreen";
-
-export default withProtected(TaxiHomeScreen);
+// Public, as on the web: signing in is asked for when fares are requested.
+export { default } from "../../screens/taxi/TaxiHomeScreen";
