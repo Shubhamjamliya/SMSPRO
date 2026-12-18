@@ -1,1 +1,1 @@
-export { AlertsScreen as default } from "../../screens/security/SecurityScreens";
+export { default } from "../../screens/security/AlertsScreen";

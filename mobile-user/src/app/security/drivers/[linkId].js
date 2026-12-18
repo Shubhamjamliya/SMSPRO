@@ -1,1 +1,1 @@
-export { DriverLiveScreen as default } from "../../../screens/security/PeopleScreens";
+export { default } from "../../../screens/security/DriverLiveScreen";
