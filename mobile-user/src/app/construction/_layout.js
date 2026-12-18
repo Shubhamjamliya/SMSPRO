@@ -7,7 +7,7 @@ export default function Layout() {
   return (
     <ModuleTheme module="construction">
       <Protected>
-        <Stack screenOptions={{ headerShown: false, animation: "slide_from_right" }} />
+        <Stack screenOptions={{ headerShown: false, animation: "none", freezeOnBlur: true }} />
       </Protected>
     </ModuleTheme>
   );

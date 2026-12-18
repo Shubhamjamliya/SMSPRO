@@ -8,7 +8,7 @@ export default function Layout() {
   return (
     <ModuleTheme module="porter">
       <PorterProvider>
-        <Stack screenOptions={{ headerShown: false, animation: "slide_from_right" }} />
+        <Stack screenOptions={{ headerShown: false, animation: "none", freezeOnBlur: true }} />
       </PorterProvider>
     </ModuleTheme>
   );
