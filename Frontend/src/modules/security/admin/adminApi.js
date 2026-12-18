@@ -34,6 +34,25 @@ const securityAdminApi = {
   deleteBatchTag: async (id, tagId) => unwrap(await axiosInstance.delete(`/security/admin/qr-batches/${id}/tags/${tagId}`)),
   batchTagBlob: async (id, tagId) =>
     (await axiosInstance.get(`/security/admin/qr-batches/${id}/tags/${tagId}/png`, { responseType: "blob" })).data,
+  // Schools & offices
+  orgs: async (params) => unwrap(await axiosInstance.get("/security/admin/orgs", { params })),
+  createOrg: async (body) => unwrap(await axiosInstance.post("/security/admin/orgs", body)),
+  org: async (id) => unwrap(await axiosInstance.get(`/security/admin/orgs/${id}`)),
+  updateOrg: async (id, body) => unwrap(await axiosInstance.patch(`/security/admin/orgs/${id}`, body)),
+  orgMembers: async (id, params) => unwrap(await axiosInstance.get(`/security/admin/orgs/${id}/members`, { params })),
+  createOrgMember: async (id, body) => unwrap(await axiosInstance.post(`/security/admin/orgs/${id}/members`, body)),
+  updateOrgMember: async (id, memberId, body) => unwrap(await axiosInstance.patch(`/security/admin/orgs/${id}/members/${memberId}`, body)),
+  importOrgMembers: async (id, rows) =>
+    unwrap(await axiosInstance.post(`/security/admin/orgs/${id}/members/import`, { rows }, { timeout: 300000 })),
+  issueOrgQrs: async (id, body) => unwrap(await axiosInstance.post(`/security/admin/orgs/${id}/qrs`, body, { timeout: 300000 })),
+  reissueOrgQr: async (id, memberId) => unwrap(await axiosInstance.post(`/security/admin/orgs/${id}/members/${memberId}/reissue`)),
+  downloadOrgCards: (id, params, filename) => saveBlob(`/security/admin/orgs/${id}/cards.pdf`, params, filename),
+  uploadImage: async (file, folder = "security/orgs") => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("folder", folder);
+    return unwrap(await axiosInstance.post("/uploads/image", form))?.url;
+  },
   // Personal QR requests
   registrations: async (params) => unwrap(await axiosInstance.get("/security/admin/registrations", { params })),
   reviewRegistration: async (id, decision, note) =>

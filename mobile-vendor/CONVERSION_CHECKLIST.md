@@ -1,6 +1,6 @@
 # SMSPRO partner app: conversion checklist
 
-Converts the web partner apps (picker at web `/all/vendorapps`) to one Expo Android app,
+Converts the web partner apps (picker at web `/partners`) to one Expo Android app,
 `com.smspro.vendor`. Each role signs in separately; tokens are stored per role.
 
 Each row ends with one status:

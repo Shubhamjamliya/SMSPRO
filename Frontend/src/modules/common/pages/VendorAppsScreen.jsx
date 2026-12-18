@@ -5,12 +5,12 @@ import { ArrowRight } from "lucide-react";
 import AppMobileFrame from "../components/AppMobileFrame";
 
 /**
- * The business-side app picker at /all/vendorapps: same look as the customer service
+ * The business-side app picker at /partners: same look as the customer service
  * picker (ModuleSelectionScreen), but each card opens a partner app's login. Every
  * partner app's logout comes back here (VENDOR_APPS_PATH).
  */
 
-export const VENDOR_APPS_PATH = "/all/vendorapps";
+export const VENDOR_APPS_PATH = "/partners";
 
 const INK = "var(--app-text, #1C1A17)";
 const INK_SOFT = "var(--app-muted, #6B635A)";

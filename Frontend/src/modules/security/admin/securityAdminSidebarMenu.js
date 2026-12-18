@@ -22,6 +22,12 @@ export const securityAdminSidebarMenu = [
   },
   {
     type: "section",
+    title: "Schools & offices",
+    permissionKey: "orgs",
+    items: [{ type: "link", label: "Schools & offices", icon: "Building2", path: "/admin/security/orgs", permissionKey: "list" }],
+  },
+  {
+    type: "section",
     title: "Alerts",
     permissionKey: "alerts",
     items: [

@@ -132,7 +132,7 @@ const Settings = () => {
     } finally {
       clearAll();
       toast.success('Logged out successfully');
-      __hsGoTo('/all/vendorapps');
+      __hsGoTo('/partners');
     }
   };
 

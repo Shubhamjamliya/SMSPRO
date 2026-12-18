@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Clock,
   Globe,
+  GraduationCap,
   Link2,
   Loader2,
   MapPin,
@@ -48,7 +49,7 @@ const COPPER = "#C9814F";
 // Play Store link, once the app is published. Until then the button shows "Coming soon".
 const APP_URL = import.meta.env.VITE_SECURITY_APP_URL || "";
 
-const TYPE_ICONS = { vehicle: Car, person: Users, self: UserRound, item: Package };
+const TYPE_ICONS = { vehicle: Car, person: Users, self: UserRound, item: Package, org: GraduationCap };
 
 const STRINGS = {
   en: {
@@ -137,6 +138,11 @@ const STRINGS = {
     liveSharing: "Sharing your live location with the family",
     medicalInfo: "Medical information",
     callFamily: "Call the family",
+    callSchool: "Call school",
+    callOffice: "Call office",
+    callParent: "Call parent",
+    callContact: "Call emergency contact",
+    orgCallHint: "The parent's number stays private — we connect the call for you.",
     // Photo
     addPhoto: "Add a photo",
     photoHint: "Of what you found or where you are",
@@ -222,6 +228,11 @@ const STRINGS = {
     liveSharing: "आपकी लाइव लोकेशन परिवार के साथ साझा हो रही है",
     medicalInfo: "मेडिकल जानकारी",
     callFamily: "परिवार को कॉल करें",
+    callSchool: "स्कूल को कॉल करें",
+    callOffice: "ऑफिस को कॉल करें",
+    callParent: "माता-पिता को कॉल करें",
+    callContact: "इमरजेंसी संपर्क को कॉल करें",
+    orgCallHint: "माता-पिता का नंबर निजी रहता है — कॉल हम जोड़ते हैं।",
     addPhoto: "फ़ोटो जोड़ें",
     photoHint: "जो मिला उसकी या आप जहाँ हैं उसकी",
     removePhoto: "हटाएँ",
@@ -396,7 +407,7 @@ function LostBanner({ lost, t }) {
 }
 
 /** Number masking: the scanner leaves their number and gets a bridged call. */
-function MaskedCallSheet({ code, scanId, t, onClose }) {
+function MaskedCallSheet({ code, scanId, target, t, onClose }) {
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -408,7 +419,7 @@ function MaskedCallSheet({ code, scanId, t, onClose }) {
     if (!/^[6-9]\d{9}$/.test(ten)) return setError(t.yourMobile);
     setBusy(true);
     try {
-      await publicApi.call(code, { phone: ten, scanId });
+      await publicApi.call(code, { phone: ten, scanId, ...(target ? { target } : {}) });
       setDone(true);
     } catch (e) {
       setError(e.message);
@@ -463,12 +474,37 @@ function CallButton({ tag, t, label, className = "", style }) {
       <button type="button" onClick={() => setSheet(true)} className={`${cls} w-full`} style={style}>
         <Phone size={19} /> {label}
       </button>
-      {sheet ? <MaskedCallSheet code={tag.code} scanId={tag.scanId} t={t} onClose={() => setSheet(false)} /> : null}
+      {sheet ? <MaskedCallSheet code={tag.code} scanId={tag.scanId} target={tag.target} t={t} onClose={() => setSheet(false)} /> : null}
     </>
   ) : (
     <a href={telHref(tag.callPhone)} className={cls} style={style}>
       <Phone size={19} /> {label}
     </a>
+  );
+}
+
+/** A child's card (family QR, or a student's school ID) offers "found alone"; adults get "medical emergency". */
+const isChild = (tag) => tag.type === "person" || (tag.type === "org" && tag.memberKind === "student");
+
+/** School / office ID card: Call school, and Call parent when masked calling is on. */
+function OrgCallButtons({ tag, calls, t, first }) {
+  const label = (c) =>
+    c.target === "school" ? (tag.orgType === "school" ? t.callSchool : t.callOffice) : tag.memberKind === "student" ? t.callParent : t.callContact;
+  if (!calls?.length) return null;
+  return (
+    <div className="mt-4 grid gap-2.5">
+      {calls.map((c, i) => (
+        <CallButton
+          key={c.target}
+          tag={{ ...tag, ...c }}
+          t={t}
+          label={label(c)}
+          className={i === 0 ? first.className : "bg-white text-[#1C1A17]"}
+          style={i === 0 ? first.style : { border: `1.5px solid ${INK}` }}
+        />
+      ))}
+      {calls.some((c) => c.target === "parent") ? <p className="text-center text-[11.5px] opacity-70">{t.orgCallHint}</p> : null}
+    </div>
   );
 }
 
@@ -546,7 +582,11 @@ function Emergency({ tag, t, onBack }) {
           <a href="tel:112" className="flex h-13.5 items-center justify-center gap-2 rounded-2xl bg-red-700 text-[16px] font-extrabold text-white">
             <Phone size={19} /> {t.call112}
           </a>
-          <CallButton tag={{ ...tag, ...(result || {}) }} t={t} label={t.callFamily} className="bg-white" style={{ border: `1.5px solid ${INK}` }} />
+          {tag.type === "org" ? (
+            <OrgCallButtons tag={tag} calls={result?.calls || tag.calls} t={t} first={{ className: "bg-white", style: { border: `1.5px solid ${INK}` } }} />
+          ) : (
+            <CallButton tag={{ ...tag, ...(result || {}) }} t={t} label={t.callFamily} className="bg-white" style={{ border: `1.5px solid ${INK}` }} />
+          )}
         </div>
       </div>
     );
@@ -557,7 +597,7 @@ function Emergency({ tag, t, onBack }) {
       <button type="button" onClick={onBack} className="flex items-center gap-1 text-[13.5px] font-semibold" style={{ color: SOFT }}>
         <ArrowLeft size={16} /> {t.back}
       </button>
-      <StateCard icon={Siren} tone="bad" title={tag.type === "person" ? t.childAlone : t.medicalEmergency} text={t.emergencyHint}>
+      <StateCard icon={Siren} tone="bad" title={isChild(tag) ? t.childAlone : t.medicalEmergency} text={t.emergencyHint}>
         {error ? <p className="mt-4 w-full rounded-xl bg-red-50 px-3 py-2 text-[13px] text-red-800">{error}</p> : null}
         <button
           type="button"
@@ -998,6 +1038,12 @@ export default function ScanPage() {
             <p className="mt-0.5 truncate text-[24px] font-extrabold leading-tight" style={heading}>
               {tag.label}
             </p>
+            {tag.org ? (
+              <p className="mt-1 flex items-center gap-1.5 truncate text-[13px] text-white/70">
+                {tag.org.logoUrl ? <img src={tag.org.logoUrl} alt="" className="h-4 w-4 rounded object-cover" /> : null}
+                {tag.org.name}
+              </p>
+            ) : null}
           </div>
         </div>
 
@@ -1012,7 +1058,11 @@ export default function ScanPage() {
           </dl>
         ) : null}
 
-        <CallButton tag={tag} t={t} label={`${t.call}${callName ? ` ${callName}` : ""}`} className="mt-4 text-[#1C1A17]" style={{ backgroundColor: "#E8C27A" }} />
+        {tag.type === "org" ? (
+          <OrgCallButtons tag={tag} calls={tag.calls} t={t} first={{ className: "text-[#1C1A17]", style: { backgroundColor: "#E8C27A" } }} />
+        ) : (
+          <CallButton tag={tag} t={t} label={`${t.call}${callName ? ` ${callName}` : ""}`} className="mt-4 text-[#1C1A17]" style={{ backgroundColor: "#E8C27A" }} />
+        )}
       </div>
 
       {tag.emergency ? (
@@ -1026,7 +1076,7 @@ export default function ScanPage() {
             <Siren size={21} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[15.5px] font-extrabold text-red-800">{tag.type === "person" ? t.childAlone : t.medicalEmergency}</span>
+            <span className="block text-[15.5px] font-extrabold text-red-800">{isChild(tag) ? t.childAlone : t.medicalEmergency}</span>
             <span className="block text-[12.5px] text-red-700">{t.emergencyHint}</span>
           </span>
         </button>

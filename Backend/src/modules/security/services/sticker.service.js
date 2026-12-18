@@ -259,6 +259,128 @@ export const renderBatchPdf = async ({ batchNo, tags }) => {
   return done;
 };
 
+// ---------- School / office ID cards ----------
+
+const ID_TITLE = { student: 'STUDENT ID', teacher: 'STAFF ID', employee: 'EMPLOYEE ID' };
+
+/**
+ * A remote photo or logo as a small JPEG pdfkit can draw. Missing or broken
+ * images are skipped: a card without a photo still works, a failed print does not.
+ */
+const fetchImage = async (url, size) => {
+  if (!/^https?:\/\//i.test(String(url || ''))) return null;
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (!response.ok) return null;
+    const raw = Buffer.from(await response.arrayBuffer());
+    return await sharp(raw).rotate().resize(size, size, { fit: 'cover' }).flatten({ background: '#FFFFFF' }).jpeg({ quality: 85 }).toBuffer();
+  } catch {
+    return null;
+  }
+};
+
+/** Portrait CR80 card (54 × 86 mm): org band · photo + name · QR · code · how to use. */
+const drawIdCard = (doc, { x, y, w, h, org, logo, member, photo, qr, code }) => {
+  const r = 3 * MM;
+  doc.save().lineWidth(0.8).roundedRect(x, y, w, h, r).fillAndStroke('#FFFFFF', INK).restore();
+
+  // Band: logo + organisation name.
+  const bandH = 15 * MM;
+  doc.save().roundedRect(x, y, w, bandH + r, r).clip().rect(x, y, w, bandH).fill(INK).restore();
+  const pad = 3 * MM;
+  let tx = x + pad;
+  if (logo) {
+    const ls = bandH - 4 * MM;
+    doc.save().roundedRect(tx, y + 2 * MM, ls, ls, 1.5 * MM).clip().image(logo, tx, y + 2 * MM, { width: ls, height: ls }).restore();
+    tx += ls + 2 * MM;
+  }
+  const tw = x + w - tx - pad;
+  // Long school names: shrink until they fit two lines, rather than cut them.
+  doc.font('Helvetica-Bold');
+  const nameSize = [8.5, 7.5, 6.5, 6].find((size) => doc.fontSize(size).heightOfString(org.name, { width: tw, lineGap: -1 }) <= size * 2.3);
+  doc.fillColor('#FFFFFF').fontSize(nameSize || 6)
+    .text(org.name, tx, y + 2.6 * MM, { width: tw, lineGap: -1, ...(nameSize ? {} : { height: 6 * 2.3, ellipsis: true }) });
+  doc.fillColor(COPPER).font('Helvetica-Bold').fontSize(5.5)
+    .text(ID_TITLE[member.kind] || 'ID CARD', tx, y + bandH - 4.2 * MM, { width: tw, lineBreak: false, characterSpacing: 1 });
+
+  // Photo, then who this is.
+  const py = y + bandH + 2.5 * MM;
+  const pw = 17 * MM;
+  const ph = 21 * MM;
+  if (photo) {
+    doc.save().roundedRect(x + pad, py, pw, ph, 1.5 * MM).clip().image(photo, x + pad, py, { cover: [pw, ph], align: 'center', valign: 'center' }).restore();
+  } else {
+    doc.save().roundedRect(x + pad, py, pw, ph, 1.5 * MM).fill('#F1ECE4').restore();
+    const initials = member.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+    doc.fillColor(SOFT).font('Helvetica-Bold').fontSize(16).text(initials, x + pad, py + ph / 2 - 7, { width: pw, align: 'center', lineBreak: false });
+  }
+  const nx = x + pad + pw + 2.5 * MM;
+  const nw = x + w - nx - pad;
+  doc.fillColor(INK).font('Helvetica-Bold').fontSize(9).text(member.name, nx, py + 0.5 * MM, { width: nw, height: 9 * MM, ellipsis: true, lineGap: -1 });
+  const lines = member.kind === 'student'
+    ? [member.group && `Class ${member.group}${member.subGroup ? ` - ${member.subGroup}` : ''}`, member.idNo && `Roll no. ${member.idNo}`]
+    : [member.subGroup, member.group, member.idNo && `ID ${member.idNo}`];
+  let ly = py + 10 * MM;
+  lines.filter(Boolean).slice(0, 3).forEach((line) => {
+    doc.fillColor(SOFT).font('Helvetica').fontSize(6.5).text(line, nx, ly, { width: nw, lineBreak: false, ellipsis: true });
+    ly += 3.4 * MM;
+  });
+
+  // QR and its code.
+  const qs = 31 * MM;
+  const qy = py + ph + 2 * MM;
+  doc.image(qr, x + (w - qs) / 2, qy, { width: qs, height: qs });
+  doc.fillColor(INK).font('Courier-Bold').fontSize(7)
+    .text(formatTagCode(code), x, qy + qs + 0.6 * MM, { width: w, align: 'center', characterSpacing: 0.8, lineBreak: false });
+  doc.fillColor(SOFT).font('Helvetica').fontSize(5.5)
+    .text(member.kind === 'student' ? 'Found me alone? Scan to call my school' : 'If found, scan to contact the office', x + pad, y + h - 5 * MM, { width: w - 2 * pad, align: 'center', lineBreak: false });
+};
+
+/**
+ * Nine ID cards per A4 page, with cut marks.
+ * @param {{ org: object, cards: { member: object, code: string }[] }} input
+ * @returns {Promise<Buffer>}
+ */
+export const renderIdCardsPdf = async ({ org, cards }) => {
+  const doc = new PDFDocument({ size: 'A4', margin: 0, autoFirstPage: false, info: { Title: `${org.name} ID cards`, Author: 'Shuzox' } });
+  const chunks = [];
+  doc.on('data', (c) => chunks.push(c));
+  const done = new Promise((resolve, reject) => {
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+  });
+
+  const logo = await fetchImage(org.logoUrl, 200);
+  const w = 54 * MM;
+  const h = 86 * MM;
+  const gap = 5 * MM;
+  const perPage = 9;
+  const pages = Math.ceil(cards.length / perPage);
+
+  for (let p = 0; p < pages; p += 1) {
+    doc.addPage();
+    const pageW = doc.page.width;
+    const x0 = (pageW - (w * 3 + gap * 2)) / 2;
+    doc.fillColor(SOFT).font('Helvetica').fontSize(8)
+      .text(`${org.name}  ·  ID cards  ·  page ${p + 1} of ${pages}`, 30, 16, { width: pageW - 60, align: 'center' });
+    const slice = cards.slice(p * perPage, (p + 1) * perPage);
+    // One page of images at a time keeps memory flat for a whole school.
+    const [qrs, photos] = await Promise.all([
+      Promise.all(slice.map((c) => qrPng(c.code, 500))),
+      Promise.all(slice.map((c) => fetchImage(c.member.photoUrl, 360))),
+    ]);
+    slice.forEach((c, i) => {
+      const cx = x0 + (i % 3) * (w + gap);
+      const cy = 34 + Math.floor(i / 3) * (h + gap);
+      cutBox(doc, cx - 3, cy - 3, w + 6, h + 6);
+      drawIdCard(doc, { x: cx, y: cy, w, h, org, logo, member: c.member, photo: photos[i], qr: qrs[i], code: c.code });
+    });
+  }
+
+  doc.end();
+  return done;
+};
+
 let logoDataUri = null;
 const getLogoDataUri = async () => {
   if (!logoDataUri) logoDataUri = `data:image/png;base64,${(await readFile(LOGO_PATH)).toString('base64')}`;

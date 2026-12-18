@@ -262,7 +262,8 @@ const AppRoutes = () => {
         <Route path="/modules" element={<ModuleSelectionScreen />} />
         <Route path="/select-module" element={<ModuleSelectionScreen />} />
         {/* Partner app picker: restaurant / seller / vendor / contractor logins; their logouts land here */}
-        <Route path="/all/vendorapps" element={<VendorAppsScreen />} />
+        <Route path="/partners" element={<VendorAppsScreen />} />
+        <Route path="/all/vendorapps" element={<Navigate to="/partners" replace />} />
         {/* The one customer profile. Outside the Food layout on purpose, so it carries no Food chrome. */}
         <Route path="/profile" element={<ProtectedRoute requiredRole="user" loginPath="/user/auth/login"><GlobalProfilePage /></ProtectedRoute>} />
         {/* Profile sub-pages: global chrome too, so none of them sit inside the Food header and bottom bar. */}
