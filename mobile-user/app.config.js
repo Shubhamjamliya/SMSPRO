@@ -17,14 +17,16 @@ module.exports = {
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     runtimeVersion: "1.0.0",
-    // EAS project: run `eas init` once and add updates.url + extra.eas.projectId here.
+    owner: "amankuril",
+    updates: { url: "https://u.expo.dev/d0bf34d2-c600-484d-9975-61d6082fffc5" },
+    extra: { eas: { projectId: "d0bf34d2-c600-484d-9975-61d6082fffc5" } },
     android: {
       package: "com.smspro.user",
       versionCode: 1,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
-        backgroundColor: "#ffffff",
+        backgroundColor: "#080809",
       },
       googleServicesFile,
       permissions: [
@@ -61,7 +63,7 @@ module.exports = {
           image: "./assets/splash-native.png",
           imageWidth: 288,
           resizeMode: "contain",
-          backgroundColor: "#ffffff",
+          backgroundColor: "#080809",
         },
       ],
       [
@@ -75,6 +77,7 @@ module.exports = {
             "SMSPRO uses your location to show services near you and deliver to your address.",
         },
       ],
+      ["expo-camera", { cameraPermission: "Allow SMSPRO to use the camera to scan QR codes.", microphonePermission: false, recordAudioAndroid: false }],
       [
         "expo-image-picker",
         { photosPermission: "Allow SMSPRO to choose a profile photo.", cameraPermission: "Allow SMSPRO to take a profile photo." },
@@ -83,7 +86,7 @@ module.exports = {
         "expo-notifications",
         {
           icon: "./assets/notification-icon.png",
-          color: "#FF6A00",
+          color: "#E8732C",
           defaultChannel: "default",
           sounds: ["./assets/sounds/zomato_sms.mp3"],
         },
