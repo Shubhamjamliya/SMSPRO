@@ -10,6 +10,7 @@ export function extractOrder(res) {
   if (res?.success && res?.data && (res.data._id || res.data.orderId || res.data.id)) return res.data;
   if (res?.success && res?.order) return res.order;
   if (res?.order && typeof res.order === "object") return res.order;
+  if (res?.success && res?.result && typeof res.result === "object") return res.result;
   return null;
 }
 
@@ -40,8 +41,8 @@ export function getListOrderStatus(order) {
   if (status === "delivered" || status === "completed") return "delivered";
   if (status === "out_for_delivery" || status === "outForDelivery") return "outForDelivery";
   if (status === "ready" || status === "preparing") return "preparing";
+  if (status === "scheduled") return "scheduled";
   if (String(status).toLowerCase().includes("cancel")) return "cancelled";
-  if (status === "dead") return "dead";
   return status || "confirmed";
 }
 
@@ -55,8 +56,7 @@ export function transformListOrder(order) {
     backendStatus === "cancelled" ||
     backendStatus === "cancelled_by_user" ||
     backendStatus === "cancelled_by_restaurant" ||
-    backendStatus === "cancelled_by_admin" ||
-    backendStatus === "dead";
+    backendStatus === "cancelled_by_admin";
   const cancellationReason = order.cancellationReason || "";
   const isRestaurantCancelled =
     isCancelled && (order.cancelledBy === "restaurant" || RESTAURANT_CANCEL_RE.test(cancellationReason));
@@ -81,7 +81,7 @@ export function transformListOrder(order) {
       originalPrice: item.originalPrice ?? item.price ?? 0,
       image: item.image || null,
       description: item.description || null,
-      isVeg: item.isVeg === true || item.foodType === "Veg" || item.category === "veg" || item.type === "veg",
+      isVeg: item.isVeg !== undefined ? item.isVeg : item.category === "veg" || item.type === "veg",
       _id: item._id || item.id,
       id: item.id || item._id,
     })),
@@ -111,7 +111,7 @@ export function transformListOrder(order) {
     cancellationReason,
     isRestaurantCancelled,
     isUserCancelled,
-    isDead: backendStatus === "dead",
+    scheduledAt: order.scheduledAt || null,
     cancelledBy: order.cancelledBy,
     eta: order.eta || { min: order.estimatedDeliveryTime || 30, max: order.estimatedDeliveryTime || 30 },
     estimatedDeliveryTime: order.estimatedDeliveryTime || 30,
@@ -127,9 +127,13 @@ export function transformListOrder(order) {
 // "17 Oct, 5:14PM"
 export const formatListDate = (value) => dayjs(value).format("DD MMM, h:mmA");
 
-export function isToday(value) {
-  if (!value) return false;
-  return dayjs(value).isSame(dayjs(), "day");
+// "17 Oct, 05:14 PM" (the web's scheduled label)
+export const formatScheduledAt = (value) => (value ? dayjs(value).format("D MMM, hh:mm A") : "");
+
+// Grocery orders share the orders API but live in the Quick module.
+export function isQuickOrder(order) {
+  const type = order?.orderType || order?.module || "food";
+  return type === "quick" || /^QC/i.test(String(order?.orderId || order?.id || order?._id || ""));
 }
 
 // ---------------- Tracking (OrderTracking.jsx) ----------------
@@ -144,7 +148,14 @@ export function getRestaurantCoordsFromOrder(apiOrder, fallback = null) {
 }
 
 function getRestaurantAddressFromOrder(apiOrder, previousOrder, explicit) {
-  if (explicit && String(explicit).trim()) return String(explicit).trim();
+  const direct = [
+    explicit,
+    apiOrder?.restaurantAddress,
+    apiOrder?.seller?.address,
+    apiOrder?.seller?.location?.formattedAddress,
+    apiOrder?.seller?.location?.address,
+  ].map((v) => (typeof v === "string" ? v.trim() : "")).find(Boolean);
+  if (direct) return direct;
   const location = apiOrder?.restaurantId?.location || apiOrder?.restaurant?.location || {};
   if (location?.formattedAddress && String(location.formattedAddress).trim()) return String(location.formattedAddress).trim();
   if (location?.address && String(location.address).trim()) return String(location.address).trim();
@@ -171,12 +182,139 @@ function getCustomerCoordsFromApiOrder(apiOrder, previousOrder) {
   return null;
 }
 
+const clean = (value) => String(value || "").trim();
+
+function pickupPointAddress(point) {
+  const address = [point?.address, point?.formattedAddress, point?.location?.address, point?.location?.formattedAddress].map(clean).find(Boolean);
+  if (address) return address;
+  const [lng, lat] = (point?.location?.coordinates || []).map(Number);
+  return Number.isFinite(lat) && Number.isFinite(lng) ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : "";
+}
+
+// Where the order is collected: one entry per restaurant or store.
+export function buildPickupSources(apiOrder, previousOrder = null, restaurantAddress = "") {
+  const name = clean(apiOrder?.restaurantName || apiOrder?.seller?.shopName || apiOrder?.storeName || previousOrder?.restaurant);
+  const phone = clean(
+    apiOrder?.restaurantPhone || apiOrder?.seller?.phone || apiOrder?.restaurantId?.phone || apiOrder?.restaurant?.phone || previousOrder?.restaurantPhone,
+  );
+  const sources = (Array.isArray(apiOrder?.pickupPoints) ? apiOrder.pickupPoints : [])
+    .map((point, index) => {
+      const quick = point?.pickupType === "quick";
+      return {
+        id: point?.legId || `${quick ? "quick" : "food"}:${point?.sourceId || index}`,
+        pickupType: quick ? "quick" : "food",
+        label: quick ? "Store" : "Restaurant",
+        name: clean(point?.sourceName) || (quick ? "Seller Store" : name || "Restaurant"),
+        address: pickupPointAddress(point) || (quick ? "" : restaurantAddress) || "Address not available",
+        phone: quick ? clean(point?.phone || point?.contactPhone) : phone,
+      };
+    });
+  if (sources.length) return sources;
+  if (previousOrder?.pickupSources?.length) return previousOrder.pickupSources;
+  const quick = ["quick", "mixed"].includes(apiOrder?.orderType) || /^QC/i.test(String(apiOrder?.orderId || ""));
+  const label = quick ? "Store" : "Restaurant";
+  return [{
+    id: "primary", pickupType: quick ? "quick" : "food", label,
+    name: name || label, address: restaurantAddress || `${label} location`, phone,
+  }];
+}
+
+function toPartner(ref, fallbackName) {
+  if (!ref) return null;
+  if (typeof ref === "string") return { id: ref, name: fallbackName, phone: "", avatar: "", rating: null, totalRatings: 0 };
+  return {
+    id: ref._id || ref.id || "",
+    name: clean(ref.name || ref.fullName || ref.displayName) || fallbackName,
+    phone: clean(ref.phone || ref.phoneNumber),
+    avatar: clean(ref.avatar || ref.profilePicture || ref.profileImage),
+    rating: Number.isFinite(Number(ref.rating)) ? Number(ref.rating) : null,
+    totalRatings: Number(ref.totalRatings || 0),
+  };
+}
+
+// One rider normally; a mixed order can have one per pickup.
+function buildDeliveryPartners(apiOrder, previousOrder) {
+  const seen = new Set();
+  const perLeg = (Array.isArray(apiOrder?.dispatchPlan?.legs) ? apiOrder.dispatchPlan.legs : [])
+    .map((leg, index) => {
+      const quick = leg?.pickupType === "quick";
+      const partner = toPartner(leg?.deliveryPartnerId, quick ? "Store Rider" : "Restaurant Rider");
+      const legId = String(leg?.legId || partner?.id || index);
+      if (!partner || seen.has(legId)) return null;
+      seen.add(legId);
+      const place = quick ? "store" : "restaurant";
+      return {
+        ...partner, legId, sourceName: clean(leg?.sourceName),
+        label: quick ? "Store pickup" : "Restaurant pickup",
+        statusText: `Handling the ${place} pickup for your express order`,
+      };
+    })
+    .filter(Boolean);
+  if (perLeg.length) return perLeg;
+  const single = toPartner(apiOrder?.deliveryPartnerId || apiOrder?.dispatch?.deliveryPartnerId || apiOrder?.rider, "Delivery Partner");
+  if (single) return [{ ...single, label: "Delivery partner", sourceName: "", statusText: "Your delivery partner is arriving" }];
+  return previousOrder?.deliveryPartners || [];
+}
+
+const QUICK_WORKFLOW = {
+  CREATED: "created", PENDING: "created", CONFIRMED: "confirmed", ACCEPTED: "confirmed", PACKING: "preparing",
+  PREPARING: "preparing", PROCESSING: "preparing", READY: "ready_for_pickup", READY_FOR_PICKUP: "ready_for_pickup",
+  OUT_FOR_DELIVERY: "out_for_delivery", PICKED_UP: "out_for_delivery", DELIVERED: "delivered", COMPLETED: "delivered",
+};
+
+// A grocery order in the shape of a food order, so one tracking page serves both.
+export function normalizeQuickOrder(raw) {
+  if (!raw || typeof raw !== "object") return raw;
+  const ref = raw.seller || raw.store || raw.storeId || raw.sellerId;
+  const seller = ref && typeof ref === "object" ? ref : {};
+  const workflow = clean(raw.workflowStatus).toUpperCase();
+  const fromWorkflow = workflow.includes("CANCEL") ? "cancelled" : QUICK_WORKFLOW[workflow] || workflow.toLowerCase();
+  const point = (loc) => {
+    if (Array.isArray(loc?.coordinates)) return loc.coordinates;
+    const lng = Number(loc?.lng);
+    const lat = Number(loc?.lat);
+    return loc?.lng != null && Number.isFinite(lng) && Number.isFinite(lat) ? [lng, lat] : null;
+  };
+  const name = clean(raw.storeName || raw.sellerName || seller.shopName || seller.name || seller.storeName) || "Store";
+  const sellerAddress = clean(seller.location?.formattedAddress || seller.location?.address || seller.address || raw.restaurantAddress);
+  const sellerPhone = seller.phone || seller.phoneNumber || "";
+  const sellerPoint = point(seller.location);
+  const address = raw.address || raw.deliveryAddress || {};
+  const addressPoint = point(address.location);
+  return {
+    ...raw,
+    orderType: "quick",
+    restaurantName: raw.restaurantName || name,
+    restaurantPhone: raw.restaurantPhone || sellerPhone,
+    restaurantId: raw.restaurantId || (ref && typeof ref === "object" ? ref : null),
+    restaurantAddress: raw.restaurantAddress || sellerAddress,
+    status: raw.status || raw.orderStatus || fromWorkflow || "created",
+    orderStatus: raw.orderStatus || fromWorkflow || raw.status || "created",
+    address: {
+      ...address,
+      street: address.street || address.address || "",
+      formattedAddress: address.formattedAddress || address.address ||
+        [address.street, address.city, address.state, address.zipCode].filter(Boolean).join(", "),
+      location: addressPoint ? { ...address.location, coordinates: addressPoint } : address.location,
+    },
+    pickupPoints: raw.pickupPoints?.length
+      ? raw.pickupPoints
+      : [{
+          pickupType: "quick", sourceId: seller._id || seller.id || "store", sourceName: name, phone: sellerPhone, address: sellerAddress,
+          location: sellerPoint ? { coordinates: sellerPoint } : undefined,
+        }],
+    deliveryPartnerId: raw.deliveryPartnerId || raw.deliveryPartner || raw.deliveryBoy || raw.rider || null,
+    paymentMethod: raw.paymentMethod || raw.payment?.method || "",
+  };
+}
+
 export function transformOrderForTracking(apiOrder, previousOrder = null, explicitRestaurantCoords = null, explicitRestaurantAddress = null) {
   const restaurantCoords =
     explicitRestaurantCoords || getRestaurantCoordsFromOrder(apiOrder, previousOrder?.restaurantLocation?.coordinates);
   const restaurantAddress = getRestaurantAddressFromOrder(apiOrder, previousOrder, explicitRestaurantAddress);
   const addr = apiOrder?.address || apiOrder?.deliveryAddress || {};
   const customerCoordsResolved = getCustomerCoordsFromApiOrder(apiOrder, previousOrder);
+  const deliveryPartners = buildDeliveryPartners(apiOrder, previousOrder);
 
   // API responses strip the drop OTP; keep the one received over the socket.
   const deliveryVerification = (() => {
@@ -200,14 +338,25 @@ export function transformOrderForTracking(apiOrder, previousOrder = null, explic
     orderId: apiOrder?.orderId || apiOrder?._id,
     restaurant:
       apiOrder?.restaurantName ||
+      apiOrder?.seller?.shopName ||
+      apiOrder?.storeName ||
       apiOrder?.restaurantId?.restaurantName ||
       apiOrder?.restaurantId?.name ||
       apiOrder?.restaurant?.restaurantName ||
       apiOrder?.restaurant?.name ||
       previousOrder?.restaurant ||
       "Restaurant",
+    orderType: apiOrder?.orderType || previousOrder?.orderType || "food",
+    seller: apiOrder?.seller || previousOrder?.seller || null,
+    pickupSources: buildPickupSources(apiOrder, previousOrder, restaurantAddress),
+    note: apiOrder?.note ?? previousOrder?.note ?? "",
+    preparationTime: apiOrder?.preparationTime ?? previousOrder?.preparationTime ?? null,
+    deliveredAt: apiOrder?.deliveryState?.deliveredAt || apiOrder?.deliveredAt || previousOrder?.deliveredAt || null,
+    returnEligibility: apiOrder?.returnEligibility || previousOrder?.returnEligibility || null,
+    userEmail: apiOrder?.userEmail || apiOrder?.customer?.email || apiOrder?.userId?.email || previousOrder?.userEmail || "",
     restaurantPhone:
       apiOrder?.restaurantPhone ||
+      apiOrder?.seller?.phone ||
       apiOrder?.restaurantId?.phone ||
       apiOrder?.restaurantId?.ownerPhone ||
       apiOrder?.restaurant?.phone ||
@@ -217,8 +366,8 @@ export function transformOrderForTracking(apiOrder, previousOrder = null, explic
     restaurantAddress,
     restaurantId: apiOrder?.restaurantId || previousOrder?.restaurantId || null,
     userId: apiOrder?.userId || previousOrder?.userId || null,
-    userName: apiOrder?.userName || apiOrder?.userId?.name || apiOrder?.userId?.fullName || previousOrder?.userName || "",
-    userPhone: apiOrder?.userPhone || apiOrder?.userId?.phone || previousOrder?.userPhone || "",
+    userName: apiOrder?.userName || apiOrder?.customer?.name || apiOrder?.userId?.name || apiOrder?.userId?.fullName || addr?.name || previousOrder?.userName || "",
+    userPhone: apiOrder?.userPhone || apiOrder?.customer?.phone || apiOrder?.userId?.phone || addr?.phone || previousOrder?.userPhone || "",
     address: {
       street: addr?.street || previousOrder?.address?.street || "",
       city: addr?.city || previousOrder?.address?.city || "",
@@ -246,13 +395,8 @@ export function transformOrderForTracking(apiOrder, previousOrder = null, explic
       [],
     total: apiOrder?.pricing?.total || previousOrder?.total || 0,
     status: apiOrder?.orderStatus || apiOrder?.status || previousOrder?.status || "pending",
-    deliveryPartner: apiOrder?.deliveryPartnerId
-      ? {
-          name: apiOrder.deliveryPartnerId.name || apiOrder.deliveryPartnerId.fullName || "Delivery Partner",
-          phone: apiOrder.deliveryPartnerId.phone || apiOrder.deliveryPartnerId.phoneNumber || "",
-          avatar: apiOrder.deliveryPartnerId.avatar || apiOrder.deliveryPartnerId.profilePicture || null,
-        }
-      : previousOrder?.deliveryPartner || null,
+    deliveryPartners,
+    deliveryPartner: deliveryPartners[0] || previousOrder?.deliveryPartner || null,
     deliveryPartnerId:
       apiOrder?.deliveryPartnerId?._id ||
       apiOrder?.deliveryPartnerId ||
@@ -276,8 +420,10 @@ export function transformOrderForTracking(apiOrder, previousOrder = null, explic
     paymentMethod: apiOrder?.paymentMethod || apiOrder?.payment?.method || previousOrder?.paymentMethod || null,
     payment: apiOrder?.payment || previousOrder?.payment || null,
     deliveryVerification,
-    cancellationReason: apiOrder?.cancellationReason || previousOrder?.cancellationReason || null,
-    ratings: apiOrder?.ratings || previousOrder?.ratings || {},
+    cancellationReason: apiOrder?.cancellationReason || apiOrder?.cancelMessage || apiOrder?.payment?.refund?.reason || previousOrder?.cancellationReason || null,
+    ratings: apiOrder?.ratings?.seller
+      ? { ...apiOrder.ratings, restaurant: apiOrder.ratings.seller }
+      : apiOrder?.ratings || previousOrder?.ratings || {},
     restaurantRating: apiOrder?.ratings?.restaurant?.rating || apiOrder?.restaurantRating || previousOrder?.restaurantRating || null,
     deliveryPartnerRating:
       apiOrder?.ratings?.deliveryPartner?.rating || apiOrder?.deliveryPartnerRating || previousOrder?.deliveryPartnerRating || null,
@@ -286,12 +432,13 @@ export function transformOrderForTracking(apiOrder, previousOrder = null, explic
 
 export function isFoodOrderCancelledStatus(statusRaw) {
   const s = String(statusRaw || "").toLowerCase();
-  return s === "cancelled" || s.includes("cancelled") || s === "dead";
+  return s === "cancelled" || s.includes("cancelled");
 }
 
 export function mapBackendOrderStatusToUi(raw) {
   const s = String(raw || "").toLowerCase();
   if (!s || s === "pending" || s === "created") return "placed";
+  if (s === "scheduled") return "scheduled";
   if (s === "confirmed" || s === "accepted") return "confirmed";
   if (s === "preparing" || s === "processed") return "preparing";
   if (s === "ready" || s === "ready_for_pickup" || s === "reached_pickup" || s === "order_confirmed") return "ready";
@@ -299,7 +446,6 @@ export function mapBackendOrderStatusToUi(raw) {
   if (s === "reached_drop" || s === "at_drop" || s === "at_delivery") return "at_drop";
   if (s === "delivered" || s === "completed") return "delivered";
   if (s.includes("cancelled") || s === "cancelled") return "cancelled";
-  if (s === "dead") return "dead";
   return "placed";
 }
 
@@ -330,8 +476,26 @@ export function normalizeLookupId(value) {
 // utils/orderSocketPatch.js lives with the shell components.
 export { patchOrderFromSocketPayload, socketPayloadNeedsRefetch } from "../shell/orderSocketPatch";
 
-export function isRazorpayPaid(order) {
-  const method = String(order?.payment?.method || order?.paymentMethod || "").toLowerCase();
-  const status = String(order?.payment?.status || "").toLowerCase();
-  return method === "razorpay" && ["paid", "authorized", "captured", "settled", "refunded"].includes(status);
+const paymentOf = (order) => ({
+  method: clean(order?.payment?.method || order?.paymentMethod).toLowerCase(),
+  status: clean(order?.payment?.status || order?.paymentStatus).toLowerCase(),
+  razorpay: order?.payment?.razorpay || {},
+});
+const ONLINE_METHODS = ["razorpay", "razorpay_qr", "online", "upi", "card"];
+
+// Whether cancelling must ask where the refund goes (wallet or original method).
+export function canChooseRefund(order, justPaid = false) {
+  const { method, status, razorpay } = paymentOf(order);
+  if (!order || ["wallet", "cash", "cod"].includes(method)) return false;
+  if (order.orderType === "quick") return justPaid || Boolean(razorpay.paymentId || razorpay.orderId) || ONLINE_METHODS.includes(method);
+  if (!["razorpay", "razorpay_qr", "online"].includes(method)) return false;
+  return ["paid", "refunded"].includes(status) || (Boolean(razorpay.paymentId) && !["failed", "cancelled"].includes(status));
+}
+
+// An online order that was saved but not paid yet: the customer can retry.
+export function isAwaitingPayment(order) {
+  const { method, status } = paymentOf(order);
+  const orderStatus = clean(order?.status).toLowerCase();
+  if (!order || method !== "razorpay" || orderStatus.includes("cancel") || orderStatus === "delivered") return false;
+  return ["created", "failed", "cancelled", ""].includes(status);
 }
