@@ -34,7 +34,7 @@ const helpCategories = [
     title: "Ordering",
     icon: Package,
     color: "primary",
-    bgColor: c.orange50,
+    bgColor: c.red50,
     description: "Learn how to place and manage orders",
     topics: [
       {
@@ -64,7 +64,7 @@ const helpCategories = [
     title: "Payments",
     icon: CreditCard,
     color: "primary",
-    bgColor: c.orange50,
+    bgColor: c.red50,
     description: "Payment methods and billing questions",
     topics: [
       {
@@ -93,8 +93,8 @@ const helpCategories = [
     id: "delivery",
     title: "Delivery",
     icon: Truck,
-    color: "foreground",
-    bgColor: c.orange50,
+    color: c.red600,
+    bgColor: c.red50,
     description: "Delivery times, fees, and tracking",
     topics: [
       {
@@ -124,7 +124,7 @@ const helpCategories = [
     title: "Account & Profile",
     icon: User,
     color: "primary",
-    bgColor: c.orange50,
+    bgColor: c.red50,
     description: "Manage your account and preferences",
     topics: [
       {
@@ -154,7 +154,7 @@ const helpCategories = [
     title: "Refunds & Returns",
     icon: Shield,
     color: "primary",
-    bgColor: c.orange50,
+    bgColor: c.red50,
     description: "Refund policy and return process",
     topics: [
       {
@@ -304,10 +304,10 @@ function HelpScreen() {
               {quickAction("orders", Package, c.yellow100, "Track Your Order", "View order status", () =>
                 goTo("/food/orders"),
               )}
-              {quickAction("profile", User, c.orange100, "Manage Account", "Update profile & settings", () =>
+              {quickAction("profile", User, c.red100, "Manage Account", "Update profile & settings", () =>
                 goTo("/profile"),
               )}
-              {quickAction("support", MessageCircle, c.orange100, "Contact Support", "Get help from our team")}
+              {quickAction("support", MessageCircle, c.red100, "Contact Support", "Get help from our team")}
             </View>
 
             <View style={styles.stack}>
