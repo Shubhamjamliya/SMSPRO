@@ -1,7 +1,7 @@
 // Profile, saved addresses, favourites and veg mode, ported from
 // Frontend/src/modules/Food/context/ProfileContext.jsx. Addresses are server-backed;
 // favourites, dish favourites and veg mode are device-local, as on web.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import useLatest from "../hooks/useLatest";
 import * as addressesApi from "../api/addresses";
 import { getCurrentUser } from "../api/profile";
