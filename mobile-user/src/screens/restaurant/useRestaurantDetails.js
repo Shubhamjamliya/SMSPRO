@@ -67,7 +67,7 @@ function transformRestaurant(apiRestaurant, slug) {
     name,
     cuisine: topCategory,
     topCategory,
-    rating: a.rating || b.rating || a.averageRating || b.averageRating || null,
+    rating: a.rating || b.rating || a.averageRating || b.averageRating || 4.5,
     reviews: a.totalRatings || b.totalRatings || a.reviewCount || b.reviewCount || a.reviews?.length || b.reviews?.length || 0,
     deliveryTime:
       a.estimatedDeliveryTime || b.estimatedDeliveryTime || a.deliveryTime || b.deliveryTime || a.avgDeliveryTime || b.avgDeliveryTime || "25-30 mins",
@@ -85,8 +85,14 @@ function transformRestaurant(apiRestaurant, slug) {
       null,
     priceRange: a.priceRange || b.priceRange || step4?.priceRange || "$$",
     offers: Array.isArray(a.offers) ? a.offers : Array.isArray(b.offers) ? b.offers : [],
-    offerText: a.offer || b.offer || step4?.offer || "",
+    offerText: a.offer || b.offer || step4?.offer || "FLAT 50% OFF",
     restaurantOffers: {
+      goldOffer: {
+        title: restaurantOffers?.goldOffer?.title || "Gold exclusive offer",
+        description: restaurantOffers?.goldOffer?.description || "Free delivery above ₹99",
+        unlockText: restaurantOffers?.goldOffer?.unlockText || "join Gold to unlock",
+        buttonText: restaurantOffers?.goldOffer?.buttonText || "Add Gold - ₹1",
+      },
       coupons: Array.isArray(restaurantOffers?.coupons) ? restaurantOffers.coupons : [],
     },
     slug: a.slug || b.slug || a.name?.toLowerCase().replace(/\s+/g, "-") || b.name?.toLowerCase().replace(/\s+/g, "-") || slug || "unknown",
@@ -158,6 +164,7 @@ const normalizeItem = (item = {}) => {
     foodType,
     isVeg: foodType === "Veg",
     price: getFoodDisplayPrice(item),
+    otherPrice: Number(item.otherPrice) || 0,
     image: resolveItemImage(item) || normalizeImageUrl(typeof item.image === "string" ? item.image : ""),
     variants: getFoodVariants(item),
     variations: getFoodVariants(item),
