@@ -1,16 +1,18 @@
 // Port of Frontend/src/modules/Food/pages/user/Collections.jsx (local state only, as on web).
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { ArrowLeft, Plus, Share2, Store, UtensilsCrossed, X } from "lucide-react-native";
+import { Plus, Share2, Store, UtensilsCrossed, X } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import Svg, { Defs, Pattern, Polygon, Rect } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Dialog, Screen, Text, inputFont } from "../../components/ui";
-import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import PageBanner from "../../components/restaurant/PageBanner";
 import { ScreenRefreshControl, withScreenRefresh } from "../../components/shell/ScreenRefresh";
+
+const BANNER = require("../../../assets/images/food/collections-banner.webp");
 
 // Web gradient classes. Two of them use an invalid "to-#E85D04" class, so they fade to transparent.
 const GRADIENTS = [
@@ -61,8 +63,7 @@ function Illustration() {
 function CollectionsScreen() {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
-  const goBack = useAppBack();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const [activeTab, setActiveTab] = useState("delivery");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
@@ -96,12 +97,14 @@ function CollectionsScreen() {
   return (
     <Screen background={isDark ? "#0a0a0a" : "#ffffff"} edges={[]}>
       <ScrollView refreshControl={<ScreenRefreshControl />} stickyHeaderIndices={[1]} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-        {/* collectionspagebanner.png is unrecoverable: the banner area keeps its size and background. */}
-        <LinearGradient colors={["#fffbeb", "#ffffff"]} style={{ width: "100%", height: Math.max(height * 0.25, insets.top + 64) }} />
+        <PageBanner source={BANNER} />
 
-        <View style={[styles.tabs, { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderBottomColor: isDark ? tw.gray800 : tw.gray200 }]}>
-          {tab("delivery", "Delivery")}
-          {tab("dining", "Dining")}
+        {/* The sticky header drops its own row layout, so the row sits one level deeper. */}
+        <View>
+          <View style={[styles.tabs, { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderBottomColor: isDark ? tw.gray800 : tw.gray200 }]}>
+            {tab("delivery", "Delivery")}
+            {tab("dining", "Dining")}
+          </View>
         </View>
 
         <View style={{ paddingHorizontal: 16, paddingVertical: 24, flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
@@ -147,10 +150,6 @@ function CollectionsScreen() {
           </Pressable>
         </View>
       </ScrollView>
-
-      <Pressable onPress={goBack} style={[styles.back, { top: insets.top + 16 }]}>
-        <ArrowLeft size={20} color="#ffffff" />
-      </Pressable>
 
       <Dialog
         visible={isCreateOpen}
@@ -208,17 +207,6 @@ function CollectionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  back: {
-    position: "absolute",
-    left: 16,
-    zIndex: 20,
-    width: 40,
-    height: 40,
-    borderRadius: 999,
-    backgroundColor: "rgba(31,41,55,0.6)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
   tabs: { flexDirection: "row", borderBottomWidth: 1 },
   tabBar: { position: "absolute", bottom: 0, width: 80, height: 4, borderRadius: 999 },
   collectionCard: { borderRadius: 16, padding: 16, height: 192, overflow: "hidden" },

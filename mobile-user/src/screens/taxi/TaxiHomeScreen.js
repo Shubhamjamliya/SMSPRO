@@ -1,390 +1,378 @@
-// Web Taxi Home (/taxi): pick pickup and drop, compare fares per vehicle, book, then follow the
-// ride (finding → driver → trip → payment). The web page is one screen driven by ride status and
-// polls the ride every few seconds; this does the same. Promo codes are typed (no suggestion
-// list). SOS and support open the app-wide screens. Not ported: surge preview, in-ride chat,
-// drop-off route line.
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Linking, View } from "react-native";
+// Port of Frontend/src/modules/taxi/user/pages/Home.jsx: pickup map, the two-stop card, savings and
+// popular places; once both stops are set, the split map + booking sheet takes over the page.
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { Phone } from "lucide-react-native";
-import { Text, toast } from "../../components/ui";
-import {
-  Card, Divider, EmptyState, Field, KeyValue, Loader, Page, PrimaryButton, Section, SLATE, StatusPill, errorMessage, rupees, useAction,
-} from "../../components/kit";
-import LiveMap from "../../components/kit/LiveMap";
-import SitePicker from "../../components/kit/SitePicker";
-import { useAuth } from "../../context/AuthContext";
-import { useAppLocation } from "../../context/LocationContext";
-import { payAndVerify } from "../../lib/razorpay";
-import taxi, { isActiveRide, rideTotal } from "../../api/taxi";
+import { ArrowLeft, ArrowRight, BadgeIndianRupee, ChevronRight, Crosshair, Gift, Headphones, Navigation2, Percent, ShieldCheck, Wallet } from "lucide-react-native";
+import { useRef, useState } from "react";
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { reverseGeocode } from "../../api/places";
+import BookingSheet, { MinimizedRide, TripCompleteHero } from "../../components/taxi/BookingSheet";
+import { PlaceInput, PlaceSearch } from "../../components/taxi/PlaceSearch";
+import { locateMe } from "../../lib/locate";
+import { LocateButton, PickupMap, RouteMap } from "../../components/taxi/TaxiMaps";
+import { NAV_CLEARANCE } from "../../components/shell/floating";
+import ModuleHeader from "../../components/shell/ModuleHeader";
+import { useHideModuleNav } from "../../components/shell/ModuleNav";
+import { Screen, Text, toast } from "../../components/ui";
+import { useCompanyName } from "../../context/AppSettingsContext";
+import { useBackOverride } from "../../navigation/back";
+import { EM, fareOf, N, ORANGE, placeIcon, placesFor, SEARCHING } from "./lib";
+import useTaxiBooking from "./useTaxiBooking";
 
-const hasPin = (p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng);
-const point = (p) => ({ address: p.address || "Selected location", lat: p.lat, lng: p.lng });
-const CANCELLABLE = ["requested", "searching", "assigned", "arriving", "arrived"];
+const SAVINGS = [
+  { title: "Save with Wallet", subtitle: "Cashback on prepaid rides", icon: Wallet, colors: [ORANGE, "#FF8A3D"], to: "/wallet?from=taxi" },
+  { title: "Save with Promo", subtitle: "Apply codes when you book", icon: Percent, colors: ["#009966", "#00bba7"] },
+  { title: "Membership", subtitle: "Priority pickup & exclusive fares", icon: Gift, colors: ["#1d293d", "#45556c"] },
+];
 
-const STATUS_TEXT = {
-  requested: "Looking for nearby drivers",
-  searching: "Looking for nearby drivers",
-  assigned: "Driver is on the way",
-  arriving: "Driver is arriving",
-  arrived: "Driver has arrived",
-  in_progress: "Trip in progress",
-  awaiting_payment: "Trip ended. Payment due",
-};
+const HIGHLIGHTS = [
+  ["Safe rides", ShieldCheck],
+  ["Fair pricing", BadgeIndianRupee],
+  ["24×7 support", Headphones],
+];
 
-function BookingFlow({ onBooked }) {
-  const { location } = useAppLocation();
-  const [pickup, setPickup] = useState(null);
-  const [drop, setDrop] = useState(null);
-  const [quotes, setQuotes] = useState(null);
-  const [vehicleId, setVehicleId] = useState(null);
-  const [code, setCode] = useState("");
-  const [coupon, setCoupon] = useState(null);
-  const [busy, run] = useAction();
-  const [couponBusy, runCoupon] = useAction();
-
-  // Default pickup to the current location until the user picks one.
-  const pickupPoint = hasPin(pickup)
-    ? pickup
-    : Number.isFinite(Number(location?.latitude))
-      ? { address: location?.formattedAddress || location?.address || "Current location", lat: Number(location.latitude), lng: Number(location.longitude) }
-      : null;
-
-  const reset = () => {
-    setQuotes(null);
-    setCoupon(null);
-  };
-
-  const getFares = () =>
-    run(async () => {
-      if (!hasPin(pickupPoint)) throw new Error("Choose your pickup point.");
-      if (!hasPin(drop)) throw new Error("Choose where you are going.");
-      const vehicles = await taxi.getVehicleTypes();
-      if (!vehicles.length) throw new Error("No vehicles available right now.");
-      const body = { pickup: point(pickupPoint), drop: point(drop) };
-      const results = await Promise.all(
-        vehicles.map(async (v) => {
-          const id = String(v.id || v._id);
-          try {
-            const quote = await taxi.quote({ ...body, vehicleTypeId: id });
-            return { id, name: v.name, description: v.description, quote, fare: Number(quote?.fareEstimateTotal ?? quote?.fare?.total ?? 0), ok: true };
-          } catch (e) {
-            return { id, name: v.name, ok: false, message: errorMessage(e, "Unavailable") };
-          }
-        }),
-      );
-      const ok = results.filter((r) => r.ok);
-      if (!ok.length) throw new Error(results[0]?.message || "No vehicles available for this route.");
-      setQuotes(results);
-      setVehicleId(ok.sort((a, b) => a.fare - b.fare)[0].id);
-    });
-
-  const book = () =>
-    run(async () => {
-      const chosen = quotes.find((q) => q.id === vehicleId);
-      const ride = await taxi.createRide({
-        pickup: point(pickupPoint),
-        drop: point(drop),
-        vehicleTypeId: vehicleId,
-        paymentMethod: "cash",
-        couponCode: coupon?.code || undefined,
-        ...(chosen?.quote?.distanceKm ? { distanceKm: chosen.quote.distanceKm, durationMin: chosen.quote.durationMin } : {}),
-      }).catch(async (e) => {
-        // A ride may already be running (e.g. a retry): resume it.
-        if (String(e?.response?.data?.message || "").toLowerCase().includes("already have an active ride")) {
-          const existing = await taxi.getActiveRide();
-          if (existing) return existing;
-        }
-        throw e;
-      });
-      toast.success(`Ride ${ride?.rideNumber || ""} requested`);
-      onBooked(ride);
-    });
-
-  const chosen = quotes?.find((q) => q.id === vehicleId);
-  const payable = coupon && Number.isFinite(Number(coupon.finalTotal)) ? Number(coupon.finalTotal) : chosen?.fare;
-
-  const applyCoupon = () =>
-    runCoupon(async () => {
-      const c = code.trim().toUpperCase();
-      if (!c) throw new Error("Enter a promo code.");
-      const preview = await taxi.previewCoupon({
-        code: c,
-        fareTotal: chosen.fare,
-        platformFee: Number(chosen.quote?.fare?.platformFee || 0),
-        vehicleTypeId: vehicleId,
-        zoneId: chosen.quote?.zoneId || undefined,
-      });
-      setCoupon({ ...preview, code: preview?.code || c });
-    }, { success: "Promo applied." });
-
+function LiveCard({ status, onOpen }) {
+  const finding = SEARCHING.includes(status);
+  const action = finding ? "Back to finding drivers" : status === "awaiting_payment" ? "Open payment" : ["assigned", "arriving"].includes(status) ? "Back to live tracking" : "Open ride details";
   return (
-    <>
-      <Section title="Pickup" style={{ marginTop: 0 }}>
-        <SitePicker value={pickupPoint} onPick={(p) => { setPickup(p); reset(); }} label="Search pickup point" height={160} />
-      </Section>
-      <Section title="Where to?">
-        <SitePicker value={drop} onPick={(p) => { setDrop(p); reset(); }} label="Search destination" height={160} />
-      </Section>
-      {quotes ? (
-        <Section title="Choose a ride">
-          <View style={{ gap: 10 }}>
-            {quotes.map((q) => (
-              <Card key={q.id} onPress={q.ok ? () => { setVehicleId(q.id); setCoupon(null); } : undefined} style={q.id === vehicleId ? { borderColor: "#FF6A00", borderWidth: 2 } : q.ok ? null : { opacity: 0.5 }}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontWeight: "800", color: SLATE[900] }}>{q.name}</Text>
-                    <Text style={{ fontSize: 12, color: SLATE[500], marginTop: 2 }}>
-                      {q.ok ? `${Number(q.quote?.distanceKm || 0).toFixed(1)} km · ${Math.round(q.quote?.durationMin || 0)} min` : q.message}
-                    </Text>
-                  </View>
-                  {q.ok ? <Text style={{ fontSize: 16, fontWeight: "800", color: SLATE[900] }}>{rupees(q.fare)}</Text> : null}
-                </View>
-              </Card>
-            ))}
-          </View>
-          <Card style={{ marginTop: 12 }}>
-            {coupon ? (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <Text style={{ flex: 1, fontWeight: "700", color: "#15803D" }}>
-                  {coupon.code} applied · you save {rupees(coupon.discountAmount)}
-                </Text>
-                <Text style={{ color: "#DC2626", fontWeight: "700" }} onPress={() => setCoupon(null)}>Remove</Text>
-              </View>
-            ) : (
-              <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end" }}>
-                <Field placeholder="Promo code" value={code} onChangeText={setCode} autoCapitalize="characters" style={{ flex: 1 }} />
-                <PrimaryButton title="Apply" variant="outline" loading={couponBusy} disabled={!chosen?.ok} onPress={applyCoupon} />
-              </View>
-            )}
-          </Card>
-          <View style={{ marginTop: 16 }}>
-            <PrimaryButton title={`Book ${chosen?.name || "ride"} · ${rupees(payable)}`} loading={busy} onPress={book} />
-            <Text style={{ fontSize: 11, color: SLATE[500], textAlign: "center", marginTop: 8 }}>Pay the driver in cash, or pay in the app when the trip ends.</Text>
-          </View>
-        </Section>
-      ) : (
-        <View style={{ marginTop: 18 }}>
-          <PrimaryButton title="See fares" loading={busy} disabled={!hasPin(drop)} onPress={getFares} />
+    <View style={styles.card}>
+      <View style={{ flexDirection: "row", gap: 12 }}>
+        <View style={{ flex: 1 }}>
+          <Text heading style={{ fontSize: 20, lineHeight: 28, fontWeight: "700", letterSpacing: -0.6, color: N[950] }}>{finding ? "Finding a driver" : "Ride in progress"}</Text>
+          <Text style={{ marginTop: 4, lineHeight: 20, color: N[500] }}>{finding ? "Your ride request is still active — tap to continue" : "Resume tracking for your current trip"}</Text>
         </View>
-      )}
-    </>
+        <Text style={[styles.liveTag, { backgroundColor: finding ? ORANGE : EM[500] }]}>{finding ? "Finding" : "Live"}</Text>
+      </View>
+      <Pressable accessibilityRole="button" onPress={onOpen} style={[styles.cta, { marginTop: 16, backgroundColor: N[950], boxShadow: undefined }]}>
+        <Navigation2 size={16} color="#fff" />
+        <Text style={styles.ctaText}>{action}</Text>
+      </Pressable>
+    </View>
   );
 }
 
-function RideView({ ride, onChange, onGone }) {
-  const { user } = useAuth();
-  const [busy, run] = useAction();
-  const status = String(ride.status || "").toLowerCase();
-  const driver = ride.driver;
-  const driverPos = ride.lastDriverLocation
-    ? { lat: Number(ride.lastDriverLocation.lat ?? ride.lastDriverLocation.coordinates?.[1]), lng: Number(ride.lastDriverLocation.lng ?? ride.lastDriverLocation.coordinates?.[0]) }
-    : null;
+function StopsCard({ t, preview, onUseMap, onPickup, onFocus }) {
+  const [typed, setTyped] = useState(null); // pickup text while it is being edited
+  const shown = preview ? preview.address || "Updating location…" : t.pickup?.address || "";
+  const bias = preview || t.pickup;
+  return (
+    <View style={styles.card}>
+      <Text heading style={styles.cardTitle}>Where are you going?</Text>
+      <Text style={{ marginTop: 2, fontSize: 12, color: N[500] }}>Set both stops to see fares</Text>
+      <View style={{ marginTop: 14, gap: 10 }}>
+        <PlaceInput
+          value={typed ?? shown}
+          onChangeText={setTyped}
+          onFocus={onFocus}
+          onBlur={() => setTyped(null)}
+          onPick={(p) => {
+            setTyped(null);
+            onPickup(p);
+          }}
+          placeholder="Pickup location"
+          dot={EM[500]}
+          bias={bias}
+        />
+        <PlaceInput
+          value={t.dropText}
+          onChangeText={(text) => {
+            t.setDropText(text);
+            if (t.drop) t.setDrop(null);
+          }}
+          onFocus={onFocus}
+          onPick={(p) => {
+            t.setDropText(p.address);
+            t.setDrop(p);
+          }}
+          onClear={() => t.setDrop(null)}
+          placeholder="Where to?"
+          dot={ORANGE}
+          bias={bias}
+        />
+      </View>
+      {preview ? (
+        <Pressable accessibilityRole="button" onPress={onUseMap} style={styles.useMap}>
+          <Crosshair size={14} color="#C2410C" />
+          <Text style={{ fontSize: 13, fontWeight: "600", color: "#C2410C" }}>Use map location as pickup</Text>
+        </Pressable>
+      ) : null}
+      <Pressable
+        key={t.routeReady} // Android drops the radius when the shadow is added later
+        accessibilityRole="button"
+        disabled={!t.routeReady}
+        onPress={t.showRides}
+        style={[styles.cta, { marginTop: 12 }, !t.routeReady && styles.ctaOff]}
+      >
+        <Text style={[styles.ctaText, !t.routeReady && { color: N[400] }]}>
+          {t.routeReady ? "See rides" : t.drop ? "Set a pickup location" : "Enter your destination"}
+        </Text>
+        {t.routeReady ? <ArrowRight size={16} color="#fff" /> : null}
+      </Pressable>
+    </View>
+  );
+}
 
-  const cancel = () =>
-    Alert.alert("Cancel ride?", "A cancellation fee may apply once a driver is on the way.", [
-      { text: "Keep ride", style: "cancel" },
-      {
-        text: "Cancel ride",
-        style: "destructive",
-        onPress: () =>
-          run(async () => {
-            await taxi.cancelRide(ride.id, { reason: "Cancelled by rider" });
-            onGone("Ride cancelled.");
-          }),
-      },
-    ]);
-
-  const payWallet = () =>
-    run(async () => {
-      onChange(await taxi.payWithWallet(ride.id));
-      toast.success("Paid with wallet.");
-    });
-
-  const payOnline = () =>
-    run(async () => {
-      const razorpay = await taxi.createRazorpayOrder(ride.id);
-      const outcome = await payAndVerify({
-        razorpay,
-        prefill: { name: user?.name, phone: user?.phone },
-        description: `Taxi fare · ${ride.rideNumber || ""}`,
-        verify: (p) => taxi.verifyRazorpay(ride.id, p),
-      });
-      if (outcome.status === "paid") {
-        onChange(outcome.result);
-        toast.success("Payment successful.");
-      } else {
-        toast(outcome.cancelled ? "Payment not completed." : outcome.message);
-      }
-    });
-
-  const paid = ride.payment?.status === "paid" || ride.payment?.status === "success";
-
+function Browse({ city, company, onPlace }) {
   return (
     <>
-      <LiveMap
-        height={220}
-        follow={false}
-        trail={[ride.pickup, ride.drop].filter(Boolean).map((p) => ({ lat: Number(p.lat ?? p.location?.coordinates?.[1]), lng: Number(p.lng ?? p.location?.coordinates?.[0]) }))}
-        position={driverPos && Number.isFinite(driverPos.lat) ? driverPos : undefined}
-      />
-      <Card style={{ marginTop: 12 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-          <Text style={{ fontSize: 16, fontWeight: "800", color: SLATE[900], flex: 1 }}>{STATUS_TEXT[status] || status}</Text>
-          <StatusPill status={status} />
-        </View>
-        {ride.rideNumber ? <Text style={{ fontSize: 12, color: SLATE[500], marginTop: 4 }}>Ride {ride.rideNumber}</Text> : null}
-      </Card>
-
-      {driver ? (
-        <Section title="Your driver">
-          <Card>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontWeight: "800", color: SLATE[900] }}>{driver.name || "Driver"}</Text>
-                <Text style={{ fontSize: 12, color: SLATE[500], marginTop: 2 }}>
-                  {[ride.vehicleType?.name, driver.vehicleNumber || driver.vehicle?.number].filter(Boolean).join(" · ")}
-                </Text>
-              </View>
-              {driver.phone ? (
-                <PrimaryButton title="Call" left={<Phone size={16} color="#fff" />} onPress={() => Linking.openURL(`tel:${driver.phone}`)} />
-              ) : null}
-            </View>
-          </Card>
-        </Section>
-      ) : null}
-
-      {ride.rideOtp && ["assigned", "arriving", "arrived"].includes(status) ? (
-        <Section title="Share this PIN with your driver">
-          <Card>
-            <Text style={{ fontSize: 30, fontWeight: "800", letterSpacing: 8, textAlign: "center", color: SLATE[900] }}>{ride.rideOtp}</Text>
-          </Card>
-        </Section>
-      ) : null}
-
-      <Section title="Trip">
-        <Card>
-          <KeyValue label="Pickup" value={ride.pickup?.address || "-"} />
-          <KeyValue label="Drop" value={ride.drop?.address || "-"} />
-          <Divider />
-          <KeyValue label={status === "awaiting_payment" || paid ? "Fare" : "Estimated fare"} value={rupees(rideTotal(ride))} strong />
-        </Card>
-      </Section>
-
-      <View style={{ gap: 10, marginTop: 18 }}>
-        {status === "awaiting_payment" && !paid ? (
-          <>
-            <PrimaryButton title={`Pay ${rupees(rideTotal(ride))} online`} loading={busy} onPress={payOnline} />
-            <PrimaryButton title="Pay with wallet" variant="outline" disabled={busy} onPress={payWallet} />
-            <Text style={{ fontSize: 12, color: SLATE[500], textAlign: "center" }}>Or hand the driver cash.</Text>
-          </>
-        ) : null}
-        {CANCELLABLE.includes(status) ? <PrimaryButton title="Cancel ride" variant="outline" tone="#DC2626" disabled={busy} onPress={cancel} /> : null}
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <PrimaryButton title="SOS" tone="#DC2626" style={{ flex: 1 }} onPress={() => router.push("/profile/report-safety-emergency")} />
-          <PrimaryButton title="Support" variant="outline" style={{ flex: 1 }} onPress={() => router.push("/support")} />
-        </View>
+      <View>
+        <Text heading style={[styles.h2, { marginBottom: 10 }]}>Savings</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+          {SAVINGS.map(({ title, subtitle, icon: Icon, colors, to }) => (
+            <Pressable key={title} accessibilityLabel={title} disabled={!to} onPress={() => router.push(to)}>
+              <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.saving}>
+                <View style={styles.savingGlow} />
+                <View style={styles.savingIcon}>
+                  <Icon size={20} color="#fff" />
+                </View>
+                <Text style={{ marginTop: 14, fontSize: 15, lineHeight: 21, fontWeight: "600", color: "#fff" }}>{title}</Text>
+                <Text style={{ marginTop: 4, fontSize: 12, lineHeight: 19, color: "rgba(255,255,255,0.85)" }}>{subtitle}</Text>
+                {to ? (
+                  <View style={{ marginTop: 12, flexDirection: "row", alignItems: "center", gap: 2 }}>
+                    <Text style={{ fontSize: 11, fontWeight: "600", color: "rgba(255,255,255,0.9)" }}>Open wallet</Text>
+                    <ChevronRight size={14} color="#fff" />
+                  </View>
+                ) : null}
+              </LinearGradient>
+            </Pressable>
+          ))}
+        </ScrollView>
       </View>
+
+      <View>
+        <Text style={styles.explore}>Explore</Text>
+        <Text heading style={[styles.h2, { marginTop: 2, marginBottom: 12 }]}>Popular in {city.split(",")[0].trim() || "your city"}</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+          {placesFor(city).map((place) => {
+            const Icon = placeIcon(place.type);
+            return (
+              <Pressable key={place.name} accessibilityRole="button" accessibilityLabel={`Ride to ${place.name}`} onPress={() => onPlace(place)} style={styles.place}>
+                <View style={styles.placeIcon}>
+                  <Icon size={14} color={ORANGE} />
+                </View>
+                <Text numberOfLines={1} style={{ marginTop: 12, fontWeight: "600", color: N[900] }}>{place.name}</Text>
+                <Text style={{ marginTop: 2, fontSize: 12, fontWeight: "500", color: N[500] }}>{place.type}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      <LinearGradient colors={["#FFF8F3", "#FFFFFF", "#F8FAFC"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.brand}>
+        <Text style={{ fontSize: 11, fontWeight: "600", letterSpacing: 2, textTransform: "uppercase", color: ORANGE }}>Just Order Taxi</Text>
+        <Text heading style={styles.brandTitle}>{company} — Made for India, Crafted in Indore.</Text>
+        <Text style={{ marginTop: 10, lineHeight: 22.5, color: "#45556c" }}>
+          Premium city rides with verified partners, transparent fares, and a booking experience built for everyday India.
+        </Text>
+        <View style={{ marginTop: 20, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {HIGHLIGHTS.map(([label, Icon]) => (
+            <View key={label} style={styles.highlight}>
+              <Icon size={14} color={ORANGE} />
+              <Text style={{ fontSize: 12, fontWeight: "600", color: "#314158" }}>{label}</Text>
+            </View>
+          ))}
+        </View>
+      </LinearGradient>
     </>
   );
 }
 
 export default function TaxiHomeScreen() {
-  const [ride, setRide] = useState(undefined); // undefined = loading, null = none
-  const rideRef = useRef(null);
+  const t = useTaxiBooking();
+  const company = useCompanyName();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const mapRef = useRef(null);
+  const scrollRef = useRef(null);
+  const seqRef = useRef(0);
+  const [preview, setPreview] = useState(null); // map centre after the rider moved it
+  const [locating, setLocating] = useState(false);
+  const [searching, setSearching] = useState(false);
 
-  const apply = useCallback((next) => {
-    rideRef.current = next && isActiveRide(next) ? next : null;
-    setRide(rideRef.current);
-  }, []);
+  const booking = t.open && !t.minimized;
+  const city = t.location?.city || "";
+  const mapHeight = Math.min(height * 0.52, 420);
+  useHideModuleNav(booking || searching);
+  useHideModuleNav(t.live, "switcher"); // the minimized ride bar sits there
 
-  useEffect(() => {
-    let alive = true;
-    taxi
-      .getActiveRide()
-      .then((r) => alive && apply(r))
-      .catch(() => alive && apply(null));
-    return () => {
-      alive = false;
-    };
-  }, [apply]);
+  // Back: a live ride keeps running behind the minimized bar; before booking it clears the route.
+  const leaveSheet = () => (t.live ? t.minimize() : t.reset());
+  useBackOverride(() => {
+    if (!booking || searching) return false;
+    leaveSheet();
+    return true;
+  });
 
-  // Poll the running ride; when it leaves the active set the trip is over.
-  useEffect(() => {
-    const t = setInterval(async () => {
-      const current = rideRef.current;
-      if (!current) return;
-      try {
-        const fresh = await taxi.getRide(current.id);
-        if (!fresh) return;
-        if (isActiveRide(fresh)) {
-          apply(fresh);
-        } else {
-          apply(null);
-          if (fresh.status === "completed") {
-            toast.success("Trip completed.");
-            router.push("/taxi/rides");
-          } else {
-            toast("This ride was cancelled.");
-          }
-        }
-      } catch {
-        /* transient poll error */
-      }
-    }, 5000);
-    return () => clearInterval(t);
-  }, [apply]);
+  const setPickup = (place) => {
+    seqRef.current += 1;
+    setPreview(null);
+    t.setPickup({ lat: place.lat, lng: place.lng, address: place.address });
+    mapRef.current?.moveTo(place);
+    toast.success("Pickup confirmed");
+  };
 
-  return (
-    <Page title="Taxi" backTo="/" right={<Text style={{ color: SLATE[900], fontWeight: "700" }} onPress={() => router.push("/taxi/rides")}>My rides</Text>}>
-      {ride === undefined ? (
-        <Loader />
-      ) : ride ? (
-        <RideView ride={ride} onChange={apply} onGone={(msg) => { apply(null); toast.success(msg); }} />
-      ) : (
-        <BookingFlow onBooked={apply} />
-      )}
-    </Page>
-  );
-}
+  const movePreview = async (point) => {
+    const id = ++seqRef.current;
+    setPreview(point);
+    const place = await reverseGeocode(point.lat, point.lng).catch(() => null);
+    if (id === seqRef.current) setPreview({ ...point, address: place?.address || "Pinned location" });
+  };
 
-export function TaxiRidesScreen() {
-  const [rides, setRides] = useState(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const load = useCallback(async () => {
+  const locate = async () => {
+    setLocating(true);
     try {
-      setRides(await taxi.listRides({ limit: 50 }));
-    } catch {
-      setRides([]);
+      const here = await locateMe();
+      seqRef.current += 1;
+      mapRef.current?.moveTo(here);
+      setPreview(here);
+    } catch (err) {
+      toast.error(err.message || "Could not get your location.");
     } finally {
-      setRefreshing(false);
+      setLocating(false);
     }
-  }, []);
-  useEffect(() => {
-    load();
-  }, [load]);
+  };
+
+  const explore = (place) => {
+    if (t.live) {
+      toast("Finish your current ride first");
+      return;
+    }
+    t.setDrop(null);
+    t.setDropText(place.name);
+    toast(`Searching near ${place.name}`, { description: "Pick a matching suggestion for exact drop." });
+    setSearching(true);
+  };
+
+  if (booking) {
+    const pay = t.phase === "payment";
+    const from = t.ride?.pickup?.address || t.pickup?.address;
+    const to = t.ride?.drop?.address || t.drop?.address;
+    return (
+      <Screen edges={[]} background="#fff" statusBarStyle="dark">
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          <View style={{ height: height * (pay ? 0.42 : 0.48), flexShrink: 1, backgroundColor: N[100], overflow: "hidden" }}>
+            {pay ? (
+              <TripCompleteHero pickupLabel={from} dropLabel={to} fare={fareOf(t.ride)} />
+            ) : (
+              <RouteMap
+                pickup={t.pickup}
+                drop={t.drop}
+                driver={t.driver}
+                status={t.ride?.status}
+                preview={t.phase === "vehicles" || t.phase === "finding"}
+                locked={t.phase === "vehicles"}
+                onMetrics={t.onRoadMetrics}
+              />
+            )}
+            <Pressable accessibilityLabel="Go back" onPress={leaveSheet} style={[styles.back, { top: insets.top + 12 }]}>
+              <ArrowLeft size={20} color={N[900]} />
+            </Pressable>
+          </View>
+          <View style={{ flex: 1, minHeight: height * 0.3 }}>
+            <BookingSheet
+              phase={t.phase}
+              ride={t.ride}
+              pickupLabel={from}
+              dropLabel={to}
+              vehicles={t.vehicles}
+              quotes={t.quotes}
+              quotesLoading={t.quotesLoading}
+              selectedId={t.selectedId}
+              onSelect={t.selectVehicle}
+              coupon={t.coupon}
+              onCoupon={t.setCoupon}
+              distanceKm={t.distanceKm}
+              booking={t.busy === "book"}
+              onBook={t.book}
+              metrics={t.metrics}
+              onMinimize={t.minimize}
+              onClose={t.close}
+              onCancel={t.cancel}
+              cancelling={t.busy === "cancel"}
+              paying={t.busy === "pay"}
+              onPayWallet={t.payWallet}
+              onPayOnline={t.payOnline}
+            />
+          </View>
+        </KeyboardAvoidingView>
+      </Screen>
+    );
+  }
 
   return (
-    <Page title="My rides" backTo="/taxi" refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }}>
-      {rides === null ? (
-        <Loader />
-      ) : rides.length === 0 ? (
-        <EmptyState title="No rides yet" detail="Your completed trips will show up here." action={<PrimaryButton title="Book a ride" onPress={() => router.replace("/taxi")} />} />
-      ) : (
-        <View style={{ gap: 10 }}>
-          {rides.map((r) => (
-            <Card key={r.id}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <Text style={{ fontWeight: "800", color: SLATE[900], flex: 1 }}>{r.rideNumber || "Ride"}</Text>
-                <StatusPill status={r.status} />
-              </View>
-              <Text style={{ fontSize: 12, color: SLATE[600], marginTop: 6 }} numberOfLines={1}>{r.pickup?.address}</Text>
-              <Text style={{ fontSize: 12, color: SLATE[600], marginTop: 2 }} numberOfLines={1}>→ {r.drop?.address}</Text>
-              <Text style={{ fontWeight: "800", color: SLATE[900], marginTop: 8 }}>{rupees(rideTotal(r))}</Text>
-            </Card>
-          ))}
-        </View>
-      )}
-    </Page>
+    <Screen edges={[]} background="#F3F4F6" statusBarStyle="dark">
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: NAV_CLEARANCE + insets.bottom + (t.live ? 80 : 0) }}>
+          <View style={{ height: mapHeight, backgroundColor: "#E8ECF0" }}>
+            <PickupMap ref={mapRef} initial={t.pickup} locked={t.live} onMove={movePreview} noMapStyle={{ bottom: 70 }} />
+            <LinearGradient pointerEvents="none" colors={["rgba(255,255,255,0.55)", "rgba(255,255,255,0)"]} style={[styles.shade, { top: 0, height: 128 }]} />
+            <LinearGradient pointerEvents="none" colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.35)"]} style={[styles.shade, { bottom: 0, height: 192 }]} />
+            {!t.live ? <LocateButton onPress={locate} busy={locating} style={{ bottom: 136 }} /> : null}
+          </View>
+          <View style={{ marginTop: -88, paddingHorizontal: 12 }}>
+            {t.live ? (
+              <LiveCard status={String(t.ride.status).toLowerCase()} onOpen={t.reopen} />
+            ) : (
+              <StopsCard
+                t={t}
+                preview={preview}
+                onUseMap={() => preview.address && setPickup(preview)}
+                onPickup={setPickup}
+                onFocus={() => scrollRef.current?.scrollTo({ y: mapHeight - 88 - insets.top - 64 })}
+              />
+            )}
+          </View>
+          <View style={{ gap: 20, paddingHorizontal: 16, paddingTop: 20 }}>
+            {t.routeReady && !t.live ? (
+              <Pressable accessibilityRole="button" onPress={t.showRides} style={styles.cta}>
+                <Text style={styles.ctaText}>View available rides</Text>
+              </Pressable>
+            ) : null}
+            <Browse city={city} company={company} onPlace={explore} />
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+      <ModuleHeader source="taxi" path="/taxi" floating style={styles.top} />
+      {t.live ? <MinimizedRide phase={t.phase} ride={t.ride} metrics={t.metrics} onPress={t.reopen} bottom={insets.bottom + 86} /> : null}
+      {searching ? (
+        <PlaceSearch
+          pickupText={t.pickup?.address}
+          pickupPoint={t.pickup}
+          dropText={t.dropText}
+          city={city}
+          onClose={() => setSearching(false)}
+          onConfirm={({ name, drop, pickup }) => {
+            setSearching(false);
+            if (pickup) t.setPickup(pickup);
+            t.setDropText(name);
+            t.setDrop(drop);
+          }}
+        />
+      ) : null}
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  top: { position: "absolute", left: 0, right: 0, top: 0 },
+  shade: { position: "absolute", left: 0, right: 0 },
+  card: { borderRadius: 28, backgroundColor: "#fff", padding: 16, boxShadow: "0px 18px 50px rgba(15,23,42,0.18)" },
+  cardTitle: { fontSize: 19, lineHeight: 28, fontWeight: "700", letterSpacing: -0.57, color: N[950] },
+  liveTag: { alignSelf: "flex-start", borderRadius: 14, overflow: "hidden", paddingHorizontal: 10, paddingVertical: 8, fontSize: 12, fontWeight: "700", color: "#fff" },
+  useMap: { marginTop: 10, height: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 14, borderWidth: 1, borderColor: "rgba(255,106,0,0.2)", backgroundColor: "#FFF4ED" },
+  cta: { height: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 24, backgroundColor: ORANGE, boxShadow: "0px 10px 24px rgba(255,106,0,0.3)" },
+  ctaOff: { backgroundColor: N[200], boxShadow: undefined },
+  ctaText: { fontWeight: "600", color: "#fff" },
+  h2: { paddingHorizontal: 2, fontSize: 16, lineHeight: 24, fontWeight: "600", letterSpacing: -0.4, color: N[900] },
+  explore: { paddingHorizontal: 2, fontSize: 11, fontWeight: "600", letterSpacing: 1.54, textTransform: "uppercase", color: N[400] },
+  saving: { width: 200, height: 160, borderRadius: 20, padding: 16, overflow: "hidden" },
+  savingGlow: { position: "absolute", right: -24, top: -24, width: 96, height: 96, borderRadius: 48, backgroundColor: "rgba(255,255,255,0.1)" },
+  savingIcon: { width: 40, height: 40, borderRadius: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.25)", backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center" },
+  place: { width: 132, borderRadius: 20, borderWidth: 1, borderColor: N[200], backgroundColor: "#fff", padding: 14 },
+  placeIcon: { width: 44, height: 44, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: "#FFF4ED" },
+  brand: { borderRadius: 22, borderWidth: 1, borderColor: "#e2e8f0", paddingHorizontal: 20, paddingVertical: 24 },
+  brandTitle: { marginTop: 8, maxWidth: 225, fontSize: 20, lineHeight: 27.5, fontWeight: "600", letterSpacing: -0.5, color: "#0f172b" },
+  highlight: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, borderWidth: 1, borderColor: "#e2e8f0", backgroundColor: "#fff", paddingHorizontal: 12, paddingVertical: 6 },
+  back: { position: "absolute", left: 12, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#fff", boxShadow: "0px 8px 24px rgba(15,23,42,0.14)" },
+});

@@ -1,367 +1,352 @@
-// Port of Frontend/src/modules/Food/pages/user/Wallet.jsx.
+// Port of Frontend/src/modules/Food/pages/user/Wallet.jsx. One shared balance; `?from=` scopes the history.
 import { LinearGradient } from "expo-linear-gradient";
+import { useLocalSearchParams } from "expo-router";
 import {
-  ArrowDownCircle,
-  ArrowLeft,
-  ArrowUpCircle,
-  IndianRupee,
-  Plus,
-  RefreshCw,
+  ArrowDownLeft, ArrowLeft, ArrowUpRight, Gift, Plus, RefreshCw, Sparkles, Wallet as WalletIcon,
 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getWallet } from "../../api";
 import AddMoneyModal from "../../components/account/AddMoneyModal";
+import { ScreenRefreshControl, withScreenRefresh } from "../../components/shell/ScreenRefresh";
 import { Screen, Text, toast } from "../../components/ui";
 import { useCompanyName } from "../../context/AppSettingsContext";
+import {
+  isModuleWalletTransaction, resolveWalletFrom, walletModuleTitle, walletSourceModuleForApi,
+} from "../../lib/walletModule";
 import { useAppBack } from "../../navigation/back";
-import { useTheme } from "../../theme/ThemeContext";
-import { shadow, tw } from "../../theme/tokens";
-import { ScreenRefreshControl, withScreenRefresh } from "../../components/shell/ScreenRefresh";
+import { tw } from "../../theme/tokens";
+import { clockTime } from "../../lib/time";
 
+const ORANGE = "#FF6A00";
 const FILTERS = [
-  { id: "all", label: "All Transactions" },
-  { id: "additions", label: "Additions" },
-  { id: "deductions", label: "Deductions" },
-  { id: "refunds", label: "Refunds" },
+  { id: "all", label: "All" },
+  { id: "addition", label: "Added" },
+  { id: "deduction", label: "Spent" },
+  { id: "refund", label: "Refunds" },
 ];
+const TX_LOOK = {
+  addition: { Icon: ArrowDownLeft, bg: "#ecfdf5", color: "#009966", prefix: "+" },
+  deduction: { Icon: ArrowUpRight, bg: tw.red50, color: tw.red600, prefix: "-" },
+  refund: { Icon: RefreshCw, bg: tw.blue50, color: tw.blue600, prefix: "+" },
+};
+const TX_DEFAULT = { Icon: WalletIcon, bg: tw.gray50, color: tw.gray700, prefix: "" };
 
-const isReferralTx = (t) =>
-  t?.metadata?.source === "referral_signup" || String(t?.description || "").toLowerCase().startsWith("referral reward");
+const isReferral = (tx) =>
+  tx?.metadata?.source === "referral_signup" || String(tx?.description || "").toLowerCase().startsWith("referral reward");
 
-const formatAmount = (amount) => {
+function formatAmount(amount) {
   const numeric = Number(amount ?? 0);
-  const safe = Number.isFinite(numeric) ? numeric : 0;
-  return `₹${safe.toLocaleString("en-IN")}`;
-};
-
-const formatDate = (dateString) => {
-  if (!dateString) return "N/A";
-  const date = new Date(dateString);
-  const formattedDate = date.toLocaleDateString("en-IN", { year: "numeric", month: "2-digit", day: "2-digit" });
-  const formattedTime = date.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
-  return `${formattedDate} | ${formattedTime}`;
-};
-
-function txColor(type, isDark) {
-  if (type === "addition") return isDark ? "#05df72" : tw.green600;
-  if (type === "deduction") return isDark ? "#ff6467" : tw.red600;
-  if (type === "refund") return isDark ? "#51a2ff" : tw.blue600;
-  return isDark ? tw.gray400 : tw.gray600;
+  return `₹${(Number.isFinite(numeric) ? numeric : 0).toLocaleString("en-IN")}`;
 }
 
-function TxIcon({ type, isDark }) {
-  const color = txColor(type, isDark);
-  if (type === "addition") return <ArrowDownCircle size={24} color={color} />;
-  if (type === "deduction") return <ArrowUpCircle size={24} color={color} />;
-  if (type === "refund") return <RefreshCw size={24} color={color} />;
-  return null;
+function formatDate(value) {
+  if (!value) return "N/A";
+  const date = new Date(value);
+  const time = clockTime(date);
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) return `Today, ${time}`;
+  now.setDate(now.getDate() - 1);
+  if (date.toDateString() === now.toDateString()) return `Yesterday, ${time}`;
+  return `${date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}, ${time}`;
+}
+
+function Skeleton() {
+  const bar = (width, height, radius = 6) => ({ width, height, borderRadius: radius, backgroundColor: tw.gray100 });
+  return (
+    <View style={{ padding: 16, paddingTop: 20, gap: 24 }}>
+      <View style={[styles.skeletonCard, { borderRadius: 32, padding: 24 }]}>
+        <View style={[bar(96, 12), { marginBottom: 16 }]} />
+        <View style={[bar(160, 40, 12), { marginBottom: 24 }]} />
+        <View style={bar("100%", 48, 16)} />
+      </View>
+      <View style={{ gap: 12 }}>
+        {[0, 1, 2, 3].map((i) => (
+          <View key={i} style={[styles.skeletonCard, styles.skeletonRow]}>
+            <View style={bar(44, 44, 12)} />
+            <View style={{ flex: 1, gap: 8 }}>
+              <View style={bar("60%", 16)} />
+              <View style={bar("40%", 12)} />
+            </View>
+            <View style={bar(64, 20)} />
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function BalanceCard({ balance, referralEarnings, moduleLabel, companyName, onAdd }) {
+  return (
+    <LinearGradient colors={["#FF6A00", "#E85D04", "#C84B00"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.balance}>
+      <View style={styles.balanceTop}>
+        <View style={{ flex: 1 }}>
+          <View style={styles.balanceChip}>
+            <WalletIcon size={14} color="#ffffff" />
+            <Text style={styles.balanceChipText}>AVAILABLE BALANCE</Text>
+          </View>
+          <Text style={styles.amount}>{formatAmount(balance)}</Text>
+        </View>
+        <View style={styles.sparkles}><Sparkles size={20} color="rgba(255,255,255,0.9)" /></View>
+      </View>
+      {referralEarnings > 0 ? (
+        <View style={styles.referralBox}>
+          <Gift size={16} color="rgba(255,255,255,0.8)" />
+          <View>
+            <Text style={styles.referralLabel}>REFERRAL EARNINGS</Text>
+            <Text style={styles.referralAmount}>{formatAmount(referralEarnings)}</Text>
+          </View>
+        </View>
+      ) : null}
+      <Text style={styles.balanceNote}>
+        {moduleLabel
+          ? `Showing ${moduleLabel.toLowerCase()} refunds, deductions, and credits. Balance is shared across ${companyName}.`
+          : `Add money for one-tap, seamless payments across ${companyName}`}
+      </Text>
+      <Pressable accessibilityRole="button" onPress={onAdd} style={({ pressed }) => [styles.addButton, pressed && { opacity: 0.92 }]}>
+        <Plus size={16} color={ORANGE} />
+        <Text style={styles.addText}>Add money</Text>
+      </Pressable>
+    </LinearGradient>
+  );
+}
+
+function Transaction({ tx, showReferralTag }) {
+  const { Icon, bg, color, prefix } = TX_LOOK[tx.type] || TX_DEFAULT;
+  return (
+    <View style={styles.row}>
+      <View style={[styles.rowIcon, { backgroundColor: bg }]}><Icon size={18} color={color} /></View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.rowTitle}>{tx.description || "Wallet transaction"}</Text>
+        {showReferralTag && isReferral(tx) ? (
+          <View style={styles.rowTag}>
+            <Gift size={12} color="#009966" />
+            <Text style={styles.rowTagText}>REFERRAL REWARD</Text>
+          </View>
+        ) : null}
+        <Text style={styles.rowDate}>{formatDate(tx.date || tx.createdAt)}</Text>
+      </View>
+      <Text style={[styles.rowAmount, { color }]}>{prefix}{formatAmount(tx.amount)}</Text>
+    </View>
+  );
 }
 
 function WalletScreen() {
   const companyName = useCompanyName();
   const goBack = useAppBack();
-  const { isDark } = useTheme();
-  const [selectedFilter, setSelectedFilter] = useState("all");
+  const insets = useSafeAreaInsets();
+  const { from } = useLocalSearchParams();
+  const moduleKey = resolveWalletFrom(from);
+  const moduleLabel = moduleKey ? walletModuleTitle(moduleKey) : null;
+  const apiSource = walletSourceModuleForApi(moduleKey);
+
+  const [filter, setFilter] = useState("all");
   const [wallet, setWallet] = useState(null);
-  const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [addMoneyModalOpen, setAddMoneyModalOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
 
-  const fetchWalletData = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      const response = await getWallet();
-      const walletData = response?.data?.wallet;
-      if (walletData) {
-        setWallet(walletData);
-        setTransactions(walletData.transactions || []);
-      }
+      const res = await getWallet({ force: true, ...(apiSource ? { source: apiSource } : {}) });
+      setWallet(res?.data?.wallet || null);
     } catch (err) {
       setError(err?.status ? err.message : "Failed to load wallet");
       toast.error("Failed to load wallet data");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [apiSource]);
 
   useEffect(() => {
-    fetchWalletData();
-  }, [fetchWalletData]);
+    load();
+  }, [load]);
 
-  const currentBalance = wallet?.balance || 0;
+  const { history, referralEarnings } = useMemo(() => {
+    const all = Array.isArray(wallet?.transactions) ? wallet.transactions : [];
+    const earned = wallet?.referralEarnings != null
+      ? Number(wallet.referralEarnings) || 0
+      : all
+          .filter((tx) => tx.type === "addition" && tx.status === "Completed" && isReferral(tx))
+          .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+    return {
+      history: all.filter((tx) => isModuleWalletTransaction(tx, moduleKey || "food")),
+      referralEarnings: moduleKey ? 0 : earned,
+    };
+  }, [wallet, moduleKey]);
+  const shown = useMemo(() => (filter === "all" ? history : history.filter((tx) => tx.type === filter)), [history, filter]);
 
-  const referralEarnings = useMemo(() => {
-    if (wallet?.referralEarnings != null) return Number(wallet.referralEarnings) || 0;
-    return transactions
-      .filter((t) => t.type === "addition" && t.status === "Completed" && isReferralTx(t))
-      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-  }, [wallet, transactions]);
+  const emptyCopy = filter !== "all"
+    ? "No transactions match this filter."
+    : moduleLabel
+      ? `${moduleLabel} wallet activity will show up here.`
+      : "Your wallet activity will show up here once you add money or place orders.";
 
-  const filteredTransactions = useMemo(() => {
-    if (selectedFilter === "all") return transactions;
-    const type = { additions: "addition", deductions: "deduction", refunds: "refund" }[selectedFilter];
-    return transactions.filter((t) => t.type === type);
-  }, [selectedFilter, transactions]);
-
-  const cardBg = isDark ? "#1a1a1a" : "#ffffff";
-  const muted = isDark ? tw.gray400 : tw.gray500;
-  const strong = isDark ? "#ffffff" : tw.gray900;
-
-  const header = (
-    <View style={styles.headerBlock}>
-      <View style={styles.balanceBlock}>
-        <View style={styles.iconOuter}>
-          <LinearGradient
-            colors={["#fb2c36", "#dc2626", "#c10007"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.iconGradient}
-          >
-            <View style={styles.iconInner}>
-              <IndianRupee size={40} color="#ffffff" strokeWidth={2.5} />
-            </View>
-          </LinearGradient>
-        </View>
-
-        <View style={styles.balanceText}>
-          <Text style={[styles.brandTitle, { color: strong }]}>{companyName} Money</Text>
-          <View style={styles.mb8}>
-            <Text style={[styles.smallLabel, { color: muted }]}>Current Balance</Text>
-            <Text style={[styles.balance, { color: strong }]}>{formatAmount(currentBalance)}</Text>
-          </View>
-          <View style={styles.mb8}>
-            <Text style={[styles.smallLabel, { color: muted }]}>Referral Earnings</Text>
-            <Text style={[styles.referral, { color: isDark ? "#05df72" : tw.green600 }]}>
-              {formatAmount(referralEarnings)}
-            </Text>
-          </View>
-          <Text style={[styles.tagline, { color: muted }]}>Add money to enjoy one-tap, seamless payments</Text>
-        </View>
+  let body;
+  if (loading) body = <Skeleton />;
+  else if (error) {
+    body = (
+      <View style={styles.error}>
+        <Text style={styles.errorText}>{error}</Text>
+        <Pressable accessibilityRole="button" onPress={load} hitSlop={8} style={{ marginTop: 12, alignSelf: "flex-start" }}>
+          <Text style={styles.retry}>Try again</Text>
+        </Pressable>
       </View>
-
-      <Pressable
-        onPress={() => setAddMoneyModalOpen(true)}
-        style={({ pressed }) => [styles.addBtn, { backgroundColor: pressed ? tw.green700 : tw.green600 }]}
-      >
-        <Plus size={16} color="#ffffff" />
-        <Text style={styles.addText}>Add money</Text>
-      </Pressable>
-
-      <View style={styles.historyHead}>
-        <Text style={[styles.historyTitle, { color: isDark ? tw.gray500 : tw.gray400 }]}>TRANSACTION HISTORY</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-          {FILTERS.map((filter) => {
-            const isSelected = selectedFilter === filter.id;
-            return (
-              <Pressable
-                key={filter.id}
-                onPress={() => setSelectedFilter(filter.id)}
-                style={[
-                  styles.filter,
-                  { backgroundColor: cardBg },
-                  isSelected
-                    ? { borderWidth: 2, borderColor: isDark ? tw.green500 : tw.green600, ...shadow.sm }
-                    : { borderWidth: 1, borderColor: isDark ? tw.gray800 : tw.gray200 },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.filterText,
-                    { color: isSelected ? (isDark ? "#05df72" : tw.green600) : isDark ? tw.gray300 : tw.gray600 },
-                  ]}
-                >
-                  {filter.label}
-                </Text>
+    );
+  } else {
+    body = (
+      <FlatList
+        refreshControl={<ScreenRefreshControl />}
+        data={shown}
+        keyExtractor={(tx, index) => String(tx.id || tx._id || index)}
+        renderItem={({ item }) => <Transaction tx={item} showReferralTag={!moduleKey} />}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: insets.bottom + 40 }}
+        ListHeaderComponent={
+          <View style={{ marginBottom: 12 }}>
+            <BalanceCard
+              balance={wallet?.balance || 0}
+              referralEarnings={referralEarnings}
+              moduleLabel={moduleLabel}
+              companyName={companyName}
+              onAdd={() => setAdding(true)}
+            />
+            <View style={styles.historyHead}>
+              <Text heading numberOfLines={1} style={styles.historyTitle}>
+                {moduleLabel ? `${moduleLabel} activity` : "Transaction history"}
+              </Text>
+              <Text style={styles.records}>{shown.length} record{shown.length === 1 ? "" : "s"}</Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {FILTERS.map(({ id, label }) => {
+                const on = filter === id;
+                return (
+                  <Pressable
+                    key={id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => setFilter(id)}
+                    style={[styles.chip, on && { backgroundColor: ORANGE, borderColor: ORANGE }]}
+                  >
+                    <Text style={[styles.chipText, on && { color: "#ffffff" }]}>{label}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        }
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            <View style={styles.emptyIcon}><WalletIcon size={28} color="rgba(255,106,0,0.6)" /></View>
+            <Text heading style={styles.emptyTitle}>No transactions yet</Text>
+            <Text style={styles.emptyText}>{emptyCopy}</Text>
+            {filter !== "all" ? (
+              <Pressable accessibilityRole="button" onPress={() => setFilter("all")} hitSlop={8} style={{ marginTop: 16 }}>
+                <Text style={styles.showAll}>Show all transactions</Text>
               </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-    </View>
-  );
-
-  const empty = (
-    <View style={styles.empty}>
-      <View style={styles.emptyRows}>
-        {[1, 2, 3].map((i) => (
-          <View
-            key={i}
-            style={[styles.emptyRow, { backgroundColor: isDark ? tw.gray800 : tw.gray100, opacity: 0.3 + i * 0.15 }]}
-          >
-            <View style={[styles.emptyThumb, { backgroundColor: isDark ? tw.gray700 : tw.gray200 }]} />
-            <View style={styles.emptyLines}>
-              <View style={[styles.lineLong, { backgroundColor: isDark ? tw.gray700 : tw.gray200 }]} />
-              <View style={[styles.lineShort, { backgroundColor: isDark ? tw.gray700 : tw.gray200 }]} />
-            </View>
+            ) : null}
           </View>
-        ))}
-      </View>
-      <Text style={[styles.emptyText, { color: isDark ? tw.gray400 : tw.gray600 }]}>
-        Your transactions will appear here
-      </Text>
-    </View>
-  );
-
-  const renderItem = ({ item }) => (
-    <View
-      style={[
-        styles.txCard,
-        { backgroundColor: cardBg, borderColor: isDark ? tw.gray800 : tw.gray100 },
-      ]}
-    >
-      <View style={styles.txLeft}>
-        <View style={[styles.txIcon, { backgroundColor: isDark ? "rgba(31,41,55,0.5)" : tw.gray50 }]}>
-          <TxIcon type={item.type} isDark={isDark} />
-        </View>
-        <View style={styles.txInfo}>
-          <Text numberOfLines={1} style={[styles.txDesc, { color: strong }]}>
-            {item.description}
-          </Text>
-          {isReferralTx(item) ? (
-            <Text style={[styles.txTag, { color: isDark ? "#05df72" : tw.green600 }]}>Referral reward</Text>
-          ) : null}
-          <Text style={[styles.txDate, { color: muted }]}>{formatDate(item.date || item.createdAt)}</Text>
-        </View>
-      </View>
-      <Text style={[styles.txAmount, { color: txColor(item.type, isDark) }]}>
-        {item.type === "deduction" ? "-" : "+"}
-        {formatAmount(item.amount)}
-      </Text>
-    </View>
-  );
+        }
+      />
+    );
+  }
 
   return (
-    <Screen background={isDark ? "#0a0a0a" : "#ffffff"}>
-      <View
-        style={[
-          styles.topBar,
-          { backgroundColor: cardBg, borderBottomColor: isDark ? tw.gray800 : tw.gray100 },
-        ]}
-      >
-        <Pressable onPress={goBack} style={styles.backBtn} hitSlop={6}>
-          <ArrowLeft size={20} color={isDark ? "#ffffff" : tw.gray700} />
+    <Screen background="#fcfcff">
+      <View style={styles.header}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={goBack} style={styles.back} hitSlop={6}>
+          <ArrowLeft size={20} color={tw.gray700} />
         </Pressable>
-        <Text style={[styles.topTitle, { color: strong }]}>Wallet</Text>
+        <View style={{ flex: 1 }}>
+          <Text heading numberOfLines={1} style={styles.title}>{moduleLabel ? `${moduleLabel} Wallet` : "Wallet"}</Text>
+          <Text numberOfLines={1} style={styles.subtitle}>
+            {moduleLabel ? `Shared ${companyName} balance · ${moduleLabel} activity` : `${companyName} Money`}
+          </Text>
+        </View>
       </View>
-
-      {loading ? (
-        <View style={styles.loading}>
-          <ActivityIndicator size={32} color={isDark ? tw.gray400 : tw.gray600} />
-        </View>
-      ) : error ? (
-        <View style={styles.content}>
-          <View
-            style={[
-              styles.errorBox,
-              {
-                backgroundColor: isDark ? "rgba(127,29,29,0.2)" : tw.red50,
-                borderColor: isDark ? "#9f0712" : "#ffc9c9",
-              },
-            ]}
-          >
-            <Text style={[styles.errorText, { color: isDark ? "#ff6467" : tw.red600 }]}>{error}</Text>
-          </View>
-        </View>
-      ) : (
-        <FlatList refreshControl={<ScreenRefreshControl />}
-          data={filteredTransactions}
-          keyExtractor={(item, index) => String(item.id || item._id || index)}
-          renderItem={renderItem}
-          ListHeaderComponent={header}
-          ListEmptyComponent={empty}
-          contentContainerStyle={styles.content}
-          ItemSeparatorComponent={Separator}
-        />
-      )}
-
-      <AddMoneyModal open={addMoneyModalOpen} onOpenChange={setAddMoneyModalOpen} onSuccess={fetchWalletData} />
+      {body}
+      <AddMoneyModal open={adding} onOpenChange={setAdding} sourceModule={apiSource || "FOOD"} onSuccess={load} />
     </Screen>
   );
 }
 
-function Separator() {
-  return <View style={styles.separator} />;
-}
-
 const styles = StyleSheet.create({
-  topBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
+  header: {
+    flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14,
+    backgroundColor: "#ffffff", borderBottomWidth: 1, borderBottomColor: tw.gray100,
   },
-  backBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center", borderRadius: 999 },
-  topTitle: { fontSize: 18, fontWeight: "700" },
-  loading: { paddingVertical: 48, alignItems: "center" },
-  content: { paddingHorizontal: 16, paddingVertical: 24 },
-  errorBox: { borderWidth: 1, borderRadius: 8, padding: 16 },
-  errorText: { fontSize: 14 },
-  headerBlock: { gap: 24, marginBottom: 16 },
-  balanceBlock: { gap: 16 },
-  iconOuter: { width: 80, height: 80, transform: [{ rotate: "-5deg" }], borderRadius: 12, ...shadow.lg },
-  iconGradient: { flex: 1, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  iconInner: {
-    width: 64,
-    height: 64,
-    borderRadius: 8,
-    backgroundColor: "rgba(255,255,255,0.1)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.2)",
-    alignItems: "center",
-    justifyContent: "center",
+  back: { width: 36, height: 36, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  title: { fontSize: 16, lineHeight: 24, fontWeight: "800", letterSpacing: -0.4, color: tw.gray900 },
+  subtitle: { fontSize: 11, lineHeight: 16, fontWeight: "500", color: tw.gray400 },
+
+  balance: {
+    borderRadius: 24, padding: 16, borderWidth: 1, borderColor: "rgba(255,214,167,0.3)",
+    boxShadow: "0px 16px 48px -16px rgba(255,106,0,0.35)",
   },
-  balanceText: { alignItems: "center" },
-  brandTitle: { fontSize: 20, fontWeight: "700", marginBottom: 8, textAlign: "center" },
-  mb8: { marginBottom: 8, alignItems: "center" },
-  smallLabel: { fontSize: 12, marginBottom: 4 },
-  balance: { fontSize: 24, fontWeight: "700" },
-  referral: { fontSize: 18, fontWeight: "600" },
-  tagline: { fontSize: 12, textAlign: "center" },
-  addBtn: {
-    height: 48,
-    borderRadius: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
+  balanceTop: { flexDirection: "row", alignItems: "flex-start", gap: 12, marginBottom: 16 },
+  balanceChip: {
+    alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12,
+    paddingHorizontal: 10, paddingVertical: 4, borderRadius: 14, borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.2)", backgroundColor: "rgba(255,255,255,0.15)",
   },
-  addText: { color: "#ffffff", fontWeight: "600", fontSize: 14 },
-  historyHead: { gap: 16 },
-  historyTitle: { fontSize: 12, fontWeight: "600", letterSpacing: 1.2 },
-  filters: { gap: 8, paddingBottom: 8 },
-  filter: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
-  filterText: { fontSize: 12, fontWeight: "500" },
-  separator: { height: 12 },
-  txCard: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 16,
-    ...shadow.sm,
+  balanceChipText: { fontSize: 10, lineHeight: 15, fontWeight: "800", letterSpacing: 1, color: "rgba(255,255,255,0.9)" },
+  amount: { fontSize: 30, lineHeight: 34, fontWeight: "900", letterSpacing: -0.75, color: "#ffffff" },
+  sparkles: {
+    width: 44, height: 44, borderRadius: 24, borderWidth: 1, alignItems: "center", justifyContent: "center",
+    borderColor: "rgba(255,255,255,0.2)", backgroundColor: "rgba(255,255,255,0.15)",
   },
-  txLeft: { flexDirection: "row", alignItems: "center", gap: 16, flex: 1, minWidth: 0 },
-  txIcon: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
-  txInfo: { flex: 1, minWidth: 0 },
-  txDesc: { fontSize: 14, fontWeight: "600", marginBottom: 4 },
-  txTag: { fontSize: 11, fontWeight: "500", marginBottom: 4 },
-  txDate: { fontSize: 12 },
-  txAmount: { fontSize: 18, fontWeight: "700" },
-  empty: { paddingVertical: 48 },
-  emptyRows: { gap: 12, marginBottom: 24 },
-  emptyRow: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12 },
-  emptyThumb: { width: 40, height: 40, borderRadius: 8 },
-  emptyLines: { flex: 1, gap: 8 },
-  lineLong: { height: 12, width: "75%", borderRadius: 4 },
-  lineShort: { height: 8, width: "50%", borderRadius: 4 },
-  emptyText: { fontSize: 14, fontWeight: "500", textAlign: "center" },
+  referralBox: {
+    flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16, paddingHorizontal: 14, paddingVertical: 10,
+    borderRadius: 24, borderWidth: 1, borderColor: "rgba(255,255,255,0.15)", backgroundColor: "rgba(255,255,255,0.1)",
+  },
+  referralLabel: { fontSize: 10, lineHeight: 15, fontWeight: "700", letterSpacing: 0.25, color: "rgba(255,255,255,0.7)" },
+  referralAmount: { fontSize: 14, lineHeight: 20, fontWeight: "800", color: "#ffffff" },
+  balanceNote: { fontSize: 12, lineHeight: 16, fontWeight: "500", color: "rgba(255,255,255,0.72)", marginBottom: 16 },
+  addButton: {
+    height: 44, borderRadius: 24, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center",
+    backgroundColor: "#ffffff", boxShadow: "0px 10px 15px -3px rgba(0,0,0,0.1)",
+  },
+  addText: { fontSize: 14, fontWeight: "800", color: ORANGE },
+
+  historyHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 20, marginBottom: 12 },
+  historyTitle: { flexShrink: 1, fontSize: 14, lineHeight: 20, fontWeight: "800", letterSpacing: -0.35, color: tw.gray900 },
+  records: { fontSize: 11, fontWeight: "700", color: tw.gray400 },
+  chip: {
+    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, borderWidth: 1,
+    borderColor: tw.gray200, backgroundColor: "#ffffff",
+  },
+  chipText: { fontSize: 12, lineHeight: 18, fontWeight: "700", color: tw.gray600 },
+
+  row: {
+    flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 14, marginBottom: 10,
+    borderRadius: 24, borderWidth: 1, borderColor: tw.gray100, backgroundColor: "#ffffff",
+  },
+  rowIcon: { width: 40, height: 40, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  rowTitle: { fontSize: 14, lineHeight: 20, fontWeight: "700", color: tw.gray900 },
+  rowTag: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
+  rowTagText: { fontSize: 10, fontWeight: "700", letterSpacing: 0.25, color: "#009966" },
+  rowDate: { fontSize: 11, lineHeight: 16, fontWeight: "500", color: tw.gray400, marginTop: 2 },
+  rowAmount: { fontSize: 14, lineHeight: 20, fontWeight: "800" },
+
+  empty: {
+    alignItems: "center", paddingVertical: 48, paddingHorizontal: 20, borderRadius: 32, borderWidth: 1,
+    borderStyle: "dashed", borderColor: tw.gray200, backgroundColor: "rgba(255,255,255,0.5)",
+  },
+  emptyIcon: {
+    width: 56, height: 56, borderRadius: 24, alignItems: "center", justifyContent: "center",
+    marginBottom: 16, backgroundColor: tw.orange50,
+  },
+  emptyTitle: { fontSize: 14, lineHeight: 20, fontWeight: "800", color: tw.gray900, marginBottom: 4 },
+  emptyText: { fontSize: 12, lineHeight: 16, color: tw.gray500, textAlign: "center", maxWidth: 280 },
+  showAll: { fontSize: 12, fontWeight: "700", color: ORANGE },
+
+  error: { margin: 16, marginTop: 20, padding: 16, borderRadius: 24, borderWidth: 1, borderColor: "#ffc9c9", backgroundColor: tw.red50 },
+  errorText: { fontSize: 14, lineHeight: 20, fontWeight: "500", color: tw.red600 },
+  retry: { fontSize: 14, fontWeight: "700", color: ORANGE },
+  skeletonCard: { borderWidth: 1, borderColor: tw.gray100, backgroundColor: "#ffffff" },
+  skeletonRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: 24 },
 });
 
 export default withScreenRefresh(WalletScreen);

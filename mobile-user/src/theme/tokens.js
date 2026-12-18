@@ -15,10 +15,15 @@ export const tw = {
   gray700: "#364153",
   gray800: "#1e2939",
   gray900: "#101828",
+  slate50: "#f8fafc",
   slate100: "#f1f5f9",
   slate200: "#e2e8f0",
+  slate300: "#cad5e2",
   slate400: "#90a1b9",
   slate500: "#62748e",
+  slate600: "#45556c",
+  slate700: "#314158",
+  slate800: "#1d293d",
   slate900: "#0f172b",
   green50: "#f0fdf4",
   green100: "#dcfce7",
@@ -112,9 +117,9 @@ export const radius = {
   sm: 6,
   md: 8,
   lg: 10,
-  xl: 12,
-  "2xl": 16,
-  "3xl": 24,
+  xl: 14,
+  "2xl": 24,
+  "3xl": 32,
   full: 9999,
 };
 
@@ -142,16 +147,42 @@ export const shadow = {
   bottomNav: { boxShadow: "0px -4px 20px rgba(0,0,0,0.08)" },
 };
 
-// Poppins by weight. Android ignores fontWeight with custom fonts, so the
-// Text component maps weight -> family through this table.
-export const fontFamilyByWeight = {
-  "300": "Poppins_300Light",
-  "400": "Poppins_400Regular",
-  normal: "Poppins_400Regular",
-  "500": "Poppins_500Medium",
-  "600": "Poppins_600SemiBold",
-  "700": "Poppins_700Bold",
-  bold: "Poppins_700Bold",
-  "800": "Poppins_800ExtraBold",
-  "900": "Poppins_900Black",
+// Web type (Frontend/src/shared/styles/global.css): body is Inter, h1-h6 are Manrope,
+// and Home Services headings are Outfit. Android ignores fontWeight with custom fonts,
+// so the Text component maps weight -> family through these tables.
+const byWeight = (name, table) => {
+  const out = {};
+  for (const [w, suffix] of Object.entries(table)) out[w] = `${name}_${suffix}`;
+  return { ...out, normal: out["400"], bold: out["700"] };
 };
+
+export const fontFamilyByWeight = byWeight("Inter", {
+  300: "300Light",
+  400: "400Regular",
+  500: "500Medium",
+  600: "600SemiBold",
+  700: "700Bold",
+  800: "800ExtraBold",
+  900: "900Black",
+});
+
+// The web loads Manrope 500-800; font-black headings render at 800.
+export const manropeByWeight = byWeight("Manrope", {
+  300: "500Medium",
+  400: "500Medium",
+  500: "500Medium",
+  600: "600SemiBold",
+  700: "700Bold",
+  800: "800ExtraBold",
+  900: "800ExtraBold",
+});
+
+export const outfitByWeight = byWeight("Outfit", {
+  300: "400Regular",
+  400: "400Regular",
+  500: "500Medium",
+  600: "600SemiBold",
+  700: "700Bold",
+  800: "800ExtraBold",
+  900: "900Black",
+});

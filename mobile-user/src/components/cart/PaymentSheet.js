@@ -34,8 +34,8 @@ export default function PaymentSheet({ visible, onClose, selected, onSelect, wal
       name: "Cash on Delivery",
       description: "Pay when order arrives",
       Icon: Banknote,
-      bg: p.isDark ? "rgba(124,45,18,0.4)" : tw.orange50,
-      fg: p.isDark ? "#ff8904" : p.colors.foreground,
+      bg: tw.red50,
+      fg: tw.red600,
       hidden: isCodHidden,
     },
   ].filter((o) => !o.hidden);
@@ -108,7 +108,7 @@ export default function PaymentSheet({ visible, onClose, selected, onSelect, wal
                           <View
                             style={[
                               styles.dot,
-                              { backgroundColor: active ? "rgba(255,255,255,0.4)" : p.isDark ? "#ca3500" : "#ffb86a" },
+                              { backgroundColor: active ? "rgba(255,255,255,0.4)" : "#ffa2a2" },
                             ]}
                           />
                           <Text style={[styles.subInfo, { color: active ? "#ffffff" : p.isDark ? tw.green500 : tw.green600 }]}>
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   inner: { padding: 20, flexShrink: 1 },
   handle: { width: 40, height: 4, borderRadius: 999, alignSelf: "center", marginBottom: 20 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 20 },
-  title: { fontSize: 20, fontWeight: "800", lineHeight: 24 },
+  title: { fontSize: 20, fontWeight: "700", lineHeight: 24 },
   subtitle: { fontSize: 11, fontWeight: "700", color: tw.gray400, letterSpacing: -0.3, marginTop: 4 },
   close: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   list: { flexGrow: 0, flexShrink: 1 },
@@ -176,18 +176,18 @@ const styles = StyleSheet.create({
   optLeft: { flexDirection: "row", alignItems: "center", gap: 16, flex: 1 },
   optIcon: { width: 44, height: 44, borderRadius: radius.xl, alignItems: "center", justifyContent: "center" },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  optName: { fontSize: 14, fontWeight: "900", letterSpacing: -0.3 },
+  optName: { fontSize: 14, fontWeight: "700", letterSpacing: -0.3 },
   badge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999 },
-  badgeText: { fontSize: 8, fontWeight: "900", letterSpacing: 0.4 },
+  badgeText: { fontSize: 8, fontWeight: "700", letterSpacing: 0.4 },
   descRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
   desc: { fontSize: 11, fontWeight: "700" },
   dot: { width: 4, height: 4, borderRadius: 2 },
-  subInfo: { fontSize: 10, fontWeight: "900", letterSpacing: -0.3 },
-  disabledText: { fontSize: 9, fontWeight: "900", color: tw.red500, marginTop: 4, letterSpacing: 0.3 },
+  subInfo: { fontSize: 10, fontWeight: "700", letterSpacing: -0.3 },
+  disabledText: { fontSize: 9, fontWeight: "700", color: tw.red500, marginTop: 4, letterSpacing: 0.3 },
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   footer: { paddingTop: 16, borderTopWidth: 1, flexDirection: "row", alignItems: "center", gap: 16 },
   totalLabel: { fontSize: 10, fontWeight: "700", color: tw.gray400, letterSpacing: 1, marginBottom: 4 },
-  totalValue: { fontSize: 20, fontWeight: "900" },
+  totalValue: { fontSize: 20, fontWeight: "700" },
   confirm: { flex: 1, height: 44, borderRadius: radius.xl, alignItems: "center", justifyContent: "center" },
   confirmText: { fontSize: 14, fontWeight: "700", color: "#ffffff" },
 });

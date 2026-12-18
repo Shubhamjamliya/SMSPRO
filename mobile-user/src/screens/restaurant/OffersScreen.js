@@ -1,42 +1,22 @@
 // Port of Frontend/src/modules/Food/pages/user/Offers.jsx.
 import { router } from "expo-router";
-import { ArrowLeft, Clock, Star } from "lucide-react-native";
+import { Clock, Star } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
-import Svg, { Circle, Rect, Text as SvgText } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getPublicOffers } from "../../api";
+import PageBanner from "../../components/restaurant/PageBanner";
 import { RestaurantGridSkeleton } from "../../components/restaurant/Skeletons";
 import { AppImage, Button, Screen, Text, toast, useDelayedLoading } from "../../components/ui";
-import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 import { RUPEE } from "./lib";
 import { ScreenRefreshControl, withScreenRefresh } from "../../components/shell/ScreenRefresh";
 
-// assets/offerpagebanner.svg drawn with react-native-svg (object-cover).
-function OfferBanner() {
-  return (
-    <Svg width="100%" height="100%" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid slice">
-      <Rect width="1200" height="400" rx="32" fill="#FF4C4C" />
-      <SvgText x="600" y="200" textAnchor="middle" fontSize="72" fontWeight="bold" fill="#fff">
-        Great Offers
-      </SvgText>
-      <SvgText x="600" y="252" textAnchor="middle" fontSize="32" fill="#fff">
-        Save big on your next meal!
-      </SvgText>
-      <Circle cx="1100" cy="80" r="60" fill="#fff" fillOpacity="0.15" />
-      <Circle cx="100" cy="320" r="40" fill="#fff" fillOpacity="0.10" />
-      <Rect x="900" y="250" width="180" height="80" rx="24" fill="#fff" fillOpacity="0.18" />
-    </Svg>
-  );
-}
-
 function OffersScreen() {
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
-  const goBack = useAppBack();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const [offers, setOffers] = useState([]);
   const [groupedOffers, setGroupedOffers] = useState({});
   const [loading, setLoading] = useState(true);
@@ -73,12 +53,7 @@ function OffersScreen() {
   return (
     <Screen background={isDark ? "#0a0a0a" : "#ffffff"} edges={[]} statusBarStyle="light">
       <ScrollView refreshControl={<ScreenRefreshControl />} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-        <View style={{ width: "100%", height: height * 0.25, overflow: "hidden" }}>
-          <OfferBanner />
-          <Pressable onPress={goBack} style={[styles.back, { top: insets.top + 16 }]}>
-            <ArrowLeft size={20} color="#ffffff" />
-          </Pressable>
-        </View>
+        <PageBanner source={require("../../../assets/images/food/offers-banner.webp")} />
 
         <View style={{ paddingHorizontal: 16, paddingVertical: 24, gap: 24 }}>
           {showSkeleton ? <RestaurantGridSkeleton count={4} compact /> : null}
@@ -94,7 +69,7 @@ function OffersScreen() {
             <>
               {groups.map(([offerText, dishes]) => (
                 <View key={offerText}>
-                  <Text style={[styles.groupTitle, { color: isDark ? "#ff6467" : tw.red500 }]}>{offerText}</Text>
+                  <Text heading style={[styles.groupTitle, { color: isDark ? "#ff6467" : tw.red500 }]}>{offerText}</Text>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
                     {(dishes || []).slice(0, 8).map((dish) => (
                       <Pressable key={dish.id} style={{ width: tileWidth }} onPress={() => router.push(`/food/restaurants/${dish.restaurantSlug}`)}>
@@ -133,7 +108,7 @@ function OffersScreen() {
 
               {groups.length === 0 && offers.length > 0 ? (
                 <View style={{ gap: 16 }}>
-                  <Text style={{ fontSize: 20, fontWeight: "700", color: isDark ? tw.gray100 : tw.gray900 }}>Available Coupons</Text>
+                  <Text heading style={{ fontSize: 20, fontWeight: "700", color: isDark ? tw.gray100 : tw.gray900 }}>Available Coupons</Text>
                   {offers.map((o, i) => (
                     <View
                       key={o.id || o.offerId || i}

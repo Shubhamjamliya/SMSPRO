@@ -1,19 +1,13 @@
 // Bottom sheets and the share modal of RestaurantDetails.jsx.
 import * as Clipboard from "expo-clipboard";
-import { Bookmark, ChevronDown, Copy, Mail, MessageCircle, Minus, Percent, Plus, Send, Share2, X } from "lucide-react-native";
+import { ChevronDown, Copy, Flame, Heart, Lock, Mail, MessageCircle, Percent, RotateCcw, Send, Share2, X } from "lucide-react-native";
+import { Image } from "expo-image";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { AppImage, BottomSheet, Dialog, Text } from "../ui";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
-import {
-  calculateBestDiscount,
-  getFoodVariants,
-  hasFoodVariants,
-  isRecommendedItem,
-  RUPEE,
-} from "../../screens/restaurant/lib";
-import { DishImage } from "./DishCard";
+const fssaiLogo = require("../../../assets/images/fssai.png");
 
 function usePalette() {
   const { colors, isDark } = useTheme();
@@ -30,10 +24,9 @@ function usePalette() {
 }
 
 function PrimaryCloseButton({ onPress }) {
-  const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.closeBtn, { backgroundColor: colors.primary, opacity: pressed ? 0.9 : 1 }]}>
-      <X size={16} color="#ffffff" />
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.closeBtn, { backgroundColor: pressed ? "#FF6A00" : "#1a1a1a" }]}>
+      <X size={20} color="#ffffff" />
       <Text style={{ color: "#ffffff", fontWeight: "700", fontSize: 14 }}>Close</Text>
     </Pressable>
   );
@@ -93,7 +86,7 @@ export function MenuCategoriesSheet({ visible, onClose, categories, onSelect }) 
   );
 }
 
-export function FilterSheet({ visible, onClose, filters, setFilters, vegMode, vegModeOption, activeFilterCount }) {
+export function FilterSheet({ visible, onClose, filters, setFilters, vegMode, activeFilterCount }) {
   const p = usePalette();
   const sortOption = (value, label) => {
     const active = filters.sortBy === value;
@@ -116,8 +109,8 @@ export function FilterSheet({ visible, onClose, filters, setFilters, vegMode, ve
     const active = filters.vegNonVeg === value;
     const activeStyle = isVeg
       ? { borderColor: p.isDark ? tw.green500 : tw.green600, backgroundColor: p.isDark ? "rgba(20,83,45,0.3)" : tw.green50 }
-      : { borderColor: tw.red600, backgroundColor: p.isDark ? "rgba(127,29,29,0.3)" : tw.red50 };
-    const activeText = isVeg ? (p.isDark ? "#05df72" : tw.green700) : p.isDark ? tw.gray300 : tw.red600;
+      : { borderColor: "#bb4d00", backgroundColor: "#fffbeb" };
+    const activeText = isVeg ? tw.green700 : "#bb4d00";
     return (
       <Pressable
         onPress={() => setFilters((prev) => ({ ...prev, vegNonVeg: prev.vegNonVeg === value ? null : value }))}
@@ -127,8 +120,25 @@ export function FilterSheet({ visible, onClose, filters, setFilters, vegMode, ve
           active ? activeStyle : { borderColor: p.optionBorder, backgroundColor: p.optionBg },
         ]}
       >
-        <View style={{ height: 16, width: 16, borderRadius: 999, backgroundColor: isVeg ? (p.isDark ? tw.green500 : tw.green600) : tw.red600 }} />
+        <View style={{ height: 16, width: 16, borderRadius: 999, backgroundColor: isVeg ? tw.green600 : "#bb4d00" }} />
         <Text style={{ fontWeight: "500", color: active ? activeText : p.isDark ? tw.gray300 : tw.gray700 }}>{isVeg ? "Veg" : "Non-veg"}</Text>
+      </Pressable>
+    );
+  };
+  const toggle = (key, label, Icon, border, text) => {
+    const active = filters[key];
+    const color = active ? text : tw.gray700;
+    return (
+      <Pressable
+        onPress={() => setFilters((prev) => ({ ...prev, [key]: !prev[key] }))}
+        style={[
+          styles.option,
+          { flexDirection: "row", alignItems: "center", gap: 8 },
+          active ? { borderColor: border, backgroundColor: tw.red50 } : { borderColor: p.optionBorder, backgroundColor: p.optionBg },
+        ]}
+      >
+        <Icon size={16} color={color} />
+        <Text style={{ fontWeight: "500", color }}>{label}</Text>
       </Pressable>
     );
   };
@@ -148,15 +158,21 @@ export function FilterSheet({ visible, onClose, filters, setFilters, vegMode, ve
             {sortOption("high-to-low", "Price - high to low")}
           </View>
         </View>
-        {vegModeOption !== "pure-veg" ? (
-          <View style={{ gap: 8 }}>
-            <Text style={[styles.groupTitle, { color: p.title }]}>Veg/Non-veg preference:</Text>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              {vegOption("veg")}
-              {!vegMode ? vegOption("non-veg") : null}
-            </View>
+        <View style={{ gap: 8 }}>
+          <Text style={[styles.groupTitle, { color: p.title }]}>Veg/Non-veg preference:</Text>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {vegOption("veg")}
+            {!vegMode ? vegOption("non-veg") : null}
           </View>
-        ) : null}
+        </View>
+        <View style={{ gap: 8 }}>
+          <Text style={[styles.groupTitle, { color: p.title }]}>Top picks:</Text>
+          {toggle("highlyReordered", "Highly reordered", RotateCcw, "#FF6A00", "#FF6A00")}
+        </View>
+        <View style={{ gap: 8 }}>
+          <Text style={[styles.groupTitle, { color: p.title }]}>Dietary preference:</Text>
+          {toggle("spicy", "Spicy", Flame, tw.red500, "#c10007")}
+        </View>
       </ScrollView>
       <View style={[styles.filterFooter, { borderTopColor: p.border, backgroundColor: p.sheetBg }]}>
         <Pressable
@@ -175,229 +191,35 @@ export function FilterSheet({ visible, onClose, filters, setFilters, vegMode, ve
   );
 }
 
-export function ItemDetailSheet({
-  visible,
-  onClose,
-  item,
-  restaurant,
-  selectedVariantId,
-  onSelectVariant,
-  quantity,
-  disabled,
-  isFavorite,
-  onBookmark,
-  onDecrement,
-  onIncrement,
-  onAddItem,
-}) {
-  const p = usePalette();
-  if (!item) return null;
-  const variants = getFoodVariants(item);
-  const withVariants = hasFoodVariants(item);
-  const variant = variants.find((v) => String(v.id) === String(selectedVariantId || "")) || variants[0] || null;
-  const basePrice = withVariants ? variant?.price || item.price : item.price;
-  const priceNum = Number(basePrice) || 0;
-  const { discountAmount } = calculateBestDiscount(restaurant, item, priceNum);
-  const discounted = Math.max(0, priceNum - discountAmount);
-  const variantPrefix = withVariants ? `${variant?.name || "Default"} · ` : "";
-  const isVeg = item.foodType === "Veg";
-
-  let priceNode;
-  if (discountAmount > 0) {
-    priceNode = (
-      <>
-        <Text style={styles.strike}>
-          {RUPEE}
-          {Math.round(priceNum)}
-        </Text>
-        <Text style={styles.addPrice}>
-          {variantPrefix}
-          {RUPEE}
-          {Math.round(discounted)}
-        </Text>
-      </>
-    );
-  } else if (item.originalPrice && item.originalPrice > basePrice) {
-    priceNode = (
-      <>
-        <Text style={styles.strike}>
-          {RUPEE}
-          {Math.round(item.originalPrice)}
-        </Text>
-        <Text style={styles.addPrice}>
-          {variantPrefix}
-          {RUPEE}
-          {Math.round(basePrice)}
-        </Text>
-      </>
-    );
-  } else {
-    priceNode = (
-      <Text style={styles.addPrice}>
-        {variantPrefix}
-        {RUPEE}
-        {Math.round(basePrice)}
-      </Text>
-    );
-  }
-
-  const roundBtn = {
-    borderColor: isFavorite ? (p.isDark ? "#ff6467" : tw.red500) : p.isDark ? tw.gray800 : "#ffffff",
-    backgroundColor: isFavorite ? (p.isDark ? "rgba(127,29,29,0.3)" : tw.red50) : p.isDark ? "rgba(26,26,26,0.9)" : "rgba(255,255,255,0.9)",
-  };
-
-  return (
-    <BottomSheet visible={visible} onClose={onClose} maxHeight="90%" style={{ backgroundColor: p.sheetBg, overflow: "visible" }}>
-      <View style={styles.floatingCloseWrap} pointerEvents="box-none">
-        <Pressable onPress={onClose} style={styles.floatingClose}>
-          <X size={20} color="#ffffff" />
-        </Pressable>
-      </View>
-      <View style={[styles.detailImage, { backgroundColor: p.isDark ? tw.gray800 : tw.gray100 }]}>
-        {item.image ? (
-          <DishImage src={item.image} width={400} style={{ width: "100%", height: "100%" }} />
-        ) : (
-          <View style={[styles.center, { flex: 1 }]}>
-            <Text style={{ fontSize: 14, color: tw.gray400 }}>No image available</Text>
-          </View>
-        )}
-        <View style={styles.imageActions}>
-          <Pressable onPress={onBookmark} style={[styles.roundBtn, roundBtn]}>
-            <Bookmark
-              size={20}
-              color={isFavorite ? (p.isDark ? "#ff6467" : tw.red500) : p.isDark ? tw.gray300 : tw.gray600}
-              fill={isFavorite ? (p.isDark ? "#ff6467" : tw.red500) : "transparent"}
-            />
-          </Pressable>
-          {/* The web share button here has no handler. */}
-          <Pressable
-            style={[
-              styles.roundBtn,
-              { borderColor: p.isDark ? tw.gray800 : "#ffffff", backgroundColor: p.isDark ? "rgba(26,26,26,0.9)" : "rgba(255,255,255,0.9)" },
-            ]}
-          >
-            <Share2 size={20} color={p.isDark ? tw.gray300 : tw.gray600} />
-          </Pressable>
-        </View>
-      </View>
-
-      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 16 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 }}>
-          <View
-            style={[
-              styles.vegBox,
-              p.isDark
-                ? { borderColor: tw.gray600, backgroundColor: "rgba(17,24,39,0.3)" }
-                : { borderColor: isVeg ? tw.green600 : tw.red600, backgroundColor: isVeg ? tw.green50 : tw.red50 },
-            ]}
-          >
-            <View style={{ height: 10, width: 10, borderRadius: 999, backgroundColor: isVeg ? tw.green600 : tw.red600 }} />
-          </View>
-          <Text style={{ fontSize: 20, fontWeight: "700", color: p.title, flex: 1 }}>{item.name}</Text>
-        </View>
-        <Text style={{ fontSize: 14, lineHeight: 22, marginBottom: 16, color: p.isDark ? tw.gray400 : tw.gray600 }}>{item.description}</Text>
-        {isRecommendedItem(item) ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16 }}>
-            <View style={{ flex: 1, height: 2, borderRadius: 999, overflow: "hidden", backgroundColor: p.isDark ? tw.gray700 : tw.gray200 }}>
-              <View style={{ height: "100%", width: "50%", borderRadius: 999, backgroundColor: p.isDark ? "#05df72" : tw.green500 }} />
-            </View>
-            <Text style={{ fontSize: 12, fontWeight: "500", color: p.isDark ? tw.gray400 : tw.gray600 }}>highly reordered</Text>
-          </View>
-        ) : null}
-        {item.notEligibleForCoupons ? (
-          <Text style={{ fontSize: 12, fontWeight: "500", marginBottom: 16, color: p.muted }}>NOT ELIGIBLE FOR COUPONS</Text>
-        ) : null}
-        {withVariants ? (
-          <View style={{ marginBottom: 16 }}>
-            <Text style={{ fontSize: 14, fontWeight: "600", marginBottom: 8, color: p.title }}>Choose a variant</Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {variants.map((v) => {
-                const active = String(selectedVariantId || "") === String(v.id);
-                return (
-                  <Pressable
-                    key={v.id}
-                    onPress={() => onSelectVariant(v.id)}
-                    style={[
-                      styles.variantChip,
-                      active
-                        ? { borderColor: p.isDark ? "#ff6467" : tw.red500, backgroundColor: p.isDark ? "rgba(127,29,29,0.3)" : tw.red50 }
-                        : { borderColor: p.isDark ? tw.gray700 : tw.gray200, backgroundColor: p.isDark ? "#2a2a2a" : "#ffffff" },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 14,
-                        fontWeight: "500",
-                        color: active ? (p.isDark ? "#ffc9c9" : tw.red600) : p.isDark ? tw.gray300 : tw.gray700,
-                      }}
-                    >
-                      {v.name} · {RUPEE}
-                      {Math.round(v.price)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        ) : null}
-      </ScrollView>
-
-      <View style={[styles.detailFooter, { borderTopColor: p.border, backgroundColor: p.sheetBg }]}>
-        <View
-          style={[
-            styles.qtyBox,
-            { borderColor: p.isDark ? tw.gray700 : tw.gray300, backgroundColor: p.isDark ? "#2a2a2a" : "#ffffff", opacity: disabled ? 0.5 : 1 },
-          ]}
-        >
-          <Pressable disabled={quantity === 0 || disabled} hitSlop={8} onPress={onDecrement}>
-            <Minus
-              size={20}
-              color={quantity === 0 || disabled ? (p.isDark ? tw.gray600 : tw.gray300) : p.isDark ? tw.gray400 : tw.gray600}
-            />
-          </Pressable>
-          <Text
-            style={{
-              fontSize: 18,
-              fontWeight: "600",
-              minWidth: 32,
-              textAlign: "center",
-              color: disabled ? (p.isDark ? tw.gray600 : tw.gray400) : p.title,
-            }}
-          >
-            {quantity}
-          </Text>
-          <Pressable disabled={disabled} hitSlop={8} onPress={onIncrement}>
-            <Plus size={20} color={disabled ? (p.isDark ? tw.gray600 : tw.gray300) : p.isDark ? tw.gray400 : tw.gray600} />
-          </Pressable>
-        </View>
-        <Pressable
-          disabled={disabled}
-          onPress={onAddItem}
-          style={({ pressed }) => [
-            styles.addItemBtn,
-            disabled
-              ? { backgroundColor: p.isDark ? tw.gray700 : tw.gray300, opacity: 0.5 }
-              : { backgroundColor: p.colors.primary, opacity: pressed ? 0.9 : 1 },
-          ]}
-        >
-          <Text style={{ color: disabled ? (p.isDark ? tw.gray600 : tw.gray500) : "#ffffff", fontWeight: "600" }}>Add item</Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>{priceNode}</View>
-        </Pressable>
-      </View>
-    </BottomSheet>
-  );
-}
-
 export function OffersSheet({ visible, onClose, restaurant }) {
   const p = usePalette();
   const [expanded, setExpanded] = useState(() => new Set());
   const coupons = Array.isArray(restaurant?.restaurantOffers?.coupons) ? restaurant.restaurantOffers.coupons : [];
+  const gold = restaurant?.restaurantOffers?.goldOffer;
   return (
     <BottomSheet visible={visible} onClose={onClose} maxHeight="85%" style={{ backgroundColor: p.sheetBg }}>
       <View style={[styles.sheetHeader, { borderBottomColor: p.border }]}>
         <Text style={{ fontSize: 18, fontWeight: "700", color: p.title }}>Offers at {restaurant?.name || "Unknown Restaurant"}</Text>
       </View>
       <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 16 }}>
+        {gold ? (
+          <View style={{ marginBottom: 24 }}>
+            <Text style={{ fontSize: 14, fontWeight: "600", marginBottom: 12, color: p.title }}>{gold.title || "Gold exclusive offer"}</Text>
+            <View style={styles.gold}>
+              <Lock size={20} color="#d08700" />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14, fontWeight: "500", marginBottom: 4, color: p.title }}>
+                  {gold.description || "Free delivery above ₹99"}
+                </Text>
+                <Text style={{ fontSize: 12, color: p.muted }}>{gold.unlockText || "join Gold to unlock"}</Text>
+              </View>
+              {/* The web button has no action either. */}
+              <View style={styles.goldBtn}>
+                <Text style={{ fontSize: 14, fontWeight: "500", color: "#ffffff" }}>{gold.buttonText || "Add Gold - ₹1"}</Text>
+              </View>
+            </View>
+          </View>
+        ) : null}
         {coupons.length > 0 ? (
           <View>
             <Text style={{ fontSize: 14, fontWeight: "600", marginBottom: 12, color: p.title }}>Restaurant coupons</Text>
@@ -470,7 +292,7 @@ export function MenuOptionsSheet({ visible, onClose, restaurant, isFavorite, onT
       </View>
       <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 16 }}>
         <View style={{ gap: 4 }}>
-          {row(Bookmark, isFavorite ? "Remove from Collection" : "Add to Collection", onToggleCollection)}
+          {row(Heart, isFavorite ? "Remove from Collection" : "Add to Collection", onToggleCollection)}
           {row(Share2, "Share this restaurant", onShare)}
         </View>
         <View style={{ marginTop: 24, paddingHorizontal: 8 }}>
@@ -480,8 +302,9 @@ export function MenuOptionsSheet({ visible, onClose, restaurant, isFavorite, onT
         </View>
         {fssai ? (
           <View style={[styles.fssaiRow, { borderTopColor: p.isDark ? tw.gray800 : tw.gray100 }]}>
-            {/* fssai.png is unrecoverable: keep its box empty. */}
-            <View style={styles.fssaiSmallBox} />
+            <View style={styles.fssaiSmallBox}>
+              <Image source={fssaiLogo} contentFit="contain" style={{ flex: 1 }} />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 10, fontWeight: "500", letterSpacing: 0.25, textTransform: "uppercase", color: p.muted }}>Lic. No.</Text>
               <Text style={{ fontSize: 12, fontWeight: "600", color: p.isDark ? tw.gray300 : tw.gray700 }}>{fssai}</Text>
@@ -552,26 +375,8 @@ const styles = StyleSheet.create({
   option: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, borderWidth: 2 },
   filterFooter: { borderTopWidth: 1, paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   applyBtn: { paddingHorizontal: 24, height: 40, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-  floatingCloseWrap: { position: "absolute", top: -44, left: 0, right: 0, alignItems: "center", zIndex: 20 },
-  floatingClose: {
-    height: 40,
-    width: 40,
-    borderRadius: 999,
-    backgroundColor: tw.gray800,
-    alignItems: "center",
-    justifyContent: "center",
-    boxShadow: "0px 10px 15px -3px rgba(0,0,0,0.1), 0px 4px 6px -4px rgba(0,0,0,0.1)",
-  },
-  detailImage: { height: 256, width: "100%", overflow: "hidden", borderTopLeftRadius: 24, borderTopRightRadius: 24 },
-  imageActions: { position: "absolute", bottom: 16, right: 16, flexDirection: "row", gap: 12 },
-  roundBtn: { height: 40, width: 40, borderRadius: 999, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  vegBox: { height: 20, width: 20, borderRadius: 4, borderWidth: 2, alignItems: "center", justifyContent: "center" },
-  variantChip: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6 },
-  detailFooter: { borderTopWidth: 1, paddingHorizontal: 16, paddingVertical: 16, flexDirection: "row", alignItems: "center", gap: 16 },
-  qtyBox: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 2, borderRadius: 8, paddingHorizontal: 12, height: 44 },
-  addItemBtn: { flex: 1, height: 44, borderRadius: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-  strike: { fontSize: 14, color: "#ffc9c9", textDecorationLine: "line-through" },
-  addPrice: { fontSize: 16, fontWeight: "700", color: "#ffffff" },
+  gold: { flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 16, borderRadius: 8, backgroundColor: tw.gray50 },
+  goldBtn: { borderRadius: 8, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: tw.red500 },
   sheetHeader: { paddingHorizontal: 16, paddingTop: 24, paddingBottom: 16, borderBottomWidth: 1 },
   coupon: { borderWidth: 1, borderRadius: 8, overflow: "hidden", boxShadow: "0px 1px 2px rgba(0,0,0,0.05)" },
   couponRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
@@ -579,7 +384,7 @@ const styles = StyleSheet.create({
   couponTerms: { paddingHorizontal: 16, paddingBottom: 16, paddingTop: 8, borderTopWidth: 1 },
   optionRow: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 8, paddingVertical: 12, borderRadius: 8 },
   fssaiRow: { marginTop: 16, marginBottom: 8, paddingHorizontal: 8, paddingTop: 16, borderTopWidth: 1, flexDirection: "row", alignItems: "center", gap: 12, opacity: 0.8 },
-  fssaiSmallBox: { height: 32, width: 56, backgroundColor: "#ffffff", borderRadius: 4, borderWidth: 1, borderColor: tw.gray100 },
+  fssaiSmallBox: { height: 32, width: 56, padding: 4, backgroundColor: "#ffffff", borderRadius: 4, borderWidth: 1, borderColor: tw.gray100 },
   shareHeader: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 12, borderBottomWidth: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   shareRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, paddingVertical: 12, borderRadius: 8, borderWidth: 1 },
 });

@@ -39,12 +39,6 @@ export const porterApi = {
     const d = unwrap(await api.post(`/porter/trips/${id}/pay/razorpay/verify`, body));
     return d.trip || d;
   },
-  requestSearch: async (id) => unwrap(await api.post(`/porter/trips/${id}/search`)),
-  payExtraLoadingWithWallet: async (id) => {
-    const d = unwrap(await api.post(`/porter/trips/${id}/pay/extra/wallet`));
-    return d.trip || d;
-  },
-  getPaymentStatus: async (id) => unwrap(await api.get(`/porter/trips/${id}/payment-status`)).trip,
 };
 
 // ---- Trip model helpers (web utils/tripShipment.js) ----
@@ -92,7 +86,8 @@ export function partnerFromTrip(trip) {
     id: d?.id || trip.dispatch.deliveryPartnerId,
     name: d?.name || "Delivery partner",
     phone: d?.phone || "",
-    rating: Number(d?.rating || 4.8),
+    rating: Number(d?.rating || 0),
+    trips: Number(d?.completedOrders || 0),
     vehicle: d?.vehicleType || d?.vehicleModel || trip?.vehicle?.name || "Vehicle",
     vehicleNumber: d?.vehicleNumber || "—",
     photo: d?.photo || "",
@@ -108,10 +103,4 @@ export const CANCEL_REASONS = [
   "Delivery partner taking too long",
   "Scheduled pickup by mistake",
   "Other reason",
-];
-
-export const PAYMENT_METHODS = [
-  { id: "cash", label: "Cash", subtitle: "Pay partner at pickup" },
-  { id: "wallet", label: "SMSPRO Wallet", subtitle: "Pay from wallet balance" },
-  { id: "upi", label: "UPI / Card", subtitle: "Google Pay, PhonePe, Paytm" },
 ];

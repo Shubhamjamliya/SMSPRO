@@ -52,19 +52,9 @@ export function getHeroBanners(zoneId = null) {
   return publicGetOnce("/food/hero-banners/public", { params: { zoneId } });
 }
 
-// Home ad / dining banners (cached, Home.jsx passes zoneId). Body; data.banners.
-export function getAdBanners(zoneId = null) {
-  return publicGetOnce("/food/hero-banners/ads/public", { params: { zoneId } });
-}
-
 // Under250 page banners (uncached on web). Body; data.banners.
 export function getUnder250Banners(zoneId = null) {
   return api.get("/food/hero-banners/under-250/public", { params: { zoneId } });
-}
-
-// Body: {success, data:[{_id, title, mediaUrl, mediaType, duration, order, restaurantId}]}
-export function getAppIntroAds(zoneId = null) {
-  return api.get("/food/app-intro-ads/public", { params: zoneId ? { zoneId } : {} });
 }
 
 // key: about | terms | privacy | refund | shipping | cancellation. data is null if never saved.

@@ -1,181 +1,133 @@
-// "Delivery in X" with the inline "Schedule it" date (today/tomorrow) and hourly slot picker.
-import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
+// Delivery time, speed tiers and the today/tomorrow schedule picker.
+import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import dayjs from "dayjs";
 import { Check, ChevronDown, Zap } from "lucide-react-native";
 import { useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Dialog, Text } from "../ui";
-import { tw } from "../../theme/tokens";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { localDateString } from "../../screens/cart/cartUtils";
-import { useCartPalette } from "./palette";
+import { Dialog, Text } from "../ui";
+import { C, cs, money } from "./cartStyles";
 
-const parseLocalDate = (value) => {
+const parseDay = (value) => {
   const [y, m, d] = String(value).split("-").map(Number);
   return new Date(y, (m || 1) - 1, d || 1);
 };
 
-export default function DeliveryTimeSection({
-  eta,
-  isScheduled,
-  onToggleSchedule,
-  scheduledDate,
-  onChangeDate,
-  scheduledTime,
-  onChangeTime,
-  slots,
-}) {
-  const p = useCartPalette();
-  const [showIosDate, setShowIosDate] = useState(false);
+export default function DeliveryTimeSection({ eta, speedOptions, loadingSpeeds, speedCode, onSelectSpeed, schedule, slots, onChangeSchedule }) {
   const [showSlots, setShowSlots] = useState(false);
+  const { on, date, time } = schedule;
+  const slot = slots.find((s) => s.value === time);
 
-  // Web input min/max: today and tomorrow, fixed when the section mounts.
-  const [{ minDate, maxDate }] = useState(() => ({
-    minDate: parseLocalDate(localDateString(new Date())),
-    maxDate: parseLocalDate(localDateString(new Date(Date.now() + 86400000))),
-  }));
-
-  const openDatePicker = () => {
-    const value = scheduledDate ? parseLocalDate(scheduledDate) : minDate;
-    if (Platform.OS === "android") {
-      DateTimePickerAndroid.open({
-        value,
-        mode: "date",
-        minimumDate: minDate,
-        maximumDate: maxDate,
-        onChange: (event, date) => {
-          if (event.type === "set" && date) onChangeDate(localDateString(date));
-        },
-      });
-    } else {
-      setShowIosDate(true);
-    }
+  const pickDate = () => {
+    const today = parseDay(localDateString(new Date()));
+    DateTimePickerAndroid.open({
+      value: date ? parseDay(date) : today,
+      mode: "date",
+      minimumDate: today,
+      maximumDate: parseDay(localDateString(new Date(Date.now() + 86400000))),
+      onChange: (event, picked) => {
+        if (event.type === "set" && picked) onChangeSchedule({ date: localDateString(picked) });
+      },
+    });
   };
 
-  const fieldStyle = [
-    styles.field,
-    { borderColor: p.isDark ? tw.gray700 : tw.gray300, backgroundColor: p.inputBg },
-  ];
-  const selectedSlot = slots.find((s) => s.value === scheduledTime);
-
   return (
-    <View style={[p.cardStyle, { paddingVertical: 20 }]}>
-      <View style={styles.row}>
-        <View style={{ marginTop: 2 }}>
-          <Zap size={20} color={tw.green600} fill={tw.green600 + "33"} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: p.t800 }]}>
-            Delivery in <Text style={styles.eta}>{eta}</Text>
-          </Text>
-          <View style={styles.laterRow}>
-            <Text style={[styles.later, { color: p.t600 }]}>Want this later? </Text>
-            <Pressable onPress={onToggleSchedule} hitSlop={6}>
-              <Text style={[styles.scheduleLink, { color: p.t600, borderColor: tw.gray500 }]}>
-                {isScheduled ? "Cancel schedule" : "Schedule it"}
-              </Text>
-            </Pressable>
+    <View style={[cs.card, cs.pad]}>
+      <View style={[cs.between, { gap: 12 }]}>
+        <View style={[cs.row, cs.flex, { gap: 8 }]}>
+          <View style={styles.zap}>
+            <Zap size={14} color={C.orange} />
+          </View>
+          <View style={cs.flex}>
+            <Text numberOfLines={1} style={[cs.t14, cs.bold, { color: C.g900 }]}>
+              Delivery in <Text style={[cs.t14, cs.bold, cs.orange]}>{eta}</Text>
+            </Text>
+            <Text style={[cs.t11, { color: C.g500 }]}>Choose delivery speed</Text>
           </View>
         </View>
+        <Pressable onPress={() => onChangeSchedule({ on: !on })} hitSlop={8} style={styles.schedule}>
+          <Text style={[cs.t11, cs.black, cs.orange]}>{on ? "Deliver now" : "Schedule"}</Text>
+        </Pressable>
       </View>
 
-      {isScheduled ? (
-        <View style={[styles.scheduleBox, { borderColor: p.isDark ? tw.gray800 : tw.gray100 }]}>
+      {speedOptions.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginTop: 8 }}>
+          {speedOptions.map((o) => {
+            const active = o.code === speedCode;
+            return (
+              <Pressable
+                key={o.code}
+                onPress={() => onSelectSpeed(o.code)}
+                accessibilityState={{ selected: active }}
+                style={[styles.speed, active && styles.speedOn]}
+              >
+                <Text style={[cs.t11, cs.bold, { color: active ? C.orange : C.g800 }]}>{o.label}</Text>
+                <Text style={[cs.t10, { color: C.g500 }]}>
+                  {`${o.etaMinutesMin}-${o.etaMinutesMax}m · ${o.extraFee > 0 ? `+${money(o.extraFee)}` : "Free"}`}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : (
+        <Text style={[cs.t11, { color: C.g500, marginTop: 8 }]}>
+          {loadingSpeeds ? "Loading delivery speed options..." : "Delivery speed options are not configured yet."}
+        </Text>
+      )}
+
+      {on ? (
+        <View style={styles.box}>
           <View>
-            <Text style={[styles.label, { color: p.t500 }]}>Date (Up to Tomorrow)</Text>
-            <Pressable onPress={openDatePicker} style={fieldStyle}>
-              <Text style={[styles.fieldText, { color: p.t800 }]}>
-                {scheduledDate ? dayjs(parseLocalDate(scheduledDate)).format("DD/MM/YYYY") : "dd/mm/yyyy"}
-              </Text>
+            <Text style={styles.label}>Date (Up to Tomorrow)</Text>
+            <Pressable onPress={pickDate} style={styles.field}>
+              <Text style={[cs.t14, { color: C.g800 }]}>{date ? dayjs(parseDay(date)).format("DD/MM/YYYY") : "dd/mm/yyyy"}</Text>
             </Pressable>
           </View>
           <View>
-            <Text style={[styles.label, { color: p.t500 }]}>Time</Text>
+            <Text style={styles.label}>Time</Text>
             {slots.length > 0 ? (
-              <Pressable onPress={() => setShowSlots(true)} style={[fieldStyle, styles.selectField]}>
-                <Text style={[styles.fieldText, { color: p.t800 }]}>{selectedSlot?.label || ""}</Text>
-                <ChevronDown size={16} color={tw.gray500} />
+              <Pressable onPress={() => setShowSlots(true)} style={[styles.field, cs.between]}>
+                <Text style={[cs.t14, { color: C.g800 }]}>{slot?.label || ""}</Text>
+                <ChevronDown size={16} color={C.g500} />
               </Pressable>
             ) : (
-              <View
-                style={[
-                  styles.field,
-                  {
-                    backgroundColor: p.isDark ? tw.gray800 : tw.gray100,
-                    borderColor: p.isDark ? tw.gray700 : tw.gray200,
-                    alignItems: "center",
-                  },
-                ]}
-              >
-                <Text style={[styles.fieldText, { color: p.t500 }]}>
-                  {scheduledDate ? "No slots available" : "Select date first"}
-                </Text>
+              <View style={[styles.field, { borderStyle: "dashed", alignItems: "center" }]}>
+                <Text style={[cs.t14, { color: C.g500 }]}>{date ? "No slots available" : "Select date first"}</Text>
               </View>
             )}
           </View>
         </View>
       ) : null}
 
-      <Dialog visible={showSlots} onClose={() => setShowSlots(false)} style={styles.slotDialog}>
+      <Dialog visible={showSlots} onClose={() => setShowSlots(false)} style={styles.dialog}>
         <ScrollView style={{ maxHeight: 360 }}>
-          {slots.map((slot) => {
-            const active = slot.value === scheduledTime;
-            return (
-              <Pressable
-                key={slot.value}
-                onPress={() => {
-                  onChangeTime(slot.value);
-                  setShowSlots(false);
-                }}
-                style={styles.slotRow}
-              >
-                <Text style={[styles.slotText, { color: p.t900, fontWeight: active ? "600" : "400" }]}>
-                  {slot.label}
-                </Text>
-                {active ? <Check size={18} color={p.primary} /> : null}
-              </Pressable>
-            );
-          })}
+          {slots.map((s) => (
+            <Pressable
+              key={s.value}
+              onPress={() => {
+                onChangeSchedule({ time: s.value });
+                setShowSlots(false);
+              }}
+              style={[cs.between, styles.slot]}
+            >
+              <Text style={[cs.t14, { color: C.g800, fontWeight: s.value === time ? "700" : "400" }]}>{s.label}</Text>
+              {s.value === time ? <Check size={16} color={C.orange} /> : null}
+            </Pressable>
+          ))}
         </ScrollView>
       </Dialog>
-
-      {Platform.OS !== "android" ? (
-        <Dialog visible={showIosDate} onClose={() => setShowIosDate(false)}>
-          <DateTimePicker
-            value={scheduledDate ? parseLocalDate(scheduledDate) : minDate}
-            mode="date"
-            display="inline"
-            minimumDate={minDate}
-            maximumDate={maxDate}
-            onChange={(event, date) => {
-              if (date) onChangeDate(localDateString(date));
-              setShowIosDate(false);
-            }}
-          />
-        </Dialog>
-      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  title: { fontSize: 16 },
-  eta: { color: tw.green600, fontWeight: "700", fontSize: 16 },
-  laterRow: { flexDirection: "row", alignItems: "center", marginTop: 4 },
-  later: { fontSize: 14 },
-  scheduleLink: { fontSize: 14, fontWeight: "500", borderBottomWidth: 1 },
-  scheduleBox: { marginTop: 20, paddingTop: 12, borderTopWidth: 1, gap: 12 },
-  label: { fontSize: 12, marginBottom: 4 },
-  field: { borderWidth: 1, borderRadius: 6, padding: 8, minHeight: 38, justifyContent: "center" },
-  selectField: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  fieldText: { fontSize: 14 },
-  slotDialog: { padding: 8 },
-  slotRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-  },
-  slotText: { fontSize: 15 },
+  zap: { width: 32, height: 32, borderRadius: 12, backgroundColor: "rgba(255,106,0,0.1)", alignItems: "center", justifyContent: "center" },
+  schedule: { borderRadius: 999, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(255,106,0,0.5)", backgroundColor: C.tint, paddingHorizontal: 10, paddingVertical: 4 },
+  speed: { borderRadius: 8, borderWidth: 1, borderColor: C.g200, paddingHorizontal: 10, paddingVertical: 6 },
+  speedOn: { borderColor: C.orange, backgroundColor: "rgba(255,106,0,0.1)" },
+  box: { marginTop: 10, paddingTop: 10, gap: 10, borderTopWidth: 1, borderColor: C.g100 },
+  label: { fontSize: 11, lineHeight: 15, fontWeight: "500", color: C.g500, marginBottom: 4 },
+  field: { borderWidth: 1, borderColor: "#ffc9c9", borderRadius: 12, backgroundColor: "#fff", paddingHorizontal: 10, paddingVertical: 9 },
+  dialog: { padding: 8, width: "80%" },
+  slot: { paddingHorizontal: 16, paddingVertical: 12 },
 });

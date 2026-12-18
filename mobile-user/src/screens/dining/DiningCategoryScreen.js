@@ -14,7 +14,7 @@ import { useProfile } from "../../context/ProfileContext";
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
-import { NAV_KEYS, formatTimeValue, navigateWithState, slugifyValue } from "./diningLib";
+import { NAV_KEYS, formatTimeValue, isBookable, navigateWithState, slugifyValue } from "./diningLib";
 import { ScreenRefreshControl, withScreenRefresh } from "../../components/shell/ScreenRefresh";
 
 const formatAddress = (restaurant) =>
@@ -182,7 +182,7 @@ function DiningCategoryScreen() {
         const response = await getDiningRestaurants(params);
         if (cancelled) return;
         if (response?.success) {
-          const mapped = (Array.isArray(response.data) ? response.data : []).map((restaurant) => ({
+          const mapped = (Array.isArray(response.data) ? response.data : []).filter(isBookable).map((restaurant) => ({
             id: restaurant._id || restaurant.id,
             slug: restaurant.restaurantNameNormalized || slugifyValue(restaurant.restaurantName || restaurant.name),
             name: restaurant.restaurantName || restaurant.name || "Restaurant",

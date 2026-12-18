@@ -1,240 +1,81 @@
-// Port of Frontend/src/modules/Food/pages/user/Home.jsx (the Home tab).
-// The page is one virtualized list: RestaurantGrid (a FlatList) with every section above
-// the restaurant cards as its ListHeaderComponent. The web's `position: sticky` search row
-// and category bar are reproduced with an overlay that appears at the same scroll offsets.
+// Port of Frontend/src/modules/Food/pages/user/Home.jsx (the Food tab; the other services have their
+// own screens). As on the web, the header, search row and banner stay put while the list scrolls.
 import { useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { FlatList, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import CategoriesSection from "../../components/home/CategoriesSection";
-import { BookmarkToast, ManageCollectionsSheet } from "../../components/home/CollectionsSheet";
-import ExploreMoreSection from "../../components/home/ExploreMoreSection";
-import FestBanner from "../../components/home/FestBanner";
-import FilterChipsBar from "../../components/home/FilterChipsBar";
 import FilterSheet from "../../components/home/FilterSheet";
-import GourmetSection from "../../components/home/GourmetSection";
 import HeroBanner from "../../components/home/HeroBanner";
-import MealsUnderSection from "../../components/home/MealsUnderSection";
-import RecommendedSection from "../../components/home/RecommendedSection";
-import { OutOfRadiusState, RestaurantsHeading } from "../../components/home/RestaurantsSectionHeader";
-import {
-  ApplyingVegOverlay,
-  SwitchOffVegPopup,
-  SwitchingOffOverlay,
-  VegModePopup,
-} from "../../components/home/VegModeDialogs";
-import { RestaurantGrid } from "../../components/restaurant-cards";
-import { useFloatingBottom } from "../../components/shell/floating";
-import { HOME_SEARCH_PLACEHOLDERS, HomeHeaderLocationRow, HomeHeaderSearchRow } from "../../components/shell/HomeHeader";
-import HomeHeroBackground from "../../components/shell/HomeHeroBackground";
+import { AllCategoriesModal, CategoryRail, ExploreMore, FeaturedHeading, FilterChips, SearchRow } from "../../components/home/HomeSections";
+import RecommendedDishes from "../../components/home/RecommendedDishes";
+import RestaurantCard from "../../components/home/RestaurantCard";
+import { SwitchOffVegPopup, VegModePopup } from "../../components/home/VegModeDialogs";
+import { getRestaurantAvailabilityStatus, resolveRestaurantSlug } from "../../components/restaurant-cards";
+import { NAV_CLEARANCE } from "../../components/shell/floating";
 import { OutOfZoneScreen } from "../../components/shell/LocationGuard";
+import MiniCart from "../../components/shell/MiniCart";
+import ModuleHeader from "../../components/shell/ModuleHeader";
 import OrderTrackingCard from "../../components/shell/OrderTrackingCard";
-import StickyCartCard from "../../components/shell/StickyCartCard";
+import { ScreenRefreshControl, withScreenRefresh } from "../../components/shell/ScreenRefresh";
+import { Skeleton } from "../../components/ui/primitives";
 import { useAppLocation } from "../../context/LocationContext";
 import { useProfile } from "../../context/ProfileContext";
-import { useTheme } from "../../theme/ThemeContext";
-import { buildExploreItems, buildGourmet, buildRecommended } from "./homeUtils";
-import {
-  useHeroBanners,
-  useHomeCategories,
-  useHomeRestaurants,
-  useLandingConfig,
-  useMenuCategories,
-} from "./useHomeData";
-import { ScreenRefreshControl, withScreenRefresh } from "../../components/shell/ScreenRefresh";
+import { buildExploreItems, buildRecommended } from "./homeUtils";
+import { useHeroBanners, useHomeCategories, useHomeRestaurants, useLandingConfig, useMenuCategories } from "./useHomeData";
 
-// Sticky phases: 0 none, 1 search row pinned (web top-2), 2 search row + category bar pinned.
-const SEARCH_STICKY_TOP = 8;
-const CATEGORY_STUCK_MARGIN = 72; // web IntersectionObserver rootMargin "-72px"
-
-// Home.jsx's placeholder cycle (every 2 s), shared by the in-page and sticky search rows
-// so they always show the same text, and kept out of HomeScreen's render.
-const placeholderTicker = { index: 0, listeners: new Set(), timer: null };
-function subscribePlaceholder(listener) {
-  placeholderTicker.listeners.add(listener);
-  if (!placeholderTicker.timer) {
-    placeholderTicker.timer = setInterval(() => {
-      placeholderTicker.index = (placeholderTicker.index + 1) % HOME_SEARCH_PLACEHOLDERS.length;
-      placeholderTicker.listeners.forEach((l) => l());
-    }, 2000);
-  }
-  return () => {
-    placeholderTicker.listeners.delete(listener);
-    if (placeholderTicker.listeners.size === 0) {
-      clearInterval(placeholderTicker.timer);
-      placeholderTicker.timer = null;
-    }
-  };
-}
-const getPlaceholderIndex = () => placeholderTicker.index;
-
-function SearchRow(props) {
-  const placeholderIndex = useSyncExternalStore(subscribePlaceholder, getPlaceholderIndex);
-  return <HomeHeaderSearchRow {...props} placeholderIndex={placeholderIndex} placeholders={HOME_SEARCH_PLACEHOLDERS} />;
+function CardSkeletons() {
+  return [0, 1, 2].map((i) => (
+    <View key={i} style={styles.skeleton}>
+      <Skeleton style={{ height: 192, borderRadius: 24 }} />
+      <Skeleton style={{ height: 16, width: "55%", marginTop: 12 }} />
+      <Skeleton style={{ height: 12, width: "35%", marginTop: 8 }} />
+    </View>
+  ));
 }
 
 function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const isFocused = useIsFocused();
-  const { isDark } = useTheme();
-  const {
-    vegMode,
-    setVegMode,
-    vegModeOption,
-    setVegModeOption,
-    addFavorite,
-    removeFavorite,
-    isFavorite,
-    getFavorites,
-  } = useProfile();
-  const {
-    location,
-    loading: zoneLoading,
-    zoneId,
-    isOutOfService,
-    isOutOfZone,
-    isOutOfRadius,
-    serviceUnavailableMessage,
-  } = useAppLocation();
+  const focused = useIsFocused();
+  const { vegMode, setVegMode, setVegModeOption, vegModeOption, addFavorite, removeFavorite, isFavorite } = useProfile();
+  const { location, loading: zoneLoading, zoneId, isOutOfService, isOutOfZone } = useAppLocation();
 
   const { realCategories, loadingRealCategories } = useHomeCategories({ zoneId, zoneLoading });
   const landing = useLandingConfig({ zoneId, zoneLoading });
-  const { heroBannerImages, heroBannersData, loadingBanners } = useHeroBanners({ zoneId, zoneLoading });
-  const { restaurantsData, loadingRestaurants, isLoadingFilterResults, applyFiltersAndRefetch } = useHomeRestaurants({
-    location,
-    zoneId,
-    zoneLoading,
-  });
+  const { heroBannersData, loadingBanners } = useHeroBanners({ zoneId, zoneLoading });
+  const { restaurantsData, loadingRestaurants, isLoadingFilterResults, applyFiltersAndRefetch } = useHomeRestaurants({ location, zoneId, zoneLoading });
   const { menuCategories } = useMenuCategories({ restaurantsData, realCategoriesCount: realCategories.length });
-  const displayCategories = realCategories.length > 0 ? realCategories : menuCategories;
 
-  // ---- Veg mode (the web keeps prevVegMode and only commits after the popups) ----
-  const [prevVegMode, setPrevVegMode] = useState(vegMode);
-  const [seenVegMode, setSeenVegMode] = useState(vegMode);
-  const [handlingSwitchOff, setHandlingSwitchOff] = useState(false);
-  const [showVegModePopup, setShowVegModePopup] = useState(false);
-  const [showSwitchOffPopup, setShowSwitchOffPopup] = useState(false);
-  const [isApplyingVegMode, setIsApplyingVegMode] = useState(false);
-  const [isSwitchingOffVegMode, setIsSwitchingOffVegMode] = useState(false);
-  if (seenVegMode !== vegMode) {
-    setSeenVegMode(vegMode);
-    if (!handlingSwitchOff) setPrevVegMode(vegMode);
-  }
-
-  const timersRef = useRef([]);
-  const later = useCallback((fn, ms) => {
-    const t = setTimeout(fn, ms);
-    timersRef.current.push(t);
-  }, []);
-  useEffect(() => () => timersRef.current.forEach(clearTimeout), []);
-
-  const handleVegModeChange = useCallback(
-    (newValue) => {
-      if (handlingSwitchOff) return;
-      if (newValue && !prevVegMode) {
-        setShowVegModePopup(true);
-      } else if (!newValue && prevVegMode) {
-        setHandlingSwitchOff(true);
-        setShowSwitchOffPopup(true);
-      } else {
-        setVegMode(newValue);
-        setPrevVegMode(newValue);
-      }
-    },
-    [handlingSwitchOff, prevVegMode, setVegMode],
-  );
-
-  const dismissVegPopup = () => {
-    setShowVegModePopup(false);
-    setVegMode(false);
-    setPrevVegMode(false);
-  };
-  const applyVegMode = () => {
-    setShowVegModePopup(false);
-    setIsApplyingVegMode(true);
-    setVegMode(true);
-    setPrevVegMode(true);
-    later(() => setIsApplyingVegMode(false), 2000);
-  };
-  const keepVegMode = () => {
-    setShowSwitchOffPopup(false);
-    setHandlingSwitchOff(false);
-    setVegMode(true);
-  };
-  const switchOffVegMode = () => {
-    setShowSwitchOffPopup(false);
-    setIsSwitchingOffVegMode(true);
-    later(() => {
-      setIsSwitchingOffVegMode(false);
-      setHandlingSwitchOff(false);
-      setVegMode(false);
-      setPrevVegMode(false);
-    }, 2000);
-  };
-
-  // ---- Filters ----
+  const [popup, setPopup] = useState(null); // "veg" | "vegOff" | "categories" | "filters"
   const [activeFilters, setActiveFilters] = useState(() => new Set());
   const [sortBy, setSortBy] = useState(null);
-  const [selectedCuisine, setSelectedCuisine] = useState(null);
-  const [selectedCategory, setSelectedCategory] = useState("All");
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
 
-  const toggleFilter = useCallback((filterId) => {
-    setActiveFilters((prev) => {
-      const next = new Set(prev);
-      if (next.has(filterId)) next.delete(filterId);
-      else next.add(filterId);
-      return next;
-    });
-  }, []);
+  // Opening hours change while the page is open.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!focused) return undefined;
+    const t = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(t);
+  }, [focused]);
 
-  const onToggleQuickFilter = useCallback(
-    (filterId) => {
-      const next = new Set(activeFilters);
-      if (next.has(filterId)) next.delete(filterId);
-      else next.add(filterId);
-      setActiveFilters(next);
-      applyFiltersAndRefetch(next, sortBy, selectedCuisine);
-    },
-    [activeFilters, sortBy, selectedCuisine, applyFiltersAndRefetch],
-  );
+  const onVegModeChange = useCallback((next) => setPopup(next ? "veg" : "vegOff"), []);
 
-  const openFilters = useCallback(() => setIsFilterOpen(true), []);
+  const categories = useMemo(() => {
+    const base = realCategories.length > 0 ? realCategories : menuCategories;
+    return vegMode ? base.filter((c) => (c.foodTypeScope || "Both") !== "Non-Veg") : base;
+  }, [realCategories, menuCategories, vegMode]);
 
-  // ---- Derived lists ----
   const matchesVegMode = useCallback(
-    (restaurant) => {
-      if (!vegMode) return true;
-      if (vegModeOption === "pure-veg") return restaurant?.pureVegRestaurant === true;
-      return true;
-    },
+    (r) => !vegMode || vegModeOption === "all" || r?.pureVegRestaurant === true,
     [vegMode, vegModeOption],
   );
-
-  const matchesCategory = useCallback(
-    (restaurant) => {
-      if (selectedCategory === "All") return true;
-      const wanted = selectedCategory.toLowerCase();
-      if ((restaurant.cuisines || []).some((c) => c.toLowerCase() === wanted)) return true;
-      const allItems = [
-        ...(restaurant.menuItems || []),
-        ...(restaurant.popularItems || []),
-        ...(restaurant.itemDiscounts || []),
-      ];
-      return allItems.some((item) => item.category && item.category.toLowerCase() === wanted);
-    },
-    [selectedCategory],
-  );
-
-  const filteredRestaurants = useMemo(
-    () => (restaurantsData || []).filter(matchesVegMode).filter(matchesCategory),
-    [restaurantsData, matchesVegMode, matchesCategory],
-  );
-
-  const showRestaurantSkeleton = isLoadingFilterResults || loadingRestaurants;
-  const shouldShowOutOfRadiusHome =
-    !zoneLoading && isOutOfRadius && !showRestaurantSkeleton && filteredRestaurants.length === 0;
+  // Open restaurants first; within each group the list keeps its rating / chosen order.
+  const restaurants = useMemo(() => {
+    const list = restaurantsData.filter(matchesVegMode).map((r) => ({ r, open: getRestaurantAvailabilityStatus(r, now).isOpen }));
+    if (!sortBy) list.sort((a, b) => (Number(b.r.rating) || 0) - (Number(a.r.rating) || 0));
+    list.sort((a, b) => Number(b.open) - Number(a.open));
+    return list.map((x) => x.r);
+  }, [restaurantsData, matchesVegMode, now, sortBy]);
 
   const recommended = useMemo(
     () =>
@@ -247,104 +88,31 @@ function HomeScreen() {
       }),
     [zoneId, landing.recommendedRestaurantIds, landing.recommendedRestaurantsFromSettings, restaurantsData, matchesVegMode],
   );
-
-  const gourmet = useMemo(
-    () =>
-      buildGourmet({
-        show: landing.showGourmetSection,
-        gourmetRestaurants: landing.gourmetRestaurants,
-        restaurantsData,
-        matchesVegMode,
-      }),
-    [landing.showGourmetSection, landing.gourmetRestaurants, restaurantsData, matchesVegMode],
-  );
-
   const exploreItems = useMemo(() => buildExploreItems(landing.landingExploreMore), [landing.landingExploreMore]);
 
-  // ---- Bookmarks ----
-  const [showToast, setShowToast] = useState(false);
-  const [showManageCollections, setShowManageCollections] = useState(false);
-  const [selectedRestaurantSlug, setSelectedRestaurantSlug] = useState(null);
+  const toggled = (id) => {
+    const next = new Set(activeFilters);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  };
+  const onToggleChip = (id) => {
+    const next = toggled(id);
+    setActiveFilters(next);
+    applyFiltersAndRefetch(next, sortBy, null);
+  };
+  const openFilters = useCallback(() => setPopup("filters"), []);
+  const openCategories = useCallback(() => setPopup("categories"), []);
+  const close = () => setPopup(null);
 
-  const handleFavoriteToggle = useCallback(
-    (restaurant, restaurantSlug, favorite) => {
-      if (favorite) {
-        setSelectedRestaurantSlug(restaurantSlug);
-        setShowManageCollections(true);
-      } else {
-        addFavorite({
-          slug: restaurantSlug,
-          name: restaurant.name,
-          cuisine: restaurant.cuisine,
-          rating: restaurant.rating,
-          deliveryTime: restaurant.deliveryTime,
-          distance: restaurant.distance,
-          priceRange: restaurant.priceRange,
-          image: restaurant.image,
-        });
-        setShowToast(true);
-        later(() => setShowToast(false), 3000);
-      }
+  const onToggleFavorite = useCallback(
+    (restaurant, slug, favorite) => {
+      if (favorite) removeFavorite(slug);
+      else addFavorite({ ...restaurant, slug });
     },
-    [addFavorite, later],
+    [addFavorite, removeFavorite],
   );
 
-  // ---- Sticky search row / category bar ----
-  const festVideoActive = Array.isArray(landing.festBannerImages) && landing.festBannerImages.length > 0;
-  const [headerBgHeight, setHeaderBgHeight] = useState(0);
-  const layoutRef = useRef({ searchRowY: null, anchorY: null });
-  const [phase, setPhase] = useState(0);
-  const phaseRef = useRef(0);
-  const categoryOffsetRef = useRef(0);
-
-  const searchMargin = festVideoActive ? 252 : 8;
-  const computePhase = useCallback(
-    (scrollY) => {
-      const { searchRowY, anchorY } = layoutRef.current;
-      if (searchRowY === null || anchorY === null) return 0;
-      if (anchorY - scrollY < insets.top + CATEGORY_STUCK_MARGIN) return 2;
-      if (searchRowY + searchMargin - scrollY <= insets.top + SEARCH_STICKY_TOP) return 1;
-      return 0;
-    },
-    [insets.top, searchMargin],
-  );
-
-  const scrollYRef = useRef(0);
-  const updatePhase = useCallback(
-    (scrollY) => {
-      const next = computePhase(scrollY);
-      if (next !== phaseRef.current) {
-        phaseRef.current = next;
-        setPhase(next);
-      }
-    },
-    [computePhase],
-  );
-
-  const onScroll = useCallback(
-    (e) => {
-      scrollYRef.current = e.nativeEvent.contentOffset.y;
-      updatePhase(scrollYRef.current);
-    },
-    [updatePhase],
-  );
-
-  const onSearchRowLayout = useCallback(
-    (e) => {
-      layoutRef.current.searchRowY = e.nativeEvent.layout.y;
-      updatePhase(scrollYRef.current);
-    },
-    [updatePhase],
-  );
-  const onAnchorLayout = useCallback(
-    (e) => {
-      layoutRef.current.anchorY = e.nativeEvent.layout.y;
-      updatePhase(scrollYRef.current);
-    },
-    [updatePhase],
-  );
-
-  const toastBottom = useFloatingBottom(80, true);
+  const loading = loadingRestaurants || isLoadingFilterResults;
 
   if (!zoneLoading && isOutOfZone) {
     return (
@@ -354,165 +122,91 @@ function HomeScreen() {
     );
   }
 
-  const stuckBg = isDark ? "rgba(10,10,10,0.95)" : "rgba(255,255,255,0.95)";
-  const pageBg = isDark ? "#0a0a0a" : "#ffffff";
-  const hasItems = !shouldShowOutOfRadiusHome && filteredRestaurants.length > 0;
-
-  const searchRowProps = { vegMode, handleVegModeChange };
-  const categoryProps = {
-    categories: displayCategories,
-    loading: (zoneLoading || loadingRealCategories) && realCategories.length === 0,
-    selectedCategory,
-    onSelectCategory: setSelectedCategory,
-    offsetRef: categoryOffsetRef,
-  };
-
-  const header = (
-    <View style={styles.header}>
-      <HomeHeroBackground
-        images={landing.festBannerImages}
-        style={{ height: festVideoActive ? 360 + insets.top : headerBgHeight || 300 + insets.top }}
-      />
-      <View
-        style={{ paddingTop: insets.top }}
-        onLayout={(e) => setHeaderBgHeight(e.nativeEvent.layout.height)}
-      >
-        <HomeHeaderLocationRow location={location} vegMode={vegMode} />
-        <View onLayout={onSearchRowLayout} style={phase >= 1 && styles.hidden}>
-          <SearchRow {...searchRowProps} pushSearchDown={festVideoActive} />
-        </View>
-        {festVideoActive ? (
-          <View style={styles.festSpacer} />
-        ) : (
-          <View style={styles.festWrap}>
-            <FestBanner isVegMode={vegMode} />
-          </View>
-        )}
-      </View>
-      <View style={styles.spacer12} />
-
-      <View onLayout={onAnchorLayout} />
-      <View style={phase === 2 && styles.hidden}>
-        <CategoriesSection {...categoryProps} syncKey={phase === 2 ? "hidden" : "shown"} />
-      </View>
-
-      <HeroBanner images={heroBannerImages} bannersData={heroBannersData} loading={loadingBanners} />
-
-      <FilterChipsBar activeFilters={activeFilters} onOpenFilters={openFilters} onToggleQuickFilter={onToggleQuickFilter} />
-
-      <RecommendedSection restaurants={recommended} />
-
-      <ExploreMoreSection
-        heading={landing.exploreMoreHeading}
-        items={exploreItems}
-        showSkeleton={landing.loadingLandingConfig}
-      />
-
-      <MealsUnderSection config={landing.mealsUnderConfig} zoneId={zoneId} />
-
-      <View style={styles.restaurantsTop}>
-        <GourmetSection restaurants={gourmet} />
-        <RestaurantsHeading count={filteredRestaurants.length} />
-      </View>
-      {shouldShowOutOfRadiusHome ? <OutOfRadiusState message={serviceUnavailableMessage} /> : null}
-      {hasItems ? <View style={styles.gridTop} /> : null}
-    </View>
-  );
-
   return (
-    <View style={[styles.root, { backgroundColor: pageBg }]}>
-      {isFocused ? <StatusBar style={phase === 2 ? (isDark ? "light" : "dark") : "light"} /> : null}
+    <View style={styles.root}>
+      {focused ? <StatusBar style="dark" /> : null}
+      <ModuleHeader source="food" path="/food" accent={vegMode ? "#2e7d32" : "#FF6A00"} />
+      <SearchRow vegMode={vegMode} onVegModeChange={onVegModeChange} />
+      <View style={styles.banner}>
+        <HeroBanner banners={heroBannersData} videoUrl={landing.headerVideoUrl} loading={loadingBanners} />
+      </View>
 
-      <RestaurantGrid refreshControl={<ScreenRefreshControl />}
-        restaurants={shouldShowOutOfRadiusHome ? [] : filteredRestaurants}
-        isOutOfService={isOutOfService}
-        isLoading={showRestaurantSkeleton}
-        isFavorite={isFavorite}
-        onToggleFavorite={handleFavoriteToggle}
-        ListHeaderComponent={header}
-        contentContainerStyle={styles.listContent}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        removeClippedSubviews={false}
-        style={{ backgroundColor: pageBg }}
+      <FlatList
+        data={loading ? [] : restaurants}
+        keyExtractor={(r, i) => String(r.id || i)}
+        refreshControl={<ScreenRefreshControl />}
+        initialNumToRender={3}
+        windowSize={7}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: NAV_CLEARANCE + insets.bottom }}
+        ListHeaderComponent={
+          <>
+            <CategoryRail categories={categories} loading={loadingRealCategories && categories.length === 0} onSeeAll={openCategories} />
+            {recommended.length ? <RecommendedDishes restaurants={recommended} /> : null}
+            <ExploreMore heading={landing.exploreMoreHeading} items={exploreItems} loading={landing.loadingLandingConfig} />
+            <FilterChips active={activeFilters} onToggle={onToggleChip} onOpenFilters={openFilters} />
+            <FeaturedHeading count={loading ? 0 : restaurants.length} />
+            {loading ? <CardSkeletons /> : null}
+          </>
+        }
+        renderItem={({ item, index }) => (
+          <RestaurantCard
+            restaurant={item}
+            index={index}
+            now={now}
+            isOutOfService={isOutOfService}
+            favorite={isFavorite(resolveRestaurantSlug(item, index))}
+            onToggleFavorite={onToggleFavorite}
+          />
+        )}
       />
 
-      {phase >= 1 ? (
-        <View
-          style={[styles.sticky, { paddingTop: insets.top, backgroundColor: phase === 2 ? stuckBg : "transparent" }]}
-          pointerEvents="box-none"
-        >
-          <SearchRow {...searchRowProps} isCategoryStuck={phase === 2} style={{ marginTop: phase === 2 ? 0 : 8 }} />
-          {phase === 2 ? <CategoriesSection {...categoryProps} stuck /> : null}
-        </View>
-      ) : null}
-
+      <AllCategoriesModal visible={popup === "categories"} categories={categories} onClose={close} />
       <FilterSheet
-        visible={isFilterOpen}
-        onClose={() => setIsFilterOpen(false)}
+        visible={popup === "filters"}
+        onClose={close}
         activeFilters={activeFilters}
         sortBy={sortBy}
-        hasSelection={activeFilters.size > 0 || Boolean(sortBy) || Boolean(selectedCuisine)}
+        hasSelection={activeFilters.size > 0 || Boolean(sortBy)}
         isLoading={isLoadingFilterResults}
-        onToggleFilter={toggleFilter}
+        onToggleFilter={(id) => setActiveFilters(toggled(id))}
         onSetSortBy={setSortBy}
         onClearAll={() => {
           setActiveFilters(new Set());
           setSortBy(null);
-          setSelectedCuisine(null);
         }}
         onApply={() => {
-          setIsFilterOpen(false);
-          applyFiltersAndRefetch(activeFilters, sortBy, selectedCuisine);
+          close();
+          applyFiltersAndRefetch(activeFilters, sortBy, null);
         }}
       />
-
       <VegModePopup
-        visible={showVegModePopup}
-        option={vegModeOption}
-        onSelectOption={setVegModeOption}
-        onApply={applyVegMode}
-        onDismiss={dismissVegPopup}
-      />
-      <SwitchOffVegPopup visible={showSwitchOffPopup} onSwitchOff={switchOffVegMode} onKeep={keepVegMode} />
-      <ApplyingVegOverlay visible={isApplyingVegMode} />
-      <SwitchingOffOverlay visible={isSwitchingOffVegMode} />
-
-      <ManageCollectionsSheet
-        visible={showManageCollections}
-        slug={selectedRestaurantSlug}
-        isFavorite={isFavorite}
-        favoritesCount={getFavorites().length}
-        onUncheck={(slug) => {
-          removeFavorite(slug);
-          setSelectedRestaurantSlug(null);
-          setShowManageCollections(false);
-        }}
-        onClose={() => setShowManageCollections(false)}
-        onDone={() => {
-          setSelectedRestaurantSlug(null);
-          setShowManageCollections(false);
+        visible={popup === "veg"}
+        onClose={close}
+        onSelect={(option) => {
+          setVegModeOption(option);
+          setVegMode(true);
+          close();
         }}
       />
-
-      <BookmarkToast visible={showToast} bottom={toastBottom} />
-      <StickyCartCard hasBottomNav />
+      <SwitchOffVegPopup
+        visible={popup === "vegOff"}
+        onKeep={close}
+        onSwitchOff={() => {
+          setVegMode(false);
+          close();
+        }}
+      />
+      <MiniCart />
       <OrderTrackingCard hasBottomNav />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  header: { position: "relative" },
-  hidden: { opacity: 0 },
-  festSpacer: { height: 12 },
-  festWrap: { paddingBottom: 16 },
-  spacer12: { height: 12 },
-  restaurantsTop: { paddingTop: 12 },
-  gridTop: { height: 4 },
-  listContent: { paddingTop: 0 },
-  sticky: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 20 },
+  root: { flex: 1, backgroundColor: "#fff" },
+  banner: { paddingHorizontal: 16, paddingBottom: 12 },
+  skeleton: { marginHorizontal: 16, marginBottom: 20 },
 });
 
 export default withScreenRefresh(HomeScreen);

@@ -1,10 +1,18 @@
 // Wallet and referrals. Web: userAPI.getWallet/createWalletTopupOrder/verifyWalletTopupPayment/
 // getReferralStats/getReferralDetails.
 import { api } from "./client";
-import { createSingleFlight } from "./cache";
+import { createInFlightCache, stableStringify } from "./cache";
 
-// data.wallet: {balance, referralEarnings, transactions}. 3 s single-flight cache like web.
-export const getWallet = createSingleFlight(() => api.get("/food/user/wallet"), 3000);
+const walletCache = createInFlightCache({ ttlMs: 3000 });
+
+// data.wallet: {balance, referralEarnings, transactions}. 3 s cache per query, like web.
+// `source` (PORTER, TAXI, ...) limits the history to one module; `force` skips the cache.
+export function getWallet({ force = false, ...params } = {}) {
+  const key = stableStringify(params);
+  if (force) walletCache.invalidate(key);
+  return walletCache.getOrCreate(key, () => api.get("/food/user/wallet", { params }));
+}
+getWallet.invalidate = () => walletCache.invalidate();
 
 // amount in rupees (> 0, <= 50000). data.razorpay: {key, orderId, amount (paise), currency}
 export function createWalletTopupOrder(amount) {

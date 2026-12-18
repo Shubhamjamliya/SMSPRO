@@ -30,7 +30,7 @@ export function AuthProvider({ children }) {
 
   const resetLocal = useCallback(async () => {
     await clearTokens();
-    await store.remove(KEYS.user);
+    await store.removeMany([KEYS.user, KEYS.dutyBuffer]);
     setUser(null);
     setIsAuthenticated(false);
     logoutListeners.current.forEach((fn) => fn());

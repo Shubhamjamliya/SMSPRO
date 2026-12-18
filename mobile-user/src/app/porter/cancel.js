@@ -1,1 +1,4 @@
-export { PorterCancelScreen as default } from "../../screens/porter/PorterScreens";
+import { withProtected } from "../../navigation/Protected";
+import { PorterCancelScreen } from "../../screens/porter/PorterSafetyScreens";
+
+export default withProtected(PorterCancelScreen);

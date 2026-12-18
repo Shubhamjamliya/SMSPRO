@@ -9,6 +9,7 @@ import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow, tw } from "../../theme/tokens";
 import { ScreenRefreshControl, withScreenRefresh } from "../../components/shell/ScreenRefresh";
+import { padHour } from "../../lib/time";
 
 const ICON_MAP = { CheckCircle2: CircleCheck, Tag, Gift, AlertCircle: CircleAlert };
 
@@ -88,13 +89,7 @@ function NotificationsScreen() {
       source: "broadcast",
       type: "broadcast",
       time: item.createdAt
-        ? new Date(item.createdAt).toLocaleString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: true,
-          })
+        ? padHour(new Date(item.createdAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true }))
         : "Just now",
       // The context always fills createdAt (falls back to the fetch time).
       timestamp: item.createdAt,

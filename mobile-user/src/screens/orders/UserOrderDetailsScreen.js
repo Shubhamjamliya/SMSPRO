@@ -1,4 +1,4 @@
-// Port of pages/user/orders/UserOrderDetails.jsx (delivered / cancelled order details).
+// Port of pages/user/orders/UserOrderDetails.jsx (summary of a finished order).
 import dayjs from "dayjs";
 import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
@@ -15,38 +15,29 @@ import {
   ShoppingBag,
   User,
 } from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { getOrderDetails, getRestaurantById } from "../../api";
 import DashedLine from "../../components/orders/DashedLine";
 import { buildSummaryInvoiceHtml, sharePdf } from "../../components/orders/invoicePdf";
-import { extractOrder } from "../../components/orders/orderUtils";
-import { AppImage, ScalePressable, Screen, Text, toast } from "../../components/ui";
-import { loadBusinessSettings } from "../../context/AppSettingsContext";
+import { buildPickupSources, dialPhone, extractOrder } from "../../components/orders/orderUtils";
+import { AppImage, Screen, Text, toast } from "../../components/ui";
+import { useCompanyName } from "../../context/AppSettingsContext";
 import { useCart } from "../../context/CartContext";
-import { goTo, useAppBack } from "../../navigation/back";
+import { goTo } from "../../navigation/back";
 import { withProtected } from "../../navigation/Protected";
-import { useTheme } from "../../theme/ThemeContext";
-import { shadow } from "../../theme/tokens";
+import { shadow, tw } from "../../theme/tokens";
 import { ScreenRefreshControl, withScreenRefresh } from "../../components/shell/ScreenRefresh";
 
+const ORANGE = "#FF6A00";
 const PLACEHOLDER_IMAGE = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=100&q=80";
 
-function isCancelledStatus(status) {
-  return (
-    status === "cancelled" ||
-    status === "cancelled_by_restaurant" ||
-    status === "restaurant_cancelled" ||
-    Boolean(status?.includes?.("cancel"))
-  );
-}
-
 function UserOrderDetailsScreen() {
-  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
-  const goBack = useAppBack();
+  const companyName = useCompanyName();
+  const busyRef = useRef(false);
   const { replaceCart } = useCart();
   const { orderId } = useLocalSearchParams();
   const [order, setOrder] = useState(null);
@@ -89,34 +80,16 @@ function UserOrderDetailsScreen() {
     };
   }, [orderId]);
 
-  const page = isDark ? "#0a0a0a" : "#f9fafb";
-  const card = isDark ? "#121212" : "#ffffff";
-  const cardBorder = isDark ? "#1e2939" : "#e5e7eb";
-  const t = {
-    title: isDark ? "#f3f4f6" : "#1e2939",
-    sub: isDark ? "#99a1af" : "#6a7282",
-    body: isDark ? "#d1d5dc" : "#364153",
-    value: isDark ? "#e5e7eb" : "#1e2939",
-  };
-
-  if (loading) {
+  if (loading || !order) {
     return (
-      <Screen background={page}>
-        <View style={styles.center}>
-          <Text style={{ fontSize: 14, color: isDark ? "#99a1af" : "#4a5565" }}>Loading order details...</Text>
-        </View>
-      </Screen>
-    );
-  }
-
-  if (!order) {
-    return (
-      <Screen background={page}>
+      <Screen background={tw.gray50}>
         <View style={[styles.center, { gap: 12 }]}>
-          <Text style={{ fontSize: 14, fontWeight: "500", color: isDark ? "#d1d5dc" : "#364153" }}>Order not found</Text>
-          <ScalePressable scaleTo={0.95} onPress={() => goTo("/food/orders")} style={[styles.smallBtn, { backgroundColor: colors.primary }]}>
-            <Text style={{ fontSize: 14, fontWeight: "600", color: "#ffffff" }}>Back to Orders</Text>
-          </ScalePressable>
+          <Text style={{ fontSize: 14, color: tw.gray600 }}>{loading ? "Loading order details..." : "Order not found"}</Text>
+          {loading ? null : (
+            <Pressable accessibilityRole="button" onPress={() => goTo("/food/orders")} style={styles.smallBtn}>
+              <Text style={{ fontSize: 14, fontWeight: "600", color: "#ffffff" }}>Back to Orders</Text>
+            </Pressable>
+          )}
         </View>
       </Screen>
     );
@@ -164,8 +137,6 @@ function UserOrderDetailsScreen() {
       .filter(Boolean)
       .join(", ");
   const savings = (pricing.discount || 0) + (pricing.originalItemTotal || 0) - (pricing.subtotal || 0);
-  const restaurantPhone = restaurantObj.primaryContactNumber || restaurantObj.phone || restaurantObj.contactNumber || order.restaurantPhone || "";
-  const cancelled = isCancelledStatus(order.status);
 
   const handleCopyOrderId = async () => {
     try {
@@ -176,46 +147,33 @@ function UserOrderDetailsScreen() {
     }
   };
 
-  const handleCallRestaurant = () => {
-    if (!restaurantPhone) {
-      toast.error("Restaurant phone number not available");
-      return;
-    }
-    Linking.openURL(`tel:${restaurantPhone}`).catch(() => {});
-  };
-
   const handleDownloadSummary = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     try {
-      toast.info("Generating invoice...");
-      let settings = {};
-      try {
-        settings = (await loadBusinessSettings()) || {};
-      } catch {
-        // generate without business settings
-      }
       const html = buildSummaryInvoiceHtml({
-        settings,
-        companyName: settings.companyName || "SMSPRO",
-        restaurantName,
-        restaurantLocation,
-        restaurantFssai: restaurantObj.fssaiNumber || restaurantObj.fssai || order.restaurantFssai,
-        restaurantGstin: restaurantObj.gstNumber || restaurantObj.gstin || order.restaurantGstin,
-        orderIdDisplay,
-        paymentDate,
-        paymentMethod,
-        userName,
-        addressText,
+        companyName,
+        facts: [
+          ["Order ID", orderIdDisplay],
+          ["Order Time", paymentDate],
+          ["Customer Name", userName || "Customer"],
+          ["Delivery Address", addressText || "Address not available"],
+          ["Restaurant Name", restaurantName],
+          ["Restaurant Address", restaurantLocation],
+        ],
         items,
-        pricing,
+        total: pricing.total || 0,
       });
-      await sharePdf(html, `Invoice_${orderIdDisplay}_${Date.now()}.pdf`);
-      toast.success("Invoice downloaded successfully!");
+      await sharePdf(html, `Order_Summary_${orderIdDisplay}_${Date.now()}.pdf`);
+      toast.success("Summary downloaded successfully!");
     } catch {
-      toast.error("Failed to download invoice");
+      toast.error("Failed to download summary");
+    } finally {
+      busyRef.current = false;
     }
   };
 
-  const handleReorder = () => {
+  const handleReorder = async () => {
     const target =
       restaurantObj.slug ||
       restaurantObj._id ||
@@ -248,7 +206,11 @@ function UserOrderDetailsScreen() {
       toast.error("No reorderable items found in this order");
       return;
     }
-    replaceCart(reorderItems);
+    const result = await replaceCart(reorderItems);
+    if (!result?.ok) {
+      toast.error(result?.error || "Could not add these items to your cart");
+      return;
+    }
     toast.success("Items added to cart");
     router.push(`/food/restaurants/${target}`);
   };
@@ -263,253 +225,199 @@ function UserOrderDetailsScreen() {
   };
 
   const headImage = items[0]?.image || restaurantObj.profileImage?.url || restaurantObj.profileImage || order.restaurantImage || PLACEHOLDER_IMAGE;
-  const cardStyle = [styles.card, { backgroundColor: card, borderColor: cardBorder }];
+  const pickupSources = buildPickupSources(restaurant ? { ...order, restaurantId: restaurant } : order, null, restaurantLocation);
+  const mixed = order.orderType === "mixed";
+  const coupon = Number(pricing.couponDiscount || pricing.discount || 0);
+  const rupees = (value) => `₹${Number(value || 0).toFixed(2)}`;
+  const billRow = (label, value, color = tw.gray800) => (
+    <View style={styles.between}>
+      <Text style={styles.sub14}>{label}</Text>
+      <Text style={{ fontSize: 14, lineHeight: 20, color }}>{value}</Text>
+    </View>
+  );
+  const statusText =
+    order.status === "delivered"
+      ? "Order was delivered"
+      : order.status === "scheduled"
+        ? `Scheduled for ${dayjs(order.scheduledAt).format("MMM D, hh:mm A")}`
+        : `Order status: ${order.status || "Processing"}`;
 
   return (
-    <Screen background={page}>
-      <View style={[styles.header, { backgroundColor: card, borderBottomColor: cardBorder }]}>
-        <Pressable onPress={goBack} hitSlop={8} style={{ padding: 4, borderRadius: 999 }}>
-          <ArrowLeft size={24} color={isDark ? "#d1d5dc" : "#364153"} />
+    <Screen background={tw.gray50}>
+      <View style={styles.header}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goTo("/food")} hitSlop={8} style={{ padding: 4 }}>
+          <ArrowLeft size={24} color={tw.gray700} />
         </Pressable>
-        <Text style={{ fontSize: 18, fontWeight: "600", color: t.title }}>Order Details</Text>
+        <Text heading style={{ fontSize: 18, lineHeight: 28, fontWeight: "600", color: tw.gray800 }}>Order Details</Text>
       </View>
 
-      <ScrollView refreshControl={<ScreenRefreshControl />} contentContainerStyle={{ paddingBottom: 96 + insets.bottom }}>
-        <View style={{ padding: 16, gap: 16 }}>
-          <View style={[cardStyle, { flexDirection: "row", alignItems: "center", gap: 12 }]}>
-            <View style={{ backgroundColor: isDark ? "#1e2939" : "#f3f4f6", padding: 8, borderRadius: 8, alignSelf: "flex-start" }}>
-              <ShoppingBag size={24} color={isDark ? "#99a1af" : "#4a5565"} />
-            </View>
-            <View style={{ flex: 1, justifyContent: "center", minHeight: 40 }}>
-              <Text style={{ fontSize: 16, fontWeight: "600", color: t.title }}>
-                {order.status === "delivered"
-                  ? "Order was delivered"
-                  : cancelled
-                    ? "Order was cancelled"
-                    : "Order status: " + (order.status || "Processing")}
-              </Text>
-              {cancelled ? (
-                <View
-                  style={[
-                    styles.cancelBox,
-                    { backgroundColor: isDark ? "rgba(127,29,29,0.1)" : "#fef2f2", borderColor: isDark ? "rgba(127,29,29,0.3)" : "#ffe2e2" },
-                  ]}
-                >
-                  <Text style={{ fontSize: 14, fontWeight: "700", marginBottom: 4, color: isDark ? "#ff6467" : "#c10007" }}>Cancellation Reason:</Text>
-                  <Text style={{ fontSize: 14, fontWeight: "500", color: isDark ? "#ffa2a2" : "#dc2626" }}>
-                    {order.cancellationReason || "The restaurant was unable to fulfill this order."}
-                  </Text>
-                  <Text style={{ fontSize: 10, marginTop: 8, color: isDark ? "#99a1af" : "#6a7282" }}>
-                    Refund will be initiated to your source payment method.
-                  </Text>
-                </View>
-              ) : null}
-            </View>
+      <ScrollView refreshControl={<ScreenRefreshControl />} contentContainerStyle={{ padding: 16, gap: 16 }}>
+        <View style={[styles.card, { flexDirection: "row", alignItems: "center", gap: 12 }]}>
+          <View style={{ backgroundColor: tw.gray100, padding: 8, borderRadius: 10 }}>
+            <ShoppingBag size={24} color={tw.gray600} />
           </View>
+          <Text heading style={[styles.title16, { flex: 1 }]}>{statusText}</Text>
+        </View>
 
-          <View style={cardStyle}>
-            <View style={[styles.between, { marginBottom: 16 }]}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}>
-                <AppImage src={headImage} width={40} style={styles.thumb} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 16, fontWeight: "600", color: t.title }}>{restaurantName}</Text>
-                  <Text style={{ fontSize: 12, color: t.sub }}>{restaurantLocation}</Text>
-                </View>
-              </View>
-              <Pressable onPress={handleCallRestaurant} style={[styles.phoneBtn, { borderColor: colors.primary + "33" }]}>
-                <Phone size={16} color={colors.primary} />
-              </Pressable>
-            </View>
-
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16 }}>
-              <Text style={{ fontSize: 12, fontWeight: "500", letterSpacing: 0.3, color: t.sub }}>ORDER ID: #{String(orderIdDisplay).toUpperCase()}</Text>
-              <Pressable onPress={handleCopyOrderId} hitSlop={8}>
-                <Copy size={12} color={isDark ? "#6a7282" : "#99a1af"} />
-              </Pressable>
-            </View>
-
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
-              <View
-                style={[
-                  styles.chip,
-                  sendsCutlery
-                    ? { backgroundColor: isDark ? "rgba(6,78,59,0.2)" : "#ecfdf5", borderColor: isDark ? "#006045" : "#a4f4cf" }
-                    : { backgroundColor: isDark ? "rgba(124,45,18,0.2)" : "#fff7ed", borderColor: isDark ? "#9f2d00" : "#ffd6a7" },
-                ]}
-              >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    fontWeight: "600",
-                    color: sendsCutlery ? (isDark ? "#00d492" : "#007a55") : isDark ? "#ff8904" : "#ca3500",
-                  }}
-                >
-                  {sendsCutlery ? "Send cutlery" : "Don't send cutlery"}
-                </Text>
-              </View>
-              {order.note ? (
-                <View style={[styles.chip, { backgroundColor: isDark ? "rgba(30,58,138,0.2)" : "#eff6ff", borderColor: isDark ? "#193cb8" : "#bedbff" }]}>
-                  <Text style={{ fontSize: 12, fontWeight: "600", color: isDark ? "#51a2ff" : "#1447e6" }}>Note: {order.note}</Text>
-                </View>
-              ) : null}
-            </View>
-
-            <DashedLine color={isDark ? "#1e2939" : "#e5e7eb"} style={{ marginVertical: 12 }} />
-
-            {items.map((item, idx) => {
-              const discounted = Number(item.price) || 0;
-              const original = Math.max(discounted, Number(item.originalPrice) || 0);
-              const hasDiscount = original > discounted;
-              const veg = item.isVeg === true || item.foodType === "Veg";
+        <View style={styles.card}>
+          <Text style={styles.caps}>{mixed ? "PICKUP DETAILS" : "RESTAURANT DETAILS"}</Text>
+          <Text style={[styles.sub14, { marginTop: 4, marginBottom: 16 }]}>
+            {mixed ? "Both your restaurant and store sources are listed below." : "Pickup source for this order."}
+          </Text>
+          <View style={{ gap: 12, marginBottom: 16 }}>
+            {pickupSources.map((source, index) => {
+              const quick = source.pickupType === "quick";
               return (
-                <View key={idx} style={[styles.itemRow, idx > 0 && { marginTop: 16 }]}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}>
-                    {item.image ? (
-                      <AppImage src={item.image} width={64} style={[styles.itemImage, { borderColor: isDark ? "#1e2939" : "#f3f4f6" }]} placeholderType="none" />
-                    ) : null}
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
-                      <View style={[styles.vegBox, { borderColor: veg ? "#00a63e" : "#dc2626" }]}>
-                        <View style={{ flex: 1, alignSelf: "stretch", borderRadius: 999, backgroundColor: veg ? "#00a63e" : "#dc2626" }} />
-                      </View>
-                      <Text style={{ flex: 1, fontSize: 14, fontWeight: "500", color: t.body }}>
-                        {item.quantity || item.qty || 1} x {item.name}
-                        {item.variantName ? ` (${item.variantName})` : ""}
+                <View key={source.id || index} style={styles.source}>
+                  <AppImage src={headImage} width={40} style={styles.thumb} />
+                  <View style={{ flex: 1 }}>
+                    <View style={[styles.badge, quick ? { backgroundColor: "#f0f9ff", borderColor: "#b8e6fe" } : styles.redChip]}>
+                      <Text style={{ fontSize: 10, lineHeight: 15, fontWeight: "600", letterSpacing: 0.5, color: quick ? "#0069a8" : "#c10007" }}>
+                        {(pickupSources.length > 1 ? `${source.label} ${index + 1}` : source.label).toUpperCase()}
                       </Text>
                     </View>
+                    <Text heading style={[styles.title16, { marginTop: 8 }]}>{source.name}</Text>
+                    <Text style={[styles.sub12, { marginTop: 4 }]}>{source.address}</Text>
                   </View>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                    {hasDiscount ? (
-                      <Text style={{ fontSize: 12, textDecorationLine: "line-through", color: isDark ? "#6a7282" : "#99a1af" }}>
-                        ₹{original.toFixed(2)}
-                      </Text>
-                    ) : null}
-                    <Text style={{ fontSize: 14, fontWeight: "500", color: hasDiscount ? "#00a63e" : t.value }}>₹{discounted.toFixed(2)}</Text>
-                  </View>
+                  {source.phone ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Call ${source.name}`}
+                      hitSlop={8}
+                      onPress={() => dialPhone(source.phone, "Phone number not available")}
+                      style={styles.phoneBtn}
+                    >
+                      <Phone size={16} color={ORANGE} />
+                    </Pressable>
+                  ) : null}
                 </View>
               );
             })}
           </View>
 
-          <View style={[cardStyle, { padding: 0, overflow: "hidden" }]}>
-            <View style={[styles.between, { padding: 16, borderBottomWidth: 1, borderBottomColor: isDark ? "#1e2939" : "#f3f4f6" }]}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <FileText size={20} color={isDark ? "#99a1af" : "#4a5565"} />
-                <Text style={{ fontSize: 16, fontWeight: "600", color: t.title }}>Bill Summary</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16 }}>
+            <Text style={[styles.sub12, { flexShrink: 1, fontWeight: "500", letterSpacing: 0.3 }]}>ORDER ID: #{String(orderIdDisplay).toUpperCase()}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Copy order ID" onPress={handleCopyOrderId} hitSlop={12}>
+              <Copy size={12} color={tw.gray400} />
+            </Pressable>
+          </View>
+
+          <View style={[styles.chip, sendsCutlery ? { backgroundColor: "#ecfdf5", borderColor: "#a4f4cf" } : styles.redChip]}>
+            <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: "600", color: sendsCutlery ? "#007a55" : "#c10007" }}>
+              {sendsCutlery ? "Send cutlery" : "Don't send cutlery"}
+            </Text>
+          </View>
+
+          <DashedLine color={tw.gray200} style={{ marginVertical: 12 }} />
+
+          {items.map((item, index) => {
+            const color = item.isVeg ? tw.green600 : tw.red600;
+            return (
+              <View key={index} style={[styles.between, { marginTop: 8, gap: 8, alignItems: "flex-start" }]}>
+                <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <View style={[styles.vegBox, { borderColor: color }]}><View style={{ flex: 1, borderRadius: 6, backgroundColor: color }} /></View>
+                  <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "500", color: tw.gray700 }}>
+                    {item.quantity || item.qty || 1} x {item.name}{item.variantName ? ` (${item.variantName})` : ""}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: "500", color: tw.gray800 }}>{rupees(item.price)}</Text>
               </View>
-              <Pressable onPress={handleDownloadSummary} style={[styles.dlBtn, { backgroundColor: colors.primary + "1A" }]}>
-                <Download size={16} color={colors.primary} />
-              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={[styles.card, { padding: 0, overflow: "hidden" }]}>
+          <View style={[styles.between, { padding: 16, borderBottomWidth: 1, borderBottomColor: tw.gray100 }]}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <FileText size={20} color={tw.gray600} />
+              <Text heading style={styles.title16}>Bill Summary</Text>
             </View>
-            <View style={{ padding: 16, gap: 8 }}>
-              <View style={styles.between}>
-                <Text style={{ fontSize: 14, color: t.sub }}>Item total</Text>
-                <Text style={{ fontSize: 14 }}>
-                  {pricing.originalItemTotal ? (
-                    <Text style={{ fontSize: 14, textDecorationLine: "line-through", color: isDark ? "#6a7282" : "#99a1af" }}>
-                      ₹{Number(pricing.originalItemTotal).toFixed(2)}{" "}
-                    </Text>
-                  ) : null}
-                  <Text style={{ fontSize: 14, color: t.value }}>₹{Number(pricing.subtotal || pricing.total || 0).toFixed(2)}</Text>
-                </Text>
-              </View>
-              <View style={styles.between}>
-                <Text style={{ fontSize: 14, color: t.sub }}>GST (govt. taxes)</Text>
-                <Text style={{ fontSize: 14, color: t.value }}>₹{Number(pricing.tax || 0).toFixed(2)}</Text>
-              </View>
-              <View style={styles.between}>
-                <Text style={{ fontSize: 14, fontWeight: "500", color: isDark ? "#6a7282" : "#99a1af" }}>Delivery fee</Text>
-                {pricing.deliveryFee === 0 ? (
-                  <View style={[styles.freeTag, { borderColor: colors.primary }]}>
-                    <Text style={{ fontSize: 10, fontWeight: "700", color: colors.primary }}>FREE</Text>
-                  </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Download summary" hitSlop={8} onPress={handleDownloadSummary} style={styles.dlBtn}>
+              <Download size={16} color={ORANGE} />
+            </Pressable>
+          </View>
+          <View style={{ padding: 16, gap: 8 }}>
+            <View style={styles.between}>
+              <Text style={styles.sub14}>Item total</Text>
+              <View style={{ flexDirection: "row", gap: 4 }}>
+                {pricing.originalItemTotal ? (
+                  <Text style={{ fontSize: 14, lineHeight: 20, textDecorationLine: "line-through", color: tw.gray400 }}>{rupees(pricing.originalItemTotal)}</Text>
                 ) : null}
-                <Text style={{ fontSize: 14, fontWeight: "500", color: isDark ? "#a04882" : colors.primary }}>
-                  {pricing.deliveryFee ? `₹${Number(pricing.deliveryFee).toFixed(2)}` : "FREE"}
-                </Text>
-              </View>
-              <View style={styles.between}>
-                <Text style={{ fontSize: 14, color: t.sub }}>Platform fee</Text>
-                <Text style={{ fontSize: 14, color: t.value }}>₹{Number(pricing.platformFee || 0).toFixed(2)}</Text>
-              </View>
-              <View style={[styles.between, styles.paidRow, { borderTopColor: isDark ? "#1e2939" : "#f3f4f6" }]}>
-                <Text style={{ fontSize: 14, fontWeight: "700", color: t.title }}>Paid</Text>
-                <Text style={{ fontSize: 14, fontWeight: "700", color: t.title }}>₹{Number(pricing.total || 0).toFixed(2)}</Text>
+                <Text style={{ fontSize: 14, lineHeight: 20, color: tw.gray800 }}>{rupees(pricing.subtotal || pricing.total)}</Text>
               </View>
             </View>
-            {savings > 0 ? (
-              <View style={{ backgroundColor: colors.primary + "0D", padding: 12, paddingBottom: 16, marginTop: 8 }}>
-                <View style={styles.wave}>
-                  <Svg width="100%" height={8} viewBox="0 0 1200 120" preserveAspectRatio="none">
-                    <Path
-                      d="M0,0V46.29c47,0,47,69.5,94,69.5s47-69.5,94-69.5,47,69.5,94,69.5,47-69.5,94-69.5,47,69.5,94,69.5,47-69.5,94-69.5,47,69.5,94,69.5,47-69.5,94-69.5,47,69.5,94,69.5,47-69.5,94-69.5,47,69.5,94,69.5V0Z"
-                      fill={card}
-                    />
-                  </Svg>
-                </View>
-                <Text style={{ paddingTop: 4, textAlign: "center", fontSize: 14, fontWeight: "700", color: colors.primary }}>
-                  You saved ₹{Number(savings).toFixed(2)} on this order!
-                </Text>
-              </View>
-            ) : null}
+            {coupon > 0 || pricing.couponCode
+              ? billRow(`Coupon${pricing.couponCode ? ` (${pricing.couponCode})` : ""}`, `-${rupees(coupon)}`, tw.green600)
+              : null}
+            {billRow("GST (govt. taxes)", rupees(pricing.tax))}
+            <View style={styles.between}>
+              <Text style={[styles.sub14, { fontWeight: "500", color: tw.gray400 }]}>Delivery fee</Text>
+              {pricing.deliveryFee === 0 ? (
+                <View style={styles.freeTag}><Text style={{ fontSize: 10, lineHeight: 15, fontWeight: "700", color: ORANGE }}>FREE</Text></View>
+              ) : null}
+              <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: "500", color: ORANGE }}>{pricing.deliveryFee ? rupees(pricing.deliveryFee) : "FREE"}</Text>
+            </View>
+            {billRow("Platform fee", rupees(pricing.platformFee))}
+            {billRow("Subscription / other fees", rupees(pricing.subscriptionFee))}
+            <View style={[styles.between, styles.paidRow]}>
+              <Text style={styles.paid}>Paid</Text>
+              <Text style={styles.paid}>{rupees(pricing.total)}</Text>
+            </View>
           </View>
-
-          <View style={[cardStyle, { gap: 20 }]}>
-            <View style={{ flexDirection: "row", gap: 12 }}>
-              <View style={[styles.avatar, { backgroundColor: isDark ? "#1e2939" : "#e5e7eb" }]}>
-                <User size={20} color={isDark ? "#99a1af" : "#6a7282"} />
+          {savings > 0 ? (
+            <View style={{ backgroundColor: tw.red50, padding: 12, paddingBottom: 16, marginTop: 8 }}>
+              <View style={styles.wave}>
+                <Svg width="100%" height={8} viewBox="0 0 1200 120" preserveAspectRatio="none">
+                  <Path
+                    d="M0,0V46.29c47,0,47,69.5,94,69.5s47-69.5,94-69.5,47,69.5,94,69.5,47-69.5,94-69.5,47,69.5,94,69.5,47-69.5,94-69.5,47,69.5,94,69.5,47-69.5,94-69.5,47,69.5,94,69.5,47-69.5,94-69.5,47,69.5,94,69.5V0Z"
+                    fill="#ffffff"
+                  />
+                </Svg>
               </View>
-              <View>
-                <Text style={{ fontSize: 14, fontWeight: "600", color: t.value }}>{userName || "Customer"}</Text>
-                <Text style={{ fontSize: 12, color: t.sub }}>{userPhone}</Text>
+              <Text style={{ paddingTop: 4, textAlign: "center", fontSize: 14, lineHeight: 20, fontWeight: "700", color: ORANGE }}>
+                You saved {rupees(savings)} on this order!
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={[styles.card, { gap: 20 }]}>
+          <View style={{ flexDirection: "row", gap: 12 }}>
+            <View style={styles.avatar}><User size={20} color={tw.gray500} /></View>
+            <View>
+              <Text heading style={styles.title14}>{userName || "Customer"}</Text>
+              <Text style={styles.sub12}>{userPhone}</Text>
+            </View>
+          </View>
+          {[
+            [CreditCard, "Payment method", `Paid via: ${paymentMethod.toUpperCase()}`],
+            [Calendar, "Payment date", paymentDate],
+            [MapPin, "Delivery address", addressText || "Address not available"],
+          ].map(([Icon, label, value]) => (
+            <View key={label} style={{ flexDirection: "row", gap: 12 }}>
+              <Icon size={20} color={tw.gray500} style={{ marginTop: 2 }} />
+              <View style={{ flex: 1 }}>
+                <Text heading style={styles.title14}>{label}</Text>
+                <Text style={[styles.sub12, { marginTop: 2, lineHeight: 19 }]}>{value}</Text>
               </View>
             </View>
-            {[
-              [CreditCard, "Payment method", `Paid via: ${paymentMethod.toUpperCase()}`],
-              [Calendar, "Payment date", paymentDate],
-              [MapPin, "Delivery address", addressText || "Address not available"],
-            ].map(([Icon, label, value]) => (
-              <View key={label} style={{ flexDirection: "row", gap: 12 }}>
-                <View style={{ marginTop: 2 }}>
-                  <Icon size={20} color={isDark ? "#99a1af" : "#6a7282"} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 14, fontWeight: "600", color: t.value }}>{label}</Text>
-                  <Text style={{ fontSize: 12, marginTop: 2, lineHeight: 19, color: t.sub }}>{value}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
+          ))}
         </View>
 
-        <View style={{ padding: 16 }}>
-          <Pressable
-            onPress={handleComplaint}
-            style={[styles.complaint, { backgroundColor: colors.primary + "0D", borderColor: colors.primary + "33" }]}
-          >
-            <FileText size={16} color={colors.primary} />
-            <Text style={{ fontSize: 16, fontWeight: "600", color: colors.primary }}>Restaurant Complaint</Text>
-          </Pressable>
-        </View>
+        <Pressable accessibilityRole="button" onPress={handleComplaint} style={[styles.barBtn, styles.redChip, { borderWidth: 1, marginTop: 16 }]}>
+          <FileText size={16} color="#c10007" />
+          <Text style={{ fontSize: 16, lineHeight: 24, fontWeight: "600", color: "#c10007" }}>Restaurant Complaint</Text>
+        </Pressable>
       </ScrollView>
 
-      <View
-        style={[
-          styles.bottomBar,
-          { paddingBottom: 16 + insets.bottom, backgroundColor: card, borderTopColor: isDark ? "#1e2939" : "#e5e7eb" },
-        ]}
-      >
-        <View style={{ flex: 1 }}>
-          <ScalePressable scaleTo={0.95} onPress={handleReorder} style={[styles.barBtn, { backgroundColor: colors.primary }, shadow.md]}>
-            <RotateCcw size={16} color="#ffffff" />
-            <Text style={{ fontSize: 16, fontWeight: "600", color: "#ffffff" }}>Reorder</Text>
-          </ScalePressable>
-        </View>
-        <Pressable
-          onPress={handleDownloadSummary}
-          style={[styles.barBtn, { flex: 1, borderWidth: 1, borderColor: colors.primary, backgroundColor: isDark ? "#1a1a1a" : "#ffffff" }]}
-        >
-          <Download size={16} color={colors.primary} />
-          <Text style={{ fontSize: 16, fontWeight: "600", color: colors.primary }}>Invoice</Text>
+      <View style={[styles.bottomBar, { paddingBottom: 16 + insets.bottom }]}>
+        <Pressable accessibilityRole="button" onPress={handleReorder} style={[styles.barBtn, { flex: 1, backgroundColor: ORANGE }]}>
+          <RotateCcw size={16} color="#ffffff" />
+          <Text style={{ fontSize: 16, lineHeight: 24, fontWeight: "600", color: "#ffffff" }}>Reorder</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={handleDownloadSummary} style={[styles.barBtn, { flex: 1, borderWidth: 1, borderColor: ORANGE }]}>
+          <Download size={16} color={ORANGE} />
+          <Text style={{ fontSize: 16, lineHeight: 24, fontWeight: "600", color: ORANGE }}>Invoice</Text>
         </Pressable>
       </View>
     </Screen>
@@ -520,41 +428,31 @@ export default withScreenRefresh(withProtected(UserOrderDetailsScreen));
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  smallBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8, ...shadow.md },
-  header: { padding: 16, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, zIndex: 20, ...shadow.sm },
-  card: { padding: 16, borderRadius: 12, borderWidth: 1, ...shadow.sm },
-  cancelBox: { marginTop: 8, padding: 12, borderRadius: 12, borderWidth: 1 },
+  smallBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 10, backgroundColor: ORANGE },
+  header: { padding: 16, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#ffffff", zIndex: 20, ...shadow.sm },
+  card: { padding: 16, borderRadius: 14, backgroundColor: "#ffffff", ...shadow.sm },
+  title16: { fontSize: 16, lineHeight: 24, fontWeight: "600", color: tw.gray800 },
+  title14: { fontSize: 14, lineHeight: 20, fontWeight: "600", color: tw.gray800 },
+  sub14: { fontSize: 14, lineHeight: 20, color: tw.gray500 },
+  sub12: { fontSize: 12, lineHeight: 16, color: tw.gray500 },
+  caps: { fontSize: 11, lineHeight: 16, fontWeight: "600", letterSpacing: 2.6, color: tw.gray400 },
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  thumb: { width: 40, height: 40, borderRadius: 8, overflow: "hidden" },
-  phoneBtn: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  chip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, borderWidth: 1 },
-  itemRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 },
-  itemImage: { width: 64, height: 64, borderRadius: 12, overflow: "hidden", borderWidth: 1, ...shadow.sm },
-  vegBox: { width: 12, height: 12, borderWidth: 1, padding: 1, alignItems: "center", justifyContent: "center" },
-  dlBtn: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  freeTag: { borderWidth: 1, paddingHorizontal: 4, borderRadius: 4, marginLeft: 4 },
-  paidRow: { borderTopWidth: 1, marginTop: 8, paddingTop: 8 },
+  source: {
+    flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 16,
+    borderRadius: 24, borderWidth: 1, borderColor: tw.gray100, backgroundColor: "rgba(249,250,251,0.8)",
+  },
+  thumb: { width: 40, height: 40, borderRadius: 10, overflow: "hidden" },
+  badge: { alignSelf: "flex-start", borderRadius: 999, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4 },
+  redChip: { backgroundColor: tw.red50, borderColor: "#ffc9c9" },
+  phoneBtn: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: tw.gray200, alignItems: "center", justifyContent: "center" },
+  chip: { alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, borderWidth: 1 },
+  vegBox: { width: 12, height: 12, borderWidth: 1, padding: 1 },
+  dlBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: tw.red50, alignItems: "center", justifyContent: "center" },
+  freeTag: { borderWidth: 1, borderColor: ORANGE, paddingHorizontal: 4, borderRadius: 4 },
+  paidRow: { borderTopWidth: 1, borderTopColor: tw.gray100, marginTop: 8, paddingTop: 8 },
+  paid: { fontSize: 14, lineHeight: 20, fontWeight: "700", color: tw.gray800 },
   wave: { position: "absolute", top: -6, left: 0, right: 0, height: 8, overflow: "hidden" },
-  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  complaint: {
-    paddingVertical: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  bottomBar: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderTopWidth: 1,
-    padding: 16,
-    flexDirection: "row",
-    gap: 12,
-    zIndex: 20,
-  },
-  barBtn: { paddingVertical: 12, borderRadius: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: tw.gray200, alignItems: "center", justifyContent: "center" },
+  bottomBar: { flexDirection: "row", gap: 12, padding: 16, backgroundColor: "#ffffff", borderTopWidth: 1, borderTopColor: tw.gray200 },
+  barBtn: { paddingVertical: 12, borderRadius: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
 });

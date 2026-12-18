@@ -1,213 +1,219 @@
-// Web OrdersPage + OrderDetailPage (/quick/orders, /quick/orders/:id): list, status, items, bill,
-// delivery OTP, cancel, rating and a link to returns. Not ported: live rider map.
-import { useEffect, useState } from "react";
-import { Alert, Pressable, View } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
-import { Package, Star } from "lucide-react-native";
-import { Text } from "../../components/ui";
-import {
-  Card, Divider, EmptyState, Field, KeyValue, ListRow, Loader, Page, PrimaryButton, Section, SLATE, StatusPill, formatDate, rupees, titleCase, useAction, useLoad,
-} from "../../components/kit";
+// Grocery orders, order page and transactions (web OrdersPage, OrderDetailPage, OrderTransactionsPage).
+import { router } from "expo-router";
+import { ArrowDownLeft, ArrowUpRight, CheckCircle, ChevronLeft, ChevronRight, Package, ReceiptIndianRupee } from "lucide-react-native";
+import { memo, useEffect } from "react";
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import quick from "../../api/quick";
+import { useLoad } from "../../components/kit";
+import { DeliveryCode, ReturnSection } from "../../components/quick/OrderExtras";
+import { NAV_CLEARANCE } from "../../components/shell/floating";
+import { ScreenRefreshControl, withScreenRefresh } from "../../components/shell/ScreenRefresh";
+import { AppImage, Screen, Text } from "../../components/ui";
+import { subscribeToOrder } from "../../lib/socket";
+import { clockTime as time } from "../../lib/time";
+import { tw } from "../../theme/tokens";
+import OrderTrackingScreen from "../orders/OrderTrackingScreen";
+import { BRAND, goBack } from "./lib";
 
-const DONE = ["delivered", "cancelled_by_user", "cancelled_by_restaurant", "cancelled_by_admin", "rejected"];
-const isDone = (o) => DONE.includes(String(o?.orderStatus || o?.status || "").toLowerCase());
-const statusOf = (o) => o?.orderStatus || o?.status || "";
-const keyOf = (o) => o?.orderId || o?._id;
+const keyOf = (o) => String(o?.orderId || o?.orderNumber || o?.id || o?._id || "").trim();
+const isQuick = (o) => {
+  const type = o.orderType || o.module || "quick";
+  return type === "quick" || /^QC/.test(keyOf(o)) || (!/^(FOD|ORD)/.test(keyOf(o)) && type !== "food");
+};
 
-export function QuickOrdersScreen() {
-  const { data, loading, refreshing, refresh } = useLoad(async () => (await quick.getOrders())?.result || []);
-  return (
-    <Page title="My orders" backTo="/quick" refreshing={refreshing} onRefresh={refresh}>
-      {loading && !data ? (
-        <Loader />
-      ) : (data || []).length === 0 ? (
-        <EmptyState icon={Package} title="No orders yet" detail="Your grocery orders will show up here." />
-      ) : (
-        <View style={{ gap: 10 }}>
-          {data.map((o) => (
-            <ListRow
-              key={o._id}
-              title={o.storeName || `Order ${o.orderNumber || ""}`}
-              subtitle={`#${o.orderNumber || o.orderId} · ${o.itemCount || 0} item${o.itemCount === 1 ? "" : "s"} · ${formatDate(o.createdAt)}`}
-              badges={<StatusPill status={statusOf(o)} />}
-              right={<Text style={{ fontWeight: "700", color: SLATE[900] }}>{rupees(o.total)}</Text>}
-              onPress={() => router.push(`/quick/orders/${keyOf(o)}`)}
-            />
-          ))}
-        </View>
-      )}
-    </Page>
-  );
+// Web shared/utils/orderStatus.js getLegacyStatusFromOrder.
+function bucketOf(o) {
+  const has = (word) => [o.orderStatus, o.status, o.workflowStatus, o.deliveryState?.status].some((s) => String(s || "").toLowerCase().includes(word));
+  if (o.deliveredAt || o.deliveryState?.deliveredAt || [o.orderStatus, o.status, o.deliveryState?.status].some((s) => String(s || "").toLowerCase() === "delivered")) return "Delivered";
+  if (has("cancel")) return "Cancelled";
+  if (Number(o.workflowVersion) >= 2 && o.workflowStatus) {
+    const step = String(o.workflowStatus).toUpperCase();
+    if (step === "OUT_FOR_DELIVERY") return "Out for delivery";
+    return ["SELLER_ACCEPTED", "DELIVERY_SEARCH", "DELIVERY_ASSIGNED", "PICKUP_READY"].includes(step) ? "Confirmed" : "Pending";
+  }
+  const rider = Number(o.deliveryRiderStep) || 0;
+  if (rider >= 3 || o.outForDeliveryAt || o.pickupConfirmedAt) return "Out for delivery";
+  if (rider >= 1 || o.assignedAt || o.pickupReadyAt || o.deliveryBoy) return "Confirmed";
+  return { confirmed: "Confirmed", packed: "Packed", out_for_delivery: "Out for delivery" }[String(o.status || "").toLowerCase()] || "Pending";
 }
+const TONES = { Delivered: ["#d0fae5", "#ecfdf5", "#007a55", "#009966"], Cancelled: ["#ffe4e6", "#fff1f2", "#c70036", "#ff2056"] };
+const OTHER_TONE = ["#dff2fe", "#f0f9ff", "#0069a8", "#00a6f4"];
 
-function Stars({ value, onChange }) {
+const OrderCard = memo(function OrderCard({ order }) {
+  const status = bucketOf(order);
+  const [border, background, color, icon] = TONES[status] || OTHER_TONE;
+  const placed = new Date(order.createdAt);
+  const image = order.items?.[0]?.image;
+  const names = order.items?.length ? order.items.map((i) => i.name).filter(Boolean).join(", ") : `${order.itemCount || 0} item${order.itemCount === 1 ? "" : "s"}`;
   return (
-    <View style={{ flexDirection: "row", gap: 6, marginVertical: 8 }}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <Pressable key={n} hitSlop={4} onPress={() => onChange(n)}>
-          <Star size={28} color="#F59E0B" fill={n <= value ? "#F59E0B" : "transparent"} />
-        </Pressable>
-      ))}
+    <Pressable accessibilityRole="button" onPress={() => router.push(`/quick/orders/${encodeURIComponent(keyOf(order))}`)} style={styles.order}>
+      <View style={{ flexDirection: "row", gap: 12, marginBottom: 14 }}>
+        <View style={styles.thumb}>{image ? <AppImage src={image} width={48} placeholderType="none" style={{ width: 48, height: 48 }} /> : <Package size={22} color={tw.slate400} />}</View>
+        <View style={{ flex: 1 }}>
+          <Text heading style={{ fontSize: 14, lineHeight: 19, fontWeight: "600", letterSpacing: -0.35, color: tw.slate900 }}>Order #{String(order.orderId || order.orderNumber || order.id || "").slice(-6)}</Text>
+          <Text style={{ marginTop: 2, fontSize: 11, lineHeight: 14, fontWeight: "500", color: tw.slate500 }}>
+            {placed.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}  <Text style={{ fontSize: 11, color: tw.slate400 }}>•</Text>  {time(placed)}
+          </Text>
+        </View>
+        <View style={{ alignItems: "flex-end", gap: 4 }}>
+          <View style={[styles.status, { borderColor: border, backgroundColor: background }]}>
+            <View style={styles.statusDot}><CheckCircle size={9} color={icon} /></View>
+            <Text style={{ fontSize: 10, lineHeight: 15, fontWeight: "600", letterSpacing: 1.2, color }}>{status.toUpperCase()}</Text>
+          </View>
+          <Text style={{ fontSize: 10, lineHeight: 15, fontWeight: "500", color: tw.slate400 }}>Quick order placed</Text>
+        </View>
+      </View>
+      <View style={styles.orderFoot}>
+        <Text numberOfLines={1} style={{ flex: 1, fontSize: 11, lineHeight: 16, fontWeight: "500", color: tw.slate500 }}>{names}</Text>
+        <Text style={{ fontSize: 11, fontWeight: "500", color: tw.slate400 }}>Total</Text>
+        <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: "600", color: tw.slate900 }}>₹{order.pricing?.total ?? order.total ?? 0}</Text>
+        <ChevronRight size={16} color={tw.slate300} />
+      </View>
+    </Pressable>
+  );
+});
+
+function Header({ title }) {
+  return (
+    <View style={styles.header}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={goBack} style={styles.back}><ChevronLeft size={22} color={tw.slate800} /></Pressable>
+      <Text heading style={{ fontSize: 20, lineHeight: 28, fontWeight: "600", letterSpacing: -0.5, color: tw.slate900 }}>{title}</Text>
     </View>
   );
 }
+const loadOrders = async () => {
+  const res = await quick.getOrders();
+  return [res?.result, res?.results].find(Array.isArray) || [];
+};
 
-// Web order rating: the store (required) and the delivery partner (optional).
-function RateOrder({ orderId, hasRider, onDone }) {
-  const [store, setStore] = useState(0);
-  const [rider, setRider] = useState(0);
-  const [comment, setComment] = useState("");
-  const [busy, run] = useAction();
-  const submit = () =>
-    run(
-      async () => {
-        await quick.rateOrder(orderId, {
-          restaurantRating: store,
-          ...(rider ? { deliveryPartnerRating: rider } : {}),
-          ...(comment.trim() ? { restaurantComment: comment.trim() } : {}),
-        });
-        await onDone();
-      },
-      { success: "Thanks for rating your order!" },
-    );
-  return (
-    <Card>
-      <Text style={{ fontWeight: "700", color: SLATE[900] }}>Rate the store</Text>
-      <Stars value={store} onChange={setStore} />
-      {hasRider ? (
-        <>
-          <Text style={{ fontWeight: "700", color: SLATE[900] }}>Rate the delivery partner</Text>
-          <Stars value={rider} onChange={setRider} />
-        </>
-      ) : null}
-      <Field placeholder="Anything to add? (optional)" value={comment} onChangeText={setComment} multiline />
-      <PrimaryButton title="Submit rating" disabled={!store} loading={busy} onPress={submit} style={{ marginTop: 10 }} />
-    </Card>
-  );
-}
-
-export function QuickOrderDetailScreen() {
-  const { id } = useLocalSearchParams();
-  const [busy, run] = useAction();
-  const { data: o, loading, refreshing, refresh, reload } = useLoad(async () => (await quick.getOrder(id))?.result, [id]);
-  const [, setTick] = useState(0);
-
-  // No quick-order socket events in the app yet: poll while the order is still moving.
+function OrdersScreen() {
+  const { data, setData, loading } = useLoad(async () => (await loadOrders()).filter(isQuick));
+  const ids = (data || []).map(keyOf).filter(Boolean).join("|");
   useEffect(() => {
-    if (!o || isDone(o)) return undefined;
-    const t = setInterval(() => {
-      reload();
-      setTick((n) => n + 1);
-    }, 15000);
-    return () => clearInterval(t);
-  }, [o, reload]);
-
-  const cancel = () =>
-    Alert.alert("Cancel order?", "This cannot be undone.", [
-      { text: "Keep order", style: "cancel" },
-      {
-        text: "Cancel order",
-        style: "destructive",
-        onPress: () =>
-          run(async () => {
-            await quick.cancelOrder(id, { reason: "Cancelled by customer" });
-            await reload();
-          }, { success: "Order cancelled." }),
+    if (!ids) return undefined;
+    return subscribeToOrder(ids.split("|"), {
+      onStatus: (p) => {
+        const id = String(p?.orderId || "").trim();
+        if (!id || !(p.orderStatus || p.workflowStatus)) return;
+        setData((list) =>
+          (list || []).map((o) => (keyOf(o) === id ? { ...o, ...(p.orderStatus ? { orderStatus: p.orderStatus } : {}), ...(p.workflowStatus ? { workflowStatus: p.workflowStatus } : {}) } : o)),
+        );
       },
-    ]);
+    });
+  }, [ids, setData]);
 
-  const p = o?.pricing || {};
-  const addr = o?.address;
-  const otp = o?.handoverOtp || o?.deliveryOtp;
-
+  if (loading && !data) {
+    return (
+      <Screen background={tw.slate50} style={{ alignItems: "center", justifyContent: "center" }}>
+        <View style={styles.loading}><ActivityIndicator color="#009966" /><Text style={{ fontSize: 14, fontWeight: "500", color: tw.slate600 }}>Loading your orders...</Text></View>
+      </Screen>
+    );
+  }
   return (
-    <Page title="Order" subtitle={o?.orderNumber ? `#${o.orderNumber}` : undefined} backTo="/quick/orders" refreshing={refreshing} onRefresh={refresh}>
-      {loading && !o ? (
-        <Loader />
-      ) : !o ? (
-        <EmptyState title="Order not found" />
-      ) : (
-        <>
-          <Card>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-              <Text style={{ fontSize: 16, fontWeight: "800", color: SLATE[900], flex: 1 }}>{o.storeName || "Store"}</Text>
-              <StatusPill status={statusOf(o)} />
-            </View>
-            <Text style={{ color: SLATE[500], fontSize: 12, marginTop: 6 }}>{formatDate(o.createdAt, true)}</Text>
-            {addr?.formattedAddress ? <Text style={{ color: SLATE[600], fontSize: 12, marginTop: 6 }}>{addr.formattedAddress}</Text> : null}
-          </Card>
-
-          {otp && !isDone(o) ? (
-            <Section title="Delivery OTP">
-              <Card>
-                <Text style={{ fontSize: 26, fontWeight: "800", letterSpacing: 6, color: SLATE[900], textAlign: "center" }}>{otp}</Text>
-                <Text style={{ fontSize: 12, color: SLATE[500], textAlign: "center", marginTop: 4 }}>Share this with the delivery partner on arrival.</Text>
-              </Card>
-            </Section>
-          ) : null}
-
-          {o.dispatch?.deliveryPartnerName || o.rider?.name ? (
-            <Section title="Delivery partner">
-              <Card>
-                <Text style={{ fontWeight: "700", color: SLATE[900] }}>{o.rider?.name || o.dispatch.deliveryPartnerName}</Text>
-                {o.rider?.phone ? <Text style={{ color: SLATE[500], fontSize: 12, marginTop: 2 }}>{o.rider.phone}</Text> : null}
-              </Card>
-            </Section>
-          ) : null}
-
-          <Section title="Items">
-            <Card>
-              {(o.items || []).map((it, i) => (
-                <View key={i}>
-                  {i > 0 ? <Divider /> : null}
-                  <KeyValue
-                    label={`${it.name}${it.variantName ? ` (${it.variantName})` : ""} × ${it.quantity}`}
-                    value={rupees(Number(it.price) * Number(it.quantity))}
-                  />
-                </View>
-              ))}
-            </Card>
-          </Section>
-
-          <Section title="Bill">
-            <Card>
-              {p.subtotal != null ? <KeyValue label="Item total" value={rupees(p.subtotal)} /> : null}
-              {p.deliveryFee ? <KeyValue label="Delivery" value={rupees(p.deliveryFee)} /> : null}
-              {p.platformFee ? <KeyValue label="Platform fee" value={rupees(p.platformFee)} /> : null}
-              {p.tax ? <KeyValue label="GST" value={rupees(p.tax)} /> : null}
-              {p.discount ? <KeyValue label="Discount" value={`- ${rupees(p.discount)}`} /> : null}
-              <Divider />
-              <KeyValue label="Total" value={rupees(p.total ?? o.total)} strong />
-              <KeyValue label="Payment" value={`${titleCase(o.payment?.method || o.paymentMethod)} · ${titleCase(o.payment?.status || o.paymentStatus)}`} />
-            </Card>
-          </Section>
-
-          {(o.items || []).some((it) => it.returnEligible && Number(it.remainingReturnableQuantity) > 0) ? (
-            <View style={{ marginTop: 18 }}>
-              <PrimaryButton title="Return items" variant="outline" onPress={() => router.push(`/quick/orders/${keyOf(o)}/return`)} />
-            </View>
-          ) : null}
-
-          {String(statusOf(o)).toLowerCase() === "delivered" ? (
-            <Section title="Your rating">
-              {o.ratings?.seller?.rating || o.ratings?.restaurant?.rating ? (
-                <Card>
-                  <Text style={{ color: "#F59E0B", fontSize: 18 }}>{"★".repeat(Number(o.ratings?.seller?.rating || o.ratings?.restaurant?.rating) || 0)}</Text>
-                </Card>
-              ) : (
-                <RateOrder orderId={keyOf(o)} hasRider={Boolean(o.dispatch?.deliveryPartnerId)} onDone={reload} />
-              )}
-            </Section>
-          ) : null}
-
-          {!isDone(o) && ["confirmed", "created", "pending", "placed", "accepted"].includes(String(statusOf(o)).toLowerCase()) ? (
-            <View style={{ marginTop: 18 }}>
-              <PrimaryButton title="Cancel order" variant="outline" tone="#DC2626" disabled={busy} onPress={cancel} />
-            </View>
-          ) : null}
-        </>
-      )}
-    </Page>
+    <Screen background={tw.slate50}>
+      <Header title="My Orders" />
+      <FlatList
+        data={data || []}
+        keyExtractor={keyOf}
+        refreshControl={<ScreenRefreshControl />}
+        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: NAV_CLEARANCE }}
+        renderItem={({ item }) => <OrderCard order={item} />}
+        ListEmptyComponent={
+          <View style={{ alignItems: "center", paddingVertical: 80 }}>
+            <Package size={56} color={tw.slate300} />
+            <Text heading style={{ marginTop: 16, marginBottom: 4, fontSize: 16, lineHeight: 24, fontWeight: "600", color: tw.slate900 }}>No orders yet</Text>
+            <Text style={{ maxWidth: 260, marginBottom: 24, textAlign: "center", fontSize: 14, lineHeight: 20, color: tw.slate500 }}>When you place an order, it will appear here so you can track it easily.</Text>
+            <Pressable accessibilityRole="button" onPress={() => router.push("/quick/categories")} style={styles.start}><Text style={{ fontSize: 14, lineHeight: 20, fontWeight: "600", color: "#ffffff" }}>Start Shopping</Text></Pressable>
+          </View>
+        }
+      />
+    </Screen>
   );
 }
+export const QuickOrdersScreen = withScreenRefresh(OrdersScreen);
+
+const orderIdOf = (order) => order.orderId || order.mongoId || order._id;
+export function QuickOrderDetailScreen() {
+  return (
+    <OrderTrackingScreen
+      quick
+      renderBeforeStatus={({ order, delivered, cancelled }) => (delivered || cancelled ? null : <DeliveryCode orderId={orderIdOf(order)} />)}
+      renderExtras={({ order, delivered }) => (delivered ? <ReturnSection order={order} orderId={orderIdOf(order)} /> : null)}
+    />
+  );
+}
+
+function MoneyRow({ Icon, tone, title, lines, amount, color, first }) {
+  return (
+    <View style={[styles.moneyRow, !first && { borderTopWidth: 1, borderTopColor: tw.slate100 }]}>
+      <View style={[styles.moneyIcon, { backgroundColor: tone }]}><Icon size={19} color={color === tw.slate900 ? tw.slate700 : color} /></View>
+      <View style={{ flex: 1 }}>
+        <Text heading style={{ fontSize: 14, lineHeight: 20, fontWeight: "600", color: tw.slate800 }}>{title}</Text>
+        {lines.filter(Boolean).map((line) => <Text key={line} style={{ fontSize: 11, lineHeight: 16, color: tw.slate500 }}>{line}</Text>)}
+      </View>
+      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: "600", color }}>{amount}</Text>
+    </View>
+  );
+}
+const Note = ({ title, text }) => (
+  <View style={{ alignItems: "center", paddingVertical: 44, paddingHorizontal: 24 }}>
+    <Text style={{ fontSize: 14, fontWeight: "600", color: tw.slate500, marginBottom: 4 }}>{title}</Text>
+    {text ? <Text style={{ textAlign: "center", fontSize: 11.5, lineHeight: 16, color: tw.slate400 }}>{text}</Text> : null}
+  </View>
+);
+function TransactionsScreen() {
+  const { data, loading } = useLoad(loadOrders);
+  return (
+    <Screen background={tw.slate50}>
+      <Header title="Order Transactions" />
+      <ScrollView refreshControl={<ScreenRefreshControl />} contentContainerStyle={{ padding: 16, paddingTop: 20, paddingBottom: NAV_CLEARANCE }}>
+        <View style={styles.box}>
+          <View style={styles.boxHead}>
+            <View>
+              <Text heading style={{ fontSize: 16, lineHeight: 24, fontWeight: "600", color: tw.slate800 }}>Transaction History</Text>
+              <Text style={{ fontSize: 11, lineHeight: 16, color: tw.slate500 }}>Based on your recent orders</Text>
+            </View>
+            <ReceiptIndianRupee size={20} color={tw.slate400} />
+          </View>
+      {loading && !data ? <Note title="Loading transactions..." /> : !data?.length ? <Note title="No transactions yet" text="Place an order to see your payment history here." /> : (
+        data.map((o, i) => {
+          const refund = o.paymentStatus === "refunded";
+          const fee = Math.max(0, Number(o.pricing?.platformFee) || 0);
+          const amount = Number(o.totalAmount || o.payableAmount || Number(o.pricing?.total ?? o.total ?? 0) + fee);
+          const at = o.createdAt ? new Date(o.createdAt) : null;
+          return (
+            <MoneyRow
+              key={o._id || i}
+              first={i === 0}
+              Icon={refund ? ArrowUpRight : ArrowDownLeft}
+              tone={refund ? "#fffbeb" : tw.slate100}
+              color={refund ? "#e17100" : tw.slate900}
+              title={refund ? "Refund" : "Order Payment"}
+              lines={[`#${o.orderId || o._id?.slice(-8)} • ${o.paymentMethod || "Online"}`, at && `${at.toLocaleDateString("en-IN")}, ${time(at)}`]}
+              amount={`${refund ? "+" : "-"}₹${amount}`}
+            />
+          );
+        })
+      )}
+        </View>
+      </ScrollView>
+    </Screen>
+  );
+}
+export const QuickTransactionsScreen = withScreenRefresh(TransactionsScreen);
+
+const styles = StyleSheet.create({
+  header: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "rgba(226,232,240,0.6)" },
+  back: { width: 40, height: 40, marginLeft: -4, alignItems: "center", justifyContent: "center" },
+  order: { borderRadius: 24, borderWidth: 1, borderColor: "rgba(241,245,249,0.8)", backgroundColor: "#ffffff", paddingHorizontal: 16, paddingVertical: 14, boxShadow: "0px 8px 24px rgba(15,23,42,0.06)" },
+  thumb: { width: 48, height: 48, borderRadius: 14, overflow: "hidden", borderWidth: 1, borderColor: tw.slate200, backgroundColor: tw.slate50, alignItems: "center", justifyContent: "center" },
+  status: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4 },
+  statusDot: { width: 16, height: 16, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.8)", alignItems: "center", justifyContent: "center" },
+  orderFoot: { flexDirection: "row", alignItems: "center", gap: 6, borderTopWidth: 1, borderTopColor: tw.slate100, paddingTop: 12 },
+  loading: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 24, borderWidth: 1, borderColor: tw.slate100, backgroundColor: "#ffffff", paddingHorizontal: 16, paddingVertical: 12 },
+  start: { borderRadius: 999, backgroundColor: BRAND, paddingHorizontal: 28, paddingVertical: 10 },
+  box: { borderRadius: 14, borderWidth: 1, borderColor: tw.slate200, backgroundColor: "#ffffff", overflow: "hidden" },
+  boxHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: tw.slate100 },
+  moneyRow: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 14 },
+  moneyIcon: { width: 40, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+});

@@ -11,13 +11,13 @@ import { BatteryCharging, Bell, MapPin, Phone, Siren, Users } from "lucide-react
 import * as SosGuard from "../../../modules/sos-guard";
 import { Text, toast } from "../../components/ui";
 import { Card, EmptyState, Loader, Page, PrimaryButton, Section, SLATE, useLoad } from "../../components/kit";
-import LiveMap from "../../components/kit/LiveMap";
-import { useLocationShare } from "../../hooks/useLocationShare";
+import TileMap from "../../components/security/TileMap";
+import useLocationShare from "../../hooks/useLocationShare";
 import { securityApi, timeAgo } from "../../api/security";
 import { subscribeToUserEvents } from "../../lib/socket";
 import { API_BASE_URL } from "../../config";
 
-const INK = "#1C1A17"; // SecurityScreens' INK; not imported because that file imports this one
+const INK = "#1C1A17"; // QR Security ink (components/security/ui T.ink)
 const BG = "#FBF8F3";
 const RED = "#DC2626";
 
@@ -215,7 +215,7 @@ export function SosScreen() {
           </View>
           {active?.lastLocation ? (
             <View style={{ marginTop: 12 }}>
-              <LiveMap trail={active.trail || []} position={active.lastLocation} height={200} color={RED} />
+              <TileMap key={active.id} trail={active.trail || []} position={active.lastLocation} height={200} />
             </View>
           ) : null}
           <PrimaryButton tone="#15803D" style={{ marginTop: 12 }} loading={busy === "safe"} title="I'm safe" onPress={markSafe} />
@@ -386,7 +386,7 @@ export function SosLiveScreen() {
 
       {pos ? (
         <View style={{ marginTop: 12 }}>
-          <LiveMap trail={sos.trail || []} position={pos} height={300} color={RED} />
+          <TileMap key={sos.id || sos._id} trail={sos.trail || []} position={pos} height={300} />
         </View>
       ) : null}
 

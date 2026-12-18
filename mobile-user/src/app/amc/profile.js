@@ -1,5 +1,5 @@
 import { Redirect } from "expo-router";
 
 export default function Screen() {
-  return <Redirect href="/profile" />;
+  return <Redirect href="/profile?from=amc" />;
 }

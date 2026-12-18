@@ -1,385 +1,219 @@
-// Pieces of CategoryPage.jsx: sticky header (back, search, category rail, filter chips),
-// "Matched Dishes" cards, "All Restaurants" cards and the filters-and-sorting sheet.
+// Pieces of the category page (CategoryPage.jsx): header, dish tiles, cards and the filter sheet.
+import { LinearGradient } from "expo-linear-gradient";
 import {
-  ArrowDownUp,
-  ArrowLeft,
-  BadgePercent,
-  Bookmark,
-  Clock,
-  IndianRupee,
-  MapPin,
-  Search,
-  ShieldCheck,
-  SlidersHorizontal,
-  Star,
-  Timer,
-  UtensilsCrossed,
+  ArrowDownUp, ArrowLeft, BadgePercent, Bookmark, Clock, Grid2x2, IndianRupee, MapPin, Search, ShieldCheck, SlidersHorizontal, Star, Timer,
 } from "lucide-react-native";
 import { memo, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import {
-  RestaurantCarouselStateProvider,
-  RestaurantImageCarousel,
-  RestaurantOfferBanner,
-} from "../restaurant-cards";
-import { AppImage, BottomSheet, ScalePressable, Skeleton, Text, inputFont } from "../ui";
-import { useTheme } from "../../theme/ThemeContext";
-import { shadow, tw } from "../../theme/tokens";
+import { Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
+import { tw } from "../../theme/tokens";
+import { AppImage, BottomSheet, Skeleton, Text, inputFont } from "../ui";
 
-// ---------------- Header ----------------
+const ORANGE = "#FF6A00";
 
 export function CategorySearchRow({ onBack, value, onChangeText }) {
-  const { isDark } = useTheme();
   return (
-    <View style={[styles.searchRow, { borderBottomColor: isDark ? tw.gray800 : tw.gray100 }]}>
-      <Pressable onPress={onBack} hitSlop={6} style={({ pressed }) => [styles.backBtn, pressed && { backgroundColor: isDark ? tw.gray800 : tw.gray100 }]}>
-        <ArrowLeft size={16} color={isDark ? tw.gray300 : tw.gray700} />
+    <View style={styles.searchRow}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={6} onPress={onBack} style={[styles.back, styles.center]}>
+        <ArrowLeft size={20} color={tw.gray700} />
       </Pressable>
-      <View style={{ flex: 1, justifyContent: "center" }}>
-        <Search size={14} color={tw.gray500} style={{ position: "absolute", left: 10, zIndex: 1 }} />
+      <View style={styles.searchBox}>
+        <Search size={16} color={tw.gray500} />
         <TextInput
           value={value}
           onChangeText={onChangeText}
-          placeholder="Search..."
-          placeholderTextColor={isDark ? tw.gray400 : tw.gray600}
-          style={[
-            styles.searchInput,
-            inputFont,
-            {
-              borderColor: isDark ? tw.gray700 : tw.gray300,
-              backgroundColor: isDark ? "#1a1a1a" : tw.gray50,
-              color: isDark ? "#ffffff" : tw.gray900,
-            },
-          ]}
+          returnKeyType="search"
+          placeholder="Restaurant name or a dish..."
+          placeholderTextColor={tw.gray600}
+          style={[styles.searchInput, inputFont]}
         />
       </View>
     </View>
   );
 }
 
-export function CategoryRail({ categories, loading, selectedCategory, onSelect }) {
-  const { colors, isDark } = useTheme();
+export function CategoryRail({ categories, loading, selected, onSelect }) {
+  const { width } = useWindowDimensions();
   const scrollRef = useRef(null);
-  const layoutsRef = useRef({});
-  const [railWidth, setRailWidth] = useState(0);
-  const visible = categories.filter((cat) => cat.id !== "all" && cat.slug !== "all");
-  const selectedKey = visible.find((cat) => selectedCategory === (cat.slug || cat.id) || selectedCategory === cat.id)?.id;
-
-  const centerSelected = (key, width) => {
-    const layout = key ? layoutsRef.current[key] : null;
-    if (!layout || !width) return;
-    scrollRef.current?.scrollTo({ x: Math.max(0, layout.x + layout.width / 2 - width / 2), animated: true });
+  const layouts = useRef({});
+  const center = (slug) => {
+    const at = layouts.current[slug];
+    if (at) scrollRef.current?.scrollTo({ x: Math.max(0, at.x + at.width / 2 - width / 2), animated: true });
   };
   useEffect(() => {
-    centerSelected(selectedKey, railWidth);
-  }, [selectedKey, railWidth]);
+    const at = layouts.current[selected];
+    if (at) scrollRef.current?.scrollTo({ x: Math.max(0, at.x + at.width / 2 - width / 2), animated: true });
+  }, [selected, width]);
 
   return (
-    <View style={[styles.rail, { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderBottomColor: isDark ? tw.gray800 : tw.gray100 }]}>
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        onLayout={(e) => setRailWidth(e.nativeEvent.layout.width)}
-        contentContainerStyle={{ gap: 16, paddingHorizontal: 16, paddingVertical: 12 }}
-      >
-        {loading ? (
-          Array.from({ length: 8 }).map((_, i) => (
-            <View key={`cat-skel-${i}`} style={{ alignItems: "center", gap: 8, paddingBottom: 8 }}>
-              <Skeleton style={{ width: 64, height: 64, borderRadius: 999 }} />
-              <Skeleton style={{ width: 48, height: 12, borderRadius: 4 }} />
-            </View>
-          ))
-        ) : visible.length > 0 ? (
-          visible.map((cat) => {
-            const isSelected = cat.id === selectedKey;
+    <ScrollView ref={scrollRef} horizontal showsHorizontalScrollIndicator={false} style={styles.rail} contentContainerStyle={styles.railContent}>
+      {loading
+        ? [0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} style={{ width: 64, height: 64, borderRadius: 32, marginBottom: 30 }} />)
+        : categories.map((c) => {
+            const on = c.slug === selected;
             return (
               <Pressable
-                key={cat.id}
-                onPress={() => onSelect(cat)}
+                key={c.slug}
+                onPress={() => onSelect(c.slug)}
                 onLayout={(e) => {
-                  layoutsRef.current[cat.id] = e.nativeEvent.layout;
-                  if (isSelected) centerSelected(cat.id, railWidth);
+                  layouts.current[c.slug] = e.nativeEvent.layout;
+                  if (on) center(c.slug);
                 }}
-                style={[styles.railItem, isSelected && { borderBottomWidth: 2, borderBottomColor: colors.primary }]}
+                style={[styles.railItem, on && { borderBottomColor: ORANGE }]}
               >
-                {cat.image ? (
-                  <View style={[styles.railCircle, { borderColor: isSelected ? colors.primary : "transparent" }, isSelected && shadow.lg]}>
-                    <AppImage src={cat.image} width={64} placeholderType="none" style={StyleSheet.absoluteFill} />
-                  </View>
-                ) : (
-                  <View
-                    style={[
-                      styles.railCircle,
-                      styles.center,
-                      {
-                        backgroundColor: isSelected ? colors.primary + (isDark ? "33" : "1A") : isDark ? tw.gray800 : tw.gray100,
-                        borderColor: isSelected ? colors.primary : "transparent",
-                      },
-                      isSelected && shadow.lg,
-                    ]}
-                  >
-                    <Text style={{ fontSize: 14, fontWeight: "600", color: isDark ? tw.gray300 : tw.gray600 }}>
-                      {String(cat.name || "?").trim().slice(0, 2).toUpperCase()}
-                    </Text>
-                  </View>
-                )}
-                <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "500", color: isSelected ? colors.primary : isDark ? tw.gray400 : tw.gray600 }}>
-                  {cat.name}
-                </Text>
+                <View
+                  style={[
+                    styles.circle,
+                    styles.center,
+                    c.slug === "all" && { borderColor: tw.gray200, backgroundColor: "#ffffff" },
+                    on && { borderColor: ORANGE, backgroundColor: "#FFF5F5", boxShadow: "0px 10px 15px -3px rgba(0,0,0,0.1)" },
+                  ]}
+                >
+                  {c.slug === "all" ? (
+                    <Grid2x2 size={24} color={on ? ORANGE : tw.gray500} />
+                  ) : c.image ? (
+                    <AppImage src={c.image} width={64} style={[StyleSheet.absoluteFill, { borderRadius: 32 }]} />
+                  ) : (
+                    <Text style={{ fontSize: 14, fontWeight: "600", color: tw.gray600 }}>{c.name.slice(0, 2).toUpperCase()}</Text>
+                  )}
+                </View>
+                <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: "500", color: on ? ORANGE : tw.gray600 }}>{c.name}</Text>
               </Pressable>
             );
-          })
-        ) : (
-          <View style={[styles.center, { paddingVertical: 16 }]}>
-            <Text style={{ fontSize: 14, color: isDark ? tw.gray400 : tw.gray600 }}>No categories available</Text>
-          </View>
-        )}
-      </ScrollView>
-    </View>
+          })}
+    </ScrollView>
   );
 }
 
+const CHIP_ROWS = [
+  [
+    { id: "under-30-mins", label: "Under 30 mins" },
+    { id: "delivery-under-45", label: "Under 45 mins" },
+    { id: "rating-4-plus", label: "Rating 4.0+" },
+    { id: "rating-45-plus", label: "Rating 4.5+" },
+  ],
+  [
+    { id: "distance-under-1km", label: "Under 1km", Icon: MapPin },
+    { id: "distance-under-2km", label: "Under 2km", Icon: MapPin },
+    { id: "flat-50-off", label: "Flat 50% OFF" },
+    { id: "under-250", label: "Under ₹250" },
+  ],
+];
+
 function Chip({ label, Icon, active, onPress }) {
-  const { colors, isDark } = useTheme();
-  const fg = active ? "#ffffff" : isDark ? "#ffffff" : "#000000";
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.chip,
-        active
-          ? { backgroundColor: pressed ? colors.secondary : colors.primary, borderColor: colors.primary }
-          : { backgroundColor: pressed ? (isDark ? tw.gray800 : tw.gray50) : isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? tw.gray800 : tw.gray200 },
-      ]}
-    >
-      {Icon ? <Icon size={14} color={active ? "#ffffff" : isDark ? "#ffffff" : tw.gray900} /> : null}
-      <Text style={{ fontSize: 12, fontWeight: "700", color: fg }}>{label}</Text>
+    <Pressable onPress={onPress} style={[styles.chip, active && { backgroundColor: ORANGE, borderColor: ORANGE }]}>
+      {Icon ? <Icon size={14} color={active ? "#ffffff" : tw.gray900} /> : null}
+      <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: "700", color: active ? "#ffffff" : "#000000" }}>{label}</Text>
     </Pressable>
   );
 }
 
-const ROW1 = [
-  { id: "under-30-mins", label: "Under 30 mins" },
-  { id: "delivery-under-45", label: "Under 45 mins" },
-  { id: "rating-4-plus", label: "Rating 4.0+" },
-  { id: "rating-45-plus", label: "Rating 4.5+" },
-];
-const ROW2 = [
-  { id: "distance-under-1km", label: "Under 1km", icon: MapPin },
-  { id: "distance-under-2km", label: "Under 2km", icon: MapPin },
-  { id: "flat-50-off", label: "Flat 50% OFF" },
-  { id: "under-250", label: "Under ₹250" },
-];
-
-export function CategoryFilterChips({ activeFilters, onToggle, onOpenFilters }) {
-  const { isDark } = useTheme();
+export function CategoryChips({ filters, onToggle, onOpenFilters }) {
   return (
-    <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 8 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-        <Pressable
-          onPress={onOpenFilters}
-          style={({ pressed }) => [
-            styles.chip,
-            { backgroundColor: pressed ? (isDark ? tw.gray800 : tw.gray50) : isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? tw.gray800 : tw.gray200 },
-          ]}
-        >
-          <SlidersHorizontal size={14} color={isDark ? "#ffffff" : tw.gray900} />
-          <Text style={{ fontSize: 12, fontWeight: "700", color: isDark ? "#ffffff" : "#000000" }}>Filters</Text>
-        </Pressable>
-        {ROW1.map((f) => (
-          <Chip key={f.id} label={f.label} active={activeFilters.has(f.id)} onPress={() => onToggle(f.id)} />
-        ))}
-      </ScrollView>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-        {ROW2.map((f) => (
-          <Chip key={f.id} label={f.label} Icon={f.icon} active={activeFilters.has(f.id)} onPress={() => onToggle(f.id)} />
-        ))}
-      </ScrollView>
+    <View style={{ gap: 12, paddingVertical: 12 }}>
+      {CHIP_ROWS.map((row, i) => (
+        <ScrollView key={row[0].id} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+          {i === 0 ? <Chip label="Filters" Icon={SlidersHorizontal} onPress={onOpenFilters} /> : null}
+          {row.map((f) => (
+            <Chip key={f.id} label={f.label} Icon={f.Icon} active={filters.includes(f.id)} onPress={() => onToggle(f.id)} />
+          ))}
+        </ScrollView>
+      ))}
     </View>
   );
 }
 
-// ---------------- Cards ----------------
+const Rating = ({ value, size = 14 }) => (
+  <>
+    <Text style={{ fontSize: size, lineHeight: size + 6, fontWeight: "700", color: "#ffffff" }}>{value || "New"}</Text>
+    <Star size={size - 2} color="#ffffff" fill="#ffffff" />
+  </>
+);
 
-export const MatchedDishCard = memo(function MatchedDishCard({ row, isClosed, greyed, onPress }) {
-  const { isDark } = useTheme();
-  const [imgFailed, setImgFailed] = useState(false);
-  const price = Number(row.categoryDishPrice || row.featuredPrice || 0);
+/** Small square tile of "Recommended for you". */
+export const DishTile = memo(function DishTile({ row, width, onOpen }) {
   return (
-    <ScalePressable
-      scaleTo={0.98}
-      disabled={isClosed}
-      onPress={onPress}
-      style={[
-        styles.dishCard,
-        { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? tw.gray800 : tw.gray100, opacity: greyed ? 0.75 : 1 },
-      ]}
-    >
-      <View style={[styles.dishImage, { backgroundColor: isDark ? tw.gray800 : tw.gray50, borderColor: isDark ? tw.gray700 : tw.gray100 }]}>
-        {row.categoryDishImage && !imgFailed ? (
-          <AppImage
-            src={row.categoryDishImage}
-            width={96}
-            placeholderType="none"
-            style={StyleSheet.absoluteFill}
-            onError={() => setImgFailed(true)}
-          />
-        ) : (
-          <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: isDark ? tw.gray800 : tw.gray100 }]}>
-            <UtensilsCrossed size={32} color={tw.gray300} />
-          </View>
-        )}
-        <View style={styles.vegDotBox}>
-          <View style={{ width: 10, height: 10, borderRadius: 999, backgroundColor: row.categoryDishFoodType === "Veg" ? tw.green500 : tw.red500 }} />
-        </View>
-        {isClosed ? (
-          <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: "rgba(0,0,0,0.4)", zIndex: 20 }]}>
-            <View style={[styles.offlineTag, { paddingHorizontal: 8, paddingVertical: 4 }]}>
-              <Text style={{ color: "#ffffff", fontWeight: "900", fontSize: 10, letterSpacing: 1.5 }}>OFFLINE</Text>
-            </View>
-          </View>
+    <Pressable onPress={() => onOpen(row)} style={{ width }}>
+      <View style={[styles.tile, { width, height: width }]}>
+        <AppImage src={row.dishImage || row.image} width={width} style={StyleSheet.absoluteFill} />
+        {row.offer ? (
+          <LinearGradient colors={[ORANGE, "#C83C00"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.tileOffer}>
+            <Text numberOfLines={2} style={{ fontSize: 10, lineHeight: 15, fontWeight: "600", color: "#ffffff" }}>{row.offer}</Text>
+          </LinearGradient>
         ) : null}
-      </View>
-      <View style={{ flex: 1, paddingVertical: 4, minWidth: 0 }}>
-        <View style={{ flexDirection: "row", marginBottom: 6 }}>
-          <View style={[styles.pill, { backgroundColor: isDark ? "rgba(80,7,36,0.3)" : "#fdf2f8" }]}>
-            <Text numberOfLines={1} style={{ fontSize: 9, fontWeight: "700", letterSpacing: 0.9, color: isDark ? "#fb64b6" : "#c6005c" }}>
-              {String(row.name || "").toUpperCase()}
-            </Text>
-          </View>
-        </View>
-        <Text numberOfLines={2} style={{ fontSize: 14, fontWeight: "700", lineHeight: 18, marginBottom: 8, color: isDark ? "#ffffff" : tw.gray900 }}>
-          {row.categoryDishName || row.featuredDish || row.name}
-        </Text>
-        <View style={{ marginTop: "auto", flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 8 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <Star size={12} color={tw.red500} fill={tw.red500} />
-              <Text style={{ fontSize: 12, fontWeight: "600", color: isDark ? tw.gray300 : tw.gray700 }}>{row.rating || "New"}</Text>
-            </View>
-            {row.deliveryTime ? (
-              <>
-                <View style={{ width: 4, height: 4, borderRadius: 999, backgroundColor: isDark ? tw.gray600 : tw.gray300 }} />
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <Clock size={12} color={isDark ? tw.gray400 : tw.gray500} />
-                  <Text style={{ fontSize: 12, color: isDark ? tw.gray400 : tw.gray500 }}>{row.deliveryTime}</Text>
-                </View>
-              </>
-            ) : null}
-          </View>
-          <Text style={{ fontSize: 14, fontWeight: "700", color: isDark ? "#ffffff" : tw.gray900 }}>₹{price.toFixed(2)}</Text>
+        <View style={styles.tileRating}>
+          <Rating value={row.rating} size={11} />
         </View>
       </View>
-    </ScalePressable>
+      <Text heading numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, fontWeight: "600", color: tw.gray900 }}>{row.dishName}</Text>
+      <Text numberOfLines={1} style={{ fontSize: 10, lineHeight: 15, color: tw.gray500 }}>{row.name}</Text>
+      {row.deliveryTime ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <Clock size={10} color={tw.gray500} />
+          <Text style={{ fontSize: 10, lineHeight: 15, color: tw.gray500 }}>{row.deliveryTime}</Text>
+        </View>
+      ) : null}
+    </Pressable>
   );
 });
 
-export const CategoryRestaurantCard = memo(function CategoryRestaurantCard({ restaurant, index, isClosed, greyed, isFavorite, onToggleFavorite, onPress }) {
-  const { isDark } = useTheme();
-  const hasRecommendedImage =
-    Array.isArray(restaurant.recommendedItems) &&
-    restaurant.recommendedItems.some((item) => {
-      const url = item?.image || item?.imageUrl || item?.photoUrl;
-      return typeof url === "string" && url.trim().length > 0;
-    });
-  const dishName = restaurant.categoryDishName || restaurant.featuredDish;
+/** Large card of "All restaurants": a dish inside a category, a restaurant under "All". */
+export const CategoryCard = memo(function CategoryCard({ row, saved, onOpen, onToggleSaved }) {
+  const { width } = useWindowDimensions();
+  const badge = row.dishName
+    ? `₹${row.dishPrice || row.featuredPrice || 0}`
+    : row.featuredDish
+      ? [row.featuredDish, row.featuredPrice ? `₹${row.featuredPrice}` : ""].filter(Boolean).join(" • ")
+      : "";
+  const when = [row.deliveryTime, row.distance].filter(Boolean).join("  |  ");
   return (
-    <ScalePressable scaleTo={0.98} disabled={isClosed} onPress={onPress}>
-      <RestaurantCarouselStateProvider>
-        <View
-          style={[
-            styles.restCard,
-            shadow.md,
-            { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? tw.gray800 : tw.gray100, opacity: greyed ? 0.75 : 1 },
-          ]}
-        >
-          <View style={styles.restImage}>
-            <RestaurantImageCarousel
-              restaurant={restaurant}
-              priority={index < 3}
-              autoPlay
-              height={192}
-              radiusStyle={{ borderTopLeftRadius: 16, borderTopRightRadius: 16 }}
-            />
-            {isClosed ? (
-              <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: "rgba(0,0,0,0.4)", zIndex: 20 }]}>
-                <View style={styles.offlineTag}>
-                  <Text style={{ color: "#ffffff", fontWeight: "900", fontSize: 12, letterSpacing: 1.5 }}>OFFLINE</Text>
-                </View>
-              </View>
-            ) : null}
-            {!hasRecommendedImage && dishName ? (
-              <View style={styles.dishBadge}>
-                <Text numberOfLines={1} style={{ color: "#ffffff", fontSize: 12, fontWeight: "600" }}>
-                  {`${dishName} • ₹${restaurant.categoryDishPrice || restaurant.featuredPrice || 0}`}
-                </Text>
-              </View>
-            ) : null}
-            {restaurant.isAd ? (
-              <View style={styles.adBadge}>
-                <Text style={{ color: "#ffffff", fontSize: 10 }}>Ad</Text>
-              </View>
-            ) : null}
-            <Pressable
-              onPress={onToggleFavorite}
-              hitSlop={4}
-              style={[styles.bookmarkBtn, shadow.sm, { backgroundColor: isDark ? "rgba(26,26,26,0.95)" : "rgba(255,255,255,0.95)" }]}
-            >
-              <Bookmark
-                size={20}
-                strokeWidth={2}
-                color={isFavorite ? tw.red500 : isDark ? tw.gray400 : tw.gray600}
-                fill={isFavorite ? tw.red500 : "transparent"}
-              />
-            </Pressable>
+    <Pressable onPress={() => onOpen(row)} style={styles.card}>
+      <View style={styles.cardImage}>
+        <AppImage src={row.dishImage || row.image} width={width - 32} style={StyleSheet.absoluteFill} />
+        {badge ? (
+          <View style={styles.badge}>
+            <Text numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, fontWeight: "500", color: "#ffffff" }}>{badge}</Text>
           </View>
-          <View style={{ padding: 16, backgroundColor: isDark ? "#1a1a1a" : "#ffffff" }}>
-            <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
-              <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, fontWeight: "700", color: isDark ? "#ffffff" : tw.gray900 }}>
-                {restaurant.name}
-              </Text>
-              <View style={[styles.ratingBadge, shadow.sm]}>
-                <Text style={{ fontSize: 14, fontWeight: "700", color: "#ffffff" }}>{restaurant.rating || "New"}</Text>
-                <Star size={14} color="#ffffff" fill="#ffffff" />
-              </View>
-            </View>
-            {restaurant.deliveryTime || restaurant.distance ? (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 }}>
-                {restaurant.deliveryTime ? (
-                  <>
-                    <Clock size={16} strokeWidth={1.5} color={isDark ? tw.gray400 : tw.gray500} />
-                    <Text style={{ fontSize: 14, fontWeight: "500", color: isDark ? tw.gray400 : tw.gray500 }}>{restaurant.deliveryTime}</Text>
-                  </>
-                ) : null}
-                {restaurant.deliveryTime && restaurant.distance ? (
-                  <Text style={{ marginHorizontal: 4, color: isDark ? tw.gray700 : tw.gray300 }}>|</Text>
-                ) : null}
-                {restaurant.distance ? (
-                  <Text style={{ fontSize: 14, fontWeight: "500", color: isDark ? tw.gray400 : tw.gray500 }}>{restaurant.distance}</Text>
-                ) : null}
-              </View>
-            ) : null}
-            <RestaurantOfferBanner restaurant={restaurant} />
+        ) : null}
+        {row.isAd ? (
+          <View style={styles.ad}>
+            <Text style={{ fontSize: 10, color: "#ffffff" }}>Ad</Text>
+          </View>
+        ) : null}
+        <Pressable accessibilityLabel={saved ? "Remove bookmark" : "Bookmark"} hitSlop={6} onPress={() => onToggleSaved(row.id)} style={[styles.bookmark, styles.center]}>
+          <Bookmark size={20} color={saved ? tw.gray800 : tw.gray600} fill={saved ? tw.gray800 : "none"} />
+        </Pressable>
+      </View>
+      <View style={{ padding: 12 }}>
+        <View style={styles.nameRow}>
+          <View style={{ flex: 1 }}>
+            <Text heading numberOfLines={1} style={{ fontSize: 16, lineHeight: 24, fontWeight: "700", color: tw.gray900 }}>{row.dishName || row.name}</Text>
+            {row.dishName ? <Text numberOfLines={1} style={{ marginTop: 4, fontSize: 14, lineHeight: 20, color: tw.gray500 }}>{row.name}</Text> : null}
+          </View>
+          <View style={styles.rating}>
+            <Rating value={row.rating} />
           </View>
         </View>
-      </RestaurantCarouselStateProvider>
-    </ScalePressable>
+        {when ? (
+          <View style={styles.line}>
+            <Clock size={16} color={tw.gray500} strokeWidth={1.5} />
+            <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: "500", color: tw.gray500 }}>{when}</Text>
+          </View>
+        ) : null}
+        {row.offer ? (
+          <View style={[styles.line, { gap: 8 }]}>
+            <BadgePercent size={16} color={ORANGE} />
+            <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "500", color: tw.gray700 }}>{row.offer}</Text>
+          </View>
+        ) : null}
+      </View>
+    </Pressable>
   );
 });
 
 // ---------------- Filter sheet ----------------
 
-const TABS = [
-  { id: "sort", label: "Sort By", icon: ArrowDownUp },
-  { id: "time", label: "Time", icon: Timer },
-  { id: "rating", label: "Rating", icon: Star },
-  { id: "distance", label: "Distance", icon: MapPin },
-  { id: "price", label: "Dish Price", icon: IndianRupee },
-  { id: "offers", label: "Offers", icon: BadgePercent },
-  { id: "trust", label: "Trust", icon: ShieldCheck },
-];
-const SORT_OPTIONS = [
+const SORTS = [
   { id: null, label: "Relevance" },
   { id: "price-low", label: "Price: Low to High" },
   { id: "price-high", label: "Price: High to Low" },
@@ -387,187 +221,93 @@ const SORT_OPTIONS = [
   { id: "rating-low", label: "Rating: Low to High" },
 ];
 
-export function CategoryFilterSheet({ visible, onClose, sortBy, setSortBy, activeFilters, onToggle, onClearAll, onShowResults }) {
-  const { colors, isDark } = useTheme();
-  const [activeTab, setActiveTab] = useState("sort");
-  const [activeScrollSection, setActiveScrollSection] = useState("sort");
+// All sections sit in one scroll; the tabs on the left jump to them.
+const SECTIONS = [
+  { id: "sort", tab: "Sort By", title: "Sort by", Icon: ArrowDownUp, rows: SORTS },
+  { id: "time", tab: "Time", title: "Estimated Time", Icon: Timer, tiles: [{ id: "under-30-mins", label: "Under 30 mins" }, { id: "delivery-under-45", label: "Under 45 mins" }] },
+  { id: "rating", tab: "Rating", title: "Restaurant Rating", Icon: Star, tiles: [{ id: "rating-35-plus", label: "Rated 3.5+" }, { id: "rating-4-plus", label: "Rated 4.0+" }, { id: "rating-45-plus", label: "Rated 4.5+" }] },
+  { id: "distance", tab: "Distance", title: "Distance", Icon: MapPin, tiles: [{ id: "distance-under-1km", label: "Under 1 km" }, { id: "distance-under-2km", label: "Under 2 km" }] },
+  { id: "price", tab: "Dish Price", title: "Dish Price", Icon: IndianRupee, rows: [{ id: "price-under-200", label: "Under ₹200" }, { id: "under-250", label: "Under ₹250" }, { id: "price-under-500", label: "Under ₹500" }] },
+  { id: "offers", tab: "Offers", title: "Offers", Icon: BadgePercent, tiles: [{ id: "flat-50-off", label: "Flat 50% OFF" }, { id: "price-match", label: "Price Match" }] },
+  // The web lists these two without any effect.
+  { id: "trust", tab: "Trust", title: "Trust Markers", Icon: ShieldCheck, rows: [{ id: "top-rated", label: "Top Rated", inert: true }, { id: "trusted", label: "Trusted by 1000+ users", inert: true }] },
+];
+
+export function CategoryFilterSheet({ visible, onClose, filters, onToggle, sortBy, onSort, onClear }) {
+  const { width, height } = useWindowDimensions();
   const scrollRef = useRef(null);
-  const sectionY = useRef({});
-  const heightRef = useRef(0);
+  const tops = useRef({});
+  const [tab, setTab] = useState("sort");
+  const half = Math.floor((width - 96 - 32 - 12) / 2);
+  const any = filters.length > 0 || Boolean(sortBy);
 
-  const border = isDark ? tw.gray700 : tw.gray200;
-  const idleText = isDark ? tw.gray300 : tw.gray700;
-  const titleColor = isDark ? "#ffffff" : tw.gray900;
-  const greenActive = { borderColor: tw.green600, backgroundColor: isDark ? "rgba(20,83,45,0.2)" : tw.green50 };
-  const primaryActive = { borderColor: colors.primary, backgroundColor: isDark ? colors.primary + "33" : "#F9F9FB" };
-  const hasAny = activeFilters.size > 0 || !!sortBy;
-
-  const registerSection = (id) => (e) => {
-    sectionY.current[id] = e.nativeEvent.layout.y;
-  };
-
-  // Web IntersectionObserver with rootMargin -20% top / -70% bottom: the section crossing 20% of the pane.
   const onScroll = (e) => {
-    const line = e.nativeEvent.contentOffset.y + heightRef.current * 0.2;
-    let current = null;
-    TABS.forEach((t) => {
-      const y = sectionY.current[t.id];
-      if (y !== undefined && y <= line) current = t.id;
-    });
-    if (current && current !== activeScrollSection) {
-      setActiveScrollSection(current);
-      setActiveTab(current);
-    }
-  };
-
-  const section = (id, title, children) => (
-    <View key={id} onLayout={registerSection(id)} style={{ marginBottom: 32 }}>
-      <Text style={{ fontSize: 18, fontWeight: "600", color: titleColor, marginBottom: 16 }}>{title}</Text>
-      {children}
-    </View>
-  );
-
-  const tile = (id, label, Icon, { green = true, starFill = false } = {}) => {
-    const active = activeFilters.has(id);
-    return (
-      <Pressable key={id} onPress={() => onToggle(id)} style={[styles.tile, { borderColor: border }, active && (green ? greenActive : primaryActive)]}>
-        <Icon
-          size={24}
-          strokeWidth={starFill ? 2 : 1.5}
-          color={active ? colors.primary : starFill ? (isDark ? tw.gray500 : tw.gray400) : isDark ? tw.gray400 : tw.gray600}
-          fill={starFill && active ? colors.primary : "transparent"}
-        />
-        <Text style={{ fontSize: 14, fontWeight: "500", color: active ? colors.primary : idleText }}>{label}</Text>
-      </Pressable>
-    );
-  };
-
-  const row = (id, label) => {
-    const active = activeFilters.has(id);
-    return (
-      <Pressable key={id} onPress={() => onToggle(id)} style={[styles.optionRow, { borderColor: border }, active && greenActive]}>
-        <Text style={{ fontSize: 14, fontWeight: "500", color: active ? colors.primary : idleText }}>{label}</Text>
-      </Pressable>
-    );
+    const { contentOffset, layoutMeasurement } = e.nativeEvent;
+    const line = contentOffset.y + layoutMeasurement.height * 0.25;
+    const current = SECTIONS.filter((s) => (tops.current[s.id] ?? Infinity) <= line).pop();
+    if (current) setTab(current.id);
   };
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} maxHeight="85%" style={{ height: "85%", backgroundColor: isDark ? "#1a1a1a" : "#ffffff" }}>
-      <View style={[styles.sheetHeader, { borderBottomColor: isDark ? tw.gray800 : tw.gray200 }]}>
-        <Text style={{ fontSize: 18, fontWeight: "700", color: titleColor }}>Filters and sorting</Text>
-        <Pressable onPress={onClearAll} hitSlop={8}>
-          <Text style={{ fontSize: 14, fontWeight: "500", color: colors.primary }}>Clear all</Text>
+    <BottomSheet visible={visible} onClose={onClose} maxHeight="85%" style={{ backgroundColor: "#ffffff" }}>
+      <View style={styles.sheetHead}>
+        <Text heading style={{ fontSize: 18, lineHeight: 28, fontWeight: "700", color: tw.gray900 }}>Filters and sorting</Text>
+        <Pressable hitSlop={8} onPress={onClear}>
+          <Text style={{ fontSize: 14, fontWeight: "500", color: ORANGE }}>Clear all</Text>
         </Pressable>
       </View>
-
-      <View style={{ flex: 1, flexDirection: "row" }}>
-        <View style={[styles.sidebar, { backgroundColor: isDark ? "#0a0a0a" : tw.gray50, borderRightColor: isDark ? tw.gray800 : tw.gray200 }]}>
-          {TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeScrollSection === tab.id || activeTab === tab.id;
+      <View style={{ flexDirection: "row", height: Math.min(Math.round(height * 0.85) - 150, 560) }}>
+        <View style={styles.sidebar}>
+          {SECTIONS.map(({ id, tab: label, Icon }) => {
+            const color = tab === id ? ORANGE : tw.gray500;
             return (
               <Pressable
-                key={tab.id}
-                onPress={() => {
-                  setActiveTab(tab.id);
-                  const y = tab.id === "trust" ? undefined : sectionY.current[tab.id];
-                  if (y !== undefined) scrollRef.current?.scrollTo({ y, animated: true });
-                }}
-                style={[styles.tab, active && { backgroundColor: isDark ? "#1a1a1a" : "#ffffff" }]}
+                key={id}
+                onPress={() => scrollRef.current?.scrollTo({ y: tops.current[id] || 0, animated: true })}
+                style={[styles.tab, tab === id && { backgroundColor: "#ffffff" }]}
               >
-                {active ? <View style={[styles.tabIndicator, { backgroundColor: colors.primary }]} /> : null}
-                <Icon size={20} strokeWidth={1.5} color={active ? colors.primary : isDark ? tw.gray400 : tw.gray500} />
-                <Text style={{ fontSize: 12, fontWeight: "500", textAlign: "center", color: active ? colors.primary : isDark ? tw.gray400 : tw.gray500 }}>
-                  {tab.label}
-                </Text>
+                {tab === id ? <View style={styles.tabMark} /> : null}
+                <Icon size={20} color={color} strokeWidth={1.5} />
+                <Text style={{ fontSize: 12, lineHeight: 15, fontWeight: "500", color }}>{label}</Text>
               </Pressable>
             );
           })}
         </View>
-
-        <ScrollView
-          ref={scrollRef}
-          style={{ flex: 1 }}
-          contentContainerStyle={{ padding: 16 }}
-          scrollEventThrottle={32}
-          onScroll={onScroll}
-          onLayout={(e) => {
-            heightRef.current = e.nativeEvent.layout.height;
-          }}
-        >
-          {section("sort", "Sort by", (
-            <View style={{ gap: 12 }}>
-              {SORT_OPTIONS.map((option) => {
-                const active = sortBy === option.id;
-                return (
-                  <Pressable
-                    key={option.id || "relevance"}
-                    onPress={() => setSortBy(option.id)}
-                    style={[styles.optionRow, { borderColor: border }, active && primaryActive]}
-                  >
-                    <Text style={{ fontSize: 14, fontWeight: "500", color: active ? (isDark ? "#05df72" : tw.green600) : idleText }}>{option.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ))}
-          {section("time", "Estimated Time", (
-            <View style={styles.tileGrid}>
-              {tile("under-30-mins", "Under 30 mins", Timer, { green: false })}
-              {tile("delivery-under-45", "Under 45 mins", Timer, { green: false })}
-            </View>
-          ))}
-          {section("rating", "Restaurant Rating", (
-            <View style={styles.tileGrid}>
-              {tile("rating-35-plus", "Rated 3.5+", Star, { green: false, starFill: true })}
-              {tile("rating-4-plus", "Rated 4.0+", Star, { starFill: true })}
-              {tile("rating-45-plus", "Rated 4.5+", Star, { starFill: true })}
-            </View>
-          ))}
-          {section("distance", "Distance", (
-            <View style={styles.tileGrid}>
-              {tile("distance-under-1km", "Under 1 km", MapPin)}
-              {tile("distance-under-2km", "Under 2 km", MapPin)}
-            </View>
-          ))}
-          {section("price", "Dish Price", (
-            <View style={{ gap: 12 }}>
-              {row("price-under-200", "Under ₹200")}
-              {row("under-250", "Under ₹250")}
-              {row("price-under-500", "Under ₹500")}
-            </View>
-          ))}
-          {section("offers", "Offers", (
-            <View style={styles.tileGrid}>
-              {tile("flat-50-off", "Flat 50% OFF", BadgePercent)}
-              {tile("price-match", "Price Match", BadgePercent)}
-            </View>
-          ))}
-          {activeTab === "trust" ? (
-            <View style={{ gap: 16 }}>
-              <Text style={{ fontSize: 18, fontWeight: "600", color: titleColor }}>Trust Markers</Text>
-              <View style={{ gap: 12 }}>
-                <View style={[styles.optionRow, { borderColor: border }]}>
-                  <Text style={{ fontSize: 14, fontWeight: "500", color: idleText }}>Top Rated</Text>
-                </View>
-                <View style={[styles.optionRow, { borderColor: border }]}>
-                  <Text style={{ fontSize: 14, fontWeight: "500", color: idleText }}>Trusted by 1000+ users</Text>
-                </View>
+        <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }} onScroll={onScroll} scrollEventThrottle={100}>
+          {SECTIONS.map(({ id, title, Icon, rows, tiles }) => (
+            <View
+              key={id}
+              style={{ marginBottom: 32 }}
+              onLayout={(e) => {
+                tops.current[id] = e.nativeEvent.layout.y;
+              }}
+            >
+              <Text heading style={{ fontSize: 18, lineHeight: 28, fontWeight: "600", marginBottom: 16, color: tw.gray900 }}>{title}</Text>
+              <View style={tiles ? styles.tiles : { gap: 12 }}>
+                {(tiles || rows).map((o) => {
+                  const on = id === "sort" ? sortBy === o.id : filters.includes(o.id);
+                  return (
+                    <Pressable
+                      key={o.label}
+                      onPress={o.inert ? undefined : () => (id === "sort" ? onSort(o.id) : onToggle(o.id))}
+                      style={[tiles ? [styles.option, styles.optionTile, { width: half }] : styles.option, on && { borderColor: ORANGE, backgroundColor: "#FFF5F5" }]}
+                    >
+                      {tiles ? <Icon size={24} strokeWidth={1.5} color={on ? ORANGE : tw.gray600} fill={on && id === "rating" ? ORANGE : "none"} /> : null}
+                      <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: "500", color: on ? ORANGE : tw.gray700 }}>{o.label}</Text>
+                    </Pressable>
+                  );
+                })}
               </View>
             </View>
-          ) : null}
+          ))}
         </ScrollView>
       </View>
-
-      <View style={[styles.footer, { borderTopColor: isDark ? tw.gray800 : tw.gray200, backgroundColor: isDark ? "#1a1a1a" : "#ffffff" }]}>
-        <Pressable onPress={onClose} style={styles.footerBtn}>
-          <Text style={{ fontSize: 14, fontWeight: "600", color: idleText }}>Close</Text>
+      <View style={styles.sheetFoot}>
+        <Pressable onPress={onClose} style={styles.footButton}>
+          <Text style={{ fontSize: 14, fontWeight: "600", color: tw.gray700 }}>Close</Text>
         </Pressable>
-        <Pressable
-          onPress={onShowResults}
-          style={[styles.footerBtn, { borderRadius: 12, backgroundColor: hasAny ? colors.primary : isDark ? tw.gray700 : tw.gray200 }]}
-        >
-          <Text style={{ fontSize: 14, fontWeight: "600", color: hasAny ? "#ffffff" : isDark ? tw.gray400 : tw.gray500 }}>Show results</Text>
+        <Pressable onPress={onClose} style={[styles.footButton, { backgroundColor: any ? ORANGE : tw.gray200 }]}>
+          <Text style={{ fontSize: 14, fontWeight: "600", color: any ? "#ffffff" : tw.gray500 }}>Show results</Text>
         </Pressable>
       </View>
     </BottomSheet>
@@ -576,60 +316,42 @@ export function CategoryFilterSheet({ visible, onClose, sortBy, setSortBy, activ
 
 const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center" },
-  searchRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1 },
-  backBtn: { width: 32, height: 32, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  searchInput: { height: 36, borderRadius: 8, borderWidth: 1, paddingLeft: 32, paddingRight: 12, fontSize: 12 },
-  rail: { borderBottomWidth: 1 },
-  railItem: { alignItems: "center", gap: 6, paddingBottom: 8 },
-  railCircle: { width: 64, height: 64, borderRadius: 999, borderWidth: 2, overflow: "hidden" },
-  chipRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 4 },
-  chip: { height: 28, paddingHorizontal: 10, borderRadius: 6, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 6 },
-  dishCard: { flexDirection: "row", gap: 12, borderWidth: 1, padding: 8, borderRadius: 16, ...shadow.sm },
-  dishImage: { width: 96, height: 96, borderRadius: 12, overflow: "hidden", borderWidth: 1 },
-  vegDotBox: {
-    position: "absolute",
-    top: 6,
-    left: 6,
-    zIndex: 10,
-    backgroundColor: "rgba(255,255,255,0.9)",
-    borderRadius: 2,
-    padding: 2,
-    borderWidth: 1,
-    borderColor: tw.gray200,
+  searchRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: tw.gray100 },
+  back: { width: 36, height: 36, borderRadius: 18 },
+  searchBox: {
+    flex: 1, height: 44, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12,
+    borderRadius: 8, borderWidth: 1, borderColor: tw.gray300, backgroundColor: tw.gray50,
   },
-  offlineTag: {
-    backgroundColor: "rgba(156,163,175,0.9)",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.2)",
+  searchInput: { flex: 1, height: 42, padding: 0, fontSize: 14, color: tw.gray900 },
+  rail: { flexGrow: 0, borderBottomWidth: 1, borderBottomColor: tw.gray100 },
+  railContent: { gap: 16, paddingHorizontal: 16, paddingVertical: 12 },
+  railItem: { alignItems: "center", gap: 6, paddingBottom: 8, borderBottomWidth: 2, borderBottomColor: "transparent" },
+  circle: { width: 64, height: 64, borderRadius: 32, borderWidth: 2, borderColor: "transparent", backgroundColor: tw.gray100 },
+  chip: {
+    height: 28, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10,
+    borderRadius: 6, borderWidth: 1, borderColor: tw.gray200, backgroundColor: "#ffffff",
   },
-  pill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, maxWidth: "100%" },
-  restCard: { borderRadius: 16, borderWidth: 1, overflow: "hidden" },
-  restImage: { height: 192, width: "100%", overflow: "hidden", borderTopLeftRadius: 16, borderTopRightRadius: 16 },
-  dishBadge: {
-    position: "absolute",
-    top: 12,
-    left: 12,
-    right: 64,
-    zIndex: 10,
-    alignSelf: "flex-start",
-    backgroundColor: "rgba(17,24,39,0.8)",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
+  tile: { borderRadius: 12, overflow: "hidden", marginBottom: 8, backgroundColor: tw.gray100 },
+  tileOffer: { position: "absolute", top: 6, left: 6, right: 0, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  tileRating: {
+    position: "absolute", left: 0, bottom: 0, flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 6, paddingVertical: 1,
+    borderWidth: 4, borderColor: "#ffffff", borderRadius: 6, backgroundColor: "#00a63e",
   },
-  adBadge: { position: "absolute", top: 12, right: 56, backgroundColor: "rgba(0,0,0,0.5)", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4 },
-  bookmarkBtn: { position: "absolute", top: 12, right: 12, height: 36, width: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", zIndex: 10 },
-  ratingBadge: { backgroundColor: "#009966", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, flexDirection: "row", alignItems: "center", gap: 4 },
-  sheetHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 16, borderBottomWidth: 1 },
-  sidebar: { width: 96, borderRightWidth: 1 },
-  tab: { alignItems: "center", gap: 4, paddingVertical: 16, paddingHorizontal: 8 },
-  tabIndicator: { position: "absolute", left: 0, top: 0, bottom: 0, width: 4, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
-  tileGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
-  tile: { width: "47%", flexGrow: 1, maxWidth: "48.5%", alignItems: "center", gap: 8, padding: 16, borderRadius: 12, borderWidth: 1 },
-  optionRow: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, borderWidth: 1 },
-  footer: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, paddingVertical: 16, borderTopWidth: 1 },
-  footerBtn: { flex: 1, paddingVertical: 12, alignItems: "center", justifyContent: "center" },
+  card: { marginHorizontal: 16, marginBottom: 16, borderRadius: 6, backgroundColor: "#ffffff", boxShadow: "0px 4px 6px -1px rgba(0,0,0,0.1), 0px 2px 4px -2px rgba(0,0,0,0.1)" },
+  cardImage: { height: 176, borderTopLeftRadius: 6, borderTopRightRadius: 6, overflow: "hidden", backgroundColor: tw.gray100 },
+  badge: { position: "absolute", top: 12, left: 12, maxWidth: "72%", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: "rgba(30,41,57,0.8)" },
+  ad: { position: "absolute", top: 12, right: 56, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, backgroundColor: "rgba(0,0,0,0.5)" },
+  bookmark: { position: "absolute", top: 12, right: 12, width: 36, height: 36, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.9)" },
+  nameRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginBottom: 8 },
+  rating: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: "#00a63e" },
+  line: { flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 4 },
+  sheetHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16, borderBottomWidth: 1, borderBottomColor: tw.gray200 },
+  sidebar: { width: 96, borderRightWidth: 1, borderRightColor: tw.gray200, backgroundColor: tw.gray50 },
+  tab: { alignItems: "center", gap: 4, paddingVertical: 14, paddingHorizontal: 8 },
+  tabMark: { position: "absolute", left: 0, top: 0, bottom: 0, width: 4, borderTopRightRadius: 4, borderBottomRightRadius: 4, backgroundColor: ORANGE },
+  tiles: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  option: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: tw.gray200 },
+  optionTile: { alignItems: "center", gap: 8, paddingHorizontal: 4, paddingVertical: 16 },
+  sheetFoot: { flexDirection: "row", gap: 16, padding: 16, borderTopWidth: 1, borderTopColor: tw.gray200 },
+  footButton: { flex: 1, alignItems: "center", paddingVertical: 12, borderRadius: 12 },
 });

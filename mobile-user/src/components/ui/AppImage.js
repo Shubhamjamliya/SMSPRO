@@ -1,5 +1,5 @@
 // OptimizedImage.jsx port: resolves backend media paths, requests a width-matched
-// variant (Cloudinary transform or the wsrv.nl proxy, as on web) and shows the
+// Cloudinary variant when the file is hosted there, and shows the
 // web's food/shop placeholder while loading or on error.
 import { Image } from "expo-image";
 import { useMemo, useState } from "react";
@@ -19,14 +19,11 @@ export function resolveMediaUrl(src) {
 }
 
 function optimizedUrl(url, width) {
-  if (!url || !/^https?:\/\//.test(url) || !width) return url;
+  if (!url || !width || !/res\.cloudinary\.com/i.test(url) || !/\/image\/upload\//i.test(url)) return url;
   const target = PixelRatio.getPixelSizeForLayoutSize(width);
   const w = BUCKETS.find((b) => b >= target) || BUCKETS[BUCKETS.length - 1];
-  if (/res\.cloudinary\.com/i.test(url) && /\/image\/upload\//i.test(url)) {
-    if (/\/image\/upload\/(?:f_|q_|w_|h_|c_|dpr_|g_)/i.test(url)) return url;
-    return url.replace("/image/upload/", `/image/upload/f_auto,q_80,w_${w}/`);
-  }
-  return `https://wsrv.nl/?url=${encodeURIComponent(url)}&q=80&we=1&w=${w}`;
+  if (/\/image\/upload\/(?:f_|q_|w_|h_|c_|dpr_|g_)/i.test(url)) return url;
+  return url.replace("/image/upload/", `/image/upload/f_auto,q_80,w_${w}/`);
 }
 
 function FoodPlaceholder({ color }) {
@@ -92,7 +89,7 @@ export default function AppImage({
   const phColor = colors.dark ? "#52525c" : "#cfcac2";
 
   return (
-    <View style={[styles.wrap, { backgroundColor: colors.dark ? "#18181b" : "#f5f3f0" }, style]}>
+    <View style={[styles.wrap, placeholderType !== "none" && { backgroundColor: colors.dark ? "#18181b" : "#f5f3f0" }, style]}>
       {source ? (
         <Image
           source={typeof source === "string" ? { uri: source } : source}

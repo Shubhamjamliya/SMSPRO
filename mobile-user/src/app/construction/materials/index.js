@@ -1,1 +1,1 @@
-export { MaterialsScreen as default } from "../../../screens/construction/ConstructionHomeScreen";
+export { default } from "../../../screens/construction/MaterialsScreen";

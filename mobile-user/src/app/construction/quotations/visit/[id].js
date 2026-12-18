@@ -1,1 +1,1 @@
-export { QuotationDetailScreen as default } from "../../../../screens/construction/FollowScreens";
+export { QuotationDetailScreen as default } from "../../../../screens/construction/VisitScreens";

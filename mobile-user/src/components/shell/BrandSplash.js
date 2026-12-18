@@ -42,6 +42,6 @@ export default function BrandSplash() {
 }
 
 const styles = StyleSheet.create({
-  fill: { ...StyleSheet.absoluteFill, backgroundColor: "#000000", alignItems: "center", justifyContent: "center", zIndex: 9999, elevation: 9999 },
+  fill: { ...StyleSheet.absoluteFill, backgroundColor: "#080809", alignItems: "center", justifyContent: "center", zIndex: 9999, elevation: 9999 },
   logo: { width: 288, height: 288 },
 });

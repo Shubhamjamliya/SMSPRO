@@ -1,1 +1,1 @@
-export { QuickCartScreen as default } from "../../screens/quick/QuickCartScreens";
+export { default } from "../../screens/quick/QuickCartScreen";

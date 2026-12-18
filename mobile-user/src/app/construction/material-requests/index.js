@@ -1,1 +1,1 @@
-export { MyMaterialRequestsScreen as default } from "../../../screens/construction/FollowScreens";
+export { MyMaterialRequestsScreen as default } from "../../../screens/construction/MaterialRequestScreens";

@@ -1,368 +1,193 @@
-// Port of components/user/SearchOverlay.jsx: full-screen dish search opened through
-// useSearchOverlay().openSearch(). Recent searches, a 3-column dish grid filtered as you
-// type, and voice input. Submitting goes to the search screen (/search?q=).
+// Port of components/user/SearchOverlay.jsx: full-screen food search opened through
+// useSearchOverlay().openSearch(). Loaded restaurants match as you type; dishes come from the server.
 import { router } from "expo-router";
-import { Clock, Loader2, Mic, Search, X } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Clock, Mic, Search, X } from "lucide-react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Animated,
-  Easing,
-  FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-  useWindowDimensions,
+  ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Pressable, StyleSheet, TextInput, View, useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { getPublicFoods } from "../../api/restaurants";
+import { getRestaurants } from "../../api";
+import { useAppLocation } from "../../context/LocationContext";
 import { useSearchOverlay } from "../../context/SearchOverlayContext";
-import { store } from "../../storage";
-import { useTheme } from "../../theme/ThemeContext";
-import { inputFont } from "../ui/primitives";
+import { filterRestaurantsBySearch, restaurantToSuggestion, sanitizeSearchQuery, useUnifiedSearch } from "../../lib/foodSearch";
+import { KEYS, store } from "../../storage";
+import { tw } from "../../theme/tokens";
 import AppImage from "../ui/AppImage";
+import { inputFont } from "../ui/primitives";
 import Text from "../ui/Text";
 import { useVoiceSearch } from "./useVoiceSearch";
 
-const SEARCH_HISTORY_KEY = "user_recent_searches_v1";
+const ORANGE = "#FF6A00";
 const GAP = 12;
+const LIMIT = 18;
+const CATALOG_TTL_MS = 5 * 60 * 1000;
+const catalogCache = new Map(); // zone -> {list, at}
 
-const getImageUrl = (value) => {
-  if (!value) return "";
-  if (typeof value === "string") return value;
-  if (typeof value === "object") {
-    return value.url || value.secure_url || value.imageUrl || value.image || value.src || "";
-  }
-  return "";
-};
-
-// CSS keyframe entrances (slideDown / scaleIn / slideUp) as a one-shot Animated wrapper.
-function Entrance({ delay = 0, from = { y: 20 }, style, children }) {
-  const [progress] = useState(() => new Animated.Value(0));
+function useCatalog(zoneId) {
+  const key = String(zoneId || "all");
+  const [state, setState] = useState(() => ({ key, list: catalogCache.get(key)?.list || null }));
   useEffect(() => {
-    const anim = Animated.timing(progress, {
-      toValue: 1,
-      duration: 300,
-      delay,
-      easing: Easing.out(Easing.ease),
-      useNativeDriver: true,
-    });
-    anim.start();
-    return () => anim.stop();
-  }, [progress, delay]);
-  const transform = [];
-  if (from.y) transform.push({ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [from.y, 0] }) });
-  if (from.scale) transform.push({ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [from.scale, 1] }) });
-  return <Animated.View style={[style, { opacity: progress, transform }]}>{children}</Animated.View>;
+    let active = true;
+    const cached = catalogCache.get(key);
+    const ready = cached && Date.now() - cached.at < CATALOG_TTL_MS;
+    (ready ? Promise.resolve(cached.list) : getRestaurants({ ...(zoneId ? { zoneId } : {}), limit: 200 }).then((res) => res?.data?.restaurants || []))
+      .then((list) => {
+        if (!ready) catalogCache.set(key, { list, at: Date.now() });
+        return list;
+      })
+      .catch(() => [])
+      .then((list) => active && setState({ key, list }));
+    return () => {
+      active = false;
+    };
+  }, [key, zoneId]);
+  return state.key === key && state.list ? { list: state.list, loading: false } : { list: [], loading: true };
 }
 
-function Spinner({ size, color }) {
-  const [spin] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.timing(spin, { toValue: 1, duration: 1000, easing: Easing.linear, useNativeDriver: true }),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [spin]);
-  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
-  return (
-    <Animated.View style={{ transform: [{ rotate }] }}>
-      <Loader2 size={size} color={color} />
-    </Animated.View>
-  );
+function useResults({ term, query }) {
+  const { location, zoneId } = useAppLocation();
+  const catalog = useCatalog(zoneId);
+  const remote = useUnifiedSearch(query, { zoneId, lat: location?.latitude, lng: location?.longitude, limit: LIMIT });
+  // Dishes first, then loaded restaurants, then restaurants only the server knows.
+  const items = useMemo(() => {
+    const local = (term ? filterRestaurantsBySearch(catalog.list, term).slice(0, LIMIT) : catalog.list.slice(0, 24)).map(restaurantToSuggestion).filter(Boolean);
+    if (!term) return local;
+    const dishes = remote.suggestions.filter((s) => s.type === "dish");
+    const others = remote.suggestions.filter((s) => s.type !== "dish");
+    const seen = new Set();
+    return [...dishes, ...local, ...others].filter((s) => !seen.has(`${s.type}:${s.id}`) && seen.add(`${s.type}:${s.id}`)).slice(0, LIMIT);
+  }, [term, catalog.list, remote.suggestions]);
+  return { items, searching: term ? remote.loading : false, loading: term ? remote.loading : catalog.loading };
 }
 
-function PulsingMic({ color }) {
-  const [opacity] = useState(() => new Animated.Value(1));
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(opacity, { toValue: 0.5, duration: 1000, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 1, duration: 1000, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [opacity]);
-  return (
-    <Animated.View style={{ opacity }}>
-      <Mic size={20} color={color} />
-    </Animated.View>
-  );
-}
-
-export default function SearchOverlay({ isOpen, onClose, searchValue, onSearchChange }) {
-  const { colors, isDark } = useTheme();
+function SearchOverlay({ onClose, value, onChange }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const inputRef = useRef(null);
-  const [allFoods, setAllFoods] = useState([]);
-  const [recentSuggestions, setRecentSuggestions] = useState([]);
-  const [loadingFoods, setLoadingFoods] = useState(false);
-
-  const { isListening, startListening, stopListening } = useVoiceSearch((transcript) => {
-    onSearchChange(transcript);
+  const [recent, setRecent] = useState([]);
+  const { isListening, startListening, stopListening } = useVoiceSearch((text) => {
+    onChange(text);
+    saveRecent(text);
   });
+  const term = sanitizeSearchQuery(value);
+  const { items, searching, loading } = useResults({ term, query: value });
 
   useEffect(() => {
-    if (!isOpen) return undefined;
-    let cancelled = false;
-
-    store.get(SEARCH_HISTORY_KEY, []).then((parsed) => {
-      if (cancelled) return;
-      setRecentSuggestions(
-        Array.isArray(parsed) ? parsed.filter((item) => typeof item === "string" && item.trim()).slice(0, 8) : [],
-      );
-    });
-
-    setLoadingFoods(true);
-    // Web called restaurantAPI.getPublicDishes, which does not exist (the overlay showed
-    // "No dishes found"); the public foods endpoint is the working equivalent.
-    getPublicFoods({ limit: 800 })
-      .then((data) => {
-        if (cancelled) return;
-        const dishes = data?.foods || data?.dishes || [];
-        const normalized = (Array.isArray(dishes) ? dishes : [])
-          .filter((dish) => dish?.name)
-          .map((dish, index) => ({
-            id: String(dish?.id || dish?._id || `dish-${index}`),
-            name: String(dish.name).trim(),
-            image: getImageUrl(dish?.image),
-          }));
-        setAllFoods(normalized);
-      })
-      .catch(() => {
-        if (!cancelled) setAllFoods([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingFoods(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen]);
-
-  const filteredFoods = useMemo(() => {
-    if (searchValue.trim() === "") return allFoods;
-    const q = searchValue.toLowerCase();
-    return allFoods.filter((food) => food.name.toLowerCase().includes(q));
-  }, [searchValue, allFoods]);
-
-  const saveRecentSearch = useCallback((term) => {
-    const value = String(term || "").trim();
-    if (!value) return;
-    setRecentSuggestions((prev) => {
-      const next = [value, ...prev.filter((item) => item.toLowerCase() !== value.toLowerCase())].slice(0, 8);
-      store.set(SEARCH_HISTORY_KEY, next);
-      return next;
-    });
+    store.get(KEYS.recentSearches, []).then((saved) => Array.isArray(saved) && setRecent(saved.filter((s) => typeof s === "string" && s.trim()).slice(0, 8)));
   }, []);
 
-  const handleSuggestionClick = (suggestion) => {
-    onSearchChange(suggestion);
-    inputRef.current?.focus();
-  };
+  function saveRecent(text) {
+    const clean = sanitizeSearchQuery(text);
+    if (!clean) return;
+    setRecent((prev) => {
+      const next = [clean, ...prev.filter((s) => s.toLowerCase() !== clean.toLowerCase())].slice(0, 8);
+      store.set(KEYS.recentSearches, next);
+      return next;
+    });
+  }
 
-  const goToSearch = (term) => {
-    router.push({ pathname: "/food/search", params: { q: term } });
-    onClose();
-    onSearchChange("");
-  };
-
-  const handleSearchSubmit = () => {
-    if (searchValue.trim()) {
-      saveRecentSearch(searchValue);
-      goToSearch(searchValue.trim());
-    }
-  };
-
-  const handleFoodClick = (food) => {
-    saveRecentSearch(food.name);
-    goToSearch(food.name);
-  };
-
-  const handleClose = () => {
+  const close = () => {
     stopListening();
     onClose();
   };
+  const goToResults = (text) => {
+    const clean = sanitizeSearchQuery(text);
+    if (!clean) return;
+    saveRecent(clean);
+    close();
+    router.push({ pathname: "/food/search", params: { q: clean } });
+  };
 
-  const primaryIcon = isDark ? "#a05485" : colors.primary;
-  const itemWidth = Math.floor((width - 32 - GAP * 2) / 3);
-  const pageBg = isDark ? "#0a0a0a" : "#ffffff";
-
-  const header = (
-    <View>
-      <Entrance delay={100} from={{ y: -20 }} style={styles.recentBlock}>
-        <View style={styles.recentTitleRow}>
-          <Clock size={16} color={colors.primary} />
-          <Text style={[styles.recentTitle, { color: isDark ? "#d1d5dc" : "#364153" }]}>Recent Searches</Text>
-        </View>
-        <View style={styles.chips}>
-          {recentSuggestions.slice(0, 8).map((suggestion, index) => (
-            <Entrance key={suggestion} delay={100 + index * 20} from={{ scale: 0.9 }}>
-              <Pressable
-                onPress={() => handleSuggestionClick(suggestion)}
-                style={({ pressed }) => [
-                  styles.chip,
-                  {
-                    backgroundColor: isDark ? "rgba(124,45,18,0.2)" : pressed ? "#ffedd4" : "#fff7ed",
-                    borderColor: isDark ? "#9f2d00" : "#ffd6a7",
-                  },
-                ]}
-              >
-                <Clock size={12} color={colors.primary} />
-                <Text style={[styles.chipText, { color: isDark ? "#d1d5dc" : "#364153" }]}>{suggestion}</Text>
-              </Pressable>
-            </Entrance>
-          ))}
-        </View>
-      </Entrance>
-      <Entrance delay={200} from={{}}>
-        <Text style={[styles.gridTitle, { color: isDark ? "#ffffff" : "#101828" }]}>
-          {searchValue.trim() === "" ? "All Dishes" : `Search Results (${filteredFoods.length})`}
-        </Text>
-      </Entrance>
-    </View>
-  );
-
-  const empty = (
-    <View style={styles.empty}>
-      {loadingFoods ? (
-        <>
-          <Spinner size={48} color={isDark ? "#4a5565" : "#d1d5dc"} />
-          <Text style={[styles.emptyTitle, { color: isDark ? "#99a1af" : "#4a5565" }]}>
-            Loading dishes from database...
-          </Text>
-        </>
-      ) : (
-        <>
-          <Search size={48} color={isDark ? "#4a5565" : "#d1d5dc"} />
-          <Text style={[styles.emptyTitle, { color: isDark ? "#99a1af" : "#4a5565" }]}>
-            {searchValue.trim() ? `No results found for "${searchValue}"` : "No dishes found in database"}
-          </Text>
-          <Text style={styles.emptySub}>
-            {searchValue.trim() ? "Try a different search term" : "Add menu items in restaurant menus to show here"}
-          </Text>
-        </>
-      )}
-    </View>
-  );
-
+  const cell = Math.floor((width - 32 - GAP * 2) / 3);
   return (
-    <Modal
-      visible={isOpen}
-      animationType="fade"
-      statusBarTranslucent
-      navigationBarTranslucent
-      onRequestClose={handleClose}
-    >
-      <KeyboardAvoidingView style={[styles.flex, { backgroundColor: pageBg }]} behavior="padding">
-        <View
-          style={[
-            styles.header,
-            {
-              paddingTop: insets.top + 16,
-              backgroundColor: isDark ? "#1a1a1a" : "#ffffff",
-              borderBottomColor: isDark ? "#1e2939" : "#f3f4f6",
-            },
-          ]}
-        >
-          <View style={styles.headerRow}>
-            <View style={styles.inputWrap}>
-              <View style={styles.searchIcon} pointerEvents="none">
-                <Search size={20} color={primaryIcon} strokeWidth={2.5} />
-              </View>
-              <TextInput
-                ref={inputRef}
-                autoFocus
-                value={searchValue}
-                onChangeText={onSearchChange}
-                onSubmitEditing={handleSearchSubmit}
-                returnKeyType="search"
-                placeholder="Search dishes or restaurants"
-                placeholderTextColor={isDark ? "#6a7282" : "#99a1af"}
-                selectionColor={colors.primary}
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: isDark ? "#1a1a1a" : "#ffffff",
-                    borderColor: isDark ? "#1e2939" : "#e5e7eb",
-                    color: isDark ? "#ffffff" : "#101828",
-                  },
-                ]}
-              />
-              <View style={styles.micArea}>
-                <View style={[styles.micDivider, { backgroundColor: isDark ? "#364153" : "#e5e7eb" }]} />
-                {isListening ? (
-                  <Pressable
-                    onPress={stopListening}
-                    style={[styles.micBtn, { backgroundColor: isDark ? "rgba(127,29,29,0.2)" : "#fef2f2" }]}
-                  >
-                    <PulsingMic color="#fb2c36" />
-                  </Pressable>
-                ) : (
-                  <Pressable
-                    onPress={startListening}
-                    style={({ pressed }) => [
-                      styles.micBtn,
-                      pressed && { backgroundColor: isDark ? "#1e2939" : "#f3f4f6", transform: [{ scale: 0.9 }] },
-                    ]}
-                  >
-                    <Mic size={20} color={primaryIcon} />
-                  </Pressable>
-                )}
-              </View>
-            </View>
-            <Pressable
-              onPress={handleClose}
-              accessibilityLabel="Close search"
-              style={({ pressed }) => [
-                styles.closeBtn,
-                pressed && { backgroundColor: isDark ? "#1e2939" : "#f3f4f6" },
-              ]}
-            >
-              <X size={20} color={isDark ? "#d1d5dc" : "#364153"} />
+    <Modal visible animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: "#ffffff" }}>
+        <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
+          <View style={styles.box}>
+            <Search size={20} color="#6a7282" />
+            <TextInput
+              ref={inputRef}
+              autoFocus
+              value={value}
+              onChangeText={onChange}
+              onSubmitEditing={() => goToResults(value)}
+              returnKeyType="search"
+              placeholder="Search restaurants, dishes, cuisines..."
+              placeholderTextColor={tw.gray500}
+              style={[styles.input, inputFont]}
+            />
+            <Pressable accessibilityLabel="Voice search" hitSlop={8} onPress={isListening ? stopListening : startListening}>
+              <Mic size={20} color={isListening ? ORANGE : tw.gray400} />
             </Pressable>
           </View>
+          <Pressable accessibilityLabel="Close search" onPress={close} style={styles.close}>
+            <X size={20} color={tw.gray700} />
+          </Pressable>
         </View>
-
         <FlatList
-          data={filteredFoods}
-          keyExtractor={(food) => food.id}
+          data={items}
+          keyExtractor={(s) => `${s.type}-${s.id}`}
           numColumns={3}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
-          columnWrapperStyle={styles.column}
-          contentContainerStyle={[styles.body, { paddingBottom: 24 + insets.bottom }]}
-          ListHeaderComponent={header}
-          ListEmptyComponent={empty}
-          initialNumToRender={18}
-          renderItem={({ item: food, index }) => (
-            <Entrance delay={250 + 50 * (index % 12)} style={{ width: itemWidth }}>
-              <Pressable onPress={() => handleFoodClick(food)} style={styles.food}>
-                <View
-                  style={[
-                    styles.foodCircle,
-                    { width: itemWidth, height: itemWidth, backgroundColor: isDark ? "#1a1a1a" : "#ffffff" },
-                  ]}
-                >
-                  {food.image ? (
-                    <AppImage src={food.image} width={itemWidth} style={styles.foodImage} />
-                  ) : (
-                    <View style={[styles.foodImage, styles.center, { backgroundColor: isDark ? "#1e2939" : "#f3f4f6" }]}>
-                      <Search size={20} color="#99a1af" />
-                    </View>
-                  )}
+          columnWrapperStyle={{ gap: GAP, marginBottom: GAP }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 24, paddingBottom: insets.bottom + 24 }}
+          ListHeaderComponent={
+            <>
+              {term ? null : (
+                <View style={{ marginBottom: 24 }}>
+                  <View style={styles.recentHead}>
+                    <Clock size={16} color={ORANGE} />
+                    <Text heading style={{ fontSize: 14, lineHeight: 20, fontWeight: "600", color: tw.gray700 }}>Recent Searches</Text>
+                  </View>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                    {recent.map((text) => (
+                      <Pressable
+                        key={text}
+                        onPress={() => {
+                          onChange(text);
+                          inputRef.current?.focus();
+                        }}
+                        style={styles.recent}
+                      >
+                        <Clock size={12} color={ORANGE} />
+                        <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: "500", color: tw.gray700 }}>{text}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
                 </View>
-                <Text numberOfLines={2} style={[styles.foodName, { color: isDark ? "#e5e7eb" : "#1e2939" }]}>
-                  {food.name}
+              )}
+              <Text heading style={styles.title}>
+                {term ? `Search Results (${items.length})${searching ? "…" : ""}` : "Popular near you"}
+              </Text>
+            </>
+          }
+          ListEmptyComponent={
+            <View style={{ alignItems: "center", paddingVertical: 48 }}>
+              {loading ? <ActivityIndicator size={48} color={tw.gray300} /> : <Search size={48} color={tw.gray300} />}
+              <Text style={styles.emptyTitle}>{loading ? "Loading..." : term ? `No restaurants found for "${term}"` : "No restaurants found"}</Text>
+              {loading ? null : (
+                <Text style={{ marginTop: 8, fontSize: 14, textAlign: "center", color: tw.gray500 }}>
+                  {term ? "Try a restaurant name, dish, cuisine, or category" : "Check back soon for popular picks near you"}
                 </Text>
-              </Pressable>
-            </Entrance>
+              )}
+            </View>
+          }
+          renderItem={({ item }) => (
+            <Pressable onPress={() => goToResults(item.name)} style={{ width: cell, alignItems: "center", gap: 8 }}>
+              <View style={[styles.circle, { width: cell, height: cell, borderRadius: cell / 2 }]}>
+                <View style={styles.circleImage}>
+                  {item.image ? <AppImage src={item.image} width={cell} style={StyleSheet.absoluteFill} /> : <Search size={20} color={tw.gray400} />}
+                </View>
+              </View>
+              <View style={{ paddingHorizontal: 4, alignItems: "center" }}>
+                <Text numberOfLines={2} style={styles.name}>{item.name}</Text>
+                {item.subtitle ? <Text numberOfLines={1} style={{ fontSize: 10, lineHeight: 15, textAlign: "center", color: tw.gray400 }}>{item.subtitle}</Text> : null}
+                {item.type === "dish" ? <Text style={styles.dish}>DISH</Text> : null}
+              </View>
+            </Pressable>
           )}
         />
       </KeyboardAvoidingView>
@@ -373,67 +198,26 @@ export default function SearchOverlay({ isOpen, onClose, searchValue, onSearchCh
 // Mounted once in the root layout (web: SearchOverlayProvider in UserLayout.jsx).
 export function SearchOverlayHost() {
   const { isSearchOpen, searchValue, setSearchValue, closeSearch } = useSearchOverlay();
-  if (!isSearchOpen) return null;
-  return (
-    <SearchOverlay isOpen={isSearchOpen} onClose={closeSearch} searchValue={searchValue} onSearchChange={setSearchValue} />
-  );
+  return isSearchOpen ? <SearchOverlay onClose={closeSearch} value={searchValue} onChange={setSearchValue} /> : null;
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  center: { alignItems: "center", justifyContent: "center" },
-  header: {
-    borderBottomWidth: 1,
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-    boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
+  header: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: tw.gray100 },
+  box: {
+    flex: 1, height: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16,
+    borderRadius: 24, borderWidth: 1, borderColor: tw.gray200, backgroundColor: "#ffffff",
   },
-  headerRow: { flexDirection: "row", alignItems: "center", gap: 16 },
-  inputWrap: { flex: 1, justifyContent: "center" },
-  searchIcon: { position: "absolute", left: 20, zIndex: 1 },
-  input: {
-    height: 52,
-    borderWidth: 1,
-    borderRadius: 16,
-    paddingLeft: 56,
-    paddingRight: 64,
-    paddingVertical: 0,
-    textAlignVertical: "center",
-    fontSize: 16,
-    boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
-    ...inputFont,
+  input: { flex: 1, height: 46, padding: 0, fontSize: 16, color: tw.gray900 },
+  close: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  recentHead: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16 },
+  recent: {
+    flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 8,
+    borderRadius: 99, borderWidth: 1, borderColor: "#ffc9c9", backgroundColor: "#fef2f2",
   },
-  micArea: { position: "absolute", right: 16, flexDirection: "row", alignItems: "center", gap: 12 },
-  micDivider: { width: 1, height: 24 },
-  micBtn: { padding: 10, borderRadius: 12 },
-  closeBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  body: { paddingHorizontal: 16, paddingTop: 24 },
-  recentBlock: { marginBottom: 24 },
-  recentTitleRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16 },
-  recentTitle: { fontSize: 14, fontWeight: "600" },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 9999,
-    borderWidth: 1,
-    boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
-  },
-  chipText: { fontSize: 12, fontWeight: "500" },
-  gridTitle: { fontSize: 18, fontWeight: "700", marginBottom: 16 },
-  column: { gap: GAP, marginBottom: GAP },
-  food: { alignItems: "center", gap: 8 },
-  foodCircle: {
-    borderRadius: 9999,
-    padding: 4,
-    boxShadow: "0px 4px 6px -1px rgba(0,0,0,0.1), 0px 2px 4px -2px rgba(0,0,0,0.1)",
-  },
-  foodImage: { flex: 1, borderRadius: 9999 },
-  foodName: { fontSize: 12, fontWeight: "600", textAlign: "center", paddingHorizontal: 4 },
-  empty: { alignItems: "center", paddingVertical: 48 },
-  emptyTitle: { fontSize: 16, fontWeight: "600", marginTop: 16, textAlign: "center" },
-  emptySub: { fontSize: 14, color: "#6a7282", marginTop: 8, textAlign: "center" },
+  title: { fontSize: 18, lineHeight: 28, fontWeight: "700", marginBottom: 16, color: tw.gray900 },
+  emptyTitle: { marginTop: 16, fontSize: 16, lineHeight: 24, fontWeight: "600", textAlign: "center", color: tw.gray600 },
+  circle: { padding: 4, backgroundColor: "#ffffff", boxShadow: "0px 4px 6px -1px rgba(0,0,0,0.1), 0px 2px 4px -2px rgba(0,0,0,0.1)" },
+  circleImage: { flex: 1, borderRadius: 999, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: tw.gray100 },
+  name: { fontSize: 12, lineHeight: 16, fontWeight: "600", textAlign: "center", color: tw.gray800 },
+  dish: { marginTop: 2, fontSize: 9, lineHeight: 13, fontWeight: "700", letterSpacing: 0.3, color: ORANGE },
 });

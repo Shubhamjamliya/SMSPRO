@@ -69,11 +69,11 @@ export const c = {
 export function webVars(isDark) {
   return {
     foreground: isDark ? "#F3F4F6" : "#0F172A",
-    mutedForeground: isDark ? "#99a1af" : "#b18da5",
+    mutedForeground: isDark ? "#99a1af" : "#62748e",
     border: isDark ? "#27272A" : "#e2e8f0",
-    background: isDark ? "#0A0A0A" : "#F9F9FB",
+    background: isDark ? "#0A0A0A" : "#F8FAFC",
     muted: isDark ? "#1e2939" : "#f1f5f9",
-    inputBg: isDark ? "rgba(39,39,42,0.3)" : "#F9F9FB",
+    inputBg: isDark ? "rgba(39,39,42,0.3)" : "#F8FAFC",
   };
 }
 

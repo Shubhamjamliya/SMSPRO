@@ -58,6 +58,7 @@ export const KEYS = {
   accessToken: "user_accessToken",
   refreshToken: "user_refreshToken",
   user: "auth:user:user",
+  dutyBuffer: "security:duty-buffer", // positions of a driver on duty that are not sent yet
   cart: "cart",
   theme: "userAppTheme",
   location: "location:current",
@@ -75,7 +76,14 @@ export const KEYS = {
   vegMode: "userVegMode",
   vegModeOption: "userVegModeOption",
   under250Filters: "food-under-250-filters",
+  restaurantFilters: "food-restaurant-details-filters",
+  categoryFilters: "food-category-page-filters-v1",
+  searchHistory: "professional_search_history_v1",
+  recentSearches: "food_recent_searches_v1",
+  quickSearches: "appzeto_recent_searches",
   orders: "userOrders",
+  shownRatings: "shownRatingForOrders",
+  diningBookings: "food_dining_bookings",
   localNotifications: "food_user_notifications",
   editProfileDraft: "user_edit_profile_draft",
 };

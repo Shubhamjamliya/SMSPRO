@@ -121,7 +121,7 @@ function CategoriesScreen() {
           selectionColor={colors.primary}
           style={[
             styles.search,
-            { ...inputFont, fontFamily: "Poppins_500Medium" },
+            { ...inputFont, fontFamily: "Inter_500Medium" },
             {
               backgroundColor: isDark ? tw.gray900 : "#fafafa",
               borderColor: focused ? colors.primary : isDark ? tw.gray800 : "#f5f5f5",

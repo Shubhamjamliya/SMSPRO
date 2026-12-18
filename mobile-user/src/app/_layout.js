@@ -1,21 +1,30 @@
 import {
-  Poppins_300Light,
-  Poppins_400Regular,
-  Poppins_500Medium,
-  Poppins_600SemiBold,
-  Poppins_700Bold,
-  Poppins_800ExtraBold,
-  Poppins_900Black,
+  Inter_300Light,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  Inter_800ExtraBold,
+  Inter_900Black,
   useFonts,
-} from "@expo-google-fonts/poppins";
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from "@expo-google-fonts/inter";
-import { router, Stack, usePathname } from "expo-router";
+} from "@expo-google-fonts/inter";
+import { Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold } from "@expo-google-fonts/manrope";
+import {
+  Outfit_400Regular,
+  Outfit_500Medium,
+  Outfit_600SemiBold,
+  Outfit_700Bold,
+  Outfit_800ExtraBold,
+  Outfit_900Black,
+} from "@expo-google-fonts/outfit";
+import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import BrandSplash from "../components/shell/BrandSplash";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AppIntroSplashHost } from "../components/shell/AppIntroSplash";
+import ErrorScreen from "../components/shell/ErrorScreen";
+import ModuleNav from "../components/shell/ModuleNav";
 import NetworkGate from "../components/shell/NetworkGate";
 import { SearchOverlayHost } from "../components/shell/SearchOverlay";
 import { toast, Toaster } from "../components/ui/Toast";
@@ -35,10 +44,6 @@ import { useTheme } from "../theme/ThemeContext";
 
 SplashScreen.preventAutoHideAsync();
 configureNotificationHandler();
-
-// Food's UserLayout (LocationGuard + intro ads) wraps only the Food routes; the SMSPRO hub,
-// login, profile and the other services have their own chrome (see app/food/_layout.js).
-const isFoodPath = (pathname) => pathname === "/food" || pathname.startsWith("/food/");
 
 // useUserNotifications.js on web shows socket events as sonner toast.message();
 // status and OTP toasts reuse a fixed id so a new one replaces the previous one.
@@ -74,7 +79,6 @@ function PushBinding() {
 function RootStack() {
   const { colors } = useTheme();
   const { ready, isAuthenticated } = useAuth();
-  const pathname = usePathname();
   useEffect(() => {
     if (ready) SplashScreen.hide();
   }, [ready]);
@@ -87,12 +91,12 @@ function RootStack() {
           animation: "slide_from_right",
         }}
       />
+      <ModuleNav />
       <HardwareBackBinding />
       <PushBinding />
       <SosBinding enabled={ready && isAuthenticated} />
       <NotificationToastBinding />
       <SearchOverlayHost />
-      <AppIntroSplashHost enabled={isFoodPath(pathname)} />
       <Toaster />
       <NetworkGate />
       <BrandSplash />
@@ -100,19 +104,28 @@ function RootStack() {
   );
 }
 
+// Expo Router shows this instead of a blank screen when any route throws while rendering.
+export const ErrorBoundary = ErrorScreen;
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    Poppins_300Light,
-    Poppins_400Regular,
-    Poppins_500Medium,
-    Poppins_600SemiBold,
-    Poppins_700Bold,
-    Poppins_800ExtraBold,
-    Poppins_900Black,
+    Inter_300Light,
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
+    Inter_800ExtraBold,
+    Inter_900Black,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+    Manrope_800ExtraBold,
+    Outfit_400Regular,
+    Outfit_500Medium,
+    Outfit_600SemiBold,
+    Outfit_700Bold,
+    Outfit_800ExtraBold,
+    Outfit_900Black,
   });
   if (!fontsLoaded && !fontError) return null;
   return (
