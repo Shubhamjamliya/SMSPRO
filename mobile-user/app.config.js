@@ -3,9 +3,10 @@ const path = require("path");
 
 // Push needs Firebase's google-services.json for com.smspro.user. Until it is
 // added (see CONVERSION_CHECKLIST.md), the app builds without FCM.
-const googleServicesFile = fs.existsSync(path.join(__dirname, "google-services.json"))
-  ? "./google-services.json"
-  : undefined;
+// On EAS the file comes from the GOOGLE_SERVICES_JSON file variable (it is not in git).
+const googleServicesFile =
+  process.env.GOOGLE_SERVICES_JSON ||
+  (fs.existsSync(path.join(__dirname, "google-services.json")) ? "./google-services.json" : undefined);
 
 module.exports = {
   expo: {
