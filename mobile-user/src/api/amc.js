@@ -54,19 +54,16 @@ export const durationLabel = (months) => {
   return `${m} month${m === 1 ? "" : "s"}`;
 };
 
-const TIER_LABEL = { silver: "Silver", gold: "Gold", diamond: "Diamond", platinum: "Platinum" };
-export const tierLabel = (tier) => TIER_LABEL[tier] || "Plan";
-
 export const AMC_CONTENT_FALLBACK = {
   homeSubtitle: "Yearly cover for your home, office and devices",
   bannerImage: "",
   bannerLink: "",
   stepsTitle: "How it works",
   steps: [
-    { title: "Pick a service", text: "Choose what you want covered — RO, AC, laptop." },
-    { title: "Choose a plan", text: "Silver, Gold or Diamond. Each includes a set number of visits." },
-    { title: "We assign a technician", text: "A verified technician is put on your cover." },
-    { title: "Visits are scheduled", text: "Spread across your plan, with a reminder before each one." },
+    { icon: "clipboardlist", title: "Pick a service", text: "Choose what you want covered — RO, AC, laptop." },
+    { icon: "wallet", title: "Choose a plan", text: "Silver, Gold or Diamond. Each includes a set number of visits." },
+    { icon: "usercheck", title: "We assign a technician", text: "A verified technician is put on your cover." },
+    { icon: "calendarcheck", title: "Visits are scheduled", text: "Spread across your plan, with a reminder before each one." },
   ],
   serviceFooterNote:
     "Every plan is served by a verified technician. Visits are scheduled across your plan period and you are reminded before each one.",

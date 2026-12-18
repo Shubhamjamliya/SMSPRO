@@ -2,6 +2,7 @@
 // Every endpoint needs a logged-in user (construction is a protected service).
 import api from "./client";
 import amcApi from "./amc";
+import { postMultipart, toUploadFile } from "./upload";
 
 const unwrap = (res) => res?.data ?? res;
 
@@ -54,6 +55,18 @@ const constructionApi = {
 
   listProjectDocuments: async (projectId, params = {}) =>
     unwrap(await api.get(`/construction/projects/${projectId}/documents`, { params })),
+
+  addProjectDocument: async (projectId, body) => unwrap(await api.post(`/construction/projects/${projectId}/documents`, body))?.document,
+  projectDocumentHistory: async (projectId, docId) =>
+    unwrap(await api.get(`/construction/projects/${projectId}/documents/${docId}/history`))?.versions || [],
+  revokeProjectDocument: async (projectId, docId, reason) =>
+    unwrap(await api.post(`/construction/projects/${projectId}/documents/${docId}/revoke`, { reason }))?.document,
+  /** One picked photo → its hosted URL. */
+  uploadImage: async (asset, folder) => {
+    const url = unwrap(await postMultipart("/uploads/image", { folder, file: toUploadFile(asset) }))?.url;
+    if (!url) throw new Error("Upload succeeded but no URL was returned");
+    return url;
+  },
 
   listMessages: async (projectId, params = {}) => unwrap(await api.get(`/construction/projects/${projectId}/messages`, { params })),
   sendMessage: async (projectId, body) => unwrap(await api.post(`/construction/projects/${projectId}/messages`, body))?.message,
@@ -143,5 +156,6 @@ export const DISPUTE_REASONS = [
   ["other", "Something else"],
 ];
 
+/** Full precision; "not set" reads as a dash, not as a misleading ₹0. */
 export const fullMoney = (value) =>
-  `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+  value == null || !Number.isFinite(Number(value)) ? "—" : `₹${Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
