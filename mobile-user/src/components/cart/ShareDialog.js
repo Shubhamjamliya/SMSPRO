@@ -1,51 +1,11 @@
-// GST breakdown dialog and the cart Share dialog (Cart.jsx portals).
+// The cart Share dialog (Cart.jsx).
 import { Copy, Mail, MessageCircle, Send, Share2, X } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Dialog, Text } from "../ui";
 import { radius, tw } from "../../theme/tokens";
-import { RUPEE } from "../../screens/cart/cartUtils";
 import { useCartPalette } from "./palette";
 
-function GstRow({ label, value, p }) {
-  return (
-    <View style={styles.gstRow}>
-      <Text style={[styles.gstText, { color: p.t800, flex: 1 }]}>{label}</Text>
-      <Text style={[styles.gstText, { color: p.t900, fontWeight: "500" }]}>
-        {RUPEE}
-        {value.toFixed(2)}
-      </Text>
-    </View>
-  );
-}
-
-export function GstDialog({ visible, onClose, companyName, itemGst, packagingGst, deliveryGst, platformGst, total }) {
-  const p = useCartPalette();
-  return (
-    <Dialog visible={visible} onClose={onClose} style={[styles.gstDialog, { backgroundColor: p.card }]}>
-      <View style={{ padding: 20 }}>
-        <Text style={[styles.gstIntro, { color: p.t600 }]}>{companyName} has no role to play in taxes levied by the govt.</Text>
-        <View style={{ gap: 12 }}>
-          <GstRow label="GST on item total" value={itemGst} p={p} />
-          {packagingGst > 0 ? <GstRow label="GST on restaurant packaging charges" value={packagingGst} p={p} /> : null}
-          {deliveryGst > 0 ? <GstRow label="GST on delivery partner fee" value={deliveryGst} p={p} /> : null}
-          {platformGst > 0 ? <GstRow label="GST on platform fee" value={platformGst} p={p} /> : null}
-          <View style={[styles.gstRow, styles.gstTotal, { borderColor: p.isDark ? tw.gray800 : tw.gray100 }]}>
-            <Text style={[styles.gstTotalText, { color: p.white900 }]}>Total</Text>
-            <Text style={[styles.gstTotalText, { color: p.white900 }]}>
-              {RUPEE}
-              {total.toFixed(2)}
-            </Text>
-          </View>
-        </View>
-      </View>
-      <Pressable onPress={onClose} style={[styles.okay, { borderColor: p.isDark ? tw.gray800 : tw.gray100 }]}>
-        <Text style={[styles.okayText, { color: p.primary }]}>OKAY</Text>
-      </Pressable>
-    </Dialog>
-  );
-}
-
-export function ShareDialog({ visible, onClose, onSystemShare, onTarget, onCopy }) {
+export default function ShareDialog({ visible, onClose, onSystemShare, onTarget, onCopy }) {
   const p = useCartPalette();
   const items = [
     { key: "system", label: "Share via system apps", Icon: Share2, onPress: onSystemShare },
@@ -85,14 +45,6 @@ export function ShareDialog({ visible, onClose, onSystemShare, onTarget, onCopy 
 }
 
 const styles = StyleSheet.create({
-  gstDialog: { padding: 0, maxWidth: 320, width: "90%", borderRadius: radius.xl, borderWidth: 0, overflow: "hidden" },
-  gstIntro: { fontSize: 13, lineHeight: 21, marginBottom: 16 },
-  gstRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  gstText: { fontSize: 13 },
-  gstTotal: { paddingTop: 12, marginTop: 4, borderTopWidth: 1 },
-  gstTotalText: { fontSize: 14, fontWeight: "700" },
-  okay: { paddingVertical: 12, alignItems: "center", borderTopWidth: 1 },
-  okayText: { fontSize: 14, fontWeight: "600" },
   shareDialog: { padding: 0, width: "92%", maxWidth: 448, borderRadius: radius["2xl"], borderWidth: 0 },
   shareHeader: {
     paddingHorizontal: 20,

@@ -3,17 +3,9 @@
 
 export const RUPEE = "₹";
 
-// Admin fee settings (GET /food/admin/fee-settings/public) need an admin token, so the web's call
-// always fails for customers and Cart keeps these defaults. The native app never makes the call.
-export const DEFAULT_FEE_SETTINGS = {
-  deliveryFee: 0,
-  deliveryFeeRanges: [],
-  freeDeliveryUpTo: 0,
-  freeDeliveryThreshold: 149,
-  platformFee: 0,
-  packagingFee: 0,
-  gstRate: 0,
-};
+// Shown until GET /food/fee-settings/public and the pricing call answer (web Cart.jsx defaults).
+export const DEFAULT_FEE_SETTINGS = { baseDeliveryFee: 25, platformFee: 5, gstRate: 5 };
+export const MAX_ADDON_QUANTITY = 10;
 
 const looksLikeLatLng = (s) => {
   if (!s) return false;
@@ -62,21 +54,57 @@ export function localDateString(date = new Date()) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().split("T")[0];
 }
 
-// The cart line payload the web sends to /food/orders/calculate when applying or removing a coupon.
-export function toPricingItems(cart, { withOriginalPrice = true, vegRule = "notFalse" } = {}) {
-  return cart.map((item) => ({
-    itemId: item.itemId || item.id,
-    name: item.name,
-    price: item.price,
-    ...(withOriginalPrice ? { originalPrice: item.originalPrice ?? item.price } : {}),
-    variantId: item.variantId || undefined,
-    variantName: item.variantName || undefined,
-    variantPrice: item.variantPrice || item.price,
-    quantity: item.quantity || 1,
-    image: item.image,
-    description: item.description,
-    isVeg: vegRule === "explicit" ? item.isVeg === true || item.foodType === "Veg" : item.isVeg !== false,
-  }));
+// What the order endpoint expects as address (Cart.jsx normalizeOrderAddress).
+export function toOrderAddress(address, { recipientName = "", recipientPhone = "" } = {}) {
+  if (!address) return null;
+  const text = (v) => String(v || "").trim();
+  const city = text(address.city) || text(address.area);
+  return {
+    ...address,
+    label: address.label || "Home",
+    street: text(address.street) || text(address.address) || text(address.formattedAddress),
+    city,
+    state: text(address.state) || city,
+    zipCode: address.zipCode || address.postalCode || "",
+    phone: recipientPhone || address.phone || "",
+    name: recipientName || address.name || "",
+    fullName: recipientName || address.fullName || address.name || "",
+  };
+}
+
+// The slowest dish decides ("20-25 mins" counts as 25); else the restaurant's own estimate.
+export function getMaxDeliveryTime(cart, restaurantData) {
+  let slowest = null;
+  let slowestMinutes = -1;
+  cart.forEach((item) => {
+    if (!item.preparationTime) return;
+    const numbers = String(item.preparationTime).match(/\d+/g);
+    const minutes = numbers ? Math.max(...numbers.map(Number)) : 15;
+    if (minutes > slowestMinutes) {
+      slowestMinutes = minutes;
+      slowest = item.preparationTime;
+    }
+  });
+  return slowest || restaurantData?.estimatedDeliveryTime || "15-20 mins";
+}
+
+// Delivery speed tiers (web utils/deliverySpeedOptions.js).
+export function toSpeedOptions(raw) {
+  return (Array.isArray(raw) ? raw : [])
+    .map((o) => {
+      const code = String(o?.code || "").trim().toLowerCase();
+      if (!code) return null;
+      const min = Number(o.etaMinutesMin ?? 0);
+      return {
+        code,
+        label: String(o.label || code).trim(),
+        etaMinutesMin: min,
+        etaMinutesMax: Number(o.etaMinutesMax ?? min),
+        extraFee: Number(o.extraFee ?? o.fee ?? 0),
+        isDefault: Boolean(o.isDefault),
+      };
+    })
+    .filter(Boolean);
 }
 
 // ---- restaurantAvailability.js (opening/closing time resolution only) ----
@@ -153,113 +181,29 @@ export function buildTimeSlots(restaurant, scheduledDate) {
   }
 }
 
-// Per-line display price with restaurant discounts for older cart entries (Cart.jsx item rows).
-export function getLineDisplayPrices(item, restaurantData) {
-  const storedPrice = Number(item.price) || 0;
-  const originalDisplayPrice = Math.max(storedPrice, Number(item.originalPrice) || 0);
-  let displayPrice = storedPrice;
-  let bestDiscountAmount = 0;
-
-  if (originalDisplayPrice <= storedPrice && restaurantData?.itemDiscounts?.length > 0) {
-    const rule = restaurantData.itemDiscounts.find((r) => String(r.itemId) === String(item.itemId || item.id));
-    if (rule) {
-      const discountVal = Number(rule.discountValue) || 0;
-      if (discountVal > 0) {
-        bestDiscountAmount =
-          rule.discountType === "FLAT"
-            ? Math.min(originalDisplayPrice, discountVal)
-            : originalDisplayPrice * (discountVal / 100);
-      }
-    }
-  }
-  if (originalDisplayPrice <= storedPrice) {
-    const matchingRule = (restaurantData?.discountRules || []).find((rule) => {
-      const conditionValue = Number(rule.conditionValue);
-      return (
-        (rule.conditionType === "PRICE_ABOVE" && originalDisplayPrice > conditionValue) ||
-        (rule.conditionType === "PRICE_BELOW" && originalDisplayPrice < conditionValue)
-      );
-    });
-    if (matchingRule) {
-      bestDiscountAmount = Math.max(
-        bestDiscountAmount,
-        originalDisplayPrice * ((Number(matchingRule.discountValue) || 0) / 100),
-      );
-    }
-  }
-  if (originalDisplayPrice <= storedPrice && restaurantData?.discount > 0) {
-    const globalAmount = originalDisplayPrice * (Number(restaurantData.discount) / 100);
-    if (globalAmount > bestDiscountAmount) bestDiscountAmount = globalAmount;
-  }
-  if (originalDisplayPrice <= storedPrice && bestDiscountAmount > 0) {
-    displayPrice = Math.max(0, originalDisplayPrice - bestDiscountAmount);
-  }
-  return { originalDisplayPrice, displayPrice };
-}
-
-// "Other platform" price comparison (Cart.jsx platformPricingSavings).
-export function computePlatformSavings(cart, total) {
-  let totalPlatformPrice = 0;
-  let totalPlatformGst = 0;
-  let hasPlatformPricing = false;
-  const items = [];
-  cart.forEach((item) => {
-    if (item.priceOnOtherPlatforms && item.priceOnOtherPlatforms > 0) {
-      hasPlatformPricing = true;
-      const quantity = item.quantity || 1;
-      const platformPrice = (item.priceOnOtherPlatforms || 0) * quantity;
-      const platformGstRate = Number(item.otherPlatformGst || 0);
-      const platformGst = platformGstRate > 0 ? Math.round(platformPrice * (platformGstRate / 100)) : 0;
-      const ourPrice = (item.price || 0) * quantity;
-      totalPlatformPrice += platformPrice;
-      totalPlatformGst += platformGst;
-      items.push({
-        name: item.name,
-        foodelloPrice: item.price || 0,
-        platformPrice: item.priceOnOtherPlatforms,
-        platformGstRate,
-        platformGst,
-        savings: Math.max(0, platformPrice + platformGst - ourPrice),
-        quantity,
-      });
-    }
-  });
-  const totalPlatformPriceWithGst = totalPlatformPrice + totalPlatformGst;
-  const totalSavings = Math.max(0, totalPlatformPriceWithGst - total);
-  const savingsPercentage =
-    totalPlatformPriceWithGst > 0 ? ((totalSavings / totalPlatformPriceWithGst) * 100).toFixed(1) : 0;
+// Coupon as the cart shows it, from the public offers endpoint (Cart.jsx fetchCouponsForCartItems).
+export function toCartCoupon(c) {
+  const isPct = c.discountType === "percentage";
+  const value = Number(c.discountValue ?? c.discountPercentage ?? c.originalPrice ?? 0) || 0;
+  const pct = isPct ? Number(c.discountPercentage) || value : 0;
+  const flat = isPct ? 0 : Math.max(0, Number(c.originalPrice || value || 0) - Number(c.discountedPrice || 0));
   return {
-    hasPlatformPricing,
-    totalPlatformPrice,
-    totalPlatformGst,
-    totalPlatformPriceWithGst,
-    totalSavings,
-    savingsPercentage,
-    items,
-  };
-}
-
-// Web coupon shape built from the offers endpoint (Cart.jsx fetchCouponsForCartItems).
-export function toCartCoupon(coupon, cartItem, couponItemId) {
-  const isPercentage = coupon.discountType === "percentage";
-  const flatDiscount = isPercentage ? 0 : Number(coupon.discountValue || coupon.discount || coupon.originalPrice || 0);
-  const pctDiscount = isPercentage ? Number(coupon.discountPercentage || coupon.discountValue || 0) : 0;
-  return {
-    code: coupon.couponCode,
-    discount: flatDiscount,
-    discountValue: Number(coupon.discountValue || flatDiscount || pctDiscount || 0),
-    discountPercentage: pctDiscount,
-    discountDisplay: isPercentage ? `${pctDiscount}% OFF` : `${RUPEE}${flatDiscount} OFF`,
-    minOrder: coupon.minOrderValue || coupon.minOrder || 0,
-    description: isPercentage
-      ? `${pctDiscount}% OFF with '${coupon.couponCode}'`
-      : `Save ${RUPEE}${flatDiscount} with '${coupon.couponCode}'`,
-    originalPrice: coupon.originalPrice,
-    discountedPrice: coupon.discountedPrice,
-    customerGroup: coupon.customerGroup || "all",
-    isGlobalCoupon: Boolean(coupon.isGlobalCoupon),
-    discountType: coupon.discountType,
-    itemId: couponItemId,
-    itemName: cartItem.name,
+    code: c.couponCode,
+    discount: isPct ? value : flat,
+    discountDisplay: isPct ? `${pct}% OFF` : `${RUPEE}${flat} OFF`,
+    description: isPct ? `${pct}% OFF with '${c.couponCode}'` : `Save ${RUPEE}${flat} with '${c.couponCode}'`,
+    minOrder: c.minOrderValue || c.minOrder || 0,
+    customerGroup: c.customerGroup || "all",
+    freeDelivery: Boolean(c.freeDelivery),
+    startDate: c.startDate || null,
+    endDate: c.endDate || null,
+    terms: c.terms || c.termsAndConditions || "",
+    restaurantEligible: c.restaurantEligible,
+    restaurantNotEligible: c.restaurantNotEligible,
+    categoryRestricted: c.categoryRestricted,
+    categoryEligible: c.categoryEligible,
+    alreadyUsed: c.alreadyUsed || c.isUsed,
+    eligible: c.eligible,
+    ineligibilityReason: c.ineligibilityReason || c.reason || "",
   };
 }
