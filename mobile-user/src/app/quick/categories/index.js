@@ -1,1 +1,1 @@
-export { QuickCategoriesScreen as default } from "../../screens/quick/QuickBrowseScreens";
+export { QuickCategoriesScreen as default } from "../../../screens/quick/QuickBrowseScreens";
