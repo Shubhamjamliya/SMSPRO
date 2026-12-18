@@ -79,7 +79,7 @@ export default function VendorAppsScreen() {
               Choose your app
             </h2>
 
-            <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-2 gap-3">
               {VENDOR_APPS.map((item, idx) => (
                 <motion.button
                   key={item.id}
@@ -88,10 +88,10 @@ export default function VendorAppsScreen() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.04 * idx, duration: 0.3 }}
                   onClick={() => navigate(item.path)}
-                  className="group flex w-full items-center gap-3.5 rounded-2xl bg-white p-2.5 pr-4 text-left shadow-[0_2px_10px_rgba(0,0,0,0.05)] transition duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
+                  className="group flex w-full flex-col overflow-hidden rounded-2xl bg-white p-2 text-left shadow-[0_2px_10px_rgba(0,0,0,0.05)] transition duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
                   style={{ border: `1px solid ${LINE}` }}
                 >
-                  <span className="relative h-[84px] w-[84px] shrink-0 overflow-hidden rounded-xl bg-[#3a332c]">
+                  <span className="relative block aspect-4/3 w-full overflow-hidden rounded-xl bg-[#3a332c]">
                     <img
                       src={item.image}
                       alt=""
@@ -99,19 +99,21 @@ export default function VendorAppsScreen() {
                       className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[16px] font-bold leading-tight" style={{ fontFamily: SERIF, color: INK }}>
-                      {item.title}
+                  <span className="flex flex-1 items-end gap-2 px-1 pb-1 pt-2.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-bold leading-tight" style={{ fontFamily: SERIF, color: INK }}>
+                        {item.title}
+                      </span>
+                      <span className="mt-1 block text-[12px] leading-snug" style={{ color: INK_SOFT }}>
+                        {item.tagline}
+                      </span>
                     </span>
-                    <span className="mt-1 block text-[13px] leading-snug" style={{ color: INK_SOFT }}>
-                      {item.tagline}
+                    <span
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
+                      style={{ border: `1px solid ${LINE}`, color: GOLD_DEEP }}
+                    >
+                      <ArrowRight className="h-3.75 w-3.75" strokeWidth={2.2} />
                     </span>
-                  </span>
-                  <span
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-                    style={{ border: `1px solid ${LINE}`, color: GOLD_DEEP }}
-                  >
-                    <ArrowRight className="h-[18px] w-[18px]" strokeWidth={2.2} />
                   </span>
                 </motion.button>
               ))}
