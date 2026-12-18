@@ -19,7 +19,7 @@ function emit() {
 function show(type, message, opts = {}) {
   const id = opts.id ?? `t${++seq}`;
   const duration = opts.duration ?? (type === "loading" ? Infinity : 4000);
-  const item = { id, type, message: String(message ?? ""), description: opts.description, duration };
+  const item = { id, type, message: String(message ?? ""), description: opts.description, duration, action: opts.action };
   const exists = toasts.some((t) => t.id === id);
   toasts = exists ? toasts.map((t) => (t.id === id ? item : t)) : [...toasts, item].slice(-3);
   emit();
@@ -83,6 +83,17 @@ function ToastItem({ item }) {
             <Text style={[styles.desc, { color: c.fg }]}>{item.description}</Text>
           ) : null}
         </View>
+        {item.action ? (
+          <Pressable
+            style={styles.action}
+            onPress={() => {
+              toast.dismiss(item.id);
+              item.action.onClick();
+            }}
+          >
+            <Text style={styles.actionText}>{item.action.label}</Text>
+          </Pressable>
+        ) : null}
       </Pressable>
     </Animated.View>
   );
@@ -116,6 +127,8 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     ...shadow.md,
   },
+  action: { backgroundColor: "#171717", borderRadius: 4, paddingHorizontal: 8, height: 24, justifyContent: "center" },
+  actionText: { color: "#fff", fontSize: 12, fontWeight: "500" },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   body: { flex: 1 },
   title: { fontSize: 13, fontWeight: "500" },

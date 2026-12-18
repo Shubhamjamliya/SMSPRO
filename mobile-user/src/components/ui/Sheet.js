@@ -3,13 +3,12 @@
 import { useEffect, useState } from "react";
 import {
   Animated,
-  Dimensions,
   Keyboard,
-  KeyboardAvoidingView,
   Modal,
   Pressable,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../theme/ThemeContext";
@@ -36,11 +35,12 @@ export function BottomSheet({ visible, onClose, children, style, dismissable = t
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { mounted, anim } = useModalAnimation(visible);
-  const height = Dimensions.get("window").height;
+  const keyboardHeight = useKeyboardHeight(mounted);
+  const { height } = useWindowDimensions();
   if (!mounted) return null;
   return (
     <Modal transparent visible statusBarTranslucent navigationBarTranslucent onRequestClose={() => dismissable && onClose?.()}>
-      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+      <View style={styles.fill}>
         <Animated.View style={[styles.backdrop, { opacity: anim }]}>
           <Pressable style={styles.fill} onPress={() => dismissable && onClose?.()} />
         </Animated.View>
@@ -54,11 +54,13 @@ export function BottomSheet({ visible, onClose, children, style, dismissable = t
               transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }],
             },
             style,
+            // Sits on top of the keyboard, shrunk to the space that is left.
+            keyboardHeight > 0 && { bottom: keyboardHeight, maxHeight: height - keyboardHeight - insets.top },
           ]}
         >
           {children}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
@@ -68,6 +70,7 @@ export function Dialog({ visible, onClose, children, style, dismissable = true }
   const { colors } = useTheme();
   const { mounted, anim } = useModalAnimation(visible);
   const keyboardHeight = useKeyboardHeight(mounted);
+  const { height: windowHeight } = useWindowDimensions();
   if (!mounted) return null;
   // A plain full-screen container: KeyboardAvoidingView inside a translucent Modal
   // mis-measured on Android and left the dialog pinned off-center with no backdrop.
@@ -91,6 +94,8 @@ export function Dialog({ visible, onClose, children, style, dismissable = true }
               ],
             },
             style,
+            // With the keyboard up a tall dialog shrinks to the free space instead of leaving the screen.
+            keyboardHeight > 0 && { maxHeight: windowHeight - keyboardHeight - 48 },
           ]}
         >
           {children}
