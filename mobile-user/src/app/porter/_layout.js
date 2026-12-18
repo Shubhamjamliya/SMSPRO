@@ -1,17 +1,14 @@
-// Porter (web /porter/*): browsing is open; booking and tracking need a signed-in customer
-// (each booking action sends the user to login with a return path).
+// Porter (web /porter/*): home and choosing the route are open; prices, booking and trips need a
+// signed-in customer, so those routes are wrapped one by one.
 import { Stack } from "expo-router";
 import { ModuleTheme } from "../../components/kit";
 import { PorterProvider } from "../../context/PorterContext";
-import Protected from "../../navigation/Protected";
 
 export default function Layout() {
   return (
     <ModuleTheme module="porter">
       <PorterProvider>
-        <Protected>
-          <Stack screenOptions={{ headerShown: false, animation: "slide_from_right" }} />
-        </Protected>
+        <Stack screenOptions={{ headerShown: false, animation: "slide_from_right" }} />
       </PorterProvider>
     </ModuleTheme>
   );
