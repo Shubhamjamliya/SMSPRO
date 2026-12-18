@@ -27,8 +27,10 @@ export function priceOf(p) {
 const quick = {
   getBootstrap: (loc) => api.get(`${BASE}/bootstrap`, { params: pin(loc) }),
   getCategories: (params = {}) => api.get(`${BASE}/categories`, { params }),
-  getBanners: (loc) => api.get(`${BASE}/banners`, { params: pin(loc) }),
+  getBanners: (params = {}) => api.get(`${BASE}/banners`, { params }),
   getProducts: (params = {}, loc) => api.get(`${BASE}/products`, { params: { ...params, ...pin(loc) } }),
+  getStores: (params = {}, loc) => api.get(`${BASE}/stores`, { params: { ...params, ...pin(loc) } }),
+  getStore: (id) => api.get(`${BASE}/stores/${id}`),
   getProduct: (id) => api.get(`${BASE}/products/${id}`),
 
   getCart: (loc, couponCode) => api.get(`${BASE}/cart`, { params: { ...pin(loc), ...(couponCode ? { couponCode } : {}) } }),
@@ -46,9 +48,13 @@ const quick = {
   cancelOrder: (id, body = {}) => api.post(`${BASE}/orders/${id}/cancel`, body),
   createReturn: (id, body) => api.post(`${BASE}/orders/${id}/returns`, body),
   getReturnStatus: (id) => api.get(`${BASE}/orders/${id}/returns`),
+  getReturnPickupOtp: (id, params = {}) => api.get(`${BASE}/orders/${id}/returns/pickup-otp`, { params }),
+  cancelReturn: (id, body) => api.post(`${BASE}/orders/${id}/returns/cancel`, body),
   rateOrder: (id, body) => api.patch(`${BASE}/orders/${id}/ratings`, body),
 
   getWishlist: (params = {}) => api.get(`${BASE}/wishlist`, { params }),
+  removeFromWishlist: (productId, variantId) =>
+    api.delete(`${BASE}/wishlist/remove/${productId}`, { params: variantId ? { variantId } : {} }),
   toggleWishlist: (body) => api.post(`${BASE}/wishlist/toggle`, body),
 
   getWalletBalance: () => api.get(`${BASE}/wallet/balance`),
