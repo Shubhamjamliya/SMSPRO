@@ -1,278 +1,257 @@
-// Web AmcMyPlans.jsx (/amc/my-plans), AmcMyPlanDetail.jsx (/amc/my-plans/:id) with
-// PlanVisits.jsx (visits, OTP, technicians, refunds, dues) and QuoteCard.jsx (price after inspection).
-import { useEffect, useState } from "react";
-import { Linking, Pressable, StyleSheet, View } from "react-native";
+// Web AmcMyPlans.jsx (/amc/my-plans), AmcMyPlanDetail.jsx (/amc/my-plans/:id) with PlanVisits.jsx
+// (visits, OTP, technicians, refunds, dues) and QuoteCard.jsx (the price after an inspection).
+// The counts are the office's: the only things the customer does here are pay and answer a quote.
+import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import { CalendarClock, CalendarDays, CheckCircle2, KeyRound, MapPin, Phone, ShieldCheck, Ticket, UserCheck } from "lucide-react-native";
-import { Text, toast } from "../../components/ui";
-import AppImage from "../../components/ui/AppImage";
-import {
-  Card,
-  EmptyState,
-  KeyValue,
-  Loader,
-  Page,
-  Pill,
-  PrimaryButton,
-  Section,
-  SLATE,
-  formatDate,
-  rupees,
-  useLoad,
-  useModuleTheme,
-} from "../../components/kit";
-import { payAndVerify } from "../../lib/razorpay";
-import amcApi, { tierLabel } from "../../api/amc";
+import { CalendarClock, CalendarDays, CheckCircle2, ChevronRight, KeyRound, MapPin, Phone, ShieldCheck, Ticket, UserCheck } from "lucide-react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import amcApi from "../../api/amc";
+import { AmcPage, Card, checkout, ORANGE, OrangeButton, PlainButton, Section, ServiceIcon, Spinner, TierChip, tierTheme } from "../../components/amc/ui";
+import { call, openUrl } from "../../components/construction/follow";
+import { DarkButton, EmptyState, plural, S, shortDate, TONE } from "../../components/construction/ui";
+import { errorMessage, rupees, useAction, useLoad } from "../../components/kit";
+import { resolveMediaUrl, Text, toast } from "../../components/ui";
+import useFocusReload from "../../hooks/useFocusReload";
+import { goTo } from "../../navigation/back";
+import { VisitCount } from "./AmcMembershipScreens";
 
 const LIST_PATH = "/amc/my-plans";
+const CLOSED = "Payment not completed. You can pay whenever you are ready.";
 
-export const STATUS_CHIP = {
-  active: { label: "Active", tone: "green" },
-  pending_payment: { label: "Payment pending", tone: "amber" },
-  expired: { label: "Expired", tone: "slate" },
-  cancelled: { label: "Cancelled", tone: "red" },
-};
+const STATUS = { active: ["Active", "emerald"], expired: ["Expired", "slate"], pending_payment: ["Payment pending", "amber"], cancelled: ["Cancelled", "rose"] };
+const VISIT_STATE = { pending: ["Date coming soon", "slate"], scheduled: ["Scheduled", "blue"], in_progress: ["Work going on", "amber"], completed: ["Done", "emerald"], cancelled: ["Cancelled", "slate"] };
 
-const elapsedPercent = (plan) =>
-  plan.totalDays ? Math.min(100, Math.max(0, Math.round(((plan.totalDays - plan.daysLeft) / plan.totalDays) * 100))) : 0;
+const visitsLeft = (plan) => (plan.services || []).reduce((n, s) => n + s.visitsLeft, 0);
+const elapsed = (plan) => (plan.totalDays ? Math.min(100, Math.max(0, Math.round(((plan.totalDays - plan.daysLeft) / plan.totalDays) * 100))) : 0);
+const dayLabel = (d) => new Date(d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
-function ProgressBar({ percent, color }) {
+const Bar = ({ percent, color, height = 6 }) => (
+  <View style={{ height, borderRadius: height, backgroundColor: S[100], overflow: "hidden" }}>
+    <View style={{ height, width: `${percent}%`, borderRadius: height, backgroundColor: color }} />
+  </View>
+);
+
+function Status({ value: [label, tone], large }) {
+  const t = TONE[tone];
   return (
-    <View style={styles.track}>
-      <View style={[styles.fill, { width: `${percent}%`, backgroundColor: color }]} />
+    <View style={[styles.status, large && { paddingHorizontal: 10, paddingVertical: 4 }, { backgroundColor: t.bg }]}>
+      <Text style={{ fontSize: 10, lineHeight: 15, fontWeight: "800", color: t.fg }}>{label}</Text>
     </View>
   );
 }
 
-/** Opens a server-made Razorpay order and verifies it; toasts the outcome. */
-async function runCheckout(razorpay, verify, { onPaid, success = "Payment received" } = {}) {
-  const outcome = await payAndVerify({ razorpay, verify }).catch((err) => {
-    toast.error(err?.message || "We could not confirm your payment yet. It will update once confirmed.");
-    return null;
-  });
-  if (outcome?.status === "paid") {
-    toast.success(success);
-    await onPaid?.(outcome.result);
-  } else if (outcome) {
-    toast(outcome.cancelled ? "Payment not completed. You can pay whenever you are ready." : outcome.message);
-  }
-  return outcome;
+// ---------- My plans ----------
+
+function PlanCard({ plan }) {
+  const dim = plan.status === "expired" || plan.status === "cancelled";
+  const bar = dim ? S[400] : plan.daysLeft <= 30 ? "#fe9a00" : "#00bc7d";
+  return (
+    <Card onPress={() => router.push(`${LIST_PATH}/${plan.id}`)} style={[{ padding: 0, overflow: "hidden" }, dim && { opacity: 0.8 }]}>
+      <View style={[styles.planTop, { borderTopColor: dim ? S[300] : ORANGE[500] }]}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <Text heading numberOfLines={1} style={{ flexShrink: 1, fontSize: 15, lineHeight: 22.5, fontWeight: "800", color: S[900] }}>{plan.plan?.name}</Text>
+          <Status value={STATUS[plan.status] || STATUS.expired} />
+        </View>
+        <Text style={styles.tiny}>{tierTheme(plan.plan?.tier).label} · {plan.reference} · {rupees(plan.plan?.price)}</Text>
+      </View>
+      <View style={{ gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 }}>
+        {plan.status === "pending_payment" ? (
+          <Text style={[styles.sub, { fontWeight: "600", color: "#bb4d00" }]}>Pay to start your cover — tap to finish.</Text>
+        ) : plan.status === "cancelled" ? (
+          <Text style={[styles.sub, { fontWeight: "600", color: "#c70036" }]}>Cancelled — the refund is in your wallet.</Text>
+        ) : (
+          <View>
+            <View style={[styles.between, { marginBottom: 6 }]}>
+              <Text style={[styles.sub, { fontWeight: "600", color: S[700] }]}>{plan.status === "active" ? `${plural(plan.daysLeft, "day")} left` : "Ended"}</Text>
+              <Text style={[styles.sub, { fontWeight: "600", color: S[400] }]}>until {shortDate(plan.endsAt)}</Text>
+            </View>
+            <Bar percent={elapsed(plan)} color={bar} />
+          </View>
+        )}
+        <View style={styles.between}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <CalendarDays size={14} color={ORANGE[500]} />
+            <Text style={[styles.sub, { fontWeight: "700", color: S[600] }]}>{visitsLeft(plan)} of {plan.visitsTotal} visits left</Text>
+          </View>
+          <ChevronRight size={16} color={S[300]} />
+        </View>
+      </View>
+    </Card>
+  );
 }
 
 export function AmcMyPlansScreen() {
-  const { data, loading, refreshing, refresh } = useLoad(() => amcApi.getMySubscriptions(), []);
-  const plans = data || [];
+  const { data, loading, refreshing, refresh, reload } = useLoad(() => amcApi.getMySubscriptions(), []);
+  useFocusReload(reload);
   return (
-    <Page title="My plans" backTo="/amc" refreshing={refreshing} onRefresh={refresh}>
-      {loading ? (
-        <Loader />
-      ) : plans.length ? (
-        plans.map((plan) => {
-          const chip = STATUS_CHIP[plan.status] || STATUS_CHIP.expired;
-          const running = plan.status === "active";
-          const dim = plan.status === "expired" || plan.status === "cancelled";
-          return (
-            <Card key={plan.id} onPress={() => router.push(`/amc/my-plans/${plan.id}`)} style={{ marginBottom: 10, opacity: dim ? 0.75 : 1 }}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-                <Text style={styles.title} numberOfLines={1}>{plan.plan?.name}</Text>
-                <Pill tone={chip.tone}>{chip.label}</Pill>
-              </View>
-              <Text style={styles.small}>
-                {tierLabel(plan.plan?.tier)} · {plan.reference} · {rupees(plan.plan?.price)}
-              </Text>
-              {plan.status === "pending_payment" ? (
-                <Text style={[styles.small, { color: "#B45309", fontWeight: "600" }]}>Pay to start your cover — tap to finish.</Text>
-              ) : plan.status === "cancelled" ? (
-                <Text style={[styles.small, { color: "#BE123C", fontWeight: "600" }]}>Cancelled — the refund is in your wallet.</Text>
-              ) : (
-                <>
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 8 }}>
-                    <Text style={{ fontSize: 12, fontWeight: "700", color: SLATE[800] }}>
-                      {running ? `${plan.daysLeft} day${plan.daysLeft === 1 ? "" : "s"} left` : "Ended"}
-                    </Text>
-                    <Text style={{ fontSize: 11, color: SLATE[400] }}>until {formatDate(plan.endsAt)}</Text>
-                  </View>
-                  <ProgressBar percent={elapsedPercent(plan)} color={dim ? SLATE[400] : plan.daysLeft <= 30 ? "#F59E0B" : "#10B981"} />
-                  <Text style={styles.small}>
-                    {(plan.services || []).reduce((n, s) => n + s.visitsLeft, 0)} of {plan.visitsTotal} visits left
-                  </Text>
-                </>
-              )}
-            </Card>
-          );
-        })
+    <AmcPage nav={false} title="My plans" subtitle="Your AMC cover and visits" backTo="/amc" refreshing={refreshing} onRefresh={refresh} contentStyle={{ gap: 12 }}>
+      {loading ? <Spinner space={72} /> : data?.length ? (
+        data.map((plan) => <PlanCard key={plan.id} plan={plan} />)
       ) : (
         <EmptyState
           icon={Ticket}
           title="No plans yet"
-          detail="Plans you buy show up here with the days and visits left."
-          action={<PrimaryButton title="See AMC plans" onPress={() => router.dismissTo("/amc")} />}
+          detail="When you buy a Silver, Gold or Diamond plan it shows up here with its visits and validity."
+          action={<DarkButton title="See plans" color={ORANGE[600]} onPress={() => goTo("/amc")} />}
         />
       )}
-    </Page>
+    </AmcPage>
   );
 }
 
-const VISIT_STATE = {
-  pending: { label: "Date coming soon", tone: "slate" },
-  scheduled: { label: "Scheduled", tone: "blue" },
-  in_progress: { label: "Work going on", tone: "amber" },
-  completed: { label: "Done", tone: "green" },
-  cancelled: { label: "Cancelled", tone: "slate" },
-};
+// ---------- One plan ----------
 
 function Photos({ label, urls }) {
   if (!urls?.length) return null;
   return (
     <View>
-      <Text style={styles.eyebrow}>{label.toUpperCase()}</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
+      <Text style={[styles.caps, { marginBottom: 4, color: S[400] }]}>{label}</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {urls.map((url) => (
-          <AppImage key={url} src={url} style={{ width: 56, height: 56, borderRadius: 8 }} placeholderType="none" />
+          <Pressable key={url} accessibilityLabel={`${label} the work`} onPress={() => openUrl(resolveMediaUrl(url))}>
+            <Image source={{ uri: resolveMediaUrl(url) }} style={styles.photo} contentFit="cover" />
+          </Pressable>
         ))}
       </View>
     </View>
   );
 }
 
-function PlanVisits({ subscriptionId, extras, onPaid }) {
-  const theme = useModuleTheme();
+/** Who is coming and when, the OTP to give at the door, what is still to pay and what was refunded. */
+function PlanVisits({ planId, extras, onPaid }) {
   const [paying, setPaying] = useState("");
   const pay = async (dueId) => {
     setPaying(dueId);
     try {
-      const { razorpay } = await amcApi.getDuePayment(subscriptionId, dueId);
-      await runCheckout(razorpay, (p) => amcApi.verifyDuePayment(subscriptionId, dueId, p));
+      const { razorpay } = await amcApi.getDuePayment(planId, dueId);
+      const paid = await checkout({
+        razorpay,
+        verify: (p) => amcApi.verifyDuePayment(planId, dueId, p),
+        closed: CLOSED,
+        unconfirmed: "We could not confirm your payment yet. It will update once confirmed.",
+      });
+      if (paid) toast.success("Payment received");
       onPaid();
-    } catch (e) {
-      toast.error(e?.message || "Could not open the payment. Please try again.");
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not open the payment. Please try again."));
     } finally {
       setPaying("");
     }
   };
   const { visits = [], dues = [], technicians = [], refunds = [] } = extras;
-  const dueById = new Map(dues.map((d) => [d.id, d]));
   const live = visits.filter((v) => v.status !== "cancelled");
-  const balance = dues.filter((d) => d.status === "due").reduce((n, d) => n + d.amount, 0);
-  const payBtn = (due, text) => (
-    <PrimaryButton
-      style={{ height: 34, paddingHorizontal: 12, borderRadius: 10 }}
-      title={paying === due.id ? "Opening…" : text || `Pay ${rupees(due.amount)}`}
-      disabled={Boolean(paying)}
-      onPress={() => pay(due.id)}
-    />
+  const people = technicians.filter((t) => !t.cancelled);
+  const balance = dues.reduce((n, d) => (d.status === "due" ? n + d.amount : n), 0);
+  const payButton = (due, text) => (
+    <Pressable accessibilityRole="button" disabled={Boolean(paying)} onPress={() => pay(due.id)} style={({ pressed }) => [styles.payBtn, Boolean(paying) && { opacity: 0.6 }, pressed && { opacity: 0.85 }]}>
+      <Text style={[styles.sub, { fontWeight: "800", color: "#fff" }]}>{paying === due.id ? "Opening…" : text || `Pay ${rupees(due.amount)}`}</Text>
+    </Pressable>
   );
 
   return (
     <>
       {live.length ? (
         <Section title="Your visits">
-          {live.map((v) => {
-            const state = VISIT_STATE[v.status] || VISIT_STATE.pending;
-            const due = v.payFirstDueId ? dueById.get(v.payFirstDueId) : null;
-            return (
-              <Card key={v.id} style={{ marginBottom: 10 }}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.title} numberOfLines={1}>{v.serviceName}</Text>
-                    <Text style={styles.small}>Visit {v.sequence} of {v.totalForService}</Text>
-                  </View>
-                  <Pill tone={state.tone}>{state.label}</Pill>
-                </View>
-                {v.date ? (
-                  <View style={styles.inline}>
-                    <CalendarDays size={14} color={theme.primary} />
-                    <Text style={{ fontSize: 13, fontWeight: "700", color: SLATE[800] }}>
-                      {new Date(v.date).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
-                    </Text>
-                  </View>
-                ) : null}
-                {due ? (
-                  <View style={styles.dueBox}>
-                    <Text style={{ flex: 1, fontSize: 12, fontWeight: "600", color: "#78350F" }}>
-                      Pay {rupees(due.amount)} before this visit can start.
-                    </Text>
-                    {payBtn(due, "Pay now")}
-                  </View>
-                ) : null}
-                {v.otp ? (
-                  <View style={[styles.otpBox, { borderColor: `${theme.primary}66`, backgroundColor: `${theme.primary}12` }]}>
-                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                      <View style={styles.inlineTight}>
-                        <KeyRound size={16} color={theme.primary} />
-                        <Text style={{ fontSize: 12, fontWeight: "700", color: SLATE[700] }}>Visit OTP</Text>
-                      </View>
-                      <Text style={{ fontSize: 20, fontWeight: "800", letterSpacing: 6, color: SLATE[900] }}>{v.otp}</Text>
+          <View style={{ gap: 10 }}>
+            {live.map((v) => {
+              const due = v.payFirstDueId ? dues.find((d) => d.id === v.payFirstDueId) : null;
+              return (
+                <Card key={v.id}>
+                  <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text heading={false} numberOfLines={1} style={styles.name}>{v.serviceName}</Text>
+                      <Text style={styles.sub}>Visit {v.sequence} of {v.totalForService}</Text>
                     </View>
-                    <Text style={styles.small}>Share it only when the technician is at your door.</Text>
+                    <Status large value={VISIT_STATE[v.status] || VISIT_STATE.pending} />
                   </View>
-                ) : null}
-                {v.beforePhotos?.length || v.afterPhotos?.length ? (
-                  <View style={{ flexDirection: "row", gap: 16, marginTop: 10, flexWrap: "wrap" }}>
-                    <Photos label="Before" urls={v.beforePhotos} />
-                    <Photos label="After" urls={v.afterPhotos} />
-                  </View>
-                ) : null}
-              </Card>
-            );
-          })}
+                  {v.date ? (
+                    <View style={{ marginTop: 8, flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      <CalendarDays size={14} color={ORANGE[500]} />
+                      <Text style={{ fontSize: 13, lineHeight: 19.5, fontWeight: "700", color: S[800] }}>{dayLabel(v.date)}</Text>
+                    </View>
+                  ) : null}
+                  {due ? (
+                    <View style={styles.due}>
+                      <Text style={[styles.sub, { flex: 1, fontWeight: "600", color: "#7b3306" }]}>Pay {rupees(due.amount)} before this visit can start.</Text>
+                      {payButton(due, "Pay now")}
+                    </View>
+                  ) : null}
+                  {v.otp ? (
+                    <View style={styles.otp}>
+                      <View style={styles.between}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                          <KeyRound size={16} color={ORANGE[600]} />
+                          <Text style={[styles.sub, { fontWeight: "700", color: S[700] }]}>Visit OTP</Text>
+                        </View>
+                        <Text heading={false} selectable style={{ fontSize: 20, lineHeight: 28, fontWeight: "800", letterSpacing: 6, color: S[900] }}>{v.otp}</Text>
+                      </View>
+                      <Text style={[styles.tiny, { marginTop: 4 }]}>Share it only when the technician is at your door.</Text>
+                    </View>
+                  ) : null}
+                  {v.beforePhotos?.length || v.afterPhotos?.length ? (
+                    <View style={{ marginTop: 10, flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
+                      <Photos label="Before" urls={v.beforePhotos} />
+                      <Photos label="After" urls={v.afterPhotos} />
+                    </View>
+                  ) : null}
+                </Card>
+              );
+            })}
+          </View>
         </Section>
       ) : null}
 
-      {technicians.some((t) => !t.cancelled) ? (
+      {people.length ? (
         <Section title="Your technicians">
-          <Card>
-            {technicians
-              .filter((t) => !t.cancelled)
-              .map((t) => (
-                <View key={t.subcategoryId} style={styles.techRow}>
-                  <UserCheck size={16} color={t.technician ? "#059669" : SLATE[300]} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 13, fontWeight: "800", color: SLATE[900] }}>{t.serviceName}</Text>
-                    <Text style={styles.small}>{t.technician ? t.technician.name : "We are finding a technician"}</Text>
-                  </View>
-                  {t.technician?.phone ? (
-                    <Pressable onPress={() => Linking.openURL(`tel:${t.technician.phone}`)} style={styles.callBtn}>
-                      <Phone size={13} color={SLATE[700]} />
-                      <Text style={{ fontSize: 12, fontWeight: "700", color: SLATE[700] }}>Call</Text>
-                    </Pressable>
-                  ) : null}
+          <Card style={{ paddingVertical: 4 }}>
+            {people.map((t, i) => (
+              <View key={t.subcategoryId} style={[styles.line, i && styles.rule]}>
+                <UserCheck size={16} color={t.technician ? "#009966" : S[300]} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={{ fontSize: 13, lineHeight: 19.5, fontWeight: "800", color: S[900] }}>{t.serviceName}</Text>
+                  <Text numberOfLines={1} style={styles.sub}>{t.technician ? t.technician.name : "We are finding a technician"}</Text>
                 </View>
-              ))}
+                {t.technician?.phone ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Call ${t.technician.name}`} onPress={() => call(t.technician.phone)} style={styles.call}>
+                    <Phone size={14} color={S[700]} />
+                    <Text style={[styles.sub, { fontWeight: "700", color: S[700] }]}>Call</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ))}
           </Card>
         </Section>
       ) : null}
 
       {refunds.length ? (
         <Section title="Refunds">
-          {refunds.map((r, i) => (
-            <View key={i} style={styles.refund}>
-              <Text style={{ fontSize: 13, fontWeight: "600", color: "#064E3B" }}>
-                {rupees(r.amount)} added to your wallet — {r.serviceName} was cancelled.
-              </Text>
-              {r.reason ? <Text style={{ fontSize: 12, color: "#065F46", marginTop: 2 }}>{r.reason}</Text> : null}
-            </View>
-          ))}
+          <View style={{ gap: 8 }}>
+            {refunds.map((r, i) => (
+              <View key={i} style={styles.refund}>
+                <Text style={{ fontSize: 13, lineHeight: 19.5, fontWeight: "600", color: "#004f3b" }}>{rupees(r.amount)} added to your wallet — {r.serviceName} was cancelled.</Text>
+                {r.reason ? <Text style={[styles.sub, { marginTop: 2, color: "#006045" }]}>{r.reason}</Text> : null}
+              </View>
+            ))}
+          </View>
         </Section>
       ) : null}
 
       {dues.length ? (
-        <Section title="Balance" action={<Text style={{ fontSize: 12, fontWeight: "700", color: SLATE[500] }}>{balance ? `${rupees(balance)} left` : "All paid"}</Text>}>
-          <Card>
-            {dues.map((d) => (
-              <View key={d.id} style={styles.techRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 13, fontWeight: "700", color: SLATE[800] }}>{d.label}</Text>
-                  <Text style={styles.small}>{rupees(d.amount)}</Text>
+        <Section title="Balance" action={<Text style={[styles.sub, { fontWeight: "700" }]}>{balance ? `${rupees(balance)} left` : "All paid"}</Text>}>
+          <Card style={{ paddingVertical: 4 }}>
+            {dues.map((d, i) => (
+              <View key={d.id} style={[styles.line, i && styles.rule]}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={{ fontSize: 13, lineHeight: 19.5, fontWeight: "700", color: S[800] }}>{d.label}</Text>
+                  <Text style={styles.sub}>{rupees(d.amount)}</Text>
                 </View>
                 {d.status === "paid" ? (
-                  <View style={styles.inlineTight}>
-                    <CheckCircle2 size={15} color="#047857" />
-                    <Text style={{ fontSize: 12, fontWeight: "800", color: "#047857" }}>Paid</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                    <CheckCircle2 size={16} color="#007a55" />
+                    <Text style={[styles.sub, { fontWeight: "800", color: "#007a55" }]}>Paid</Text>
                   </View>
-                ) : (
-                  payBtn(d)
-                )}
+                ) : payButton(d)}
               </View>
             ))}
           </Card>
@@ -282,240 +261,216 @@ function PlanVisits({ subscriptionId, extras, onPaid }) {
   );
 }
 
-function QuoteCard({ subscriptionId, quote, onChanged }) {
-  const theme = useModuleTheme();
-  const [busy, setBusy] = useState(false);
-  const accept = async () => {
-    setBusy(true);
-    try {
-      const { subscription, razorpay } = await amcApi.acceptQuote(subscriptionId);
-      const outcome = await runCheckout(razorpay, (p) => amcApi.verifySubscriptionPayment(subscription.id, p), {
-        success: "Payment received. Your plan is active.",
-      });
-      if (outcome?.status === "paid") router.replace(`/amc/my-plans/${subscription.id}`);
-      else onChanged();
-    } catch (e) {
-      toast.error(e?.message || "Could not open the payment.");
-      onChanged();
-    } finally {
-      setBusy(false);
-    }
-  };
-  const decline = async () => {
-    setBusy(true);
-    try {
-      await amcApi.declineQuote(subscriptionId);
-      toast.success("We have noted that you do not want it");
-    } catch (e) {
-      toast.error(e?.message || "That did not work");
-    } finally {
-      await onChanged();
-      setBusy(false);
-    }
-  };
+const QuoteLine = ({ label, note, value, color = S[700] }) => (
+  <View style={styles.between}>
+    <Text style={{ flexShrink: 1, fontSize: 13, lineHeight: 19.5, color }}>{label}{note ? <Text style={{ fontSize: 13, color: S[400] }}> {note}</Text> : null}</Text>
+    <Text style={{ fontSize: 13, lineHeight: 19.5, fontWeight: "700", color }}>{value}</Text>
+  </View>
+);
+
+/** The price sent after an inspection: pay it to start the cover, or say no. */
+function QuoteCard({ planId, quote, onChanged }) {
+  const [busy, run] = useAction();
+  const accept = () => run(async () => {
+    const { subscription, razorpay } = await amcApi.acceptQuote(planId);
+    const paid = await checkout({
+      razorpay,
+      verify: (p) => amcApi.verifySubscriptionPayment(subscription.id, p),
+      closed: CLOSED,
+      unconfirmed: "We could not confirm your payment yet.",
+    });
+    if (!paid) return;
+    toast.success("Payment received. Your plan is active.");
+    router.replace(`${LIST_PATH}/${subscription.id}`);
+  }, { errorFallback: "Could not open the payment." }).finally(onChanged);
+  const decline = () => run(async () => {
+    await amcApi.declineQuote(planId);
+    toast.success("We have noted that you do not want it");
+  }, { errorFallback: "That did not work" }).finally(onChanged);
+
   return (
-    <Card style={{ marginTop: 18, borderTopWidth: 3, borderTopColor: theme.primary }}>
-      <Text style={styles.eyebrow}>PRICE AFTER INSPECTION</Text>
-      <Text style={{ fontSize: 24, fontWeight: "800", color: SLATE[900], marginTop: 4 }}>{rupees(quote.price)}</Text>
+    <Card accent={ORANGE[500]} style={{ padding: 16 }}>
+      <Text style={[styles.caps, { color: ORANGE[700] }]}>Price after inspection</Text>
+      <Text heading={false} style={{ marginTop: 4, fontSize: 24, lineHeight: 32, fontWeight: "800", color: S[900] }}>{rupees(quote.price)}</Text>
       {quote.addons?.length || quote.feeDiscount ? (
-        <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: SLATE[100], marginTop: 8, paddingVertical: 4 }}>
-          <KeyValue label="Yearly cover" value={rupees(quote.coverPrice)} />
-          {(quote.addons || []).map((a) => (
-            <KeyValue key={a.name} label={`${a.name}${a.qty > 1 ? ` × ${a.qty}` : ""} (one-time)`} value={rupees(a.price * a.qty)} />
-          ))}
-          {quote.feeDiscount ? <KeyValue label="Inspection fee already paid" value={`− ${rupees(quote.feeDiscount)}`} tone="#047857" /> : null}
+        <View style={styles.quote}>
+          <QuoteLine label="Yearly cover" value={rupees(quote.coverPrice)} />
+          {(quote.addons || []).map((a) => <QuoteLine key={a.name} label={`${a.name}${a.qty > 1 ? ` × ${a.qty}` : ""}`} note="(one-time)" value={rupees(a.price * a.qty)} />)}
+          {quote.feeDiscount ? <QuoteLine label="Inspection fee already paid" value={`− ${rupees(quote.feeDiscount)}`} color="#007a55" /> : null}
         </View>
       ) : null}
-      {quote.note ? <Text style={[styles.small, { marginTop: 6 }]}>{quote.note}</Text> : null}
+      {quote.note ? <Text style={{ marginTop: 4, fontSize: 13, lineHeight: 19.5, fontWeight: "500", color: S[600] }}>{quote.note}</Text> : null}
       {quote.status === "sent" ? (
-        <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
-          <PrimaryButton variant="outline" style={{ flex: 1 }} title="Not now" disabled={busy} onPress={decline} />
-          <PrimaryButton style={{ flex: 1.4 }} title="Accept and pay" loading={busy} onPress={accept} />
+        <View style={{ marginTop: 12, flexDirection: "row", gap: 8 }}>
+          <PlainButton title="Not now" weight="700" disabled={busy} onPress={decline} style={{ flex: 1 }} />
+          <OrangeButton title="Accept and pay" disabled={busy} onPress={accept} style={{ flex: 1.4, paddingVertical: 11, boxShadow: undefined }} />
         </View>
       ) : quote.status === "accepted" ? (
-        <PrimaryButton variant="outline" style={{ marginTop: 12 }} title="Open your plan" onPress={() => router.replace(`/amc/my-plans/${quote.coverId}`)} />
+        <PlainButton title="Open your plan" weight="700" onPress={() => router.replace(`${LIST_PATH}/${quote.coverId}`)} style={{ marginTop: 12 }} />
       ) : (
-        <Text style={[styles.small, { fontWeight: "600" }]}>You declined this price.</Text>
+        <Text style={[styles.sub, { marginTop: 8, fontWeight: "600" }]}>You declined this price.</Text>
       )}
     </Card>
   );
 }
 
+function ServiceCard({ service: s }) {
+  const bars = Math.min(s.visitsTotal, 12);
+  const used = s.visitsTotal ? Math.round((s.visitsUsed / s.visitsTotal) * bars) : 0;
+  return (
+    <Card>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View style={styles.icon}><ServiceIcon name={s.icon} size={20} color={S[700]} /></View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text heading numberOfLines={1} style={styles.name}>{s.name}</Text>
+          <Text style={styles.sub}>
+            {s.cancelled ? "Cancelled and refunded" : <>{s.visitsUsed} used · <Text style={[styles.sub, { fontWeight: "700", color: S[800] }]}>{s.visitsLeft} left</Text></>}
+          </Text>
+        </View>
+        <VisitCount value={s.visitsLeft} label="left" />
+      </View>
+      <View style={{ marginTop: 10, flexDirection: "row", gap: 4 }}>
+        {Array.from({ length: bars }, (_, i) => <View key={i} style={{ flex: 1, height: 6, borderRadius: 6, backgroundColor: i < used ? S[300] : ORANGE[500] }} />)}
+      </View>
+    </Card>
+  );
+}
+
+const Fact = ({ icon: Icon, children }) => (
+  <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+    <Icon size={16} color={S[400]} style={{ marginTop: 2 }} />
+    <Text style={{ flex: 1, fontSize: 13, lineHeight: 19.5, fontWeight: "500", color: S[700] }}>{children}</Text>
+  </View>
+);
+
 export function AmcMyPlanDetailScreen() {
   const { id } = useLocalSearchParams();
-  const theme = useModuleTheme();
-  const [paying, setPaying] = useState(false);
+  const [paying, run] = useAction();
   const { data, loading, refreshing, refresh, reload } = useLoad(async () => {
-    const plan = await amcApi.getMySubscription(id);
-    const extras = plan && plan.status !== "pending_payment" ? await amcApi.getPlanExtras(id).catch(() => null) : null;
-    return { plan, extras };
+    const row = await amcApi.getMySubscription(id);
+    // The plan still shows if this part fails; it is only the visit details.
+    const extras = row && row.status !== "pending_payment" ? await amcApi.getPlanExtras(id).catch(() => null) : null;
+    return { plan: row, extras };
   }, [id]);
   const plan = data?.plan;
-
   // The price arrives while the contractor is still there, so an open page picks it up by itself.
   const awaitingPrice = plan?.bookingType === "inspection" && plan.status === "active" && !plan.quote;
-  useEffect(() => {
-    if (!awaitingPrice) return undefined;
-    const timer = setInterval(reload, 10000);
-    return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [awaitingPrice]);
+  useFocusReload(reload, awaitingPrice ? 10000 : 0);
 
-  const payNow = async () => {
-    setPaying(true);
-    try {
-      const { subscription, razorpay } = await amcApi.getSubscriptionPayment(id);
-      await runCheckout(razorpay, (p) => amcApi.verifySubscriptionPayment(subscription.id, p), {
-        success: "Payment received. Your plan is active.",
-      });
-      reload();
-    } catch (e) {
-      toast.error(e?.message || "Could not open the payment. Please try again.");
-    } finally {
-      setPaying(false);
-    }
-  };
-
-  if (loading) return <Page title="My plan" backTo={LIST_PATH}><Loader /></Page>;
-  if (!plan) {
+  if (loading || !plan) {
     return (
-      <Page title="My plan" backTo={LIST_PATH}>
-        <EmptyState icon={Ticket} title="Plan not found" detail="It may belong to a different account." />
-      </Page>
+      <AmcPage nav={false} title="My plan" backTo={LIST_PATH}>
+        {loading ? <Spinner space={80} /> : <EmptyState icon={Ticket} title="Plan not found" detail="It may belong to a different account." />}
+      </AmcPage>
     );
   }
 
-  const chip = STATUS_CHIP[plan.status] || STATUS_CHIP.expired;
-  const running = plan.status === "active";
+  const payNow = () => run(async () => {
+    const { subscription, razorpay } = await amcApi.getSubscriptionPayment(id);
+    const paid = await checkout({
+      razorpay,
+      verify: (p) => amcApi.verifySubscriptionPayment(subscription.id, p),
+      closed: CLOSED,
+      unconfirmed: "We could not confirm your payment yet. If money was deducted your plan starts as soon as it is confirmed.",
+    });
+    if (paid) toast.success("Payment received. Your plan is active.");
+    await reload();
+  }, { errorFallback: "Could not open the payment. Please try again." });
+
   const cancelled = plan.status === "cancelled";
-  const expired = plan.status === "expired" || cancelled;
+  const ended = plan.status === "expired" || cancelled;
   const unpaid = plan.status === "pending_payment";
 
   return (
-    <Page title={plan.plan?.name} subtitle={plan.reference} backTo={LIST_PATH} refreshing={refreshing} onRefresh={refresh}>
-      <Card style={{ borderTopWidth: 3, borderTopColor: expired ? SLATE[300] : theme.primary }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-          <View style={{ flex: 1 }}>
-            <Pill tone="orange">{tierLabel(plan.plan?.tier).toUpperCase()}</Pill>
-            <Text style={styles.h1}>{plan.plan?.name}</Text>
-            {plan.plan?.tagline ? <Text style={styles.small}>{plan.plan.tagline}</Text> : null}
+    <AmcPage nav={false} title={plan.plan?.name} subtitle={plan.reference} backTo={LIST_PATH} refreshing={refreshing} onRefresh={refresh}>
+      <Card accent={ended ? S[300] : ORANGE[500]} style={{ padding: 16 }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <TierChip tier={plan.plan?.tier} />
+            <Text heading style={{ marginTop: 8, fontSize: 20, lineHeight: 25, fontWeight: "800", color: S[900] }}>{plan.plan?.name}</Text>
+            {plan.plan?.tagline ? <Text style={[styles.sub, { marginTop: 2 }]}>{plan.plan.tagline}</Text> : null}
           </View>
-          <Pill tone={chip.tone}>{chip.label}</Pill>
+          <Status large value={STATUS[plan.status] || STATUS.expired} />
         </View>
         {unpaid ? (
-          <Text style={{ marginTop: 14, fontSize: 14, fontWeight: "600", color: SLATE[700] }}>
-            Your cover starts the moment the {rupees(plan.payment?.amount)} payment is confirmed.
-          </Text>
+          <Text style={{ marginTop: 16, fontSize: 14, lineHeight: 20, fontWeight: "600", color: S[700] }}>Your cover starts the moment the {rupees(plan.payment?.amount)} payment is confirmed.</Text>
         ) : (
-          <View style={{ marginTop: 14 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" }}>
-              <Text style={{ fontSize: 30, fontWeight: "800", color: SLATE[900] }}>
-                {running ? plan.daysLeft : 0}
-                <Text style={{ fontSize: 13, fontWeight: "700", color: SLATE[500] }}> days left</Text>
+          <View style={{ marginTop: 16, gap: 10 }}>
+            <View style={[styles.between, { alignItems: "flex-end" }]}>
+              <Text heading={false} style={{ fontSize: 30, lineHeight: 33, fontWeight: "800", color: S[900] }}>
+                {plan.status === "active" ? plan.daysLeft : 0}
+                <Text heading={false} style={{ fontSize: 14, fontWeight: "700", color: S[500] }}> days left</Text>
               </Text>
-              <Text style={{ fontSize: 11, color: SLATE[500] }}>
-                {formatDate(plan.startsAt)} → {formatDate(plan.endsAt)}
-              </Text>
+              <Text style={styles.tiny}>{shortDate(plan.startsAt)} → {shortDate(plan.endsAt)}</Text>
             </View>
-            <ProgressBar percent={elapsedPercent(plan)} color={expired ? SLATE[400] : theme.primary} />
+            <Bar height={8} percent={elapsed(plan)} color={ended ? S[400] : ORANGE[500]} />
           </View>
         )}
       </Card>
 
-      {unpaid ? <PrimaryButton style={{ marginTop: 14 }} loading={paying} title={`Pay ${rupees(plan.payment?.amount)} to start`} onPress={payNow} /> : null}
-
-      {cancelled ? (
-        <View style={[styles.notice, { backgroundColor: "#FFF1F2" }]}>
-          <Text style={{ fontSize: 13, color: "#9F1239" }}>This plan was cancelled. The refund is in your wallet.</Text>
-        </View>
-      ) : expired ? (
-        <View style={[styles.notice, { backgroundColor: SLATE[100] }]}>
-          <Text style={{ fontSize: 13, color: SLATE[600] }}>
-            This plan ended on {formatDate(plan.endsAt)}. You can pick a new plan from the AMC home screen.
-          </Text>
-        </View>
+      {unpaid ? <OrangeButton busy={paying} title={paying ? "Opening payment…" : `Pay ${rupees(plan.payment?.amount)} to start`} onPress={payNow} /> : null}
+      {ended ? (
+        <Text style={[styles.ended, cancelled && { backgroundColor: "#fff1f2", color: "#a50036" }]}>
+          {cancelled ? "This plan was cancelled. The refund is in your wallet." : `This plan ended on ${shortDate(plan.endsAt)}. You can pick a new plan from the AMC home screen.`}
+        </Text>
       ) : null}
 
       <Section
         title="Your services"
         action={
-          <Text style={{ fontSize: 12, fontWeight: "700", color: SLATE[500] }}>
-            {(plan.services || []).reduce((n, s) => n + s.visitsLeft, 0)} of {plan.visitsTotal} left
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <CalendarDays size={14} color={S[500]} />
+            <Text style={[styles.sub, { fontWeight: "700" }]}>{visitsLeft(plan)} of {plan.visitsTotal} left</Text>
+          </View>
         }
       >
-        {(plan.services || []).map((s) => {
-          const pct = s.visitsTotal ? Math.round((s.visitsUsed / s.visitsTotal) * 100) : 0;
-          const n = Math.min(s.visitsTotal, 12);
-          return (
-            <Card key={s.id} style={{ marginBottom: 10 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.title} numberOfLines={1}>{s.name}</Text>
-                  <Text style={styles.small}>{s.cancelled ? "Cancelled and refunded" : `${s.visitsUsed} used · ${s.visitsLeft} left`}</Text>
-                </View>
-                <View style={styles.leftBox}>
-                  <Text style={{ fontSize: 16, fontWeight: "800", color: SLATE[900] }}>{s.visitsLeft}</Text>
-                  <Text style={{ fontSize: 9, fontWeight: "700", color: SLATE[500] }}>LEFT</Text>
-                </View>
-              </View>
-              <View style={{ flexDirection: "row", gap: 4, marginTop: 10 }}>
-                {Array.from({ length: n }).map((_, i) => (
-                  <View key={i} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i < Math.round((pct / 100) * n) ? SLATE[300] : theme.primary }} />
-                ))}
-              </View>
-            </Card>
-          );
-        })}
+        <View style={{ gap: 10 }}>{(plan.services || []).map((s) => <ServiceCard key={s.id} service={s} />)}</View>
       </Section>
 
-      {plan.quote ? <QuoteCard subscriptionId={id} quote={plan.quote} onChanged={reload} /> : null}
+      {plan.quote ? <QuoteCard planId={id} quote={plan.quote} onChanged={reload} /> : null}
 
       {plan.addons?.length ? (
-        <Card style={{ marginTop: 18 }}>
-          <Text style={styles.title}>Add-ons included</Text>
+        <Card>
+          <Text style={{ fontSize: 13, lineHeight: 19.5, fontWeight: "800", color: S[900] }}>Add-ons included</Text>
           {plan.addons.map((a) => (
-            <KeyValue key={a.name} label={`${a.name}${a.qty > 1 ? ` × ${a.qty}` : ""}`} value={rupees(a.price * a.qty)} />
+            <View key={a.name} style={[styles.between, { marginTop: 4 }]}>
+              <Text style={styles.addon}>{a.name}{a.qty > 1 ? ` × ${a.qty}` : ""}</Text>
+              <Text style={styles.addon}>{rupees(a.price * a.qty)}</Text>
+            </View>
           ))}
         </Card>
       ) : null}
 
-      {data?.extras ? <PlanVisits subscriptionId={id} extras={data.extras} onPaid={reload} /> : null}
+      {data.extras ? <PlanVisits planId={id} extras={data.extras} onPaid={reload} /> : null}
 
-      <Card style={{ marginTop: 18 }}>
-        <View style={styles.inline}>
-          <MapPin size={15} color={SLATE[400]} />
-          <Text style={styles.info}>{[plan.site?.address, plan.site?.area, plan.site?.city].filter(Boolean).join(", ") || "—"}</Text>
-        </View>
-        <View style={styles.inline}>
-          <CalendarClock size={15} color={SLATE[400]} />
-          <Text style={styles.info}>Booked {formatDate(plan.createdAt)} · plan price {rupees(plan.plan?.price)}</Text>
-        </View>
-        <View style={styles.inline}>
-          <ShieldCheck size={15} color={SLATE[400]} />
-          <Text style={styles.info}>Reference {plan.reference}</Text>
-        </View>
+      <Card style={{ gap: 10 }}>
+        <Fact icon={MapPin}>{[plan.site?.address, plan.site?.area, plan.site?.city].filter(Boolean).join(", ") || "—"}</Fact>
+        <Fact icon={CalendarClock}>Booked {shortDate(plan.createdAt)} · plan price {rupees(plan.plan?.price)}</Fact>
+        <Fact icon={ShieldCheck}>Reference {plan.reference}</Fact>
       </Card>
-      <PrimaryButton variant="outline" style={{ marginTop: 14 }} title="Back to AMC" onPress={() => router.dismissTo("/amc")} />
-    </Page>
+      <PlainButton title="Back to AMC" onPress={() => goTo("/amc")} />
+    </AmcPage>
   );
 }
 
 const styles = StyleSheet.create({
-  h1: { fontSize: 20, fontWeight: "800", color: SLATE[900], marginTop: 8 },
-  title: { fontSize: 14.5, fontWeight: "800", color: SLATE[900], flexShrink: 1 },
-  small: { fontSize: 12, color: SLATE[500], marginTop: 3 },
-  eyebrow: { fontSize: 10, fontWeight: "800", letterSpacing: 0.8, color: "#C2410C" },
-  track: { height: 8, borderRadius: 4, backgroundColor: SLATE[100], overflow: "hidden", marginTop: 8 },
-  fill: { height: "100%", borderRadius: 4 },
-  inline: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
-  inlineTight: { flexDirection: "row", alignItems: "center", gap: 5 },
-  info: { flex: 1, fontSize: 13, color: SLATE[700] },
-  dueBox: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#FFFBEB", borderRadius: 12, padding: 10, marginTop: 10 },
-  otpBox: { borderWidth: 1, borderStyle: "dashed", borderRadius: 12, padding: 12, marginTop: 10 },
-  techRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: SLATE[100] },
-  callBtn: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderColor: SLATE[200], borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
-  refund: { backgroundColor: "#ECFDF5", borderRadius: 16, padding: 14, marginBottom: 8 },
-  notice: { borderRadius: 16, padding: 14, marginTop: 14 },
-  leftBox: { backgroundColor: SLATE[100], borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6, alignItems: "center" },
+  status: { flexShrink: 0, alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  planTop: { borderTopWidth: 3, paddingHorizontal: 16, paddingTop: 12 },
+  between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  sub: { fontSize: 12, lineHeight: 16, fontWeight: "500", color: S[500] },
+  tiny: { fontSize: 11, lineHeight: 16.5, fontWeight: "500", color: S[500] },
+  caps: { fontSize: 10, lineHeight: 15, fontWeight: "800", letterSpacing: 0.5, textTransform: "uppercase" },
+  name: { fontSize: 14, lineHeight: 20, fontWeight: "800", color: S[900] },
+  icon: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: S[100] },
+  photo: { width: 56, height: 56, borderRadius: 10, borderWidth: 1, borderColor: S[200] },
+  due: { marginTop: 10, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 14, backgroundColor: "#fffbeb", paddingHorizontal: 12, paddingVertical: 8 },
+  payBtn: { borderRadius: 10, backgroundColor: ORANGE[600], paddingHorizontal: 12, paddingVertical: 6 },
+  otp: { marginTop: 10, borderRadius: 14, borderWidth: 1, borderStyle: "dashed", borderColor: ORANGE[300], backgroundColor: ORANGE[50], paddingHorizontal: 12, paddingVertical: 10 },
+  line: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
+  rule: { borderTopWidth: 1, borderTopColor: S[100] },
+  call: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 10, borderWidth: 1, borderColor: S[200], paddingHorizontal: 10, paddingVertical: 6 },
+  refund: { borderRadius: 24, borderWidth: 1, borderColor: "#d0fae5", backgroundColor: "#ecfdf5", padding: 14 },
+  quote: { marginTop: 8, gap: 4, borderTopWidth: 1, borderBottomWidth: 1, borderColor: S[100], paddingVertical: 8 },
+  ended: { borderRadius: 24, overflow: "hidden", backgroundColor: S[100], padding: 14, fontSize: 13, lineHeight: 19.5, fontWeight: "500", color: S[600] },
+  addon: { flexShrink: 1, fontSize: 13, lineHeight: 19.5, fontWeight: "500", color: S[700] },
 });
