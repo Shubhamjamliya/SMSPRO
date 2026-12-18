@@ -5,9 +5,21 @@
 import { router, useFocusEffect, useGlobalSearchParams, usePathname } from "expo-router";
 import { useCallback, useEffect, useRef } from "react";
 import { BackHandler } from "react-native";
+import { PROFILE_SOURCE_HOME } from "../lib/modules";
 
 // Food tab roots go back to Food home; Food home goes back to the SMSPRO hub ("/").
-const FOOD_TAB_ROOTS = new Set(["/food/under-250", "/food/orders", "/food/profile", "/food/dining"]);
+const FOOD_TAB_ROOTS = new Set(["/food/under-250", "/food/dining"]);
+
+const PORTER_PARENTS = {
+  "/porter": "/",
+  "/porter/vehicle": "/porter/book",
+  "/porter/fare-estimate": "/porter/vehicle",
+  "/porter/payment": "/porter/fare-estimate",
+  "/porter/promo": "/porter/fare-estimate",
+  "/porter/sos": "/porter/tracking",
+  "/porter/cancel": "/porter/partner-assigned",
+  "/porter/emergency-contacts": "/porter/sos",
+};
 
 function cleanBackTo(value) {
   if (typeof value !== "string" || !value.startsWith("/")) return null;
@@ -17,6 +29,12 @@ function cleanBackTo(value) {
 export function resolveBackPath(pathname, params = {}) {
   const p = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const explicit = cleanBackTo(params.backTo) || cleanBackTo(params.from) || cleanBackTo(params.returnTo);
+
+  // The global profile remembers the service it was opened from (?from=food).
+  const source = PROFILE_SOURCE_HOME[params.from] ? params.from : null;
+  if (p === "/profile") return source ? PROFILE_SOURCE_HOME[source] : "/";
+  if (p.startsWith("/profile/") && source) return `/profile?from=${source}`;
+  if (p === "/wallet" && source) return `/profile?from=${source}`;
 
   if (/^\/profile\/(edit|favorites|support|coupons|about|report-safety-emergency|refer-earn|dining-bookings)$/.test(p)) {
     return explicit || "/profile";
@@ -32,6 +50,7 @@ export function resolveBackPath(pathname, params = {}) {
   if (/^\/food\/dining\/book(\/|$)/.test(p)) return explicit || "/food/dining";
   if (/^\/food\/dining\/[^/]+\/[^/]+$/.test(p)) return explicit || "/food/dining";
   if (/^\/food\/dining\/[^/]+$/.test(p)) return "/food/dining";
+  if (p === "/food/orders") return explicit || "/food";
   if (/^\/food\/orders\/[^/]+(\/invoice|\/details)?$/.test(p)) return "/food/orders";
   if (/^\/food\/collections\/[^/]+$/.test(p)) return "/food/collections";
   if (p === "/food/categories") return "/food";
@@ -39,6 +58,8 @@ export function resolveBackPath(pathname, params = {}) {
   if (p === "/food/offers" || p === "/food/gourmet") return "/food";
   if (/^\/food\/complaints(\/|$)/.test(p)) return explicit || "/food/orders";
   if (explicit && explicit !== p) return explicit;
+  if (/^\/porter\/(shipment|invoice)\//.test(p)) return "/porter/shipments";
+  if (p.startsWith("/porter")) return PORTER_PARENTS[p] || "/porter";
   return null;
 }
 
@@ -93,7 +114,7 @@ export function HardwareBackBinding() {
       }
       const { pathname: path, params: prm } = state.current;
       if (path === "/") return false; // exit the app from the SMSPRO hub
-      if (path === "/food" || path === "/profile") {
+      if (path === "/food") {
         goTo("/");
         return true;
       }

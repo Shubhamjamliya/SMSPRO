@@ -1,13 +1,16 @@
 // The service picker / super-app home. Mirrors Frontend/src/modules/common/pages/ModuleSelectionScreen.jsx
 // (web route "/"): photo cards per enabled module, search, location pill, bottom nav (Home / Account).
-import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Animated, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { ArrowRight, Bell, ChevronDown, Home as HomeIcon, MapPin, Search, ShoppingCart, User } from "lucide-react-native";
+import { ArrowRight, Bell, ChevronDown, MapPin, Search, ShoppingCart } from "lucide-react-native";
+import { NAV_CLEARANCE } from "../components/shell/floating";
 import { Text } from "../components/ui";
+import { inputFont, Skeleton } from "../components/ui/primitives";
 import { useAuth } from "../context/AuthContext";
 import { useAppLocation } from "../context/LocationContext";
 import { useEnabledModules } from "../hooks/useEnabledModules";
@@ -18,6 +21,39 @@ function toLocationLabel(loc) {
   if (!loc) return "";
   const label = [loc.city, loc.state].filter(Boolean).join(", ") || loc.area || loc.formattedAddress || "";
   return label === "Current Location" || label === "Select location" ? "" : label;
+}
+
+function ServiceCard({ item, index, onPress }) {
+  const [anim] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(anim, { toValue: 1, delay: 30 * index, duration: 300, useNativeDriver: true }).start();
+  }, [anim, index]);
+  return (
+    <Animated.View
+      style={[
+        styles.cardWrap,
+        { opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] },
+      ]}
+    >
+      <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.card, pressed && { transform: [{ scale: 0.97 }] }]}>
+        <Image source={item.image} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+        <LinearGradient
+          colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.6)", "rgba(0,0,0,0.92)"]}
+          locations={[0.32, 0.65, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={styles.cardText}>
+          <Text heading={false} style={styles.cardTitle}>{item.title}</Text>
+          <View style={styles.cardBottom}>
+            <Text style={styles.cardTagline} numberOfLines={2}>{item.tagline || ""}</Text>
+            <View style={styles.arrow}>
+              <ArrowRight size={19} color="#fff" strokeWidth={2.2} />
+            </View>
+          </View>
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
 }
 
 export default function Home() {
@@ -43,8 +79,8 @@ export default function Home() {
       <View style={styles.header}>
         <View style={styles.headerRow}>
           <View style={{ flexShrink: 1 }}>
-            <Text style={styles.brand}>
-              SMS<Text style={[styles.brand, { color: HUB.primary }]}>PRO</Text>
+            <Text heading={false} style={styles.brand}>
+              SMS<Text heading={false} style={[styles.brand, { color: HUB.primary }]}>PRO</Text>
             </Text>
             <Text style={styles.tagline}>YOUR NEEDS. OUR SERVICES.</Text>
           </View>
@@ -68,7 +104,7 @@ export default function Home() {
           <View style={styles.search}>
             <Search size={18} color={HUB.text} />
             <TextInput
-              style={styles.searchInput}
+              style={[styles.searchInput, inputFont]}
               value={query}
               onChangeText={setQuery}
               placeholder="Search for food, groceries, construction…"
@@ -80,8 +116,12 @@ export default function Home() {
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.section}>{query.trim() ? "Results" : "Our Services"}</Text>
-        {loading && active.length === 0 ? (
-          <ActivityIndicator color={HUB.primary} style={{ marginTop: 40 }} />
+        {loading ? (
+          <View style={styles.grid}>
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} style={styles.skeleton} />
+            ))}
+          </View>
         ) : filtered.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>No service matches “{query}”</Text>
@@ -92,46 +132,13 @@ export default function Home() {
           </View>
         ) : (
           <View style={styles.grid}>
-            {filtered.map((m) => (
-              <Pressable
-                key={m.id}
-                style={({ pressed }) => [styles.card, pressed && { transform: [{ scale: 0.97 }] }]}
-                onPress={() => router.push(m.path)}
-              >
-                <Image source={m.image} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
-                <View style={styles.shade} />
-                <View style={styles.cardText}>
-                  <Text style={styles.cardTitle}>{m.title}</Text>
-                  <View style={styles.cardBottom}>
-                    <Text style={styles.cardTagline} numberOfLines={2}>
-                      {m.tagline || ""}
-                    </Text>
-                    <View style={styles.arrow}>
-                      <ArrowRight size={14} color="#fff" strokeWidth={2.2} />
-                    </View>
-                  </View>
-                </View>
-              </Pressable>
+            {filtered.map((m, i) => (
+              <ServiceCard key={m.id} item={m} index={i} onPress={() => router.push(m.path)} />
             ))}
           </View>
         )}
         <Text style={styles.footer}>© 2026 SMSPRO. All rights reserved.</Text>
       </ScrollView>
-
-      <View style={styles.navWrap} pointerEvents="box-none">
-        <View style={styles.nav}>
-          <Pressable style={styles.navItem}>
-            <HomeIcon size={22} color={HUB.primaryDeep} fill={HUB.primary} strokeWidth={1.8} />
-            <Text style={[styles.navLabel, styles.navActive]}>Home</Text>
-            <View style={[styles.navBar, { backgroundColor: HUB.primary }]} />
-          </Pressable>
-          <Pressable style={styles.navItem} onPress={() => requireLogin("/profile")}>
-            <User size={22} color={HUB.text} strokeWidth={1.6} />
-            <Text style={styles.navLabel}>Account</Text>
-            <View style={styles.navBar} />
-          </Pressable>
-        </View>
-      </View>
     </SafeAreaView>
   );
 }
@@ -170,36 +177,20 @@ const styles = StyleSheet.create({
     height: 48,
   },
   searchInput: { flex: 1, fontSize: 13.5, color: HUB.text },
-  content: { paddingHorizontal: 16, paddingBottom: 120 },
+  content: { paddingHorizontal: 16, paddingBottom: NAV_CLEARANCE },
   section: { fontSize: 22, fontWeight: "700", color: HUB.text, marginTop: 12, marginBottom: 12 },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 },
-  card: { width: "48.5%", aspectRatio: 1, borderRadius: 14, overflow: "hidden", backgroundColor: "#3a332c" },
-  shade: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.35)" },
+  cardWrap: { width: "48.3%", aspectRatio: 1, borderRadius: 14, boxShadow: "0px 3px 10px rgba(0,0,0,0.12)" },
+  card: { flex: 1, borderRadius: 14, overflow: "hidden", backgroundColor: "#3a332c" },
+  skeleton: { width: "48.3%", aspectRatio: 1, borderRadius: 14, backgroundColor: "#EEE7DC" },
   cardText: { position: "absolute", left: 12, right: 12, bottom: 12 },
   cardTitle: { color: "#fff", fontSize: 15, fontWeight: "600" },
   cardBottom: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 6, marginTop: 3 },
   cardTagline: { color: "rgba(255,255,255,0.8)", fontSize: 11.5, flexShrink: 1 },
-  arrow: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.9)", alignItems: "center", justifyContent: "center" },
+  arrow: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: "rgba(255,255,255,0.9)", alignItems: "center", justifyContent: "center" },
   empty: { backgroundColor: "#fff", borderRadius: 16, borderWidth: 1, borderColor: HUB.line, padding: 28, alignItems: "center" },
   emptyTitle: { fontSize: 15, fontWeight: "600", color: HUB.text },
   emptyText: { fontSize: 13, color: HUB.muted, marginTop: 4, textAlign: "center" },
   emptyBtn: { marginTop: 16, backgroundColor: HUB.text, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
   footer: { textAlign: "center", fontSize: 11, color: HUB.muted, marginTop: 32 },
-  navWrap: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 12, paddingBottom: 12 },
-  nav: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "flex-end",
-    backgroundColor: "#fff",
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: HUB.line,
-    paddingTop: 8,
-    paddingBottom: 8,
-    boxShadow: "0px -4px 24px rgba(0,0,0,0.08)",
-  },
-  navItem: { width: 64, alignItems: "center", gap: 4, paddingTop: 4 },
-  navLabel: { fontSize: 11, color: HUB.muted },
-  navActive: { color: HUB.primaryDeep, fontWeight: "600" },
-  navBar: { height: 3, width: 32, borderRadius: 2, backgroundColor: "transparent" },
 });
