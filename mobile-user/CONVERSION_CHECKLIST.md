@@ -267,6 +267,11 @@ Not run on the live server: they would place real orders, take money or notify r
 - AMC: broken images show the service icon.
 - QR Security: driver locations are sent in batches over HTTP and kept on the phone when offline.
 
+## Web changes ported after the first release
+
+- `9692a04` (QR scan paths): QR codes now accept `.../scan/CODE` (new stickers), `.../s/CODE` (older ones) and links with an extra segment such as `/:5173/s/CODE`, as the web's QrScanner does (`codeFromQrText` in `src/api/security.js`). Verified (parser checked against all of these).
+- `f3989dd` (admin batch and tag deletion), `6332750` (account deletion and deactivation on the server): admin panel and backend only; nothing to change in the app.
+
 ## Device test list
 
 | Check | Status |

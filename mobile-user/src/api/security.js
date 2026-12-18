@@ -107,10 +107,10 @@ export const formatCodeInput = (raw) =>
     .slice(0, 12)
     .replace(/(.{4})(?=.)/g, "$1-");
 
-/** The tag code inside a QR: our sticker link (".../s/7K2M9XPAQ3TD") or just the code. "" when it is something else. */
+/** The tag code inside a QR: our sticker link (".../scan/7K2M9XPAQ3TD", or ".../s/…" on older stickers) or just the code. "" when it is something else. */
 export const codeFromQrText = (text) => {
   const raw = String(text || "").trim();
-  const fromUrl = raw.match(/\/s\/([0-9A-Za-z-]{8,20})(?:[/?#]|$)/);
+  const fromUrl = raw.match(/\/(?:scan|s)\/([0-9A-Za-z-]{8,20})(?:[/?#]|$)/);
   const code = (fromUrl ? fromUrl[1] : raw).replace(/[\s-]/g, "").toUpperCase();
   return /^[0-9A-Z]{12}$/.test(code) ? code : "";
 };
