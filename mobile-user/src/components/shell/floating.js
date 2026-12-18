@@ -1,19 +1,12 @@
 // Shared placement helpers for the floating shell pieces (cart pill, active-order card).
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-// Height of the web bottom nav at phone width with no safe-area inset:
-// row 67px (py-1.5 + 55px tab) + 1px border + 10px min bottom padding.
-export const WEB_BOTTOM_NAV_HEIGHT = 78;
+// Scroll padding that keeps the last row clear of the floating module nav (web pb-28).
+export const NAV_CLEARANCE = 112;
 
-/**
- * Converts a web `fixed bottom-[N px]` offset into a `bottom` for an absolutely positioned
- * view inside a screen. Tab screens end at the top of the native tab bar, so the bar
- * height is subtracted there (never below 0, so the view stays above the bar). Other
- * screens extend under the system navigation bar, so its inset is added.
- */
-export function useFloatingBottom(webBottom, hasBottomNav) {
+/** Web `fixed bottom-[N px]` offset -> `bottom` inside a full-height native screen. */
+export function useFloatingBottom(webBottom) {
   const insets = useSafeAreaInsets();
-  if (hasBottomNav) return Math.max(0, webBottom - WEB_BOTTOM_NAV_HEIGHT);
   return webBottom + insets.bottom;
 }
 
