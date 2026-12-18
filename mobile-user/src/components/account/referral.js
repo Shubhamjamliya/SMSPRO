@@ -2,11 +2,11 @@
 // navigator.share -> RN Share; the web fallbacks (clipboard, wa.me) run only if sharing fails.
 import * as Clipboard from "expo-clipboard";
 import { Linking, Share } from "react-native";
-import { ASSET_ORIGIN } from "../../config";
+import { WEB_ORIGIN } from "../../config";
 
 export function buildReferralLink(userProfile) {
   const refId = userProfile?._id || userProfile?.id || userProfile?.referralCode || "";
-  return refId ? `${ASSET_ORIGIN}/food/user/auth/login?ref=${encodeURIComponent(String(refId))}` : "";
+  return refId ? `${WEB_ORIGIN}/food/user/auth/login?ref=${encodeURIComponent(String(refId))}` : "";
 }
 
 export function referralShareText(companyName, rewardAmount) {

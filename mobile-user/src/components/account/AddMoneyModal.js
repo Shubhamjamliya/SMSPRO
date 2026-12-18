@@ -11,7 +11,7 @@ import { fontFamilyByWeight, tw } from "../../theme/tokens";
 
 const QUICK_AMOUNTS = [100, 250, 500, 1000, 2000, 5000];
 
-export default function AddMoneyModal({ open, onOpenChange, onSuccess }) {
+export default function AddMoneyModal({ open, onOpenChange, onSuccess, sourceModule = null }) {
   const { colors, isDark } = useTheme();
   const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(false);
@@ -49,7 +49,7 @@ export default function AddMoneyModal({ open, onOpenChange, onSuccess }) {
 
       let result;
       try {
-        result = await payForWalletTopup({ amount: amountNum, razorpay });
+        result = await payForWalletTopup({ amount: amountNum, razorpay, sourceModule });
       } catch (error) {
         // Checkout succeeded but /topup/verify failed.
         toast.error(error?.status ? error.message : "Payment verification failed. Please contact support.");
