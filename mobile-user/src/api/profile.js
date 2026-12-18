@@ -33,5 +33,11 @@ export async function uploadProfileImage(file) {
 }
 
 export function deleteAccount() {
-  return api.delete("/food/user/account");
+  return api.delete("/food/user/profile");
 }
+
+// "Become a delivery partner" requests (web userAPI.*RoleRequest).
+export const getMyRoleRequests = () => api.get("/food/user/role-requests");
+export const submitRoleRequest = (role, details) => api.post("/food/user/role-requests", { role, details });
+export const updateRoleRequest = (id, details) => api.patch(`/food/user/role-requests/${id}`, { details });
+export const deleteRoleRequest = (id) => api.delete(`/food/user/role-requests/${id}`);
