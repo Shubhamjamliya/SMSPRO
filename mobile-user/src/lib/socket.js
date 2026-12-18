@@ -10,10 +10,29 @@ export const SOCKET_EVENTS = [
   "order_status_update",
   "order_state",
   "delivery_drop_otp",
+  "delivery:otp:generated",
+  "delivery:otp:validated",
   "location-update",
   "admin_notification",
   "tracking-room-joined",
   "resync_complete",
+  // Taxi rides (web modules/taxi/user/pages/Home.jsx)
+  "ride_location_update",
+  "ride_status_update",
+  "ride_payment_update",
+  // Porter trips (backend porter/services/tripDispatch.service.js)
+  "parcel_status_update",
+  // QR Security (web modules/security/services/socket.js)
+  "security:alert",
+  "security:driver-update",
+  "security:duty-changed",
+  "security:family-update",
+  "security:tag-review",
+  "security:driver-invite",
+  "security:link-ended",
+  "security:driver-position",
+  "security:family-position",
+  // SOS from a family member (backend security/services/sos.service.js)
   "security:sos",
 ];
 
@@ -21,6 +40,7 @@ let socket = null;
 let refCount = 0;
 let connected = false;
 const roomCounts = new Map();
+const watchedLinks = new Set();
 const eventListeners = new Map(SOCKET_EVENTS.map((e) => [e, new Set()]));
 const connectionListeners = new Set();
 
@@ -57,6 +77,7 @@ function createSocket() {
   sock.on("connect", () => {
     setConnected(true);
     roomCounts.forEach((_, id) => sock.emit("join-tracking", id));
+    watchedLinks.forEach((linkId) => sock.emit("security:watch", { linkId }));
     sock.emit("resync");
   });
   sock.on("disconnect", () => setConnected(false));
@@ -83,6 +104,7 @@ function release() {
     socket = null;
   }
   roomCounts.clear();
+  watchedLinks.clear();
   setConnected(false);
 }
 
@@ -163,6 +185,28 @@ export function subscribeToOrder(orderIds, handlers = {}) {
       roomCounts.delete(id);
       if (socket?.connected) socket.emit("leave-tracking", id);
     });
+    release();
+  };
+}
+
+/**
+ * QR Security: the live position of one driver or family member (the server checks the link).
+ * handlers: raw event names; only events of this link are passed on.
+ */
+export function subscribeToSecurityLink(linkId, handlers) {
+  if (!linkId || !acquire()) return () => {};
+  const removeListeners = addListeners(
+    Object.fromEntries(Object.entries(handlers).map(([event, fn]) => [event, (p) => p?.linkId === linkId && fn(p)])),
+  );
+  watchedLinks.add(linkId);
+  if (socket?.connected) socket.emit("security:watch", { linkId });
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    removeListeners();
+    watchedLinks.delete(linkId);
+    if (socket?.connected) socket.emit("security:unwatch", { linkId });
     release();
   };
 }

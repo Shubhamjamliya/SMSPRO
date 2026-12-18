@@ -3,10 +3,9 @@
 // data.link (e.g. "/food/user/orders/<id>"), like the service worker's notificationclick.
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
-import { removeFcmToken, removePushDevice, savePushDevice } from "../api/push";
+import { removeFcmToken, saveFcmToken } from "../api/push";
 import { KEYS, store } from "../storage";
 
-const devicePlatform = Platform.OS === "ios" ? "ios" : "android";
 let warned = false;
 let registrationInFlight = null;
 
@@ -34,15 +33,9 @@ async function ensureAndroidChannel() {
   });
 }
 
-// Same id scheme as Profile.jsx logout; the backend accepts but does not persist it.
-function deviceIdFor(token) {
-  const seed = String(token || "").trim().slice(-16);
-  return seed ? ["tuggo", "user", devicePlatform, seed].join(":") : null;
-}
-
 /**
  * Create the channel, ask permission, get the native FCM token and register it with
- * POST /fcm-tokens/device/save. Call only while logged in. Resolves to the token or null.
+ * POST /fcm-tokens/mobile/save. Call only while logged in. Resolves to the token or null.
  */
 export function registerForPushNotifications() {
   if (registrationInFlight) return registrationInFlight;
@@ -58,18 +51,13 @@ export function registerForPushNotifications() {
       const { data: token } = await Notifications.getDevicePushTokenAsync();
       if (!token) return null;
       await store.set(KEYS.fcmToken, token);
-      await savePushDevice({
-        fcmToken: token,
-        pushPlatform: "mobile",
-        devicePlatform,
-        deviceId: deviceIdFor(token) || undefined,
-      });
+      await saveFcmToken(token, { platform: "mobile" });
       return token;
     } catch (err) {
       // Expected until google-services.json is added (FCM not initialised).
       if (!warned) {
         warned = true;
-        console.warn("[push] Push registration unavailable:", err?.message || String(err));
+        if (__DEV__) console.log("[push] Push registration unavailable:", err?.message || String(err));
       }
       return null;
     } finally {
@@ -84,17 +72,16 @@ export function subscribePushTokenRefresh() {
   const sub = Notifications.addPushTokenListener(async ({ data: token }) => {
     if (!token) return;
     await store.set(KEYS.fcmToken, token);
-    await savePushDevice({ fcmToken: token, pushPlatform: "mobile", devicePlatform, deviceId: deviceIdFor(token) || undefined }).catch(() => {});
+    await saveFcmToken(token, { platform: "mobile" }).catch(() => {});
   });
   return () => sub.remove();
 }
 
-// Web logout order: remove the device, remove the token, then /food/auth/logout.
+// Web logout order: remove the token, then /food/auth/logout.
 // Call this before useAuth().logout(), which sends the token to /food/auth/logout and clears it.
 export async function unregisterPushDevice() {
   const fcmToken = await store.get(KEYS.fcmToken);
   if (!fcmToken) return;
-  await removePushDevice({ deviceId: deviceIdFor(fcmToken), fcmToken }).catch(() => {});
   await removeFcmToken(fcmToken, { platform: "mobile" }).catch(() => {});
 }
 

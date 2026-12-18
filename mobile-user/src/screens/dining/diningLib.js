@@ -26,7 +26,6 @@ export const NAV_KEYS = {
   book: (slug) => `dining:book:${slug}`,
   confirmation: "dining:book-confirmation",
   success: "dining:book-success",
-  editUser: "dining:edit-user",
 };
 
 // sessionStorage "food_dining_booking_draft_v1": lives for the app session.
@@ -50,6 +49,9 @@ export const slugifyValue = (value) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
+
+// Restaurants that switched table booking or orders off are hidden, as on the web.
+export const isBookable = (r) => r?.diningSettings?.isEnabled !== false && r?.isAcceptingOrders !== false;
 
 const pad2 = (n) => String(n).padStart(2, "0");
 
@@ -84,43 +86,3 @@ export const formatBookingLocation = (location) =>
     : location?.formattedAddress ||
       location?.address ||
       `${location?.city || ""}${location?.area ? ", " + location.area : ""}`;
-
-// Tailwind colors used by the booking screens that are not in theme/tokens.js.
-export const pal = {
-  slate50: "#f8fafc",
-  slate100: "#f1f5f9",
-  slate200: "#e2e8f0",
-  slate300: "#cad5e2",
-  slate400: "#90a1b9",
-  slate500: "#62748e",
-  slate600: "#45556c",
-  slate700: "#314158",
-  slate800: "#1d293d",
-  slate900: "#0f172b",
-  slate950: "#020618",
-  amber50: "#fffbeb",
-  amber100: "#fef3c6",
-  amber200: "#fee685",
-  amber300: "#ffd230",
-  amber400: "#ffb900",
-  amber500: "#fe9a00",
-  amber600: "#e17100",
-  amber700: "#bb4d00",
-  amber800: "#973c00",
-  amber900: "#7b3306",
-  emerald500: "#00bc7d",
-  red50: "#fef2f2",
-  red100: "#ffe2e2",
-  red200: "#ffc9c9",
-  red400: "#ff6467",
-  red500: "#fb2c36",
-  red600: "#e7000b",
-  red700: "#c10007",
-  blue100: "#dbeafe",
-  blue700: "#1447e6",
-  purple50: "#faf5ff",
-  purple400: "#c27aff",
-  yellow400: "#fdc700",
-  green100: "#dcfce7",
-  green700: "#008236",
-};

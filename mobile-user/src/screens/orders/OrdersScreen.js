@@ -1,27 +1,26 @@
-// Port of pages/user/orders/Orders.jsx (the Orders tab).
+// Port of pages/user/orders/Orders.jsx.
 import { router, useFocusEffect } from "expo-router";
 import { ArrowLeft, Search } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, AppState, FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getOrders, submitOrderRatings } from "../../api";
 import OrderListCard from "../../components/orders/OrderListCard";
 import OrdersRatingModal from "../../components/orders/OrdersRatingModal";
 import ShareRestaurantModal, { systemShare } from "../../components/orders/ShareRestaurantModal";
-import { extractOrderList, isToday, transformListOrder } from "../../components/orders/orderUtils";
+import { extractOrderList, isQuickOrder, transformListOrder } from "../../components/orders/orderUtils";
 import { inputFont, Screen, Text, toast } from "../../components/ui";
-import { ASSET_ORIGIN } from "../../config";
-import { getCompanyNameAsync } from "../../context/AppSettingsContext";
+import { WEB_ORIGIN } from "../../config";
+import { getCompanyNameAsync, useCompanyName } from "../../context/AppSettingsContext";
 import { useCart } from "../../context/CartContext";
+import { subscribeToUserEvents } from "../../lib/socket";
+import { goTo } from "../../navigation/back";
 import { withProtected } from "../../navigation/Protected";
-import { store } from "../../storage";
-import { useTheme } from "../../theme/ThemeContext";
-import { shadow } from "../../theme/tokens";
+import { KEYS, store } from "../../storage";
+import { shadow, tw } from "../../theme/tokens";
 import { ScreenRefreshControl, withScreenRefresh } from "../../components/shell/ScreenRefresh";
 
 const FETCH_LIMIT = 100;
-const POLL_MS = 60000;
-// Web localStorage key "shownRatingForOrders".
-const SHOWN_RATING_KEY = "shownRatingForOrders";
 
 async function fetchAllOrders() {
   const first = await getOrders({ limit: FETCH_LIMIT, page: 1 });
@@ -37,7 +36,7 @@ async function fetchAllOrders() {
 function calculateCountdown(order) {
   if (!order || order.status === "delivered" || String(order.status).toLowerCase().includes("cancel")) return null;
   const elapsedMinutes = Math.floor((Date.now() - new Date(order.createdAt).getTime()) / 60000);
-  const maxETA = order.eta?.max || order.estimatedDeliveryTime || 30;
+  const maxETA = Number(order.preparationTime) || order.eta?.max || order.estimatedDeliveryTime || 30;
   const remaining = Math.max(0, maxETA - elapsedMinutes);
   return remaining > 0 ? remaining : null;
 }
@@ -49,12 +48,12 @@ function isDeliveredForRating(order) {
 }
 
 function OrdersScreen() {
-  const { colors, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const companyName = useCompanyName();
   const { replaceCart } = useCart();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState("today");
   const [ratingOrder, setRatingOrder] = useState(null);
   const [activeMenuOrderId, setActiveMenuOrderId] = useState(null);
   const [sharePayload, setSharePayload] = useState(null);
@@ -68,13 +67,13 @@ function OrdersScreen() {
   const loadedOnce = useRef(false);
 
   useEffect(() => {
-    store.get(SHOWN_RATING_KEY, []).then((saved) => setShownRating(new Set(Array.isArray(saved) ? saved : [])));
+    store.get(KEYS.shownRatings, []).then((saved) => setShownRating(new Set(Array.isArray(saved) ? saved : [])));
   }, []);
 
   const markRatingShown = useCallback((orderId) => {
     setShownRating((prev) => {
       const next = new Set([...(prev || []), orderId]);
-      store.set(SHOWN_RATING_KEY, Array.from(next));
+      store.set(KEYS.shownRatings, Array.from(next));
       return next;
     });
   }, []);
@@ -83,7 +82,7 @@ function OrdersScreen() {
     try {
       if (!loadedOnce.current) setLoading(true);
       const data = await fetchAllOrders();
-      const transformed = data.map(transformListOrder);
+      const transformed = data.filter((order) => !isQuickOrder(order)).map(transformListOrder);
       transformed.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
       setOrders(transformed);
     } catch (error) {
@@ -95,18 +94,16 @@ function OrdersScreen() {
     }
   }, []);
 
-  // The web fetched on mount (each visit), polled every 60 s while visible and on visibilitychange.
+  // Like web: refresh on each visit, on a live order event and when the app comes back to the front.
   useFocusEffect(
     useCallback(() => {
       fetchOrders();
-      const interval = setInterval(() => {
-        if (AppState.currentState === "active") fetchOrders();
-      }, POLL_MS);
+      const offEvents = subscribeToUserEvents({ order_status_update: fetchOrders });
       const sub = AppState.addEventListener("change", (state) => {
         if (state === "active") fetchOrders();
       });
       return () => {
-        clearInterval(interval);
+        offEvents();
         sub.remove();
       };
     }, [fetchOrders]),
@@ -151,28 +148,16 @@ function OrdersScreen() {
     return () => clearTimeout(t);
   }, [orders, shownRating, ratingOrder, markRatingShown]);
 
-  const filteredOrders = useMemo(
-    () =>
-      orders.filter((order) => {
-        const orderIsToday = isToday(order.createdAt);
-        const isActiveStatus = ["preparing", "outForDelivery", "confirmed"].includes(order.status);
-        if (activeTab === "today") {
-          if (!orderIsToday && !isActiveStatus) return false;
-        } else if (orderIsToday || isActiveStatus) {
-          return false;
-        }
-        if (!searchQuery.trim()) return true;
-        const query = searchQuery.toLowerCase();
-        return (
-          order.restaurant?.toLowerCase().includes(query) ||
-          order.items.some((item) => (item.name || item.foodName || "").toLowerCase().includes(query))
-        );
-      }),
-    [orders, activeTab, searchQuery],
-  );
+  const filteredOrders = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return orders;
+    return orders.filter(
+      (order) => order.restaurant.toLowerCase().includes(query) || order.items.some((item) => item.name.toLowerCase().includes(query)),
+    );
+  }, [orders, searchQuery]);
 
   const handleReorder = useCallback(
-    (order) => {
+    async (order) => {
       const target = order.restaurantSlug || order.restaurantId;
       if (!target || !order.items?.length) {
         toast.info("Order items or restaurant information not available");
@@ -186,7 +171,6 @@ function OrdersScreen() {
             id: itemId,
             name: item.name || item.foodName || "Item",
             price: Number(item.price) || 0,
-            originalPrice: Math.max(Number(item.price) || 0, Number(item.originalPrice) || 0),
             image: item.image || "",
             restaurant: order.restaurant || "Restaurant",
             restaurantId: order.restaurantId,
@@ -201,7 +185,11 @@ function OrdersScreen() {
         toast.error("No reorderable items found in this order");
         return;
       }
-      replaceCart(items);
+      const result = await replaceCart(items);
+      if (!result?.ok) {
+        toast.error(result?.error || "Could not add these items to the cart");
+        return;
+      }
       toast.success("Items added to cart");
       router.push(`/food/restaurants/${target}`);
     },
@@ -215,7 +203,7 @@ function OrdersScreen() {
       const companyName = await getCompanyNameAsync();
       const location = order.restaurantLocation || `${order.address?.city || ""}, ${order.address?.state || ""}`.trim();
       const path = order.restaurantSlug || order.restaurantId;
-      const url = path ? `${ASSET_ORIGIN}/food/user/restaurants/${path}` : `${ASSET_ORIGIN}/food/user/orders/${order.id}`;
+      const url = path ? `${WEB_ORIGIN}/food/user/restaurants/${path}` : `${WEB_ORIGIN}/food/user/orders/${order.id}`;
       const text = `Check out ${order.restaurant} on ${companyName}.
 Location: ${location || "Location not available"}
 Order again from this restaurant in the ${companyName} app.`;
@@ -232,19 +220,13 @@ Order again from this restaurant in the ${companyName} app.`;
     }
   }, []);
 
-  const openOrder = useCallback((order, terminal) => {
-    router.push(terminal ? `/food/orders/${order.id}/details` : `/food/orders/${order.id}`);
+  const openOrder = useCallback((order) => router.push(`/food/orders/${order.id}`), []);
+  const payOrder = useCallback((order) => router.push(`/food/orders/${order.id}?awaitPayment=1`), []);
+  const openMenu = useCallback((order) => router.push(`/food/restaurants/${order.restaurantId}`), []);
+  const handleViewDetails = useCallback((order) => {
+    setActiveMenuOrderId(null);
+    router.push(`/food/orders/${order.id}/details`);
   }, []);
-
-  const handleViewDetails = useCallback(
-    (order) => {
-      setActiveMenuOrderId(null);
-      const status = String(order.status || "").toLowerCase();
-      const terminal = ["delivered", "cancelled", "completed", "failed"].includes(status) || status.includes("cancelled");
-      openOrder(order, terminal);
-    },
-    [openOrder],
-  );
 
   const handleOpenRating = useCallback((order) => {
     setRatingOrder(order);
@@ -304,115 +286,51 @@ Order again from this restaurant in the ${companyName} app.`;
     }
   };
 
-  const c = {
-    page: isDark ? "#0a0a0a" : "#f9fafb",
-    bar: isDark ? "#121212" : "#ffffff",
-    border: isDark ? "#1e2939" : "#e5e7eb",
-  };
+  const renderItem = useCallback(
+    ({ item }) => (
+      <OrderListCard
+        order={item}
+        countdown={countdowns[item.id]}
+        menuOpen={activeMenuOrderId === item.id}
+        onToggleMenu={toggleMenu}
+        onShare={handleShareRestaurant}
+        onViewDetails={handleViewDetails}
+        onOpenRating={handleOpenRating}
+        onReorder={handleReorder}
+        onOpen={openOrder}
+        onPay={payOrder}
+        onViewMenu={openMenu}
+      />
+    ),
+    [activeMenuOrderId, countdowns, toggleMenu, handleShareRestaurant, handleViewDetails, handleOpenRating, handleReorder, openOrder, payOrder, openMenu],
+  );
 
   const header = (
-    <View style={[styles.header, { backgroundColor: c.bar, borderBottomColor: c.border }]}>
-      <Pressable onPress={() => router.navigate("/food")} hitSlop={8}>
-        <ArrowLeft size={24} color={isDark ? "#d1d5dc" : "#364153"} />
+    <View style={styles.header}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goTo("/food")} hitSlop={10}>
+        <ArrowLeft size={24} color={tw.gray700} />
       </Pressable>
-      <Text style={[styles.title, { color: isDark ? "#f3f4f6" : "#1e2939" }]}>Your Orders</Text>
+      <Text heading style={styles.title}>Your Orders</Text>
     </View>
-  );
-
-  const renderItem = useCallback(
-    ({ item }) => {
-      if (item.kind === "search") {
-        return (
-          <View style={[styles.searchWrap, { backgroundColor: c.bar, borderBottomColor: c.border }]}>
-            <View style={[styles.search, { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderColor: c.border }]}>
-              <Search size={20} color={colors.primary} />
-              <TextInput
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                placeholder="Search by restaurant or dish"
-                placeholderTextColor="#99a1af"
-                selectionColor={colors.primary}
-                style={[styles.searchInput, { color: isDark ? "#d1d5dc" : "#4a5565" }]}
-              />
-            </View>
-          </View>
-        );
-      }
-      if (item.kind === "tabs") {
-        return (
-          <View style={[styles.tabs, { backgroundColor: c.bar, borderBottomColor: c.border }]}>
-            {[
-              ["today", "Today's Orders"],
-              ["past", "Order History"],
-            ].map(([key, label]) => (
-              <Pressable key={key} onPress={() => setActiveTab(key)} style={styles.tab}>
-                <Text style={[styles.tabText, { color: activeTab === key ? colors.primary : "#6a7282" }]}>{label}</Text>
-                {activeTab === key ? <View style={[styles.tabBar, { backgroundColor: colors.primary }]} /> : null}
-              </Pressable>
-            ))}
-          </View>
-        );
-      }
-      if (item.kind === "empty") {
-        return (
-          <View style={styles.cardWrap}>
-            <View style={[styles.emptyCard, { backgroundColor: c.bar, borderColor: isDark ? "#1e2939" : "#f3f4f6" }]}>
-              <Text style={{ fontSize: 14, textAlign: "center", color: isDark ? "#99a1af" : "#4a5565" }}>
-                No orders found matching your search
-              </Text>
-            </View>
-          </View>
-        );
-      }
-      const order = item.order;
-      return (
-        <View style={styles.cardWrap}>
-          <OrderListCard
-            order={order}
-            countdown={countdowns[order.id]}
-            menuOpen={activeMenuOrderId === order.id}
-            onToggleMenu={toggleMenu}
-            onShare={handleShareRestaurant}
-            onViewDetails={handleViewDetails}
-            onOpenRating={handleOpenRating}
-            onReorder={handleReorder}
-            onOpen={openOrder}
-            onViewMenu={(o) => router.push(`/food/restaurants/${o.restaurantId}`)}
-          />
-        </View>
-      );
-    },
-    [c.bar, c.border, isDark, colors.primary, searchQuery, activeTab, activeMenuOrderId, countdowns, toggleMenu, handleShareRestaurant, handleViewDetails, handleOpenRating, handleReorder, openOrder],
-  );
-
-  const data = useMemo(
-    () => [
-      { kind: "search", key: "search" },
-      { kind: "tabs", key: "tabs" },
-      ...(filteredOrders.length === 0 ? [{ kind: "empty", key: "empty" }] : filteredOrders.map((order) => ({ kind: "order", key: order.id, order }))),
-    ],
-    [filteredOrders],
   );
 
   if (loading) {
     return (
-      <Screen background={c.page}>
+      <Screen background={tw.gray50}>
         {header}
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
+        <View style={styles.center}><ActivityIndicator size={32} color="#FF6A00" /></View>
       </Screen>
     );
   }
 
   if (orders.length === 0) {
     return (
-      <Screen background={c.page}>
+      <Screen background={tw.gray50}>
         {header}
         <View style={{ paddingHorizontal: 16, paddingVertical: 32, alignItems: "center" }}>
-          <Text style={{ fontSize: 14, color: isDark ? "#99a1af" : "#4a5565" }}>You haven&apos;t placed any orders yet</Text>
-          <Pressable onPress={() => router.navigate("/food")} style={{ marginTop: 16 }}>
-            <Text style={{ fontSize: 14, color: colors.primary, fontWeight: "500" }}>Start Ordering</Text>
+          <Text style={styles.emptyText}>You haven&apos;t placed any orders yet</Text>
+          <Pressable accessibilityRole="button" onPress={() => goTo("/food")} hitSlop={10} style={{ marginTop: 16 }}>
+            <Text style={[styles.emptyText, { color: "#FF6A00", fontWeight: "500" }]}>Start Ordering</Text>
           </Pressable>
         </View>
       </Screen>
@@ -420,20 +338,40 @@ Order again from this restaurant in the ${companyName} app.`;
   }
 
   return (
-    <Screen background={c.page}>
+    <Screen background={tw.gray50}>
       {header}
-      <FlatList refreshControl={<ScreenRefreshControl />}
-        data={data}
-        keyExtractor={(item) => item.key}
+      <FlatList
+        refreshControl={<ScreenRefreshControl />}
+        data={filteredOrders}
+        keyExtractor={(order) => order.id}
         renderItem={renderItem}
-        stickyHeaderIndices={[1]}
+        initialNumToRender={4}
+        windowSize={7}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: 16 }}
-        ListFooterComponent={
-          <View style={styles.brandWrap}>
-            <Text style={[styles.brand, { color: isDark ? "#1e2939" : "#e5e7eb" }]}>CITYFOOD</Text>
+        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+        ItemSeparatorComponent={Separator}
+        CellRendererComponent={Cell}
+        ListHeaderComponent={
+          <View style={styles.searchWrap}>
+            <View style={styles.search}>
+              <Search size={20} color="#FF6A00" />
+              <TextInput
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder="Search by restaurant or dish"
+                placeholderTextColor={tw.gray400}
+                selectionColor="#FF6A00"
+                style={styles.searchInput}
+              />
+            </View>
           </View>
         }
+        ListEmptyComponent={
+          <View style={styles.emptyCard}>
+            <Text style={[styles.emptyText, { textAlign: "center" }]}>No orders found matching your search</Text>
+          </View>
+        }
+        ListFooterComponent={<Text heading style={styles.brand}>{companyName}</Text>}
       />
       {ratingOrder ? (
         <OrdersRatingModal
@@ -458,27 +396,25 @@ Order again from this restaurant in the ${companyName} app.`;
 
 export default withScreenRefresh(withProtected(OrdersScreen));
 
+function Separator() {
+  return <View style={{ height: 16 }} />;
+}
+
+function Cell({ style, ...props }) {
+  return <View {...props} style={[style, { paddingHorizontal: 16 }]} />;
+}
+
 const styles = StyleSheet.create({
-  header: { padding: 16, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, zIndex: 10, ...shadow.sm },
-  title: { marginLeft: 16, fontSize: 20, fontWeight: "600" },
-  center: { alignItems: "center", justifyContent: "center", paddingVertical: 80 },
-  searchWrap: { padding: 16, marginTop: 4, borderBottomWidth: 1 },
+  header: { padding: 16, flexDirection: "row", alignItems: "center", backgroundColor: "#ffffff", zIndex: 10, ...shadow.sm },
+  title: { marginLeft: 16, fontSize: 20, lineHeight: 28, fontWeight: "600", color: tw.gray800 },
+  center: { alignItems: "center", paddingVertical: 80 },
+  searchWrap: { padding: 16, marginTop: 4, marginBottom: 8, backgroundColor: "#ffffff" },
   search: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    ...shadow.sm,
+    flexDirection: "row", alignItems: "center", paddingHorizontal: 12, height: 42, borderWidth: 1,
+    borderColor: tw.gray200, borderRadius: 10, backgroundColor: "#ffffff", ...shadow.sm,
   },
-  searchInput: { flex: 1, marginLeft: 12, fontSize: 16, paddingVertical: 0, ...inputFont },
-  tabs: { paddingHorizontal: 16, paddingTop: 12, flexDirection: "row", gap: 24, borderBottomWidth: 1, ...shadow.sm },
-  tab: { paddingBottom: 12 },
-  tabText: { fontSize: 15, fontWeight: "600" },
-  tabBar: { position: "absolute", left: 0, right: 0, bottom: 0, height: 3, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
-  cardWrap: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 },
-  emptyCard: { borderRadius: 12, borderWidth: 1, padding: 32, ...shadow.sm },
-  brandWrap: { alignItems: "center", marginTop: 32, marginBottom: 16 },
-  brand: { fontSize: 36, fontWeight: "900", fontStyle: "italic", letterSpacing: -1.8 },
+  searchInput: { flex: 1, marginLeft: 12, fontSize: 16, color: tw.gray600, paddingVertical: 0, ...inputFont },
+  emptyText: { fontSize: 16, lineHeight: 24, color: tw.gray600 },
+  emptyCard: { marginHorizontal: 16, padding: 32, borderRadius: 14, borderWidth: 1, borderColor: tw.gray100, backgroundColor: "#ffffff", ...shadow.sm },
+  brand: { marginTop: 40, marginBottom: 16, textAlign: "center", fontSize: 36, lineHeight: 40, fontWeight: "700", fontStyle: "italic", letterSpacing: -1.8, color: tw.gray200 },
 });

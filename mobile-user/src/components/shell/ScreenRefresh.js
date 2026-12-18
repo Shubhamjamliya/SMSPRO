@@ -7,13 +7,15 @@ import { RefreshControl } from "react-native";
 const RefreshContext = createContext(null);
 const SPINNER_MS = 900;
 
-export function withScreenRefresh(Screen) {
+// onStart runs first, for a screen that keeps its data in a module cache.
+export function withScreenRefresh(Screen, onStart) {
   function Refreshable(props) {
     const [refreshKey, setRefreshKey] = useState(0);
     const [refreshing, setRefreshing] = useState(false);
     const timer = useRef(null);
     useEffect(() => () => clearTimeout(timer.current), []);
     const onRefresh = useCallback(() => {
+      onStart?.();
       setRefreshing(true);
       setRefreshKey((k) => k + 1);
       clearTimeout(timer.current);

@@ -1,4 +1,4 @@
-import { FamilyScreen } from "../../../screens/security/PeopleScreens";
+import FamilyScreen from "../../../screens/security/FamilyScreen";
 
 export default function Screen() {
   return <FamilyScreen group="school" />;

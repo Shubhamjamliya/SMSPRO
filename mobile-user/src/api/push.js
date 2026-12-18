@@ -33,16 +33,6 @@ export function saveFcmToken(token, options = {}) {
   return p;
 }
 
-// Body: {fcmToken, voipToken?, pushPlatform: "mobile", devicePlatform: "android" | "ios", deviceId?}
-export function savePushDevice(payload = {}) {
-  return api.post("/fcm-tokens/device/save", payload ?? {});
-}
-
-// Body: {fcmToken | voipToken | deviceId}; sent as both body and query, as on web.
-export function removePushDevice(payload = {}) {
-  return api.delete("/fcm-tokens/device/remove", { data: payload ?? {}, params: payload ?? {} });
-}
-
 export function removeFcmToken(token, options = {}) {
   if (!token) return Promise.reject(new Error("FCM token is required"));
   const platform = options?.platform === "mobile" ? "mobile" : "web";

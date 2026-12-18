@@ -34,198 +34,100 @@ export function printHtml(html) {
   return Print.printAsync({ html });
 }
 
-/**
- * UserOrderDetails "Invoice" (jsPDF, A4 in mm): red INVOICE title, platform and restaurant
- * blocks, order / billed-to info, striped item table with a red header, totals and footer.
- */
-export function buildSummaryInvoiceHtml({
-  settings = {},
-  companyName,
-  restaurantName,
-  restaurantLocation,
-  restaurantFssai,
-  restaurantGstin,
-  orderIdDisplay,
-  paymentDate,
-  paymentMethod,
-  userName,
-  addressText,
-  items = [],
-  pricing = {},
-}) {
-  const logoUrl = settings.logo?.url;
+/** UserOrderDetails "Invoice": title, order facts, item table and total. */
+export function buildSummaryInvoiceHtml({ companyName, facts, items = [], total = 0 }) {
   const rows = items
-    .map((item, index) => {
-      const discounted = Number(item.price) || 0;
-      const original = Math.max(discounted, Number(item.originalPrice) || 0);
-      const qty = item.quantity || item.qty || 1;
-      const unit = original > discounted ? `Rs. ${original.toFixed(2)} -> Rs. ${discounted.toFixed(2)}` : `Rs. ${discounted.toFixed(2)}`;
-      const line =
-        original > discounted
-          ? `Rs. ${(original * qty).toFixed(2)} -> Rs. ${(discounted * qty).toFixed(2)}`
-          : `Rs. ${(discounted * qty).toFixed(2)}`;
+    .map((item) => {
+      const qty = Number(item.quantity || item.qty) || 1;
+      const price = Number(item.price) || 0;
       const name = item.variantName ? `${item.name || "Item"} (${item.variantName})` : item.name || "Item";
-      return `<tr><td class="c">${index + 1}</td><td>${esc(name)}</td><td class="c">${qty}</td><td class="r">${unit}</td><td class="r">${line}</td></tr>`;
+      return `<tr><td>${esc(name)}</td><td class="c">${qty}</td><td class="r">₹${price.toFixed(2)}</td><td class="r"><b>₹${(price * qty).toFixed(2)}</b></td></tr>`;
     })
     .join("");
-
-  const subtotal = Number(pricing.subtotal || pricing.total || 0);
-  const tax = Number(pricing.tax || 0);
-  const deliveryFee = Number(pricing.deliveryFee || 0);
-  const platformFee = Number(pricing.platformFee || 0);
-  const discount = (Number(pricing.discount) || 0) + (Number(pricing.originalItemTotal) || 0) - (Number(pricing.subtotal) || 0);
-  const total = Number(pricing.total || 0);
-  const totalRow = (label, value) => `<tr><td>${label}</td><td class="r">${value}</td></tr>`;
-
   return `<!DOCTYPE html><html><head><meta charset="utf-8" /><style>
   @page { size: A4; margin: 0; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: Helvetica, Arial, sans-serif; color: #0f172b; }
-  .page { position: relative; width: 210mm; min-height: 297mm; padding: 15mm 14mm 20mm; }
-  .border { position: absolute; left: 5mm; top: 5mm; right: 5mm; bottom: 5mm; border: 0.35mm solid #e2e8f0; }
-  .logo { position: absolute; left: 14mm; top: 15mm; width: 30mm; height: 30mm; object-fit: contain; }
-  h1 { margin: 4mm 0 0; text-align: center; color: #dc2626; font-size: 22pt; }
-  .cols { display: flex; margin-top: 21mm; }
-  .col { width: 96mm; font-size: 9pt; color: #45556c; line-height: 1.45; }
-  .col b.name { display: block; font-size: 11pt; color: #0f172b; margin-bottom: 1mm; }
-  .col .addr { width: 85mm; min-height: 14mm; }
-  hr { border: 0; border-top: 0.18mm solid #e2e8f0; margin: 4mm 0 6mm; }
-  .info { display: flex; font-size: 9pt; color: #45556c; line-height: 1.6; }
-  .info b { color: #0f172b; }
-  table.items { width: 100%; border-collapse: collapse; margin-top: 8mm; font-size: 9pt; }
-  table.items th { background: #dc2626; color: #fff; text-align: left; padding: 4mm 1.4mm; }
-  table.items td { padding: 4mm 1.4mm; }
-  table.items tbody tr:nth-child(odd) td { background: #f5f5f5; }
-  .c { text-align: center; } .r { text-align: right; }
-  table.totals { margin: 6mm 0 0 auto; width: 56mm; font-size: 9pt; color: #45556c; border-collapse: collapse; }
-  table.totals td { padding: 0.8mm 0; }
-  table.totals tr.grand td { padding-top: 3mm; font-weight: bold; font-size: 11pt; color: #0f172b; }
-  .foot { position: absolute; left: 0; right: 0; bottom: 13mm; text-align: center; font-style: italic; font-size: 8pt; color: #90a1b9; }
-</style></head><body><div class="page"><div class="border"></div>
-  ${logoUrl ? `<img class="logo" src="${esc(logoUrl)}" />` : ""}
-  <h1>INVOICE</h1>
-  <div class="cols">
-    <div class="col"><b class="name">${esc(companyName)}</b>
-      <div class="addr">${esc(settings.address || "")}</div>
-      FSSAI: ${esc(settings.fssai || "N/A")}<br/>GSTIN: ${esc(settings.gstin || "N/A")}</div>
-    <div class="col"><b class="name">${esc(restaurantName)}</b>
-      <div class="addr">${esc(restaurantLocation || "Address not available")}</div>
-      FSSAI: ${esc(restaurantFssai || "N/A")}<br/>GSTIN: ${esc(restaurantGstin || "N/A")}</div>
-  </div>
-  <hr/>
-  <div class="info">
-    <div class="col"><b>Order ID: ${esc(orderIdDisplay || "N/A")}</b><br/>Date &amp; Time: ${esc(paymentDate || "N/A")}<br/>Payment: ${esc(paymentMethod)}</div>
-    <div class="col"><b>Billed To:</b><br/><span style="color:#0f172b">${esc(userName || "Customer")}</span><br/>${esc(addressText || "Address not available")}</div>
-  </div>
-  ${
-    items.length
-      ? `<table class="items"><thead><tr><th class="c" style="width:15mm">S.No</th><th>Item Description</th><th class="c" style="width:15mm">Qty</th><th class="r" style="width:35mm">Unit Price</th><th class="r" style="width:35mm">Total Price</th></tr></thead><tbody>${rows}</tbody></table>`
-      : ""
-  }
-  <table class="totals">
-    ${totalRow("Item Total:", `Rs. ${subtotal.toFixed(2)}`)}
-    ${tax > 0 ? totalRow("GST (gov. taxes):", `Rs. ${tax.toFixed(2)}`) : ""}
-    ${totalRow("Delivery Fee:", deliveryFee > 0 ? `Rs. ${deliveryFee.toFixed(2)}` : "Free")}
-    ${platformFee > 0 ? totalRow("Platform Fee:", `Rs. ${platformFee.toFixed(2)}`) : ""}
-    ${discount > 0 ? totalRow("Discount:", `- Rs. ${discount.toFixed(2)}`) : ""}
-    <tr class="grand"><td>Grand Total:</td><td class="r">Rs. ${total.toFixed(2)}</td></tr>
-  </table>
-  <div class="foot">This is a computer generated invoice and does not require a physical signature.</div>
-</div></body></html>`;
+  body { margin: 0; padding: 14mm 14mm 14mm; font-family: Helvetica, Arial, sans-serif; font-size: 10pt; color: #000; }
+  h1 { font-size: 16pt; text-align: center; margin: 0 0 8mm; }
+  .fact { display: flex; margin: 0 6mm 2mm; line-height: 1.5; } .fact b { width: 40mm; flex: none; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6mm; font-size: 9pt; }
+  th { background: #000; color: #fff; text-align: left; font-size: 10pt; padding: 2mm; } td { padding: 2mm; }
+  tbody tr:nth-child(odd) td { background: #f5f5f5; }
+  th.c, .c { text-align: center; } th.r, .r { text-align: right; }
+  .total { text-align: right; font-size: 12pt; font-weight: bold; margin-top: 6mm; }
+</style></head><body>
+  <h1>${esc(companyName)} Order: Summary and Receipt</h1>
+  ${facts.map(([label, value]) => `<div class="fact"><b>${esc(label)}:</b><span>${esc(value || "N/A")}</span></div>`).join("")}
+  <table><thead><tr><th>Item</th><th class="c">Quantity</th><th class="r">Unit Price</th><th class="r">Total Price</th></tr></thead><tbody>${rows}</tbody></table>
+  <div class="total">Total: &nbsp; ₹${Number(total || 0).toFixed(2)}</div>
+</body></html>`;
 }
 
-/** OrderInvoice tax invoice: the on-screen invoice card, as the web printed / rasterized it. */
-export function buildTaxInvoiceHtml(inv) {
-  const rows = inv.items
-    .map((item, index) => {
-      const d = Number(item.price) || 0;
-      const o = Math.max(d, Number(item.originalPrice) || 0);
-      const disc = o > d;
-      return `<tr class="row"><td class="c b-r">${index + 1}</td><td class="b-r" style="font-weight:500;color:#101828">${esc(item.name)} ${item.variantName ? `(${esc(item.variantName)})` : ""}</td><td class="c b-r" style="font-weight:bold">${item.quantity}</td><td class="r b-r">${disc ? `<span class="strike">₹${o.toFixed(2)}</span>` : ""}<span style="${disc ? "font-weight:bold;color:#008236" : ""}">₹${d.toFixed(2)}</span></td><td class="r" style="font-weight:bold;color:#101828">${disc ? `<span class="strike" style="font-weight:normal">₹${(o * item.quantity).toFixed(2)}</span>` : ""}₹${(d * item.quantity).toFixed(2)}</td></tr>`;
+/** OrderTracking "Download invoice": orange band, info cards, item table and totals. */
+export function buildTrackingInvoiceHtml({ brandName, logo, orderId, issuedAt, cards, items = [], totals, grandTotal }) {
+  const rs = (value) => `Rs. ${Number(value || 0).toFixed(2)}`;
+  const card = ({ title, lines }, full) =>
+    `<div class="card${full ? " full" : ""}"><h3>${esc(title)}</h3>${lines.filter(Boolean).map((line) => `<p>${esc(line)}</p>`).join("")}</div>`;
+  const rows = items
+    .map((item) => {
+      const qty = Number(item.quantity) || 1;
+      const name = item.variantName ? `${item.name || "Item"} (${item.variantName})` : item.name || "Item";
+      return `<tr><td>${esc(name)}</td><td class="c">${qty}</td><td class="r">${rs(item.price)}</td><td class="r">${rs(Number(item.price || 0) * qty)}</td></tr>`;
     })
     .join("");
-  const extra = (label, value, style = "font-weight:500") =>
-    `<tr class="t1"><td colspan="4" class="r b-r lbl">${label}</td><td class="r" style="${style}">${value}</td></tr>`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8" /><style>
-  * { box-sizing: border-box; }
-  body { margin: 0; padding: 32px; font-family: Arial, sans-serif; color: #000; background: #fff; }
-  .head { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 16px; margin-bottom: 16px; }
-  .badge { width: 96px; height: 96px; border-radius: 50%; background: #dc2626; border: 2px solid #c10007; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px; }
-  .badge .chef { background: #fff; border-radius: 50%; padding: 4px; margin-bottom: 4px; font-size: 24px; line-height: 1; }
-  .badge .nm { font-size: 10px; font-weight: bold; letter-spacing: 0.05em; text-align: center; line-height: 1.2; }
-  h1 { margin: 0; font-size: 30px; font-weight: 800; color: #1e2939; letter-spacing: 0.025em; text-transform: uppercase; }
-  .muted { color: #6a7282; } .small { font-size: 12px; }
-  .box { display: flex; border: 1px solid #99a1af; margin-bottom: 24px; font-size: 14px; }
-  .half { width: 50%; padding: 16px; }
-  .cap { font-size: 12px; color: #6a7282; text-transform: uppercase; margin-bottom: 8px; font-weight: 600; letter-spacing: 0.05em; }
-  .grid { display: grid; gap: 4px 8px; margin-top: 8px; font-size: 12px; }
-  .grid .k { color: #6a7282; font-weight: 500; } .grid .v { font-weight: bold; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
-  .tbl { border: 1px solid #99a1af; margin-bottom: 24px; }
-  th { background: #f3f4f6; border-bottom: 1px solid #99a1af; padding: 8px 12px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #1e2939; }
-  td { padding: 8px 12px; color: #1e2939; }
-  .b-r { border-right: 1px solid #99a1af; }
-  .row { border-bottom: 1px solid #d1d5dc; }
-  .c { text-align: center; } .r { text-align: right; }
-  .strike { margin-right: 4px; font-size: 10px; color: #99a1af; text-decoration: line-through; }
-  .t1 { border-top: 1px solid #d1d5dc; }
-  .lbl { font-weight: bold; text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em; }
-  .words { border: 1px solid #99a1af; padding: 12px; margin-bottom: 24px; background: #f9fafb; display: flex; align-items: center; }
-  .foot { display: flex; border: 1px solid #99a1af; font-size: 10px; }
-  ol { padding-left: 16px; margin: 0; color: #4a5565; } li { margin-bottom: 6px; }
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font-family: Helvetica, Arial, sans-serif; font-size: 9pt; color: #0f172a; }
+  .band { display: flex; align-items: center; gap: 16pt; height: 112pt; padding: 0 36pt; background: #ff6a00; border-bottom: 4pt solid #e85d04; color: #fff; }
+  .band img { width: 56pt; height: 56pt; padding: 6pt; border-radius: 10pt; background: #fff; object-fit: contain; }
+  .band h1 { margin: 0 0 4pt; font-size: 22pt; } .band .sub { font-size: 11pt; } .band .right { margin-left: auto; text-align: right; font-size: 10pt; line-height: 1.6; }
+  .page { padding: 24pt 36pt 60pt; }
+  .cards { display: flex; flex-wrap: wrap; gap: 10pt; margin-bottom: 14pt; }
+  .card { flex: 1 1 30%; min-height: 78pt; padding: 12pt; border: 0.6pt solid #ffd6ba; border-radius: 8pt; background: #fff8f2; } .card.full { flex-basis: 100%; }
+  .card h3 { margin: 0 0 8pt; font-size: 9pt; text-transform: uppercase; color: #e85d04; } .card p { margin: 0 0 3pt; line-height: 1.35; overflow-wrap: anywhere; }
+  table { width: 100%; border-collapse: collapse; color: #1f2937; }
+  th { background: #ff6a00; color: #fff; text-align: left; } th, td { padding: 8pt; border: 0.4pt solid #ffd6ba; } tbody tr:nth-child(even) td { background: #fff7ed; }
+  th.c, .c { text-align: center; } th.r, .r { text-align: right; }
+  .totals { width: 220pt; margin: 18pt 0 0 auto; padding: 12pt 14pt; border: 0.6pt solid #ffd6ba; border-radius: 8pt; background: #fff8f2; page-break-inside: avoid; }
+  .totals div { display: flex; justify-content: space-between; font-size: 10pt; padding: 2pt 0; } .totals span { color: #64748b; }
+  .totals .grand { margin-top: 6pt; padding-top: 8pt; border-top: 1pt solid #ff6a00; font-size: 12pt; font-weight: bold; color: #e85d04; } .totals .grand span { color: inherit; }
+  .foot { display: flex; justify-content: space-between; margin-top: 30pt; padding-top: 10pt; border-top: 0.6pt solid #ffd6ba; font-size: 8pt; color: #64748b; }
 </style></head><body>
-  <div class="head">
-    <div class="badge"><div class="chef">👩‍🍳</div><div class="nm">${esc(inv.companyName.toUpperCase())}</div></div>
-    <div style="text-align:right"><h1>Tax Invoice</h1><div class="small muted" style="margin-top:8px;text-transform:uppercase;font-weight:500">Invoice Number</div><div style="font-weight:bold;color:#1e2939">${esc(inv.id)}</div></div>
+  <div class="band">${logo ? `<img src="${esc(logo)}" />` : ""}<div><h1>${esc(brandName)}</h1><div class="sub">Tax Invoice</div></div>
+    <div class="right">Order Invoice<br/>INV-${esc(orderId)}<br/>Issued: ${esc(issuedAt)}</div></div>
+  <div class="page">
+    <div class="cards">${cards.map((entry) => card(entry, entry.full)).join("")}</div>
+    <table><thead><tr><th>Item</th><th class="c">Qty</th><th class="r">Unit Price</th><th class="r">Line Total</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="totals">${totals.map(([label, value]) => `<div><span>${esc(label)}</span><b style="font-weight:normal">${value < 0 ? `- ${rs(-value)}` : rs(value)}</b></div>`).join("")}
+      <div class="grand"><span>Grand Total</span><b>${rs(grandTotal)}</b></div></div>
+    <div class="foot"><div>${esc(brandName)} · System generated tax invoice</div><div>Thank you for ordering with us.</div></div>
   </div>
-  <div class="box">
-    <div class="half" style="border-right:1px solid #99a1af">
-      <div class="cap">Sold By / Seller</div>
-      <div style="font-weight:bold;color:#1e2939;text-transform:uppercase;font-size:16px">${esc(inv.sellerName)}</div>
-      <div style="color:#4a5565;margin:4px 0 16px;line-height:1.375">${inv.sellerLines.map(esc).join("<br/>")}</div>
-      <div class="grid" style="grid-template-columns:80px auto">
-        <div class="k">GSTIN</div><div class="v">: ${esc(inv.gstNumber || "N/A")}</div>
-        <div class="k">FSSAI License</div><div class="v">: ${esc(inv.fssaiNumber || "N/A")}</div>
-        <div class="k">PAN</div><div class="v">: ${esc(inv.panNumber || "N/A")}</div>
-      </div>
-    </div>
-    <div class="half">
-      <div class="cap">Invoice To</div>
-      <div style="font-weight:bold;color:#1e2939;font-size:16px">${esc(inv.customerName)}</div>
-      <div style="color:#4a5565;margin:4px 0 16px;line-height:1.375">${inv.customerLines.map(esc).join("<br/>")}</div>
-      <div class="grid" style="grid-template-columns:100px auto 1fr;margin-top:16px;padding-top:16px;border-top:1px solid #e5e7eb">
-        <div class="k">Order ID</div><div class="v">:</div><div class="v">${esc(inv.id)}</div>
-        <div class="k">Invoice Date</div><div class="v">:</div><div class="v">${esc(inv.date)}</div>
-        <div class="k">Payment</div><div class="v">:</div><div class="v">${esc(inv.payment)}</div>
-      </div>
-    </div>
-  </div>
-  <div class="tbl"><table>
-    <thead><tr><th class="c b-r" style="width:48px">Sr. No</th><th class="b-r">Item Description</th><th class="c b-r" style="width:64px">Qty</th><th class="r b-r" style="width:96px">Unit Price</th><th class="r" style="width:96px">Total</th></tr></thead>
-    <tbody>${rows}
-      <tr style="border-top:2px solid #99a1af;background:#f9fafb"><td colspan="2" class="r b-r" style="font-weight:bold;text-transform:uppercase;font-size:12px">Total</td><td class="c b-r" style="font-weight:bold">${inv.totalQty}</td><td class="b-r"></td><td class="r" style="font-weight:bold;color:#101828">₹${inv.subtotal.toFixed(2)}</td></tr>
-      ${inv.deliveryFee > 0 ? extra("Delivery Charges", `₹${inv.deliveryFee.toFixed(2)}`) : ""}
-      ${inv.platformFee > 0 ? extra("Platform Fee", `₹${inv.platformFee.toFixed(2)}`) : ""}
-      ${inv.tax > 0 ? extra("GST (Gov. Taxes)", `₹${inv.tax.toFixed(2)}`) : ""}
-      ${inv.discount > 0 ? extra("Discount", `-₹${inv.discount.toFixed(2)}`, "font-weight:bold;color:#008236") : ""}
-      <tr style="border-top:2px solid #99a1af;background:#f3f4f6"><td colspan="4" class="r b-r" style="padding:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.025em">Grand Total</td><td class="r" style="padding:12px;font-weight:800;font-size:16px;color:#101828">₹${inv.total.toFixed(2)}</td></tr>
-    </tbody></table></div>
-  <div class="words"><span class="small muted" style="text-transform:uppercase;font-weight:600;letter-spacing:0.05em;margin-right:8px">Amount In Words:</span><span style="font-weight:bold;color:#101828">${esc(inv.amountInWords)}</span></div>
-  <div class="foot">
-    <div style="width:66.66%;padding:16px;border-right:1px solid #99a1af">
-      <div style="font-weight:bold;margin-bottom:8px;text-transform:uppercase;color:#1e2939;letter-spacing:0.05em">Terms &amp; Conditions:</div>
-      <ol>
-        <li>If you have any issues or queries in respect of your order, please contact customer chat support through the platform.</li>
-        <li>In case you need to get more information about the seller's FSSAI status, please visit foscos.fssai.gov.in.</li>
-        <li>Please note that we never ask for bank account details such as CVV, account number, UPI Pin, etc. across our support channels.</li>
-      </ol>
-    </div>
-    <div style="width:33.33%;display:flex;flex-direction:column">
-      <div style="flex:1;padding:16px;border-bottom:1px solid #99a1af;display:flex;align-items:center;justify-content:center;background:rgba(249,250,251,0.5)">
-        <div style="font-family:serif;font-size:20px;color:#6a7282;font-style:italic;transform:rotate(-12deg);opacity:0.8;margin-top:16px">${esc(inv.companyName)}</div>
-      </div>
-      <div style="padding:8px 0;text-align:center;font-weight:bold;color:#1e2939;text-transform:uppercase;letter-spacing:0.1em;font-size:10px">Authorised Signatory</div>
-    </div>
-  </div>
+</body></html>`;
+}
+
+/** OrderInvoice: the on-screen invoice card, styled as the web prints it. */
+export function buildOrderInvoiceHtml(inv) {
+  const rows = inv.items
+    .map((i) => `<tr><td>${esc(i.name)}${i.variant ? `<br/><small>${esc(i.variant)}</small>` : ""}</td><td class="c">${i.quantity}</td><td class="r">${i.price}</td><td class="r">${i.total}</td></tr>`)
+    .join("");
+  const line = ([label, value, color]) => `<div class="line"${color ? ` style="color:${color}"` : ""}><span>${esc(label)}</span><span>${value}</span></div>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8" /><style>
+  body { font-family: Arial, sans-serif; padding: 40px; color: #333; font-size: 14px; }
+  .head { border-bottom: 2px solid #FF6A00; padding-bottom: 20px; margin-bottom: 30px; }
+  h1 { font-size: 32px; color: #FF6A00; margin: 0 0 10px; } h3 { margin: 0 0 8px; } p { margin: 0 0 4px; }
+  .details { display: flex; justify-content: space-between; gap: 20px; margin: 30px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 20px 0; } th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+  .c { text-align: center; } .r { text-align: right; }
+  .line { display: flex; justify-content: space-between; padding: 8px 0; font-size: 16px; }
+  .grand { font-size: 24px; font-weight: bold; color: #FF6A00; border-top: 2px solid #FF6A00; padding-top: 10px; }
+  .foot { margin-top: 32px; text-align: center; color: #777; }
+</style></head><body>
+  <div class="head"><h1>INVOICE</h1><p>${esc(inv.company)}</p><p>${esc(inv.platform)}</p><p><b>${esc(inv.status)}</b></p></div>
+  <div class="details"><div><h3>Bill To:</h3>${inv.billTo.map((l) => `<p>${esc(l)}</p>`).join("")}</div>
+    <div class="r"><h3>Invoice Details:</h3>${inv.facts.map(([k, v]) => `<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join("")}</div></div>
+  <h3>Order Items:</h3>
+  <table><thead><tr><th>Item</th><th class="c">Quantity</th><th class="r">Unit Price</th><th class="r">Total</th></tr></thead><tbody>${rows}</tbody></table>
+  ${inv.totals.map(line).join("")}<div class="line grand"><span>Total:</span><span>${inv.total}</span></div>
+  <div class="foot"><p>Thank you for your order!</p><p>For any queries, please contact our support team.</p></div>
 </body></html>`;
 }

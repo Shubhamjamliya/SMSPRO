@@ -1,14 +1,24 @@
-// Local, single-restaurant cart, ported from Frontend/src/modules/Food/context/CartContext.jsx.
-// Line items keep the web shape exactly (id = "<itemId>::<variantId|base>", price, quantity,
-// restaurant (name), restaurantId, variantId, variantName, variantPrice, image, ...),
-// so the Cart screen's pricing math and /orders/calculate payloads match the web.
+// Food cart, ported from Frontend/src/modules/Food/context/CartContext.jsx.
+// Signed-in customers: the cart lives on the server (/food/cart) and every change returns the
+// whole repriced cart. Guests: a local cart with the same quantity limits, dropped at login.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  addFoodCartItem,
+  clearFoodCart,
+  getFoodCart,
+  removeFoodCartItem,
+  setFoodCartCoupon,
+  updateFoodCartItem,
+} from "../api/foodCart";
+import { toast } from "../components/ui/Toast";
 import useLatest from "../hooks/useLatest";
+import { getCartSubtotal, getLineAddonUnitTotal } from "../lib/cartTotals";
+import { buildCartLineId } from "../lib/foodVariants";
+import { clampQuantity, getInitialQuantity, getQuantityLimits } from "../lib/orderQuantity";
 import { KEYS, store } from "../storage";
 import { useAuth } from "./AuthContext";
 
-export const buildCartLineId = (itemId, variantId = "") =>
-  `${String(itemId || "")}::${String(variantId || "base")}`;
+export { buildCartLineId };
 
 export function normalizeCartData(rawCart) {
   if (!Array.isArray(rawCart)) return [];
@@ -17,14 +27,21 @@ export function normalizeCartData(rawCart) {
     .map((item, index) => {
       const parsedQuantity = Number(item.quantity);
       const parsedPrice = Number(item.price);
-      const restaurantName =
+      const restaurant =
         typeof item.restaurant === "string"
           ? item.restaurant
           : typeof item.restaurant?.name === "string"
             ? item.restaurant.name
-            : "";
+            : typeof item.sourceName === "string"
+              ? item.sourceName
+              : "";
       const restaurantId =
-        item.restaurantId || item.restaurant_id || item.restaurant?._id || item.restaurant?.restaurantId || null;
+        item.restaurantId ||
+        item.restaurant_id ||
+        item.restaurant?._id ||
+        item.restaurant?.restaurantId ||
+        item.sourceId ||
+        null;
       const image = item.image || item.imageUrl || item.product?.imageUrl || item.product?.image || "";
       const baseItemId =
         item.itemId ||
@@ -43,8 +60,9 @@ export function normalizeCartData(rawCart) {
             ? item.variant.name
             : "";
       const parsedVariantPrice = Number(item.variantPrice ?? item.variant?.price ?? item.price);
-      const lineItemId = item.lineItemId || item.cartLineId || buildCartLineId(baseItemId, variantId);
-
+      const lineItemId = String(
+        item.lineItemId || item.cartLineId || item.id || buildCartLineId(baseItemId, variantId),
+      );
       return {
         ...item,
         id: lineItemId,
@@ -55,9 +73,21 @@ export function normalizeCartData(rawCart) {
         variantName,
         variantPrice: Number.isFinite(parsedVariantPrice) ? parsedVariantPrice : 0,
         name: item.name || item.product?.name || "Item",
-        quantity: Number.isFinite(parsedQuantity) && parsedQuantity > 0 ? Math.floor(parsedQuantity) : 1,
+        orderType: "food",
+        sourceId: String(item.sourceId || restaurantId || ""),
+        sourceName: item.sourceName || restaurant,
+        quantity:
+          Number.isFinite(parsedQuantity) && parsedQuantity > 0
+            ? Math.floor(parsedQuantity)
+            : getInitialQuantity(item),
+        minOrderQuantity: Number(item.minOrderQuantity) > 0 ? Number(item.minOrderQuantity) : 1,
+        maxOrderQuantity: Number(item.maxOrderQuantity) > 0 ? Number(item.maxOrderQuantity) : 0,
+        addons: Array.isArray(item.addons) ? item.addons : [],
+        addonUnitTotal:
+          item.addonUnitTotal != null ? Number(item.addonUnitTotal) || 0 : getLineAddonUnitTotal(item),
         price: Number.isFinite(parsedPrice) ? parsedPrice : 0,
-        restaurant: restaurantName,
+        otherPrice: Number(item.otherPrice) || 0,
+        restaurant,
         restaurantId,
         image,
         imageUrl: image,
@@ -65,23 +95,21 @@ export function normalizeCartData(rawCart) {
     });
 }
 
-function resolveCartEntryId(items, itemId, variantId = "") {
-  const normalizedItemId = String(itemId || "");
-  const safeItems = Array.isArray(items) ? items : [];
-  const directMatch = safeItems.find((item) => item.id === normalizedItemId);
-  if (directMatch) return directMatch.id;
-  const preferredId = buildCartLineId(normalizedItemId, variantId);
-  const exactMatch = safeItems.find((item) => item.id === preferredId);
-  if (exactMatch) return exactMatch.id;
-  if (!variantId) {
-    const legacyBaseMatch = safeItems.find(
-      (item) =>
-        String(item.itemId || item.productId || item.id || "") === normalizedItemId &&
-        !String(item.variantId || "").trim(),
-    );
-    if (legacyBaseMatch) return legacyBaseMatch.id;
-  }
-  return preferredId;
+const variantKey = (value) => {
+  const raw = String(value || "").trim();
+  return !raw || raw === "base" ? "" : raw;
+};
+
+// Callers pass a server line id, "<itemId>::<variantId|base>" or a plain item id.
+function findCartEntry(items, itemId, variantId = "") {
+  const id = String(itemId || "");
+  const wanted = variantKey(variantId);
+  const direct = items.find((i) => i.id === id);
+  if (direct) return direct;
+  const sep = id.indexOf("::");
+  const baseId = sep > 0 ? id.slice(0, sep) : id;
+  const variant = sep > 0 ? variantKey(id.slice(sep + 2)) : wanted;
+  return items.find((i) => i.itemId === baseId && variantKey(i.variantId) === variant) || null;
 }
 
 const normalizeName = (name) => (name ? String(name).trim().toLowerCase() : "");
@@ -90,46 +118,71 @@ const normalizeName = (name) => (name ? String(name).trim().toLowerCase() : "");
 function restaurantConflict(cart, item) {
   if (cart.length === 0) return null;
   const first = cart[0];
-  const firstName = normalizeName(first?.restaurant);
-  const newName = normalizeName(item?.restaurant);
-  const nameMismatch = firstName && newName && firstName !== newName;
-  const idMismatch =
-    !firstName &&
-    !newName &&
-    first?.restaurantId &&
-    item?.restaurantId &&
-    String(first.restaurantId) !== String(item.restaurantId);
-  if (!nameMismatch && !idMismatch) return null;
+  const firstName = normalizeName(first.restaurant);
+  const nextName = normalizeName(item.restaurant);
+  const mismatch =
+    (firstName && nextName && firstName !== nextName) ||
+    (!firstName &&
+      !nextName &&
+      first.restaurantId &&
+      item.restaurantId &&
+      String(first.restaurantId) !== String(item.restaurantId));
+  if (!mismatch) return null;
   return {
     ok: false,
-    error: `Cart already contains items from "${first?.restaurant || "another restaurant"}". Please clear cart or complete order first.`,
+    error: `Cart already contains items from "${first.restaurant || "another restaurant"}". Please clear cart or complete order first.`,
     code: "RESTAURANT_MISMATCH",
-    cartRestaurant: { id: first?.restaurantId || null, name: first?.restaurant || "" },
   };
 }
 
-function keepOnlyRestaurant(items, restaurantId, restaurantName) {
+const keepOnlyRestaurant = (items, restaurantId, restaurantName) => {
   const target = normalizeName(restaurantName);
   return items.filter((item) => {
-    const itemName = normalizeName(item?.restaurant);
-    if (target && itemName) return itemName === target;
-    if (restaurantId && item?.restaurantId) return String(item.restaurantId) === String(restaurantId);
+    const name = normalizeName(item.restaurant);
+    if (target && name) return name === target;
+    if (restaurantId && item.restaurantId) return String(item.restaurantId) === String(restaurantId);
     return false;
   });
-}
+};
 
+const toAddonInput = (addons) =>
+  (Array.isArray(addons) ? addons : [])
+    .map((a) => ({ addonId: String(a.addonId || a.id || a._id || ""), quantity: Number(a.quantity) || 1 }))
+    .filter((a) => a.addonId);
+
+const failure = (err, fallback = "Cart update failed") => ({
+  ok: false,
+  code: err?.data?.code,
+  error: err?.message || fallback,
+});
+
+const EMPTY_META = { couponCode: "", restaurantId: null, restaurantName: "" };
 const ANIMATION_CLEAR_MS = 1500;
 
 const CartContext = createContext(null);
 
 export function CartProvider({ children }) {
-  const { isAuthenticated, onLogout } = useAuth();
+  const { ready: authReady, isAuthenticated, onLogout } = useAuth();
   const [cart, setCart] = useState([]);
-  const [hydrated, setHydrated] = useState(false);
+  const [meta, setMeta] = useState(EMPTY_META);
+  const [cartReady, setCartReady] = useState(false);
+  // Changes still on their way to the server, and a counter of the carts it has answered with:
+  // checkout waits for the first and reprices on the second.
+  const [pending, setPending] = useState(0);
+  const [revision, setRevision] = useState(0);
   const [lastAddEvent, setLastAddEvent] = useState(null);
   const [lastRemoveEvent, setLastRemoveEvent] = useState(null);
-  const cartRef = useLatest(cart);
+  const cartRef = useRef(cart);
+  const authRef = useLatest(isAuthenticated);
+  // Only the answer to the latest request may replace the cart.
+  const seqRef = useRef(0);
+  const tailRef = useRef(Promise.resolve());
   const timers = useRef(new Set());
+
+  const commit = useCallback((items) => {
+    cartRef.current = items;
+    setCart(items);
+  }, []);
 
   const later = useCallback((fn) => {
     const t = setTimeout(() => {
@@ -144,46 +197,90 @@ export function CartProvider({ children }) {
     return () => pending.forEach(clearTimeout);
   }, []);
 
-  // Load the saved cart, then apply the web's one-time cleanup of mixed-restaurant carts.
+  const applyServerCart = useCallback(
+    (res) => {
+      const data = res?.data?.cart || {};
+      // The server drops or re-clamps lines when a restaurant changes an item; say so.
+      (data.removedAddons || []).forEach((entry) =>
+        toast.info(
+          `${entry?.count > 1 ? `${entry.count} add-ons` : "An add-on"} on ${entry?.name || "an item"} is no longer available and was removed.`,
+        ),
+      );
+      (data.adjustedQuantities || []).forEach((entry) => {
+        const name = entry?.name || "An item";
+        toast.info(
+          entry?.reason === "max_order_quantity"
+            ? `${name} is now limited to ${entry.to} per order — quantity updated.`
+            : `${name} now requires a minimum of ${entry.to} — quantity updated.`,
+        );
+      });
+      const next = normalizeCartData(data.items);
+      commit(next);
+      setRevision((n) => n + 1);
+      setMeta({
+        couponCode: data.couponCode || "",
+        restaurantId: data.restaurantId || null,
+        restaurantName: data.restaurantName || "",
+      });
+      return next;
+    },
+    [commit],
+  );
+
+  const refreshCart = useCallback(async () => {
+    if (!authRef.current) return cartRef.current;
+    const seq = ++seqRef.current;
+    try {
+      const res = await getFoodCart();
+      return seq === seqRef.current ? applyServerCart(res) : cartRef.current;
+    } catch {
+      return cartRef.current;
+    } finally {
+      if (seq === seqRef.current) setCartReady(true);
+    }
+  }, [applyServerCart, authRef]);
+
+  // Server cart when signed in, saved guest cart otherwise.
   useEffect(() => {
+    if (!authReady) return undefined;
+    if (isAuthenticated) {
+      store.remove(KEYS.cart);
+      refreshCart();
+      return undefined;
+    }
     let active = true;
     store.get(KEYS.cart, []).then((saved) => {
       if (!active) return;
-      let items = normalizeCartData(saved);
-      const ids = [...new Set(items.map((i) => i.restaurantId).filter(Boolean))];
-      const names = [...new Set(items.map((i) => i.restaurant).filter(Boolean))];
-      if (ids.length > 1 || new Set(names.map(normalizeName)).size > 1) {
-        items = keepOnlyRestaurant(items, ids[0], names[0]);
-      }
-      setCart(items);
-      setHydrated(true);
+      commit(normalizeCartData(saved));
+      setCartReady(true);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [authReady, isAuthenticated, refreshCart, commit]);
 
-  // Web: persist when non-empty or logged in.
   useEffect(() => {
-    if (!hydrated) return;
-    if (cart.length > 0 || isAuthenticated) store.set(KEYS.cart, normalizeCartData(cart));
+    if (!cartReady || !authReady || isAuthenticated) return;
+    if (cart.length > 0) store.set(KEYS.cart, cart);
     else store.remove(KEYS.cart);
-  }, [cart, hydrated, isAuthenticated]);
+  }, [cart, cartReady, authReady, isAuthenticated]);
 
   useEffect(
     () =>
       onLogout(() => {
-        setCart([]);
+        seqRef.current += 1;
+        commit([]);
+        setMeta(EMPTY_META);
         store.remove(KEYS.cart);
       }),
-    [onLogout],
+    [onLogout, commit],
   );
 
-  const recordAdd = useCallback(
+  const animateAdd = useCallback(
     (item, sourcePosition) => {
       if (!sourcePosition) return;
       setLastAddEvent({
-        product: { id: item.id, name: item.name, imageUrl: item.image || item.imageUrl },
+        product: { id: item.id || item.itemId, name: item.name, imageUrl: item.image || item.imageUrl },
         sourcePosition,
       });
       later(() => setLastAddEvent(null));
@@ -191,14 +288,14 @@ export function CartProvider({ children }) {
     [later],
   );
 
-  const recordRemove = useCallback(
-    (existing, sourcePosition, productInfo) => {
-      if (!existing || !sourcePosition || !productInfo) return;
+  const animateRemove = useCallback(
+    (item, sourcePosition, info) => {
+      if (!sourcePosition || !info) return;
       setLastRemoveEvent({
         product: {
-          id: productInfo.id || existing.id,
-          name: productInfo.name || existing.name,
-          imageUrl: productInfo.imageUrl || productInfo.image || existing.image || existing.imageUrl,
+          id: info.id || item?.id,
+          name: info.name || item?.name,
+          imageUrl: info.imageUrl || info.image || item?.image || item?.imageUrl,
         },
         sourcePosition,
       });
@@ -207,143 +304,259 @@ export function CartProvider({ children }) {
     [later],
   );
 
-  // item must carry the web line shape (id = buildCartLineId(itemId, variantId), restaurant, restaurantId, price, ...).
-  // Returns {ok: true} or {ok: false, code: "RESTAURANT_MISMATCH" | "MISSING_RESTAURANT", error}.
+  // Runs one server change; an answer overtaken by a newer change is ignored.
+  const mutate = useCallback(
+    async (request) => {
+      const seq = ++seqRef.current;
+      // One at a time, so quick taps reach the server in the order they were made.
+      const run = tailRef.current.then(request);
+      tailRef.current = run.catch(() => {});
+      setPending((n) => n + 1);
+      try {
+        const res = await run;
+        if (seq === seqRef.current) applyServerCart(res);
+      } finally {
+        setPending((n) => n - 1);
+      }
+    },
+    [applyServerCart],
+  );
+
+  // Resolves to {ok: true} or {ok: false, code?: "RESTAURANT_MISMATCH" | "MISSING_RESTAURANT", error}.
   const addToCart = useCallback(
-    (item, sourcePosition = null) => {
-      const current = normalizeCartData(cartRef.current);
+    async (item, sourcePosition = null) => {
+      if (!item) return { ok: false, error: "Invalid item" };
+      if (authRef.current) {
+        try {
+          await mutate(() =>
+            addFoodCartItem({
+              itemId: item.itemId || item.productId || item.foodId || item.id,
+              variantId: item.variantId || "",
+              quantity: Number(item.quantity) || getInitialQuantity(item),
+              addons: toAddonInput(item.addons),
+            }),
+          );
+          animateAdd(item, sourcePosition);
+          return { ok: true };
+        } catch (err) {
+          const out = failure(err);
+          if (out.code === "RESTAURANT_MISMATCH" || /another restaurant|already contains/i.test(out.error)) {
+            out.code = "RESTAURANT_MISMATCH";
+          }
+          return out;
+        }
+      }
+      const current = cartRef.current;
       const conflict = restaurantConflict(current, item);
       if (conflict) return conflict;
-      if (!item?.restaurantId && !item?.restaurant) {
+      if (!item.restaurantId && !item.restaurant) {
         return {
           ok: false,
           error: "Item is missing restaurant information. Please refresh the page.",
           code: "MISSING_RESTAURANT",
         };
       }
-      const existing = current.find((i) => i.id === item.id);
-      const next = existing
-        ? current.map((i) => (i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i))
-        : [...current, { ...item, quantity: 1 }];
-      cartRef.current = next;
-      setCart(next);
-      recordAdd(item, sourcePosition);
+      const lineId = item.id || buildCartLineId(item.itemId || item.productId, item.variantId);
+      const exists = current.some((i) => i.id === lineId);
+      const topUp = Math.max(1, Number(item.quantity) || 1);
+      commit(
+        normalizeCartData(
+          exists
+            ? current.map((i) =>
+                i.id === lineId ? { ...i, quantity: clampQuantity(i.quantity + topUp, { ...item, ...i }) } : i,
+              )
+            : [
+                ...current,
+                {
+                  ...item,
+                  id: lineId,
+                  lineItemId: lineId,
+                  quantity: clampQuantity(Number(item.quantity) || getInitialQuantity(item), item),
+                },
+              ],
+        ),
+      );
+      animateAdd({ ...item, id: lineId }, sourcePosition);
       return { ok: true };
     },
-    [recordAdd],
+    [authRef, mutate, commit, animateAdd],
   );
 
-  // Web conflict path: the user chose to start a new cart with this item.
-  const clearCartAndAdd = useCallback(
-    (item, sourcePosition = null) => {
-      cartRef.current = [];
-      setCart([]);
-      return addToCart(item, sourcePosition);
+  // Below the item's minimum the line is removed; above its maximum the change is refused.
+  const updateQuantity = useCallback(
+    async (itemId, requested, sourcePosition = null, productInfo = null) => {
+      const entry = findCartEntry(cartRef.current, itemId);
+      if (!entry) return { ok: false, error: "Cart item not found" };
+      let quantity = Number(requested) || 0;
+      if (quantity > 0) {
+        const limits = getQuantityLimits(entry);
+        if (quantity < limits.min) quantity = 0;
+        else if (quantity > limits.max) {
+          return {
+            ok: false,
+            code: "MAX_ORDER_QUANTITY",
+            error: `You can order at most ${limits.max} of ${entry.name || "this item"}`,
+          };
+        }
+      }
+      if (quantity < entry.quantity) animateRemove(entry, sourcePosition, productInfo);
+      const next =
+        quantity <= 0
+          ? cartRef.current.filter((i) => i.id !== entry.id)
+          : // lineTotal belongs to the old quantity; without it the total is derived locally.
+            cartRef.current.map((i) => (i.id === entry.id ? { ...i, quantity, lineTotal: undefined } : i));
+      const removed = quantity <= 0;
+      commit(next);
+      if (!authRef.current) return { ok: true, removed };
+      try {
+        await mutate(() =>
+          removed ? removeFoodCartItem(entry.id) : updateFoodCartItem(entry.id, { quantity }),
+        );
+        return { ok: true, removed };
+      } catch (err) {
+        // The screen already shows the new quantity, so put the server's version back.
+        refreshCart();
+        return failure(err, "Could not update quantity");
+      }
     },
-    [addToCart],
+    [authRef, mutate, commit, animateRemove, refreshCart],
+  );
+
+  // Extras of one line: the full list of {addonId, quantity}. Server carts only.
+  const setLineAddons = useCallback(
+    async (lineId, addons) => {
+      try {
+        await mutate(() => updateFoodCartItem(lineId, { addons }));
+        return { ok: true };
+      } catch (err) {
+        return failure(err, "Could not update this extra");
+      }
+    },
+    [mutate],
   );
 
   const removeFromCart = useCallback(
-    (itemId, sourcePosition = null, productInfo = null) => {
-      const current = normalizeCartData(cartRef.current);
-      const resolved = resolveCartEntryId(current, itemId);
-      recordRemove(current.find((i) => i.id === resolved), sourcePosition, productInfo);
-      const next = current.filter((i) => i.id !== resolved);
-      cartRef.current = next;
-      setCart(next);
-    },
-    [recordRemove],
+    (itemId, sourcePosition = null, productInfo = null) => updateQuantity(itemId, 0, sourcePosition, productInfo),
+    [updateQuantity],
   );
 
-  const updateQuantity = useCallback(
-    (itemId, quantity, sourcePosition = null, productInfo = null) => {
-      const current = normalizeCartData(cartRef.current);
-      const resolved = resolveCartEntryId(current, itemId);
-      const existing = current.find((i) => i.id === resolved);
-      let next;
-      if (quantity <= 0) {
-        recordRemove(existing, sourcePosition, productInfo);
-        next = current.filter((i) => i.id !== resolved);
-      } else {
-        if (existing && quantity < existing.quantity) recordRemove(existing, sourcePosition, productInfo);
-        next = current.map((i) => (i.id === resolved ? { ...i, quantity } : i));
+  const clearCart = useCallback(async () => {
+    if (!authRef.current) {
+      commit([]);
+      return { ok: true };
+    }
+    try {
+      await mutate(clearFoodCart);
+      return { ok: true };
+    } catch (err) {
+      return failure(err);
+    }
+  }, [authRef, mutate, commit]);
+
+  // Reorder: replaces the whole cart. Resolves to {ok: true, count}.
+  const replaceCart = useCallback(
+    async (items) => {
+      const next = normalizeCartData(items).filter((i) => i.id && (i.restaurantId || i.restaurant) && i.quantity > 0);
+      if (!authRef.current) {
+        commit(next);
+        return { ok: true, count: next.length };
       }
-      cartRef.current = next;
-      setCart(next);
+      const seq = ++seqRef.current;
+      try {
+        let res = await clearFoodCart();
+        for (const item of next) {
+          res = await addFoodCartItem({
+            itemId: item.itemId,
+            variantId: item.variantId,
+            quantity: item.quantity,
+            addons: toAddonInput(item.addons),
+          });
+        }
+        if (seq === seqRef.current) applyServerCart(res);
+        return { ok: true, count: res?.data?.cart?.items?.length || 0 };
+      } catch (err) {
+        refreshCart();
+        return failure(err);
+      }
     },
-    [recordRemove],
+    [authRef, commit, applyServerCart, refreshCart],
   );
 
-  const clearCart = useCallback(() => {
-    cartRef.current = [];
-    setCart([]);
-  }, []);
+  const cleanCartForRestaurant = useCallback(
+    async (restaurantId, restaurantName) => {
+      const current = cartRef.current;
+      const keep = keepOnlyRestaurant(current, restaurantId, restaurantName);
+      if (keep.length === current.length) return;
+      if (keep.length === 0) await clearCart();
+      else await replaceCart(keep);
+    },
+    [clearCart, replaceCart],
+  );
 
-  // Reorder: replaces the whole cart. Returns {ok: true, count}.
-  const replaceCart = useCallback((items) => {
-    const next = normalizeCartData(items).filter((item) => {
-      const quantity = Number(item?.quantity);
-      return item?.id && (item?.restaurantId || item?.restaurant) && Number.isFinite(quantity) && quantity > 0;
-    });
-    cartRef.current = next;
-    setCart(next);
-    return { ok: true, count: next.length };
-  }, []);
-
-  const cleanCartForRestaurant = useCallback((restaurantId, restaurantName) => {
-    const current = normalizeCartData(cartRef.current);
-    if (current.length === 0) return;
-    const next = keepOnlyRestaurant(current, restaurantId, restaurantName);
-    cartRef.current = next;
-    setCart(next);
-  }, []);
+  const setCartCoupon = useCallback(
+    async (code = "") => {
+      if (!authRef.current) {
+        setMeta((m) => ({ ...m, couponCode: String(code || "").trim().toUpperCase() }));
+        return { ok: true };
+      }
+      try {
+        await mutate(() => setFoodCartCoupon(code));
+        return { ok: true };
+      } catch (err) {
+        return failure(err);
+      }
+    },
+    [authRef, mutate],
+  );
 
   const value = useMemo(() => {
-    const safeCart = normalizeCartData(cart);
-    const itemCount = safeCart.reduce((sum, item) => sum + (item.quantity || 0), 0);
-    const total = safeCart.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 0), 0);
+    const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
     return {
-      ready: hydrated,
+      ready: cartReady,
+      syncing: pending > 0,
+      revision,
       cart,
-      items: safeCart.map((item) => ({
-        product: { id: item.id, name: item.name, imageUrl: item.image || item.imageUrl },
-        quantity: item.quantity || 1,
+      items: cart.map((item) => ({
+        product: { id: item.id, name: item.name, imageUrl: item.image },
+        quantity: item.quantity,
       })),
       itemCount,
-      total,
-      restaurantId: safeCart[0]?.restaurantId || null,
-      restaurantName: safeCart[0]?.restaurant || "",
+      total: getCartSubtotal(cart),
+      couponCode: meta.couponCode,
+      restaurantId: meta.restaurantId || cart[0]?.restaurantId || null,
+      restaurantName: meta.restaurantName || cart[0]?.restaurant || "",
       lastAddEvent,
       lastRemoveEvent,
       addToCart,
-      clearCartAndAdd,
       removeFromCart,
       updateQuantity,
+      setLineAddons,
       getCartCount: () => itemCount,
-      isInCart: (itemId, variantId = "") => {
-        const resolved = resolveCartEntryId(safeCart, itemId, variantId);
-        return safeCart.some((i) => i.id === resolved);
-      },
-      getCartItem: (itemId, variantId = "") => {
-        const resolved = resolveCartEntryId(safeCart, itemId, variantId);
-        return safeCart.find((i) => i.id === resolved) || null;
-      },
+      isInCart: (itemId, variantId = "") => Boolean(findCartEntry(cart, itemId, variantId)),
+      getCartItem: (itemId, variantId = "") => findCartEntry(cart, itemId, variantId),
       clearCart,
       replaceCart,
       cleanCartForRestaurant,
+      setCartCoupon,
+      refreshCart,
     };
   }, [
     cart,
-    hydrated,
+    cartReady,
+    pending,
+    revision,
+    meta,
     lastAddEvent,
     lastRemoveEvent,
     addToCart,
-    clearCartAndAdd,
     removeFromCart,
     updateQuantity,
+    setLineAddons,
     clearCart,
     replaceCart,
     cleanCartForRestaurant,
+    setCartCoupon,
+    refreshCart,
   ]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

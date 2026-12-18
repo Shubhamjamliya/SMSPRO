@@ -8,7 +8,6 @@ import useLatest from "../hooks/useLatest";
 import * as Location from "expo-location";
 import { setZoneContext } from "../api/client";
 import * as locationApi from "../api/location";
-import { GOOGLE_MAPS_API_KEY } from "../config";
 import { readCached, writeCached } from "../storage/cached";
 import { KEYS, store } from "../storage";
 import { useAuth } from "./AuthContext";
@@ -82,132 +81,47 @@ function withTimeout(promise, ms) {
   });
 }
 
-async function fetchJson(url, ms, headers) {
-  const controller = new AbortController();
-  const t = setTimeout(() => controller.abort(), ms);
-  try {
-    const res = await fetch(url, { signal: controller.signal, headers });
-    return await res.json();
-  } finally {
-    clearTimeout(t);
-  }
-}
-
 // ---- Reverse geocoding (module-level dedupe across the app, as on web) ----
 let geocodeInFlight = null;
 let geocodeLastStartAt = 0;
 let geocodeLastCoords = { latitude: null, longitude: null };
 let geocodeLastSuccess = null;
 
-async function reverseGeocodeDirect(latitude, longitude) {
-  const now = Date.now();
-  const moved = distanceMeters(geocodeLastCoords.latitude, geocodeLastCoords.longitude, latitude, longitude);
-  if (geocodeLastSuccess && moved < GEOCODE_REUSE_DISTANCE_METERS && now - geocodeLastStartAt < GEOCODE_MIN_INTERVAL_MS) {
-    return geocodeLastSuccess;
-  }
-  if (geocodeInFlight && moved < GEOCODE_REUSE_DISTANCE_METERS) {
-    try {
-      return await geocodeInFlight;
-    } catch {
-      // fall through to a fresh attempt
-    }
-  }
-  geocodeLastStartAt = now;
-  geocodeLastCoords = { latitude, longitude };
-
-  const run = (async () => {
-    try {
-      let googleResult = null;
-      let area = "";
-      let city = "";
-      let state = "";
-      let country = "India";
-      let formattedAddress = "";
-
-      if (GOOGLE_MAPS_API_KEY) {
-        try {
-          const data = await fetchJson(
-            `https://maps.googleapis.com/maps/api/geocode/json?latlng=${latitude},${longitude}&key=${GOOGLE_MAPS_API_KEY}`,
-            4000,
-          );
-          if (data.status === "OK" && data.results?.length > 0) {
-            googleResult = data.results[0];
-            formattedAddress = googleResult.formatted_address;
-            const c = googleResult.address_components || [];
-            const find = (type) => c.find((x) => x.types.includes(type))?.long_name;
-            area = find("sublocality_level_1") || find("sublocality") || find("neighborhood") || "";
-            city = find("locality") || "";
-            state = find("administrative_area_level_1") || "";
-            country = find("country") || "India";
-          }
-        } catch {
-          googleResult = null;
-        }
-      }
-
-      if (!googleResult) {
-        const bdc = await fetchJson(
-          `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`,
-          3000,
-        );
-        let nominatim = null;
-        try {
-          nominatim = await fetchJson(
-            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&addressdetails=1`,
-            3000,
-            { "Accept-Language": "en", "User-Agent": "SMSPRO-App" },
-          );
-        } catch {
-          nominatim = null;
-        }
-        const bdcFormatted = bdc.formattedAddress || `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
-        formattedAddress = nominatim?.display_name || bdcFormatted;
-        city = bdc.city || bdc.locality || bdc.principalSubdivision || "";
-        state = bdc.principalSubdivision || "";
-        if (nominatim?.address) {
-          const a = nominatim.address;
-          area = a.suburb || a.neighbourhood || a.road || "";
-        }
-        if (!area) area = bdc.subLocality || "";
-      }
-
-      const value = { city, state, country, area, mainTitle: area || city, address: formattedAddress, formattedAddress };
-      geocodeLastSuccess = value;
-      return value;
-    } catch {
-      const coords = `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
-      return { city: "Current Location", address: coords, formattedAddress: coords };
-    } finally {
-      geocodeInFlight = null;
-    }
-  })();
-  geocodeInFlight = run;
-  return run;
-}
-
-// Web's reverseGeocodeWithGoogleMaps: backend /food/location/reverse-geocode, then the direct chain.
+// Address for a point from the backend (/location/reverse-geocode, cached server-side). Nearby
+// repeat calls reuse the last answer, and a failure throws so callers fall back.
 export async function reverseGeocodeAddress(latitude, longitude) {
-  try {
-    const res = await locationApi.reverseGeocode(latitude, longitude);
-    const loc = res?.data?.location;
-    if (loc?.formattedAddress && loc?.source !== "coords_only") {
-      const value = {
-        city: loc.city || "",
-        state: loc.state || "",
-        country: loc.country || "India",
-        area: loc.area || "",
-        mainTitle: loc.area || loc.city,
-        address: loc.address || loc.formattedAddress,
-        formattedAddress: loc.formattedAddress,
-      };
-      geocodeLastSuccess = value;
-      return value;
-    }
-  } catch {
-    // use the direct fallback
+  const moved = distanceMeters(geocodeLastCoords.latitude, geocodeLastCoords.longitude, latitude, longitude);
+  if (moved < GEOCODE_REUSE_DISTANCE_METERS) {
+    if (geocodeInFlight) return geocodeInFlight;
+    if (geocodeLastSuccess && Date.now() - geocodeLastStartAt < GEOCODE_MIN_INTERVAL_MS) return geocodeLastSuccess;
   }
-  return reverseGeocodeDirect(latitude, longitude);
+  geocodeLastStartAt = Date.now();
+  geocodeLastCoords = { latitude, longitude };
+  const request = (async () => {
+    const res = await locationApi.reverseGeocode(latitude, longitude);
+    const loc = res?.data?.address;
+    if (!loc?.formattedAddress) throw new Error("Address not found");
+    geocodeLastSuccess = {
+      city: loc.city || "",
+      state: loc.state || "",
+      country: loc.country || "India",
+      area: loc.area || "",
+      street: loc.street || "",
+      postalCode: loc.pincode || "",
+      mainTitle: loc.area || loc.city,
+      address: loc.formattedAddress,
+      formattedAddress: loc.formattedAddress,
+    };
+    return geocodeLastSuccess;
+  })();
+  geocodeInFlight = request;
+  try {
+    return await request;
+  } finally {
+    if (geocodeInFlight === request) geocodeInFlight = null;
+  }
 }
+const reverseGeocodeDirect = reverseGeocodeAddress;
 
 // ---- Zone detection cache (module-level, 30 s per rounded point) ----
 const zoneCache = new Map();

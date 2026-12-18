@@ -1,4 +1,4 @@
-import { FamilyLiveScreen } from "../../../screens/security/PeopleScreens";
+import FamilyLiveScreen from "../../../screens/security/FamilyLiveScreen";
 
 export default function Screen() {
   return <FamilyLiveScreen group="family" />;

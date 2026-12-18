@@ -1,42 +1,106 @@
 // Web AmcMembershipBuy.jsx: buy a membership (/amc/m/:id/buy) or book one catalogue plan
-// (/amc/plan/:id/book?type=direct|inspection). Money first: nothing is active until the payment
-// is verified; a closed checkout keeps the purchase so it can be paid again here or in My plans.
-// Also the legacy package booking (/amc/book/:packageId, AmcBooking.jsx).
-import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+// (/amc/plan/:id/book?type=direct|inspection). Money first: nothing is active until the payment is
+// verified; a closed checkout keeps the purchase, to be paid again from here or from My plans.
+// AmcPackageBookingScreen is the older package booking (/amc/book/:packageId, AmcBooking.jsx):
+// pay the inspection fee, and contractors near the property are asked.
+// The server owns every figure; these pages show a preview.
+import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
-import { BadgeCheck, CheckCircle2, ShieldCheck } from "lucide-react-native";
+import { BadgeCheck, Check, CheckCircle2, ShieldCheck } from "lucide-react-native";
+import { useEffect, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import amcApi, { durationLabel } from "../../api/amc";
+import { Card, checkout, ORANGE, OrangeButton, PlainButton, ServiceIcon, tierTheme } from "../../components/amc/ui";
+import SiteFields, { siteProblem } from "../../components/construction/SiteFields";
+import { ConPage, EmptyState, FormButton, G, Input, plural, Row, S, Select, shortDate } from "../../components/construction/ui";
+import { EMPTY_SITE, hasPin } from "../../components/construction/useCustomerAutofill";
+import { errorMessage, rupees, useAction, useLoad } from "../../components/kit";
 import { Text, toast } from "../../components/ui";
-import {
-  Card,
-  Chips,
-  EmptyState,
-  Field,
-  KeyValue,
-  Loader,
-  Page,
-  Pill,
-  PrimaryButton,
-  SLATE,
-  rupees,
-  formatDate,
-  useLoad,
-  useModuleTheme,
-} from "../../components/kit";
-import SiteForm, { EMPTY_SITE, siteBody, validateSite } from "../../components/kit/SiteForm";
 import { useAppLocation } from "../../context/LocationContext";
-import { payAndVerify } from "../../lib/razorpay";
-import amcApi, { durationLabel, tierLabel } from "../../api/amc";
+import { goTo } from "../../navigation/back";
+import { store } from "../../storage";
 
 const HOME_PATH = "/amc";
 
-function PayPending({ title, text, amount, onPay, busy }) {
+const Page = ({ backTo = HOME_PATH, ...props }) => <ConPage nav={false} backTo={backTo} contentStyle={{ paddingTop: 20 }} {...props} />;
+const FORM = { paddingTop: 20, gap: 20 };
+const H1 = ({ children }) => <Text heading style={{ fontSize: 18, lineHeight: 28, fontWeight: "600", color: G[900] }}>{children}</Text>;
+const P = ({ children, style }) => <Text style={[{ marginTop: 8, fontSize: 14, lineHeight: 20, color: G[600] }, style]}>{children}</Text>;
+const Small = ({ children, style }) => <Text style={[{ marginTop: 12, fontSize: 12, lineHeight: 16, color: G[500] }, style]}>{children}</Text>;
+
+/** The form shared by both bookings: state, the checks before sending, and scrolling to the address. */
+function useSiteForm(noun) {
+  const { location } = useAppLocation();
+  const [info, setInfo] = useState(EMPTY_SITE);
+  const scroll = useRef(null);
+  const formTop = useRef(0);
+  const siteTop = useRef(0);
+  const city = location?.city;
+  useEffect(() => {
+    if (city) setInfo((c) => (c.city ? c : { ...c, city }));
+  }, [city]);
+
+  const check = () => {
+    if (!info.name.trim() || !info.phone.trim()) return "Please enter your name and contact phone number.";
+    const problem = siteProblem(info, noun);
+    if (problem) scroll.current?.scrollTo({ y: Math.max(0, formTop.current + siteTop.current - 12), animated: true });
+    return problem || (info.city.trim() ? "" : "Please enter the city.");
+  };
+  const body = () => ({
+    contact: { name: info.name.trim(), phone: info.phone.trim() },
+    address: info.address.trim(),
+    landmark: info.landmark.trim(),
+    area: info.area.trim(),
+    city: info.city.trim(),
+    state: info.state.trim(),
+    pincode: info.pincode.trim(),
+    location: hasPin(info) ? { lat: Number(info.lat), lng: Number(info.lng) } : null,
+  });
+  const onFormLayout = (e) => { formTop.current = e.nativeEvent.layout.y; };
+  const onSiteLayout = (e) => { siteTop.current = e.nativeEvent.layout.y; };
+  return { info, setInfo, scroll, onFormLayout, onSiteLayout, check, body, prefill: { name: info.name.trim(), phone: info.phone.trim() } };
+}
+
+/** What is paid now, with a ticked explanation. */
+function PayBox({ label, value, extra, icon: Icon, children }) {
   return (
-    <Page title="Complete payment" backTo={HOME_PATH}>
-      <Text style={styles.h1}>{title}</Text>
-      <Text style={styles.p}>{text}</Text>
-      <PrimaryButton style={{ marginTop: 18 }} title={busy ? "Please wait…" : `Pay ${rupees(amount)}`} loading={busy} onPress={onPay} />
-      <Text style={styles.small}>Paid already? It can take a moment to confirm. It updates automatically once it does.</Text>
+    <View style={styles.box}>
+      <View style={styles.between}>
+        <Text style={styles.payText}>{label}</Text>
+        <Text style={styles.payText}>{value}</Text>
+      </View>
+      {extra}
+      <View style={{ marginTop: 4, flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
+        <Icon size={14} color="#009966" style={{ marginTop: 2 }} />
+        <Text style={{ flex: 1, fontSize: 12, lineHeight: 16, color: G[500] }}>{children}</Text>
+      </View>
+    </View>
+  );
+}
+
+function Done({ plan }) {
+  const inspection = plan.bookingType === "inspection";
+  return (
+    <Page key="done" title={inspection ? "Inspection booked" : "Plan active"} contentStyle={{ paddingTop: 20, gap: 16 }}>
+      <Card style={{ alignItems: "center", padding: 20 }}>
+        <CheckCircle2 size={40} color="#00bc7d" />
+        <Text heading style={{ marginTop: 8, fontSize: 18, lineHeight: 28, fontWeight: "800", color: S[900], textAlign: "center" }}>{plan.plan?.name} {inspection ? "booked" : "is active"}</Text>
+        <Text style={{ marginTop: 4, fontSize: 12, lineHeight: 16, fontWeight: "500", color: S[500], textAlign: "center" }}>
+          {inspection ? "We will set the visit date and tell you." : `Covered until ${shortDate(plan.endsAt)} · ${plan.daysLeft} days`}
+        </Text>
+      </Card>
+      <P style={{ marginTop: 0 }}>{plan.payment?.amount > 0 ? `Payment of ${rupees(plan.payment.amount)} received. ` : ""}Reference {plan.reference}.</P>
+      <View style={{ gap: 8 }}>
+        {(plan.services || []).map((s) => (
+          <View key={s.id} style={styles.service}>
+            <View style={styles.serviceIcon}><ServiceIcon name={s.icon} size={16} color={G[700]} /></View>
+            <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "600", color: G[900] }}>{s.name}</Text>
+            <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: "700", color: S[700] }}>{s.visitsTotal} visits</Text>
+          </View>
+        ))}
+      </View>
+      <OrangeButton title="View my plan" onPress={() => router.replace(`/amc/my-plans/${plan.id}`)} />
+      <PlainButton title="Back to AMC" radius={8} color={G[700]} line={G[300]} onPress={() => goTo(HOME_PATH)} />
     </Page>
   );
 }
@@ -45,345 +109,276 @@ export function AmcBuyScreen({ single = false }) {
   const { id, type: typeParam } = useLocalSearchParams();
   const type = typeParam === "inspection" ? "inspection" : "direct";
   const inspecting = single && type === "inspection";
-  const theme = useModuleTheme();
   const { location } = useAppLocation();
-  const [info, setInfo] = useState(EMPTY_SITE);
-  const [busy, setBusy] = useState(false);
-  const [pending, setPending] = useState(null);
-  const [done, setDone] = useState(null);
-
-  const { data: plan, loading, error } = useLoad(
-    () => {
-      const pin = { latitude: location?.latitude, longitude: location?.longitude };
-      return single ? amcApi.getPlanCheckout(id, type, pin) : amcApi.getMembership(id, pin);
-    },
-    [id, single, type],
+  const pin = { latitude: location?.latitude, longitude: location?.longitude };
+  const { data: plan, error, loading } = useLoad(
+    () => (single ? amcApi.getPlanCheckout(id, type, pin) : amcApi.getMembership(id, pin)),
+    [id, single, type, pin.latitude, pin.longitude],
     { silent: true },
   );
+  const form = useSiteForm("");
+  const [pending, setPending] = useState(null);
+  const [done, setDone] = useState(null);
+  const [busy, run] = useAction();
 
-  const checkout = async (subscription, razorpay) => {
+  const pay = async (subscription, razorpay) => {
     setPending(subscription);
-    const outcome = await payAndVerify({
+    const paid = await checkout({
       razorpay,
-      prefill: { name: info.name, phone: info.phone },
+      prefill: form.prefill,
       verify: (p) => amcApi.verifySubscriptionPayment(subscription.id, p),
-    }).catch((err) => {
-      toast.error(err?.message || "We could not confirm your payment yet. If money was deducted your plan starts as soon as it is confirmed.");
-      return null;
+      closed: "Payment not completed. Your plan is saved — you can pay whenever you are ready.",
+      unconfirmed: "We could not confirm your payment yet. If money was deducted your plan starts as soon as it is confirmed.",
     });
-    if (outcome?.status === "paid") {
-      setPending(null);
-      setDone(outcome.result || subscription);
-    } else if (outcome) {
-      toast(outcome.cancelled ? "Payment not completed. Your plan is saved — you can pay whenever you are ready." : outcome.message);
-    }
+    if (!paid) return;
+    setPending(null);
+    setDone(paid.result || subscription);
   };
 
-  const submit = async () => {
-    const err = validateSite(info);
-    if (err) {
-      toast.error(err);
+  const submit = () => {
+    const problem = form.check();
+    if (problem) {
+      toast.error(problem);
       return;
     }
-    setBusy(true);
-    try {
-      const body = siteBody(info);
-      const { subscription, razorpay } = single
-        ? await amcApi.bookPlan(plan.id, { ...body, type })
-        : await amcApi.purchaseMembership({ ...body, membershipId: plan.id });
-      if (razorpay) await checkout(subscription, razorpay);
+    run(async () => {
+      const { subscription, razorpay } = single ? await amcApi.bookPlan(plan.id, { ...form.body(), type }) : await amcApi.purchaseMembership({ ...form.body(), membershipId: plan.id });
+      if (razorpay) await pay(subscription, razorpay);
       else setDone(subscription);
-    } catch (e) {
-      toast.error(e?.message || "Could not start your purchase. Please try again.");
-    } finally {
-      setBusy(false);
-    }
+    }, { errorFallback: "Could not start your purchase. Please try again." });
   };
 
-  const payPending = async () => {
-    setBusy(true);
-    try {
-      const { subscription, razorpay } = await amcApi.getSubscriptionPayment(pending.id);
-      await checkout(subscription, razorpay);
-    } catch (e) {
-      toast.error(e?.message || "Could not open the payment. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (loading) return <Page title="Buy plan" backTo={HOME_PATH}><Loader /></Page>;
-
-  if (done) {
-    const isInspection = done.bookingType === "inspection";
+  if (done) return <Done plan={done} />;
+  if (pending) {
+    const amount = rupees(pending.payment?.amount);
     return (
-      <Page title={isInspection ? "Inspection booked" : "Plan active"} backTo={HOME_PATH}>
-        <Card style={{ alignItems: "center", padding: 20 }}>
-          <CheckCircle2 size={40} color="#10B981" />
-          <Text style={[styles.h1, { textAlign: "center", marginTop: 8 }]}>
-            {done.plan?.name} {isInspection ? "booked" : "is active"}
-          </Text>
-          <Text style={[styles.small, { textAlign: "center" }]}>
-            {isInspection ? "We will set the visit date and tell you." : `Covered until ${formatDate(done.endsAt)} · ${done.daysLeft} days`}
-          </Text>
-        </Card>
-        <Text style={[styles.p, { marginTop: 14 }]}>
-          {done.payment?.amount > 0 ? `Payment of ${rupees(done.payment.amount)} received. ` : ""}Reference {done.reference}.
-        </Text>
-        {(done.services || []).map((s) => (
-          <Card key={s.id} style={styles.serviceRow}>
-            <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: SLATE[900] }} numberOfLines={1}>{s.name}</Text>
-            <Text style={{ fontSize: 12, fontWeight: "700", color: SLATE[700] }}>{s.visitsTotal} visits</Text>
-          </Card>
-        ))}
-        <PrimaryButton style={{ marginTop: 16 }} title="View my plan" onPress={() => router.replace(`/amc/my-plans/${done.id}`)} />
-        <PrimaryButton variant="outline" style={{ marginTop: 10 }} title="Back to AMC" onPress={() => router.dismissTo(HOME_PATH)} />
+      <Page key="pending" title="Complete payment">
+        <H1>Finish paying for {pending.plan?.name}</H1>
+        <P>Your plan is saved. Your cover starts the moment the {amount} payment is confirmed.</P>
+        <OrangeButton
+          busy={busy}
+          title={busy ? "Please wait…" : `Pay ${amount}`}
+          style={{ marginTop: 20 }}
+          onPress={() => run(async () => {
+            const { subscription, razorpay } = await amcApi.getSubscriptionPayment(pending.id);
+            await pay(subscription, razorpay);
+          }, { errorFallback: "Could not open the payment. Please try again." })}
+        />
+        <Small>Paid already? It can take a moment to confirm. Your plan starts automatically once it does.</Small>
       </Page>
     );
   }
-
-  if (pending) {
-    return (
-      <PayPending
-        title={`Finish paying for ${pending.plan?.name || "your plan"}`}
-        text={`Your plan is saved. Your cover starts the moment the ${rupees(pending.payment?.amount)} payment is confirmed.`}
-        amount={pending.payment?.amount}
-        busy={busy}
-        onPay={payPending}
-      />
-    );
-  }
-
   if (!plan) {
     return (
-      <Page title="Buy plan" backTo={HOME_PATH}>
-        <EmptyState
-          icon={ShieldCheck}
-          title="Plan not available"
-          detail={error?.message || "This plan is not available right now."}
-          action={<PrimaryButton title="See other plans" onPress={() => router.dismissTo(HOME_PATH)} />}
-        />
+      <Page title="Buy plan">
+        {loading ? <Text style={{ fontSize: 14, lineHeight: 20, color: G[500] }}>Loading…</Text> : (
+          <EmptyState icon={ShieldCheck} title="Plan not available" detail={errorMessage(error, "This plan is not available right now.")} action={<OrangeButton title="See other plans" onPress={() => goTo(HOME_PATH)} />} />
+        )}
       </Page>
     );
   }
 
-  const payNow = plan.advanceAmount || plan.price;
+  const now = plan.advanceAmount || plan.price;
   return (
     <Page
+      scrollRef={form.scroll}
+      contentStyle={FORM}
       title={inspecting ? "Book inspection" : `Book ${plan.name}`}
-      backTo={single ? HOME_PATH : `/amc/m/${plan.id}`}
-      footer={
-        <PrimaryButton
-          loading={busy}
-          title={plan.price > 0 ? `Pay ${rupees(payNow)}` : "Book free inspection"}
-          onPress={submit}
-        />
-      }
+      backTo={`/amc/m/${plan.id}`}
+      onBack={single && router.canGoBack() ? () => router.back() : undefined}
     >
-      <Card style={{ borderTopWidth: 3, borderTopColor: theme.primary }}>
-        <Text style={styles.eyebrow}>{inspecting ? "INSPECTION VISIT" : `${tierLabel(plan.tier).toUpperCase()} PLAN`}</Text>
-        <Text style={styles.h1}>{plan.name}</Text>
-        <Text style={styles.small}>
-          {plan.serviceCount} service{plan.serviceCount === 1 ? "" : "s"} · {plan.totalVisits} visits · {durationLabel(plan.durationMonths)}
-        </Text>
+      <Card accent={ORANGE[500]} style={{ padding: 16 }}>
+        <Text style={[styles.caps, { color: ORANGE[700] }]}>{inspecting ? "Inspection visit" : `${tierTheme(plan.tier).label} plan`}</Text>
+        <Text heading style={{ marginTop: 4, fontSize: 18, lineHeight: 28, fontWeight: "800", color: S[900] }}>{plan.name}</Text>
+        <Text style={{ marginTop: 4, fontSize: 12, lineHeight: 16, fontWeight: "500", color: S[500] }}>{plural(plan.serviceCount, "service")} · {plan.totalVisits} visits · {durationLabel(plan.durationMonths)}</Text>
         <View style={styles.chips}>
           {(plan.services || []).map((s) => (
-            <Pill key={s.id}>{`${s.name} · ${s.visits}×`}</Pill>
+            <View key={s.id} style={[styles.chip, { backgroundColor: S[100] }]}>
+              <ServiceIcon name={s.icon} size={12} color={ORANGE[500]} />
+              <Text style={[styles.chipText, { color: S[700] }]}>{s.name} · {s.visits}×</Text>
+            </View>
           ))}
         </View>
       </Card>
 
-      <Card style={{ marginTop: 14 }}>
-        <KeyValue label={plan.advanceAmount ? "Advance to pay now" : "Pay now"} value={plan.price > 0 ? rupees(payNow) : "Free"} strong />
-        {plan.advanceAmount ? (
-          <KeyValue
-            label={plan.balanceMode === "at_end" ? "Balance, before the last visit" : `Balance, over ${plan.totalVisits} visits`}
-            value={rupees(plan.price - plan.advanceAmount)}
-          />
-        ) : null}
-        <View style={styles.inline}>
-          <BadgeCheck size={14} color="#059669" />
-          <Text style={[styles.small, { flex: 1, marginTop: 0 }]}>
-            {inspecting
-              ? "A technician inspects first, then we send you the exact price. You pay it only if you agree."
-              : `Your cover starts the day you pay and runs for ${durationLabel(plan.durationMonths)}.`}
-            {!inspecting && plan.advanceAmount ? " If we cannot send anyone for a service, its advance comes back to your wallet." : ""}
-          </Text>
-        </View>
-      </Card>
-
-      <SiteForm value={info} onChange={setInfo} disabled={busy} />
+      <PayBox
+        icon={BadgeCheck}
+        label={plan.advanceAmount ? "Advance to pay now" : "Pay now"}
+        value={plan.price > 0 ? rupees(now) : "Free"}
+        extra={plan.advanceAmount ? <Row label={plan.balanceMode === "at_end" ? "Balance, before the last visit" : `Balance, over ${plan.totalVisits} visits`} value={rupees(plan.price - plan.advanceAmount)} style={{ marginTop: 4 }} /> : null}
+      >
+        {inspecting
+          ? "A technician inspects first, then we send you the exact price. You pay it only if you agree."
+          : `Your cover starts the day you pay and runs for ${durationLabel(plan.durationMonths)}.${plan.advanceAmount ? " If we cannot send anyone for a service, its advance comes back to your wallet." : ""}`}
+      </PayBox>
+      <View style={{ gap: 16 }} onLayout={form.onFormLayout}>
+        <SiteFields words="visit" info={form.info} setInfo={form.setInfo} disabled={busy} onLocationLayout={form.onSiteLayout} />
+      </View>
+      <OrangeButton busy={busy} title={busy ? "Please wait…" : plan.price > 0 ? `Pay ${rupees(now)}` : "Book free inspection"} onPress={submit} />
     </Page>
   );
 }
 
-/** Legacy package booking: pay the visiting fee, contractors near the property are asked. */
+// ---------- Package booking ----------
+
+const PENDING_KEY = "amc:pending-request";
+const START = [["Immediately", "Immediately"], ["Within 30 days", "Next 30 Days"], ["Within 3 months", "Within 3 Months"]].map(([label, value]) => ({ label, value }));
+
+function Sent({ sent, typedCity }) {
+  const city = sent.site?.city || typedCity;
+  return (
+    <Page key="sent" title="Request sent">
+      <H1>Request {sent.reference} received</H1>
+      {sent.visitingFee > 0 ? <P>Payment of {rupees(sent.visitingFee)} received. Thank you.</P> : null}
+      <P>
+        {sent.noContractorsYet
+          ? `We do not have a contractor listed in ${city} yet. Our team has been alerted and will contact you.`
+          : sent.sentToContractors
+            ? `Your request has been sent to contractors near ${city}. We will let you know when one accepts it.`
+            : "Our team will contact you shortly."}
+      </P>
+      <View style={[styles.box, { marginTop: 16, backgroundColor: G[50] }]}>
+        <Row label="Plan" value={sent.package?.name} />
+        <Row label="Location" value={[sent.site?.area, sent.site?.city].filter(Boolean).join(", ") || "—"} style={{ marginTop: 4 }} />
+        <Row strong label="Yearly plan price" value={sent.estimatedCost != null ? `from ${rupees(sent.estimatedCost)}` : "Quoted after inspection"} style={{ marginTop: 12, borderTopWidth: 1, borderTopColor: G[200], paddingTop: 12 }} />
+      </View>
+      <Small style={{ marginTop: 8 }}>After the inspection we send you the final yearly amount to accept. Nothing more is charged until you do.</Small>
+      {sent.id ? <FormButton title="Track my inspection" onPress={() => router.replace(`/amc/visits/${sent.id}`)} style={{ marginTop: 20, alignSelf: "flex-start" }} /> : null}
+      <PlainButton title="Back to AMC plans" radius={8} color={G[700]} line={G[300]} onPress={() => goTo(HOME_PATH)} style={{ marginTop: 12 }} />
+    </Page>
+  );
+}
+
 export function AmcPackageBookingScreen() {
   const { packageId } = useLocalSearchParams();
-  const theme = useModuleTheme();
-  const [info, setInfo] = useState(EMPTY_SITE);
+  const { data: plan, loading } = useLoad(async () => (await amcApi.getPackages()).find((p) => p.id === packageId) || null, [packageId]);
+  const form = useSiteForm("property");
   const [startWindow, setStartWindow] = useState("Next 30 Days");
   const [notes, setNotes] = useState("");
-  const [busy, setBusy] = useState(false);
+  // Saved but not paid yet: kept on the phone so a closed app reopens the same booking.
   const [pending, setPending] = useState(null);
   const [sent, setSent] = useState(null);
-  const { data: plan, loading } = useLoad(async () => (await amcApi.getPackages()).find((p) => p.id === packageId) || null, [packageId]);
+  const [busy, run] = useAction();
 
-  const checkout = async (request, razorpay) => {
-    setPending(request);
-    const outcome = await payAndVerify({
-      razorpay,
-      prefill: { name: info.name, phone: info.phone },
-      verify: (p) => amcApi.verifyPackageRequestPayment(request.id, p),
-    }).catch((err) => {
-      toast.error(err?.message || "We could not confirm your payment yet. If money was deducted it will be confirmed shortly.");
-      return null;
+  useEffect(() => {
+    let alive = true;
+    store.get(PENDING_KEY).then((id) => {
+      if (!id) return;
+      amcApi.getPackageRequestPayment(id)
+        .then(({ request }) => alive && setPending(request))
+        .catch((err) => { if (!err?.isNetworkError) store.remove(PENDING_KEY); });
     });
-    if (outcome?.status === "paid") {
-      setPending(null);
-      setSent(outcome.result || request);
-    } else if (outcome) {
-      toast(outcome.cancelled ? "Payment not completed. Your request is saved — you can pay whenever you are ready." : outcome.message);
-    }
+    return () => { alive = false; };
+  }, []);
+
+  const pay = async (request, razorpay) => {
+    setPending(request);
+    store.set(PENDING_KEY, request.id);
+    const paid = await checkout({
+      razorpay,
+      prefill: form.prefill,
+      verify: (p) => amcApi.verifyPackageRequestPayment(request.id, p),
+      closed: "Payment not completed. Your request is saved — you can pay whenever you are ready.",
+      unconfirmed: "We could not confirm your payment yet. If money was deducted it will be confirmed shortly.",
+    });
+    if (!paid) return;
+    store.remove(PENDING_KEY);
+    setPending(null);
+    setSent(paid.result || request);
   };
 
-  const submit = async () => {
-    const err = validateSite(info);
-    if (err) {
-      toast.error(err);
+  const submit = () => {
+    const problem = form.check();
+    if (problem) {
+      toast.error(problem);
       return;
     }
-    setBusy(true);
-    try {
-      const { contact, location, ...site } = siteBody(info);
-      const { request, razorpay } = await amcApi.createPackageRequest({
-        amcPackageId: plan.id,
-        contact,
-        ...site,
-        location,
-        startWindow,
-        notes: notes.trim(),
-      });
-      if (razorpay) await checkout(request, razorpay);
+    run(async () => {
+      const { request, razorpay } = await amcApi.createPackageRequest({ amcPackageId: plan.id, ...form.body(), startWindow, notes: notes.trim() });
+      if (razorpay) await pay(request, razorpay);
       else setSent(request);
-    } catch (e) {
-      toast.error(e?.message || "Could not send your request. Please try again.");
-    } finally {
-      setBusy(false);
-    }
+    }, { errorFallback: "Could not send your request. Please try again." });
   };
 
-  if (loading) return <Page title="Book inspection" backTo={HOME_PATH}><Loader /></Page>;
-
-  if (sent) {
-    const city = sent.site?.city || info.city.trim();
+  if (sent) return <Sent sent={sent} typedCity={form.info.city.trim()} />;
+  if (pending) {
+    const fee = rupees(pending.visitingFee);
     return (
-      <Page title="Request sent" backTo={HOME_PATH}>
-        <Text style={styles.h1}>Request {sent.reference} received</Text>
-        {sent.visitingFee > 0 ? <Text style={styles.p}>Payment of {rupees(sent.visitingFee)} received. Thank you.</Text> : null}
-        <Text style={styles.p}>
-          {sent.noContractorsYet
-            ? `We do not have a contractor listed in ${city} yet. Our team has been alerted and will contact you.`
-            : sent.sentToContractors
-              ? `Your request has been sent to contractors near ${city}. We will let you know when one accepts it.`
-              : "Our team will contact you shortly."}
-        </Text>
-        <Card style={{ marginTop: 14 }}>
-          <KeyValue label="Plan" value={sent.package?.name} />
-          <KeyValue label="Location" value={[sent.site?.area, sent.site?.city].filter(Boolean).join(", ") || "—"} />
-          <KeyValue strong label="Yearly plan price" value={sent.estimatedCost != null ? `from ${rupees(sent.estimatedCost)}` : "Quoted after inspection"} />
-        </Card>
-        {sent.id ? <PrimaryButton style={{ marginTop: 16 }} title="Track my inspection" onPress={() => router.replace(`/amc/visits/${sent.id}`)} /> : null}
-        <PrimaryButton variant="outline" style={{ marginTop: 10 }} title="Back to AMC plans" onPress={() => router.dismissTo(HOME_PATH)} />
+      <Page key="pending" title="Complete payment">
+        <H1>Pay the visiting fee</H1>
+        <P>Your request {pending.reference} for {pending.package?.name} is saved. It will be sent to contractors near {pending.site?.city} as soon as the {fee} visiting fee is paid.</P>
+        <FormButton
+          busy={busy}
+          title={busy ? "Please wait…" : `Pay ${fee}`}
+          style={{ marginTop: 20 }}
+          onPress={() => run(async () => {
+            const { request, razorpay } = await amcApi.getPackageRequestPayment(pending.id);
+            await pay(request, razorpay);
+          }, { errorFallback: "Could not open the payment. Please try again." })}
+        />
+        <Small>Paid already? It can take a moment to confirm. Your request is sent automatically once it does.</Small>
       </Page>
     );
   }
-
-  if (pending) {
-    return (
-      <PayPending
-        title="Pay the visiting fee"
-        text={`Your request ${pending.reference} for ${pending.package?.name} is saved. It will be sent to contractors near ${pending.site?.city} as soon as the ${rupees(pending.visitingFee)} visiting fee is paid.`}
-        amount={pending.visitingFee}
-        busy={busy}
-        onPay={async () => {
-          setBusy(true);
-          try {
-            const { request, razorpay } = await amcApi.getPackageRequestPayment(pending.id);
-            await checkout(request, razorpay);
-          } catch (e) {
-            toast.error(e?.message || "Could not open the payment. Please try again.");
-          } finally {
-            setBusy(false);
-          }
-        }}
-      />
-    );
-  }
-
   if (!plan) {
     return (
-      <Page title="Book inspection" backTo={HOME_PATH}>
-        <EmptyState
-          title="This plan is no longer available"
-          detail="It may have been removed or replaced. You can pick from the current plans."
-          action={<PrimaryButton title="View AMC plans" onPress={() => router.dismissTo(HOME_PATH)} />}
-        />
+      <Page title="Book inspection">
+        {loading ? <Text style={{ fontSize: 14, lineHeight: 20, color: G[500] }}>Loading…</Text> : (
+          <>
+            <Text heading style={{ fontSize: 16, lineHeight: 24, fontWeight: "600", color: G[900] }}>This plan is no longer available</Text>
+            <P style={{ marginTop: 4, color: G[500] }}>It may have been removed or replaced. You can pick from the current plans.</P>
+            <FormButton title="View AMC plans" onPress={() => goTo(HOME_PATH)} style={{ marginTop: 16, alignSelf: "flex-start" }} />
+          </>
+        )}
       </Page>
     );
   }
 
+  const theme = tierTheme(plan.tier);
   const fee = plan.visitingFee || 0;
   return (
-    <Page
-      title="Book inspection"
-      backTo={HOME_PATH}
-      footer={<PrimaryButton loading={busy} title={fee > 0 ? `Pay ${rupees(fee)} & send request` : "Send request"} onPress={submit} />}
-    >
-      <Card style={{ backgroundColor: theme.primary, borderColor: theme.primary }}>
-        <Text style={[styles.eyebrow, { color: "rgba(255,255,255,0.8)" }]}>{tierLabel(plan.tier).toUpperCase()} PLAN</Text>
-        <Text style={[styles.h1, { color: "#fff" }]}>{plan.name}</Text>
-        <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.85)", marginTop: 2 }}>
-          {plan.durationMonths} months cover · {plan.price != null ? `from ${rupees(plan.price)}/yr` : "priced after inspection"}
-        </Text>
-      </Card>
-      <Card style={{ marginTop: 14 }}>
-        <KeyValue strong label="Inspection visit fee" value={fee > 0 ? rupees(fee) : "Free"} />
-        <Text style={styles.small}>
-          {fee > 0
-            ? "Paid now. Your request is sent to contractors near your property once the payment is confirmed. The yearly amount is quoted after the inspection."
-            : "There is no charge for the inspection. Your request is sent to contractors near your property straight away."}
-        </Text>
-      </Card>
-      <SiteForm value={info} onChange={setInfo} disabled={busy} locationLabel="Property location" />
-      <Text style={[styles.label, { marginTop: 14 }]}>When should the plan start?</Text>
-      <Chips
-        value={startWindow}
-        onChange={setStartWindow}
-        options={[
-          { value: "Immediately", label: "Immediately" },
-          { value: "Next 30 Days", label: "Within 30 days" },
-          { value: "Within 3 Months", label: "Within 3 months" },
-        ]}
-      />
-      <Field
-        label="Problems you already know about"
-        placeholder="e.g. seepage on the bedroom wall, loose tap in the kitchen (optional)"
-        value={notes}
-        onChangeText={setNotes}
-        multiline
-      />
+    <Page scrollRef={form.scroll} contentStyle={FORM} title="Book inspection">
+      <LinearGradient colors={theme.head} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, padding: 16 }}>
+        <Text style={[styles.caps, { color: "rgba(255,255,255,0.8)" }]}>{theme.label} plan</Text>
+        <Text heading style={{ marginTop: 4, fontSize: 18, lineHeight: 28, fontWeight: "800", color: "#fff" }}>{plan.name}</Text>
+        <Text style={{ marginTop: 4, fontSize: 12, lineHeight: 16, fontWeight: "500", color: "rgba(255,255,255,0.85)" }}>{plan.durationMonths} months cover · {plan.price != null ? `from ${rupees(plan.price)}/yr` : "priced after inspection"}</Text>
+        {plan.services?.length ? (
+          <View style={styles.chips}>
+            {plan.services.map((s) => (
+              <View key={s.id} style={[styles.chip, { backgroundColor: "rgba(255,255,255,0.2)" }]}>
+                <ServiceIcon name={s.icon} size={12} color="#fff" />
+                <Text style={[styles.chipText, { color: "#fff" }]}>{s.name}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </LinearGradient>
+
+      <Text style={styles.hint}>Just tell us where your property is. A contractor visits, measures every room and prepares your quotation — you don&apos;t need to fill in any sizes.</Text>
+      <PayBox icon={Check} label="Inspection visit fee" value={fee > 0 ? rupees(fee) : "Free"}>
+        {fee > 0
+          ? "Paid now. Your request is sent to contractors near your property once the payment is confirmed. The yearly amount is quoted after the inspection."
+          : "There is no charge for the inspection. Your request is sent to contractors near your property straight away."}
+      </PayBox>
+      <View style={{ gap: 16 }} onLayout={form.onFormLayout}>
+        <SiteFields words="property" info={form.info} setInfo={form.setInfo} disabled={busy} onLocationLayout={form.onSiteLayout} />
+        <Select label="When should the plan start?" value={startWindow} options={START} onChange={setStartWindow} />
+      </View>
+      <Input label="Problems you already know about" multiline placeholder="e.g. seepage on the bedroom wall, loose tap in the kitchen (optional)" value={notes} onChangeText={setNotes} />
+      <FormButton busy={busy} title={busy ? "Please wait…" : fee > 0 ? `Pay ${rupees(fee)} & send request` : "Send request"} onPress={submit} />
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  h1: { fontSize: 18, fontWeight: "800", color: SLATE[900], marginTop: 4 },
-  p: { fontSize: 13.5, color: SLATE[600], marginTop: 8, lineHeight: 20 },
-  small: { fontSize: 12, color: SLATE[500], marginTop: 6 },
-  eyebrow: { fontSize: 10, fontWeight: "800", letterSpacing: 0.8, color: "#C2410C" },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 },
-  inline: { flexDirection: "row", gap: 6, marginTop: 8 },
-  serviceRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8 },
-  label: { fontSize: 12.5, fontWeight: "700", color: SLATE[700], marginBottom: 6 },
+  caps: { fontSize: 10, lineHeight: 15, fontWeight: "800", letterSpacing: 0.5, textTransform: "uppercase" },
+  chips: { marginTop: 12, flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  chipText: { fontSize: 11, lineHeight: 16.5, fontWeight: "700" },
+  box: { borderRadius: 8, borderWidth: 1, borderColor: G[200], padding: 16 },
+  between: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
+  payText: { fontSize: 14, lineHeight: 20, fontWeight: "500", color: G[900] },
+  hint: { borderRadius: 8, backgroundColor: G[50], paddingHorizontal: 12, paddingVertical: 10, fontSize: 12, lineHeight: 16, color: G[600] },
+  service: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 14, borderWidth: 1, borderColor: G[200], backgroundColor: "#fff", padding: 12 },
+  serviceIcon: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: G[100] },
 });

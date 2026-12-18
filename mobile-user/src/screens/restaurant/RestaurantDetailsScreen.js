@@ -1,53 +1,44 @@
 // Port of Frontend/src/modules/Food/pages/user/restaurants/RestaurantDetails.jsx.
 import * as Clipboard from "expo-clipboard";
-import { LinearGradient } from "expo-linear-gradient";
+import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import {
-  AlertCircle,
-  ArrowLeft,
-  ChevronDown,
-  Clock,
-  MapPin,
-  MoreVertical,
-  Percent,
-  Search,
-  SlidersHorizontal,
-  Star,
-  Tag,
-  Utensils,
-  X,
-} from "lucide-react-native";
+import { AlertCircle, ArrowLeft, ChevronDown, Clock, MapPin, MoreVertical, Search, SlidersHorizontal, Star, Utensils, X } from "lucide-react-native";
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Linking, Pressable, ScrollView, SectionList, Share, StyleSheet, TextInput, View } from "react-native";
+import { Linking, Pressable, ScrollView, SectionList, Share, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CategoryThumb, FilterSheet, ItemDetailSheet, MenuCategoriesSheet, MenuOptionsSheet, OffersSheet, ShareModal } from "../../components/restaurant/RestaurantSheets";
+import { getAddonsByRestaurantId } from "../../api";
+import { roadDistance } from "../../api/places";
 import DishCard from "../../components/restaurant/DishCard";
+import ItemDetailSheet from "../../components/restaurant/ItemDetailSheet";
 import { MenuFab } from "../../components/restaurant/MenuFab";
-import { MenuScanAnimation, RestaurantDetailSkeleton } from "../../components/restaurant/Skeletons";
+import OffersBanner from "../../components/restaurant/OffersBanner";
+import ReplaceCartDialog from "../../components/restaurant/ReplaceCartDialog";
+import { CategoryThumb, FilterSheet, MenuCategoriesSheet, MenuOptionsSheet, OffersSheet, ShareModal } from "../../components/restaurant/RestaurantSheets";
+import { RestaurantDetailSkeleton } from "../../components/restaurant/Skeletons";
 import AddToCartAnimation from "../../components/shell/AddToCartAnimation";
+import { ScreenRefreshControl, withScreenRefresh } from "../../components/shell/ScreenRefresh";
 import { Button, Screen, Text, inputFont, toast } from "../../components/ui";
-import { API_BASE_URL } from "../../config";
 import { useAppSettings } from "../../context/AppSettingsContext";
 import { useAuth } from "../../context/AuthContext";
 import { useCart } from "../../context/CartContext";
 import { useAppLocation } from "../../context/LocationContext";
 import { useProfile } from "../../context/ProfileContext";
 import useLatest from "../../hooks/useLatest";
+import { getQuantityLimits } from "../../lib/orderQuantity";
 import { useAppBack } from "../../navigation/back";
-import { useTheme } from "../../theme/ThemeContext";
+import { KEYS, store } from "../../storage";
 import { tw } from "../../theme/tokens";
 import {
   buildCartLineId,
-  calculateBestDiscount,
   calculateDistanceKm,
   formatDistanceKm,
   getDefaultFoodVariant,
   getFinalPrice,
-  getFoodVariants,
-  getNextOpeningInfo,
+  getFoodVariantLabel,
   getRestaurantAvailabilityStatus,
   getSectionCategoryImage,
   getSectionDisplayName,
+  hasFoodVariants,
   isRecommendedItem,
   isRecommendedSection,
   normalizeMenuCategoryId,
@@ -55,39 +46,87 @@ import {
   WEB_ORIGIN,
 } from "./lib";
 import useRestaurantDetails from "./useRestaurantDetails";
-import { ScreenRefreshControl, withScreenRefresh } from "../../components/shell/ScreenRefresh";
 
-const EMERALD = "#009966";
+const ORANGE = "#FF6A00";
+const fssaiLogo = require("../../../assets/images/fssai.png");
 const PAGE_SIZE = 20;
 const DEFAULT_FILTERS = { sortBy: null, vegNonVeg: null, highlyReordered: false, spicy: false };
+const NO_QUANTITIES = {};
 
-const lineIdFor = (item, variant = null) => buildCartLineId(item?.id || item?._id || "", variant?.id || variant?._id || "");
-const variantFor = (item, preferredId = "") => {
-  const variants = getFoodVariants(item);
-  if (variants.length === 0) return null;
-  return variants.find((v) => String(v.id) === String(preferredId || "")) || variants[0];
-};
+const idOf = (item) => String(item?.id || item?._id || "");
+const lower = (value) => String(value || "").trim().toLowerCase();
+
 const sourceFromEvent = (e) => {
   const ne = e?.nativeEvent;
   if (!ne || !Number.isFinite(ne.pageX) || !Number.isFinite(ne.pageY)) return null;
   return { viewportX: ne.pageX, viewportY: ne.pageY };
 };
 
-// Rotating offer headline (AnimatePresence slide-up on web).
-function OfferHeadline({ text, color }) {
-  const [anim] = useState(() => new Animated.Value(0));
+// Menu filters are remembered per restaurant.
+function useSavedFilters(slug) {
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [readySlug, setReadySlug] = useState(null);
   useEffect(() => {
-    Animated.timing(anim, { toValue: 1, duration: 300, useNativeDriver: true }).start();
-  }, [anim]);
-  return (
-    <Animated.View
-      style={{ opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}
-    >
-      <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: "600", color, lineHeight: 20 }}>
-        {text}
-      </Text>
-    </Animated.View>
-  );
+    let active = true;
+    store.get(KEYS.restaurantFilters, {}).then((all) => {
+      if (!active) return;
+      setFilters({ ...DEFAULT_FILTERS, ...all?.[slug] });
+      setReadySlug(slug);
+    });
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+  useEffect(() => {
+    if (readySlug !== slug) return;
+    store.get(KEYS.restaurantFilters, {}).then((all) => store.set(KEYS.restaurantFilters, { ...all, [slug]: filters }));
+  }, [filters, readySlug, slug]);
+  return [filters, setFilters];
+}
+
+function useRestaurantAddons(restaurantId) {
+  const [state, setState] = useState({ id: null, addons: [] });
+  useEffect(() => {
+    if (!restaurantId) return undefined;
+    let active = true;
+    getAddonsByRestaurantId(restaurantId)
+      .then((res) => (Array.isArray(res?.data?.addons) ? res.data.addons : []))
+      .catch(() => [])
+      .then((addons) => active && setState({ id: restaurantId, addons }));
+    return () => {
+      active = false;
+    };
+  }, [restaurantId]);
+  return { addons: state.id === restaurantId ? state.addons : [], loading: state.id !== restaurantId };
+}
+
+// Straight-line estimate at once, then the backend's road distance.
+function useDistance(restaurant, userLocation) {
+  const [road, setRoad] = useState({ key: "", km: null });
+  const loc = restaurant?.locationObject;
+  const lat = Number(loc?.latitude ?? loc?.coordinates?.[1]) || 0;
+  const lng = Number(loc?.longitude ?? loc?.coordinates?.[0]) || 0;
+  const uLat = Number(userLocation?.latitude) || 0;
+  const uLng = Number(userLocation?.longitude) || 0;
+  const known = Boolean(lat && lng && uLat && uLng);
+  const key = known ? [uLat, uLng, lat, lng].join() : "";
+  useEffect(() => {
+    if (!key) return undefined;
+    let active = true;
+    const [fromLat, fromLng, toLat, toLng] = key.split(",").map(Number);
+    roadDistance({ lat: fromLat, lng: fromLng }, { lat: toLat, lng: toLng })
+      .then((d) => {
+        const km = Number(d?.distanceKm);
+        if (active && Number.isFinite(km) && d.source !== "haversine") setRoad({ key, km });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [key]);
+  if (!restaurant) return "";
+  if (!known) return restaurant.distanceText || restaurant.fallbackDistance;
+  return formatDistanceKm(road.key === key ? road.km : calculateDistanceKm(uLat, uLng, lat, lng));
 }
 
 function RestaurantDetailsContent() {
@@ -98,23 +137,21 @@ function RestaurantDetailsContent() {
     params.highlightItemId || params.dish || params.dishId || params.foodId || params.itemId || "",
   ).trim();
 
-  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const goBack = useAppBack();
   const { isAuthenticated } = useAuth();
   const { companyName } = useAppSettings();
-  const { addToCart, updateQuantity, removeFromCart, getCartItem, cart, itemCount } = useCart();
-  const { vegMode, vegModeOption, addDishFavorite, removeDishFavorite, isDishFavorite, addFavorite, removeFavorite, isFavorite } =
+  const { addToCart, updateQuantity, clearCart, getCartItem, cart, itemCount, restaurantId: cartRestaurantId, restaurantName: cartRestaurantName } = useCart();
+  const { vegMode, addDishFavorite, removeDishFavorite, isDishFavorite, addFavorite, removeFavorite, isFavorite } =
     useProfile();
-  const { location: userLocation, zoneId, isOutOfService, serviceUnavailableMessage } = useAppLocation();
+  const { location: userLocation, zoneId, isOutOfService } = useAppLocation();
 
   const { restaurant: loadedRestaurant, loadingRestaurant, restaurantError, loadingMenuItems, menuUnavailable, menuVersion } =
     useRestaurantDetails({ slug, zoneId, userLocation, targetDishId });
 
-  const [showScanAnimation, setShowScanAnimation] = useState(() => !scanAnimationSeen);
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [filters, setFilters] = useSavedFilters(slug);
   const [selectedMenuCategory, setSelectedMenuCategory] = useState("all");
   const [expandedSections, setExpandedSections] = useState(() => new Set([0]));
   const [visibleItemCount, setVisibleItemCount] = useState(PAGE_SIZE);
@@ -124,11 +161,14 @@ function RestaurantDetailsContent() {
   const [showMenuOptionsSheet, setShowMenuOptionsSheet] = useState(false);
   const [showItemDetail, setShowItemDetail] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
-  const [selectedVariantId, setSelectedVariantId] = useState("");
   const [showShareModal, setShowShareModal] = useState(false);
   const [sharePayload, setSharePayload] = useState(null);
   const [highlightedDishId, setHighlightedDishId] = useState(null);
-  const [highlightIndex, setHighlightIndex] = useState(0);
+  const [replacePrompt, setReplacePrompt] = useState(null);
+  const [replacing, setReplacing] = useState(false);
+  // Dishes with a cart change on its way: {itemId: {lineId, quantity}}.
+  const [updating, setUpdating] = useState({});
+  const updatingRef = useRef(new Set());
   const [availabilityTick, setAvailabilityTick] = useState(() => Date.now());
   const listRef = useRef(null);
   const timers = useRef(new Set());
@@ -157,37 +197,44 @@ function RestaurantDetailsContent() {
     setSelectedMenuCategory("all");
   }
 
-  // Distance: backend road distance first, else haversine from the user's location.
-  const restaurant = useMemo(() => {
-    if (!loadedRestaurant) return null;
-    const loc = loadedRestaurant.locationObject;
-    const rLat = loc?.latitude || (Array.isArray(loc?.coordinates) ? loc.coordinates[1] : null);
-    const rLng = loc?.longitude || (Array.isArray(loc?.coordinates) ? loc.coordinates[0] : null);
-    const uLat = userLocation?.latitude;
-    const uLng = userLocation?.longitude;
-    let distance = loadedRestaurant.distanceText || null;
-    if (!distance && uLat && uLng && rLat && rLng && !Number.isNaN(uLat) && !Number.isNaN(rLat)) {
-      distance = formatDistanceKm(calculateDistanceKm(uLat, uLng, rLat, rLng));
-    }
-    return { ...loadedRestaurant, distance: distance || loadedRestaurant.fallbackDistance };
-  }, [loadedRestaurant, userLocation?.latitude, userLocation?.longitude]);
-
+  const restaurant = loadedRestaurant;
+  const distance = useDistance(restaurant, userLocation);
   const restaurantKeyId = restaurant?.restaurantId || restaurant?._id || restaurant?.id;
+  const { addons, loading: loadingAddons } = useRestaurantAddons(restaurantKeyId ? String(restaurantKeyId) : "");
 
-  // Quantities come from the cart lines of this restaurant.
+  // ---- cart of this restaurant ----
+  const restaurantIds = useMemo(
+    () => new Set([restaurant?.id, restaurant?.restaurantId, restaurant?.mongoId, restaurant?.slug, slug].filter(Boolean).map(String)),
+    [restaurant?.id, restaurant?.restaurantId, restaurant?.mongoId, restaurant?.slug, slug],
+  );
   const restaurantName = restaurant?.name;
-  const quantities = useMemo(() => {
+  const isCartHere = Boolean(cartRestaurantId) && restaurantIds.has(String(cartRestaurantId));
+  const isFromHere = useCallback(
+    (line) => restaurantIds.has(String(line.restaurantId || "")) || (Boolean(restaurantName) && lower(line.restaurant) === lower(restaurantName)),
+    [restaurantIds, restaurantName],
+  );
+  // {lineId: quantity}; lines of one dish that differ only in add-ons are summed.
+  const lineQuantities = useMemo(() => {
     const map = {};
-    if (!restaurantName) return map;
     cart.forEach((line) => {
-      if (line.restaurant === restaurantName) map[line.id] = line.quantity || 0;
+      if (!isCartHere && !isFromHere(line)) return;
+      const key = buildCartLineId(line.itemId, line.variantId);
+      map[key] = (map[key] || 0) + (Number(line.quantity) || 0);
+    });
+    Object.values(updating).forEach(({ lineId, quantity }) => {
+      map[lineId] = quantity;
     });
     return map;
-  }, [cart, restaurantName]);
-  const getDishQuantity = useCallback(
-    (item, preferredVariantId = "") => quantities[lineIdFor(item, variantFor(item, preferredVariantId))] || 0,
-    [quantities],
-  );
+  }, [cart, isCartHere, isFromHere, updating]);
+  // {itemId: quantity over all its variants}, as shown on the dish cards.
+  const dishQuantities = useMemo(() => {
+    const map = {};
+    Object.entries(lineQuantities).forEach(([key, quantity]) => {
+      const itemId = key.split("::")[0];
+      map[itemId] = (map[itemId] || 0) + quantity;
+    });
+    return Object.keys(map).length > 0 ? map : NO_QUANTITIES;
+  }, [lineQuantities]);
 
   // All sections expanded once a menu arrives.
   useEffect(() => {
@@ -232,12 +279,12 @@ function RestaurantDetailsContent() {
 
   const activeFilterCount = [filters.sortBy, filters.vegNonVeg, filters.highlyReordered, filters.spicy].filter(Boolean).length;
   const hasActiveMenuFilters = Boolean(
-    showOnlyUnder250 || searchQuery.trim() || vegMode === true || filters.sortBy || filters.vegNonVeg || filters.highlyReordered || filters.spicy,
+    showOnlyUnder250 || searchQuery.trim() || vegMode || filters.sortBy || filters.vegNonVeg || filters.highlyReordered || filters.spicy,
   );
 
   const filteredSections = useMemo(() => {
     if (!menuSections) return [];
-    const finalPrice = (item) => getFinalPrice(restaurant, item);
+    const finalPrice = getFinalPrice;
     const filterItems = (items) =>
       items.filter((item) => {
         if (showOnlyUnder250 && finalPrice(item) > 250) return false;
@@ -245,7 +292,7 @@ function RestaurantDetailsContent() {
           const q = searchQuery.toLowerCase().trim();
           if (!(item.name?.toLowerCase() || "").includes(q)) return false;
         }
-        if (vegMode === true && item.foodType !== "Veg") return false;
+        if (vegMode && item.foodType !== "Veg") return false;
         if (filters.vegNonVeg === "veg" && item.foodType !== "Veg") return false;
         if (filters.vegNonVeg === "non-veg" && item.foodType !== "Non-Veg") return false;
         if (filters.highlyReordered && !isRecommendedItem(item)) return false;
@@ -292,7 +339,7 @@ function RestaurantDetailsContent() {
       if (b == null) return -1;
       return filters.sortBy === "low-to-high" ? a - b : b - a;
     });
-  }, [menuSections, restaurant, showOnlyUnder250, searchQuery, vegMode, filters, selectedMenuCategory]);
+  }, [menuSections, showOnlyUnder250, searchQuery, vegMode, filters, selectedMenuCategory]);
 
   const totalFilteredItems = useMemo(
     () => filteredSections.reduce((n, { section }) => n + section.items.length + section.subsections.reduce((s, sub) => s + sub.items.length, 0), 0),
@@ -358,7 +405,7 @@ function RestaurantDetailsContent() {
       paginatedSections.map(({ section, originalIndex }) => {
         const isRec = isRecommendedSection(section);
         const data = [];
-        if (expandedSections.has(originalIndex)) {
+        if (expandedSections.has(originalIndex) || selectedMenuCategory !== "all") {
           if (isRec && !loadingMenuItems && section.items.length === 0) data.push({ type: "empty-rec", key: `er-${originalIndex}` });
           if (loadingMenuItems) data.push({ type: "loading", key: `ld-${originalIndex}` });
           section.items.forEach((item) => data.push({ type: "item", item, isRec, key: `i-${originalIndex}-${item.id}` }));
@@ -371,7 +418,7 @@ function RestaurantDetailsContent() {
         }
         return { key: `sec-${originalIndex}`, originalIndex, section, isRec, data };
       }),
-    [paginatedSections, expandedSections, loadingMenuItems],
+    [paginatedSections, expandedSections, loadingMenuItems, selectedMenuCategory],
   );
 
   const scrollToSection = useCallback(
@@ -434,112 +481,119 @@ function RestaurantDetailsContent() {
     later(() => setHighlightedDishId((cur) => (cur === targetDishId ? null : cur)), 3500);
   }, [menuSections, targetDishId, menuVersion, later, listSectionsRef]);
 
-  // Offer line rotation.
-  const offersList = Array.isArray(restaurant?.offers) ? restaurant.offers : [];
-  const offersCount = offersList.length;
-  useEffect(() => {
-    if (offersCount <= 1) return undefined;
-    const id = setInterval(() => setHighlightIndex((p) => (p + 1) % offersCount), 3000);
-    return () => clearInterval(id);
-  }, [offersCount]);
-  const activeOffer = offersCount > 0 ? offersList[highlightIndex % offersCount] : null;
-  const offerIndicatorCount = Math.min(offersCount > 0 ? offersCount : 1, 5);
-  const activeOfferIndicator = highlightIndex % offerIndicatorCount;
-  const offerHeadline = activeOffer?.title || restaurant?.offerText || "No offers currently available";
-  const offerSubline =
-    activeOffer?.description || activeOffer?.subtitle || (activeOffer?.code ? `Use code ${activeOffer.code}` : "Tap to view all offers");
-
   const availability = restaurant ? getRestaurantAvailabilityStatus(restaurant, new Date(availabilityTick)) : { isOpen: false };
   const isRestaurantOffline = !availability.isOpen;
-  const nextOpening = isRestaurantOffline && restaurant ? getNextOpeningInfo(restaurant, new Date(availabilityTick)) : null;
   const shouldShowGrayscale = isOutOfService || isRestaurantOffline;
-  const ratingValue = Number(restaurant?.rating || 0);
-  const hasRating = Number.isFinite(ratingValue) && ratingValue > 0;
-  const ratingLabel = hasRating ? ratingValue.toFixed(1) : "New";
-  const reviewsCount = Number(restaurant?.reviews || 0);
-  const reviewsLabel = hasRating && reviewsCount > 0 ? `${reviewsCount.toLocaleString()}+ ratings` : "New";
+  const rating = restaurant?.rating || 4.5;
+  const reviews = (Number(restaurant?.reviews) || 0).toLocaleString("en-IN");
 
-  // ---- cart ----
-  const updateItemQuantity = (item, newQuantity, event = null, preferredVariant = null) => {
+  // `amount` is the new quantity of the dish, or with `forceAdd` how many more to add.
+  const changeQuantity = async (item, amount, event, preferredVariant, { skipPrompt = false, addons: extras = [], forceAdd = false } = {}) => {
     if (!isAuthenticated) {
       toast.error("Please login to add items to cart");
       router.push({ pathname: "/login", params: { from: `/food/restaurants/${slug}` } });
       return;
     }
     if (isOutOfService) {
-      toast.error(serviceUnavailableMessage || "Service is currently unavailable.");
-      return;
-    }
-    if (!getRestaurantAvailabilityStatus(restaurant).isOpen) {
-      toast.error("Restaurant is currently offline. Please try again later.");
+      toast.error("You are outside the service zone. Please select a location within the service area.");
       return;
     }
     const variant = preferredVariant || getDefaultFoodVariant(item);
-    const lineItemId = lineIdFor(item, variant);
-    if (!restaurant || !restaurant.name) {
-      toast.error("Restaurant information is missing. Please refresh the page.");
+    const lineId = buildCartLineId(idOf(item), variant?.id);
+    const current = lineQuantities[lineId] || 0;
+    const limits = getQuantityLimits(item);
+    let quantity = amount;
+    if (quantity > 0) {
+      if ((forceAdd ? current + quantity : quantity) > limits.max) {
+        toast.error(`You can order at most ${limits.max} of ${item.name || "this item"}`);
+        return;
+      }
+      // A first add starts at the minimum; stepping down from the minimum removes the dish.
+      if (quantity < limits.min) quantity = current > 0 && !forceAdd ? 0 : limits.min;
+    }
+    if (!getRestaurantAvailabilityStatus(restaurant).isOpen) {
+      toast.error("Restaurant is currently offline. Please try again later.");
       return;
     }
     if (!restaurantKeyId) {
       toast.error("Restaurant ID is missing. Please refresh the page.");
       return;
     }
-    const basePrice = variant?.price ?? item.price;
-    const priceNum = typeof basePrice === "number" ? basePrice : parseFloat(String(basePrice).replace(/[^0-9.]/g, "")) || 0;
-    const { discountValue, isFlatDiscount } = calculateBestDiscount(restaurant, item, priceNum);
-    const finalPrice =
-      discountValue > 0
-        ? Math.round(isFlatDiscount ? Math.max(0, priceNum - discountValue) : priceNum * (1 - discountValue / 100))
-        : priceNum;
-    const cartItem = {
-      id: lineItemId,
-      lineItemId,
-      itemId: item.id,
-      name: item.name,
-      price: finalPrice,
-      originalPrice: priceNum,
-      variantId: variant?.id || "",
-      variantName: variant?.name || "",
-      variantPrice: finalPrice,
-      image: item.image,
-      restaurant: restaurant.name,
-      restaurantId: restaurantKeyId,
-      description: item.description,
-      isVeg: item.isVeg === true,
-      foodType: item.foodType,
-      preparationTime: item.preparationTime,
-      priceOnOtherPlatforms: item.priceOnOtherPlatforms || null,
-      otherPlatformGst: item.otherPlatformGst ?? null,
-    };
-    const sourcePosition = sourceFromEvent(event);
-    const productInfo = { id: lineItemId, name: item.name, imageUrl: item.image };
+    const askToReplace = (name) => setReplacePrompt({ item, quantity, variant, extras, name });
+    const foreign = isCartHere ? null : cart.find((line) => !isFromHere(line));
+    if (!skipPrompt && quantity > 0 && current === 0 && foreign) {
+      askToReplace(cartRestaurantName || foreign.restaurant);
+      return;
+    }
 
-    if (newQuantity <= 0) {
-      removeFromCart(lineItemId, sourcePosition, productInfo);
-      return;
-    }
-    const existing = getCartItem(lineItemId);
-    if (existing) {
-      if (newQuantity > existing.quantity && sourcePosition) {
-        const result = addToCart(cartItem, sourcePosition);
-        if (result?.ok === false) {
-          toast.error(result.error || "Cannot add item from different restaurant. Please clear cart first.");
-          return;
-        }
-        if (newQuantity > existing.quantity + 1) updateQuantity(lineItemId, newQuantity);
-      } else if (newQuantity < existing.quantity && sourcePosition) {
-        updateQuantity(lineItemId, newQuantity, sourcePosition, productInfo);
-      } else {
-        updateQuantity(lineItemId, newQuantity);
+    const lock = idOf(item);
+    if (updatingRef.current.has(lock)) return;
+    updatingRef.current.add(lock);
+    setUpdating((prev) => ({ ...prev, [lock]: { lineId, quantity: forceAdd ? current + quantity : quantity } }));
+
+    const source = sourceFromEvent(event);
+    const line = getCartItem(lineId);
+    try {
+      let result;
+      if (line && !forceAdd) {
+        // The dish may be on several lines (add-ons); the change goes to the one found.
+        const next = quantity <= 0 && line.quantity === current ? 0 : Math.max(0, line.quantity + quantity - current);
+        result = await updateQuantity(line.id, next, source, { id: lineId, name: item.name, imageUrl: item.image });
+      } else if (quantity > 0) {
+        result = await addToCart(
+          {
+            id: lineId,
+            lineItemId: lineId,
+            itemId: idOf(item),
+            name: item.name,
+            price: variant?.price ?? item.price,
+            otherPrice: variant?.otherPrice ?? item.otherPrice ?? 0,
+            variantId: variant?.id || "",
+            variantName: variant ? getFoodVariantLabel(variant) : "",
+            variantPrice: variant?.price ?? item.price,
+            image: item.image,
+            restaurant: restaurant.name,
+            restaurantId: restaurantKeyId,
+            description: item.description,
+            isVeg: item.isVeg !== false,
+            preparationTime: item.preparationTime,
+            minOrderQuantity: limits.min,
+            maxOrderQuantity: limits.hasMax ? limits.max : 0,
+            addons: extras,
+            quantity,
+          },
+          source,
+        );
       }
-      return;
+      if (result?.ok === false) {
+        if (result.code === "RESTAURANT_MISMATCH" && !skipPrompt) askToReplace(cartRestaurantName || cart[0]?.restaurant);
+        else toast.error(result.error || "Could not update cart");
+      }
+    } finally {
+      updatingRef.current.delete(lock);
+      setUpdating((prev) => {
+        const next = { ...prev };
+        delete next[lock];
+        return next;
+      });
     }
-    const result = addToCart(cartItem, sourcePosition);
-    if (result?.ok === false) {
-      toast.error(result.error || "Cannot add item from different restaurant. Please clear cart first.");
-      return;
+  };
+
+  const confirmReplace = async () => {
+    if (!replacePrompt || replacing) return;
+    setReplacing(true);
+    try {
+      const cleared = await clearCart();
+      if (!cleared.ok) {
+        toast.error(cleared.error || "Failed to clear cart");
+        return;
+      }
+      const { item, quantity, variant, extras } = replacePrompt;
+      setReplacePrompt(null);
+      await changeQuantity(item, quantity, null, variant, { skipPrompt: true, addons: extras, forceAdd: true });
+    } finally {
+      setReplacing(false);
     }
-    if (newQuantity > 1) updateQuantity(lineItemId, newQuantity);
   };
 
   // ---- favorites ----
@@ -591,7 +645,7 @@ function RestaurantDetailsContent() {
         cuisine: restaurant.cuisine || "",
         rating: restaurant.rating || 0,
         deliveryTime: restaurant.deliveryTime || "",
-        distance: restaurant.distance || "",
+        distance,
         priceRange: restaurant.priceRange || "",
         image: restaurant.image || "",
       });
@@ -623,17 +677,6 @@ function RestaurantDetailsContent() {
       { title: restaurant?.name || "this restaurant", text: `Check out ${restaurant?.name || "this restaurant"} on ${companyName}! ${url}`, url },
       true,
     );
-  };
-  // The web calls an undefined handleSystemShare for dishes in the recommended/search
-  // sections (crash). Intent: share the dish through the system share sheet.
-  const handleSystemShare = async (item) => {
-    const payload = dishSharePayload(item);
-    try {
-      await Share.share({ title: payload.title, message: payload.text });
-      toast.success("Dish shared successfully");
-    } catch {
-      openShareModal(payload);
-    }
   };
   const handleSystemShareFromModal = async () => {
     if (!sharePayload) return;
@@ -670,11 +713,22 @@ function RestaurantDetailsContent() {
     setShowShareModal(false);
   };
 
-  const openItem = (item) => {
+  // Stable callbacks, so a cart change re-renders only the dish cards it touches.
+  const actionsRef = useLatest({
+    onStep: (item, delta, e) => {
+      if (hasFoodVariants(item)) onOpen(item);
+      else changeQuantity(item, Math.max(0, (dishQuantities[idOf(item)] || 0) + delta), e);
+    },
+    onBookmark: handleBookmarkClick,
+    onShare: (item) => openShareModal(dishSharePayload(item)),
+  });
+  const onOpen = useCallback((item) => {
     setSelectedItem(item);
-    setSelectedVariantId(getDefaultFoodVariant(item)?.id || "");
     setShowItemDetail(true);
-  };
+  }, []);
+  const onStep = useCallback((...args) => actionsRef.current.onStep(...args), [actionsRef]);
+  const onBookmark = useCallback((item) => actionsRef.current.onBookmark(item), [actionsRef]);
+  const onShare = useCallback((item) => actionsRef.current.onShare(item), [actionsRef]);
 
   const onMenuCategory = (category) => {
     setShowMenuSheet(false);
@@ -686,47 +740,26 @@ function RestaurantDetailsContent() {
     }
   };
 
-  // ---- palette ----
-  const pageBg = isDark ? "#0a0a0a" : "#ffffff";
-  const cardBg = isDark ? "#1a1a1a" : "#ffffff";
-  const strong = isDark ? "#ffffff" : tw.gray900;
-  const body = isDark ? tw.gray300 : tw.gray700;
-  const roundBtn = [styles.roundBtn, { borderColor: isDark ? tw.gray800 : tw.gray200, backgroundColor: cardBg }];
-
   if (loadingRestaurant && !restaurant) {
     return (
-      <Screen background={pageBg}>
+      <Screen background="#ffffff">
         <RestaurantDetailSkeleton />
-        {showScanAnimation ? <MenuScanAnimation duration={2200} onComplete={() => {
-              scanAnimationSeen = true;
-              setShowScanAnimation(false);
-            }} /> : null}
       </Screen>
     );
   }
 
   if (!restaurant) {
-    const backendDown = restaurantError?.includes("Backend server is not connected");
+    const offline = restaurantError?.includes("Backend server is not connected");
+    const title = offline ? "Connection Error" : restaurantError === "Restaurant not found" ? restaurantError : "Error";
     return (
       <Screen background={tw.gray50}>
         <View style={styles.centerFill}>
-          <AlertCircle size={48} color={backendDown ? colors.primary : tw.red500} />
+          <AlertCircle size={48} color={tw.red500} />
           <View style={{ alignItems: "center" }}>
-            {restaurantError ? (
-              <>
-                <Text style={{ fontSize: 18, fontWeight: "600", marginBottom: 4, color: strong }}>
-                  {backendDown ? "Connection Error" : restaurantError === "Restaurant not found" ? "Restaurant not found" : "Error"}
-                </Text>
-                <Text style={{ fontSize: 14, color: tw.gray600, marginBottom: 16, textAlign: "center", maxWidth: 448 }}>{restaurantError}</Text>
-                {backendDown ? (
-                  <Text style={{ fontSize: 12, color: tw.gray500, marginBottom: 16, textAlign: "center" }}>
-                    Make sure the backend server is running at {API_BASE_URL.replace("/api", "")}
-                  </Text>
-                ) : null}
-              </>
-            ) : (
-              <Text style={{ fontSize: 14, color: tw.gray600, marginBottom: 16 }}>Restaurant not found</Text>
-            )}
+            {restaurantError ? <Text style={{ fontSize: 18, fontWeight: "600", marginBottom: 4, color: tw.gray900 }}>{title}</Text> : null}
+            <Text style={{ fontSize: 14, color: tw.gray600, marginBottom: 16, textAlign: "center", maxWidth: 448 }}>
+              {offline ? "Please check your internet connection and try again." : restaurantError || "Restaurant not found"}
+            </Text>
             <Button variant="outline" title="Go Back" onPress={goBack} />
           </View>
         </View>
@@ -734,31 +767,37 @@ function RestaurantDetailsContent() {
     );
   }
 
-  const fssai = restaurant?.onboarding?.step3?.fssai?.registrationNumber;
+  const fssai = restaurant.onboarding?.step3?.fssai?.registrationNumber;
   const hasMenu = Array.isArray(menuSections) && menuSections.length > 0;
 
-  const chip = (active, extra) => [
-    styles.chip,
-    active
-      ? { borderColor: colors.primary, backgroundColor: "#FF6A0015" }
-      : { borderColor: isDark ? tw.gray700 : tw.gray300, backgroundColor: cardBg },
-    extra,
-  ];
+  const vegPill = (value, label, dot, activeStyle, activeText) => {
+    const active = filters.vegNonVeg === value;
+    return (
+      <Pressable
+        onPress={() => setFilters((p) => ({ ...p, vegNonVeg: active ? null : value }))}
+        style={[styles.filterBtn, styles.pill, active && activeStyle]}
+      >
+        <View style={[styles.dot, { backgroundColor: dot }]} />
+        <Text style={[styles.filterText, active && activeText]}>{label}</Text>
+        {active ? <X size={12} color={tw.gray600} /> : null}
+      </Pressable>
+    );
+  };
 
   const header = (
     <View>
       <View style={styles.topBar}>
-        <Pressable onPress={goBack} style={roundBtn}>
-          <ArrowLeft size={20} color={strong} />
+        <Pressable accessibilityLabel="Back" onPress={goBack} style={styles.roundBtn}>
+          <ArrowLeft size={20} color={tw.gray900} />
         </Pressable>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flexShrink: 1 }}>
+        <View style={styles.topRight}>
           {!showSearch ? (
-            <Pressable onPress={() => setShowSearch(true)} style={[roundBtn, styles.searchPill]}>
-              <Search size={16} color={strong} />
-              <Text style={{ fontSize: 14, fontWeight: "500", color: strong }}>Search</Text>
+            <Pressable onPress={() => setShowSearch(true)} style={[styles.roundBtn, styles.searchPill]}>
+              <Search size={16} color={tw.gray900} />
+              <Text style={{ fontSize: 14, fontWeight: "600", color: tw.gray900 }}>Search</Text>
             </Pressable>
           ) : (
-            <View style={{ flex: 1, minWidth: 200, maxWidth: 448, justifyContent: "center" }}>
+            <View style={{ flex: 1, justifyContent: "center" }}>
               <Search size={16} color={tw.gray400} style={styles.searchIcon} />
               <TextInput
                 value={searchQuery}
@@ -766,15 +805,14 @@ function RestaurantDetailsContent() {
                 placeholder="Search for dishes..."
                 placeholderTextColor={tw.gray400}
                 autoFocus
-                onBlur={() => {
-                  if (!searchQuery) setShowSearch(false);
-                }}
-                selectionColor={colors.primary}
-                style={[styles.searchInput, inputFont, { borderColor: colors.primary, backgroundColor: cardBg, color: isDark ? "#ffffff" : tw.gray900 }]}
+                returnKeyType="search"
+                selectionColor={ORANGE}
+                style={[styles.searchInput, inputFont]}
               />
               {searchQuery ? (
                 <Pressable
-                  hitSlop={8}
+                  accessibilityLabel="Clear search"
+                  hitSlop={12}
                   onPress={() => {
                     setSearchQuery("");
                     setShowSearch(false);
@@ -786,360 +824,207 @@ function RestaurantDetailsContent() {
               ) : null}
             </View>
           )}
-          <Pressable onPress={() => setShowMenuOptionsSheet(true)} style={roundBtn}>
-            <MoreVertical size={20} color={strong} />
+          <Pressable accessibilityLabel="More options" onPress={() => setShowMenuOptionsSheet(true)} style={styles.roundBtn}>
+            <MoreVertical size={20} color={tw.gray900} />
           </Pressable>
         </View>
       </View>
 
-      <View style={{ paddingHorizontal: 16, paddingTop: 16, gap: 12 }}>
-        <View style={[styles.summary, { borderColor: isDark ? tw.gray800 : tw.gray100, backgroundColor: cardBg }]}>
-          <LinearGradient
-            colors={[colors.primary, "#8a4b77", "#b36b8f"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.summaryBar}
-          />
-          <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
+      <View style={styles.main}>
+        <View style={styles.card}>
+          <View style={styles.cardTop}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Text numberOfLines={1} style={{ fontSize: 24, fontWeight: "700", color: strong, flexShrink: 1 }}>
-                  {restaurant.name || "Unknown Restaurant"}
-                </Text>
-                {isRestaurantOffline ? (
-                  <View style={styles.offlineMenuBadge}>
-                    <Text style={{ fontSize: 10, fontWeight: "900", color: "#ffffff", letterSpacing: 1 }}>OFFLINE MENU</Text>
-                  </View>
-                ) : null}
-              </View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 }}>
-                <Utensils size={16} color={body} />
-                <Text style={{ fontSize: 14, color: body }}>{restaurant.topCategory || restaurant.cuisine || "Multi-cuisine"}</Text>
+              <Text heading style={styles.name}>{restaurant.name || "Unknown Restaurant"}</Text>
+              <View style={styles.row8}>
+                <Utensils size={16} color={tw.gray600} />
+                <Text style={[styles.meta, { flexShrink: 1, color: tw.gray600 }]}>{restaurant.topCategory || restaurant.cuisine || "Multi-cuisine"}</Text>
               </View>
             </View>
-            <View style={{ alignItems: "flex-end" }}>
-              <View style={[styles.ratingPill, { backgroundColor: EMERALD }]}>
-                <Star size={12} color="#ffffff" fill="#ffffff" />
-                <Text style={{ fontSize: 12, fontWeight: "600", color: "#ffffff" }}>{ratingLabel}</Text>
+            <View style={{ alignItems: "flex-end", gap: 4 }}>
+              <View style={styles.rating}>
+                <Star size={14} color="#ffffff" fill="#ffffff" />
+                <Text style={{ fontSize: 14, fontWeight: "700", color: "#ffffff" }}>{rating}</Text>
               </View>
-              <Text style={{ fontSize: 12, color: tw.gray500, marginTop: 4 }}>{reviewsLabel}</Text>
+              <Text style={{ fontSize: 11, fontWeight: "500", color: tw.gray400 }}>{`${reviews}+ ratings`}</Text>
             </View>
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flex: 1, minWidth: 0 }}>
-              <MapPin size={16} color={body} />
-              <Text numberOfLines={1} style={{ fontSize: 14, color: body, flexShrink: 1 }}>
-                {restaurant.distance || "1.2 km"} | {restaurant.location || "Location"}
+          <View style={[styles.row8, { alignItems: "flex-start" }]}>
+            <MapPin size={16} color={tw.gray400} style={{ marginTop: 2 }} />
+            <Text style={[styles.meta, { flex: 1 }]}>{`${distance || "1.2 km"} | ${restaurant.location || "Location"}`}</Text>
+          </View>
+          <View style={styles.cardBottom}>
+            <View style={[styles.row8, { flexShrink: 1 }]}>
+              <Clock size={16} color={tw.gray400} />
+              <Text style={styles.meta}>{restaurant.deliveryTime || "25-30 mins"}</Text>
+            </View>
+            <View style={[styles.status, isRestaurantOffline && styles.statusOffline]}>
+              <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: "700", color: isRestaurantOffline ? "#ec003f" : "#ffffff" }}>
+                {isRestaurantOffline ? "Offline" : "Open now"}
               </Text>
             </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}>
-              <View style={[styles.statusPill, { backgroundColor: isRestaurantOffline ? "#ec003f" : EMERALD }]}>
-                <Text style={{ fontSize: 12, fontWeight: "600", color: "#ffffff" }}>{isRestaurantOffline ? "Offline" : "Open now"}</Text>
-              </View>
-              {nextOpening ? (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 }}>
-                  <Clock size={14} color="#e60076" />
-                  <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", color: "#e60076", flexShrink: 1 }}>
-                    {nextOpening.label}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Clock size={16} color={body} />
-            <Text style={{ fontSize: 14, color: body }}>{restaurant.deliveryTime || "25-30 mins"}</Text>
           </View>
         </View>
 
+        <OffersBanner
+          offers={restaurant.offers}
+          offerText={restaurant.offerText}
+          rating={rating}
+          reviews={reviews}
+          onPress={() => setShowOffersSheet(true)}
+        />
+
         {isRestaurantOffline ? (
           <View style={styles.offlineBanner}>
-            <Text style={{ fontSize: 14, color: "#c70036" }}>
-              This restaurant is currently offline.{" "}
-              {nextOpening ? (
-                <>
-                  <Text style={{ fontWeight: "600", color: "#c70036" }}>{nextOpening.label}</Text>. You can order once it opens.
-                </>
-              ) : (
-                "Orders are unavailable right now."
-              )}
+            <Text style={{ fontSize: 12, fontWeight: "600", color: "#c70036" }}>
+              This restaurant is currently offline. Orders are unavailable.
             </Text>
           </View>
         ) : null}
 
-        {restaurant.discount > 0 ? (
-          <LinearGradient
-            colors={isDark ? ["rgba(5,46,22,0.2)", "rgba(2,44,34,0.2)"] : [tw.green50, "#ecfdf5"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={[styles.discountCard, { borderColor: isDark ? "rgba(20,83,45,0.3)" : "#b9f8cf" }]}
-          >
-            <View style={[styles.iconBox, { backgroundColor: isDark ? "rgba(20,83,45,0.4)" : tw.green100 }]}>
-              <Tag size={20} color={isDark ? "#05df72" : tw.green600} />
-            </View>
-            <View>
-              <Text style={{ fontSize: 14, fontWeight: "900", letterSpacing: 0.35, color: isDark ? "#05df72" : tw.green800 }}>
-                FLAT {restaurant.discount}% OFF
-              </Text>
-              <Text style={{ fontSize: 12, fontWeight: "500", marginTop: 2, color: isDark ? tw.green500 : tw.green600 }}>
-                Applied automatically on all items
-              </Text>
-            </View>
-          </LinearGradient>
-        ) : null}
-
-        <Pressable
-          onPress={() => setShowOffersSheet(true)}
-          style={[styles.couponCard, { borderColor: isDark ? tw.gray800 : "rgba(17,24,39,0.2)", backgroundColor: cardBg }]}
-        >
-          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
-            <View style={[styles.iconBox, { backgroundColor: isDark ? "rgba(124,45,18,0.3)" : tw.orange100 }]}>
-              <Percent size={20} color={isDark ? "#ff8904" : "#f54900"} />
-            </View>
-            <View style={{ flex: 1, minWidth: 0, justifyContent: "center", alignSelf: "center" }}>
-              <View style={{ height: 20, overflow: "hidden" }}>
-                <OfferHeadline key={highlightIndex} text={offerHeadline} color={strong} />
-              </View>
-              <Text numberOfLines={1} style={{ fontSize: 12, marginTop: 2, color: isDark ? tw.gray400 : tw.gray500 }}>
-                {offerSubline}
-              </Text>
-            </View>
-            <View style={{ alignItems: "flex-end", gap: 4 }}>
-              <View style={[styles.ratingPill, { backgroundColor: isDark ? "rgba(2,44,34,0.3)" : "#ecfdf5" }]}>
-                <Star size={12} color={isDark ? "#00d492" : "#007a55"} fill={isDark ? "#00d492" : "#007a55"} />
-                <Text style={{ fontSize: 12, fontWeight: "600", color: isDark ? "#00d492" : "#007a55" }}>{ratingLabel}</Text>
-              </View>
-              <Text style={{ fontSize: 10, color: isDark ? tw.gray500 : tw.gray400 }}>{reviewsLabel}</Text>
-            </View>
-          </View>
-          <View style={{ marginTop: 10, flexDirection: "row", gap: 6, paddingLeft: 56 }}>
-            {Array.from({ length: offerIndicatorCount }).map((_, i) => (
-              <View
-                key={`offer-dot-${i}`}
-                style={{ height: 6, width: 6, borderRadius: 999, backgroundColor: i === activeOfferIndicator ? tw.orange500 : isDark ? tw.gray700 : tw.gray200 }}
-              />
-            ))}
-          </View>
-        </Pressable>
-
-        <View style={[styles.filterArea, { borderColor: tw.gray200 }]}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{ borderBottomWidth: 1, borderBottomColor: isDark ? "#101828" : tw.gray100 }}
-            contentContainerStyle={{ gap: 8, paddingTop: 8, paddingBottom: 10, paddingHorizontal: 16 }}
-          >
-            <Pressable
-              onPress={() => setShowFilterSheet(true)}
-              style={[styles.filterBtn, { borderColor: isDark ? tw.gray700 : tw.gray300, backgroundColor: cardBg }]}
-            >
-              <SlidersHorizontal size={16} color={strong} />
-              <Text style={{ fontSize: 14, fontWeight: "500", color: strong }}>Filters</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterArea} contentContainerStyle={styles.filterContent}>
+          <View style={styles.row8}>
+            <Pressable onPress={() => setShowFilterSheet(true)} style={styles.filterBtn}>
+              <SlidersHorizontal size={16} color={tw.gray900} />
+              <Text style={styles.filterText}>Filters</Text>
+              <ChevronDown size={12} color={tw.gray900} />
               {activeFilterCount > 0 ? (
                 <View style={styles.filterCount}>
                   <Text style={{ fontSize: 12, fontWeight: "600", color: "#ffffff" }}>{activeFilterCount}</Text>
                 </View>
               ) : null}
-              <ChevronDown size={12} color={strong} />
             </Pressable>
-            {vegModeOption !== "pure-veg" ? (
-              <Pressable
-                onPress={() => setFilters((p) => ({ ...p, vegNonVeg: p.vegNonVeg === "veg" ? null : "veg" }))}
-                style={[
-                  styles.filterBtn,
-                  styles.pill,
-                  filters.vegNonVeg === "veg"
-                    ? { borderColor: isDark ? tw.green500 : tw.green600, backgroundColor: isDark ? "rgba(20,83,45,0.2)" : tw.green50 }
-                    : { borderColor: isDark ? tw.gray700 : tw.gray300, backgroundColor: cardBg },
-                ]}
-              >
-                <View style={[styles.dot, { backgroundColor: tw.green600 }]} />
-                <Text
-                  style={{
-                    fontSize: 14,
-                    fontWeight: filters.vegNonVeg === "veg" ? "700" : "500",
-                    color: filters.vegNonVeg === "veg" ? (isDark ? "#05df72" : tw.green700) : strong,
-                  }}
-                >
-                  Veg
-                </Text>
-                {filters.vegNonVeg === "veg" ? <X size={12} color={isDark ? tw.gray400 : tw.gray600} /> : null}
-              </Pressable>
-            ) : null}
-            {vegModeOption !== "pure-veg" && !vegMode ? (
-              <Pressable
-                onPress={() => setFilters((p) => ({ ...p, vegNonVeg: p.vegNonVeg === "non-veg" ? null : "non-veg" }))}
-                style={[
-                  styles.filterBtn,
-                  styles.pill,
-                  filters.vegNonVeg === "non-veg"
-                    ? { borderColor: isDark ? tw.red500 : tw.red600, backgroundColor: isDark ? "rgba(127,29,29,0.2)" : tw.red50 }
-                    : { borderColor: isDark ? tw.gray700 : tw.gray300, backgroundColor: cardBg },
-                ]}
-              >
-                <View style={[styles.dot, { backgroundColor: tw.red600 }]} />
-                <Text style={{ fontSize: 14, fontWeight: "500", color: filters.vegNonVeg === "non-veg" ? (isDark ? "#ff6467" : tw.red600) : strong }}>
-                  Non-veg
-                </Text>
-                {filters.vegNonVeg === "non-veg" ? <X size={12} color={isDark ? tw.gray400 : tw.gray600} /> : null}
-              </Pressable>
-            ) : null}
-          </ScrollView>
+            {vegPill("veg", "Veg", tw.green500, styles.vegActive, { color: tw.green700, fontWeight: "700" })}
+            {!vegMode ? vegPill("non-veg", "Non-veg", "#bb4d00", styles.nonVegActive) : null}
+          </View>
           {menuCategories.length > 0 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 8, paddingTop: 2, paddingHorizontal: 16 }}
-              style={{ marginTop: 12 }}
-            >
-              <Pressable onPress={() => setSelectedMenuCategory("all")} style={chip(selectedMenuCategory === "all")}>
-                <Text style={{ fontSize: 14, fontWeight: "600", color: selectedMenuCategory === "all" ? colors.primary : body }}>All</Text>
-              </Pressable>
-              {menuCategories.map((category) => {
+            <View style={styles.row8}>
+              {[{ id: "all", name: "All" }, ...menuCategories].map((category) => {
                 const active = selectedMenuCategory === category.id;
                 return (
-                  <Pressable key={category.id} onPress={() => setSelectedMenuCategory(category.id)} style={chip(active)}>
-                    <CategoryThumb category={category} size={24} radius={999} borderColor="rgba(255,255,255,0.7)" />
-                    <Text style={{ fontSize: 14, fontWeight: "600", color: active ? colors.primary : body }}>{category.name}</Text>
+                  <Pressable
+                    key={category.id}
+                    onPress={() => setSelectedMenuCategory(category.id)}
+                    style={[styles.chip, active && { borderColor: ORANGE, backgroundColor: tw.red50 }]}
+                  >
+                    {category.id === "all" ? null : <CategoryThumb category={category} size={24} radius={999} borderColor="rgba(255,255,255,0.7)" />}
+                    <Text style={{ fontSize: 14, fontWeight: "600", color: active ? ORANGE : tw.gray700 }}>{category.name}</Text>
                   </Pressable>
                 );
               })}
-            </ScrollView>
+            </View>
           ) : null}
-        </View>
+        </ScrollView>
       </View>
 
       {loadingMenuItems && !hasMenu ? (
-        <View style={{ paddingHorizontal: 16, paddingVertical: 24, gap: 16 }}>
-          <View style={[styles.loadBlock, { height: 24, width: 160, borderRadius: 999, backgroundColor: isDark ? tw.gray800 : tw.gray100 }]} />
-          {[0, 1, 2].map((i) => (
-            <View key={i} style={[styles.loadBlock, { backgroundColor: isDark ? tw.gray800 : tw.gray100 }]} />
-          ))}
+        <View style={styles.loading}>
+          <View style={styles.loadBlock} />
+          <View style={styles.loadBlock} />
+          <View style={styles.loadBlock} />
         </View>
       ) : null}
 
-      {hasMenu ? (
-        <View style={{ paddingHorizontal: 16, paddingTop: 24, gap: 24 }}>
-          {filteredSections.length === 0 && hasActiveMenuFilters ? (
-            <View style={[styles.emptyBox, { borderColor: isDark ? tw.gray700 : tw.gray300, backgroundColor: cardBg, paddingVertical: 32 }]}>
-              <Text style={{ fontSize: 14, fontWeight: "500", textAlign: "center", color: body }}>No dishes match the selected filters.</Text>
-              <Text style={{ fontSize: 12, marginTop: 8, textAlign: "center", color: isDark ? tw.gray400 : tw.gray500 }}>
-                Clear filters or try a different combination.
-              </Text>
+      {hasMenu && filteredSections.length === 0 ? (
+        <View style={styles.emptyWrap}>
+          {hasActiveMenuFilters ? (
+            <View style={[styles.emptyBox, { paddingVertical: 32 }]}>
+              <Text style={styles.emptyTitle}>No dishes match the selected filters.</Text>
+              <Text style={styles.emptyText}>Clear filters or try a different combination.</Text>
             </View>
           ) : null}
-          {filteredSections.length === 0 ? (
-            <View style={[styles.emptyBox, { borderRadius: 24, borderColor: isDark ? tw.gray700 : tw.gray300, backgroundColor: cardBg, paddingVertical: 40 }]}>
-              <Text style={{ fontSize: 14, textAlign: "center", color: isDark ? tw.gray400 : tw.gray500 }}>No dishes match the current filters.</Text>
-            </View>
-          ) : null}
+          <View style={[styles.emptyBox, { borderRadius: 24, paddingVertical: 40 }]}>
+            <Text style={{ fontSize: 14, textAlign: "center", color: tw.gray500 }}>No dishes match the current filters.</Text>
+          </View>
         </View>
       ) : null}
     </View>
   );
 
   const footer = (
-    <View style={{ paddingBottom: insets.bottom + 16 }}>
+    <View style={{ paddingBottom: insets.bottom + 120 }}>
       {!loadingMenuItems && menuUnavailable ? (
-        <View style={{ paddingHorizontal: 16, paddingVertical: 24 }}>
-          <View style={[styles.emptyBox, { borderColor: isDark ? tw.gray700 : tw.gray300, backgroundColor: cardBg, paddingVertical: 40 }]}>
-            <Text style={{ fontSize: 14, fontWeight: "500", textAlign: "center", color: body }}>Menu is not available yet.</Text>
-            <Text style={{ fontSize: 12, marginTop: 8, textAlign: "center", color: isDark ? tw.gray400 : tw.gray500 }}>
-              The restaurant has not uploaded its menu.
-            </Text>
+        <View style={styles.emptyWrap}>
+          <View style={[styles.emptyBox, { paddingVertical: 40 }]}>
+            <Text style={styles.emptyTitle}>Menu is not available yet.</Text>
+            <Text style={styles.emptyText}>The restaurant has not uploaded its menu.</Text>
           </View>
         </View>
       ) : null}
       {fssai ? (
-        <View style={[styles.fssai, { borderColor: isDark ? tw.gray800 : tw.gray200, backgroundColor: isDark ? "rgba(255,255,255,0.05)" : "rgba(249,250,251,0.3)" }]}>
-          {/* fssai.png is unrecoverable: the white logo box stays empty. */}
-          <View style={styles.fssaiBox} />
+        <View style={styles.fssai}>
+          <View style={styles.fssaiBox}>
+            <Image source={fssaiLogo} contentFit="contain" style={{ flex: 1 }} />
+          </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 10, fontWeight: "700", letterSpacing: 1, color: isDark ? tw.gray500 : tw.gray400, marginBottom: 4 }}>LICENSE NO.</Text>
-            <Text style={{ fontSize: 14, fontWeight: "600", letterSpacing: 0.35, fontFamily: "monospace", color: isDark ? tw.gray300 : tw.gray600 }}>
-              {fssai}
-            </Text>
+            <Text style={{ fontSize: 10, fontWeight: "700", letterSpacing: 1, color: tw.gray400, marginBottom: 4 }}>LICENSE NO.</Text>
+            <Text style={{ fontSize: 14, fontWeight: "600", letterSpacing: 0.35, fontFamily: "monospace", color: tw.gray600 }}>{fssai}</Text>
           </View>
         </View>
       ) : null}
     </View>
   );
 
-  const renderSectionHeader = ({ section: s }) => {
-    const expanded = expandedSections.has(s.originalIndex);
-    const title = s.isRec ? "Recommended for you" : getSectionDisplayName(s.section);
-    const isFirst = listSections[0]?.key === s.key;
-    return (
-      <View style={[styles.sectionHeader, { marginTop: isFirst ? 24 : 28 }]}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={{ fontSize: 18, fontWeight: "700", color: strong }}>{title}</Text>
-          {!s.isRec && s.section.subtitle ? (
-            <Text style={{ fontSize: 14, color: isDark ? "#51a2ff" : tw.blue600, textDecorationLine: "underline" }}>{s.section.subtitle}</Text>
-          ) : null}
-        </View>
-        <Pressable hitSlop={8} onPress={() => toggleSection(s.originalIndex)} style={{ padding: 4 }}>
-          <ChevronDown size={20} color={isDark ? tw.gray400 : tw.gray600} style={{ transform: [{ rotate: expanded ? "0deg" : "-90deg" }] }} />
-        </Pressable>
+  const renderSectionHeader = ({ section: s }) => (
+    <View style={[styles.sectionHeader, listSections[0]?.key !== s.key && { paddingTop: 24 }]}>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text heading style={{ fontSize: 18, fontWeight: "700", color: tw.gray900 }}>{getSectionDisplayName(s.section)}</Text>
+        {!s.isRec && s.section.subtitle ? (
+          <Text style={{ fontSize: 14, color: tw.blue600, textDecorationLine: "underline" }}>{s.section.subtitle}</Text>
+        ) : null}
       </View>
-    );
-  };
+      <Pressable accessibilityLabel="Show or hide section" hitSlop={10} onPress={() => toggleSection(s.originalIndex)} style={{ padding: 4 }}>
+        <ChevronDown size={20} color={tw.gray600} style={{ transform: [{ rotate: expandedSections.has(s.originalIndex) ? "0deg" : "-90deg" }] }} />
+      </Pressable>
+    </View>
+  );
 
-  const renderItem = ({ item: row, section: s }) => {
+  const renderItem = ({ item: row, index, section: s }) => {
     if (row.type === "empty-rec") {
-      return (
-        <View style={{ paddingVertical: 32, alignItems: "center" }}>
-          <Text style={{ fontSize: 14, color: isDark ? tw.gray400 : tw.gray500 }}>No dish recommended</Text>
-        </View>
-      );
+      return <Text style={{ fontSize: 14, textAlign: "center", paddingVertical: 32, color: tw.gray500 }}>No dish recommended</Text>;
     }
     if (row.type === "loading") {
       return (
-        <View style={{ paddingHorizontal: 20, paddingVertical: 8, gap: 12 }}>
-          <View style={[styles.loadBlock, { backgroundColor: isDark ? tw.gray800 : tw.gray100 }]} />
-          <View style={[styles.loadBlock, { backgroundColor: isDark ? tw.gray800 : tw.gray100 }]} />
+        <View style={{ paddingHorizontal: 36, paddingVertical: 8, gap: 12 }}>
+          <View style={styles.loadBlock} />
+          <View style={styles.loadBlock} />
         </View>
       );
     }
     if (row.type === "sub") {
       return (
-        <View style={[styles.subHeader, { marginTop: row.first ? 4 : 16, marginBottom: row.open ? 12 : 0 }]}>
-          <Text style={{ fontSize: 16, fontWeight: "600", color: strong }}>{row.sub?.name || row.sub?.title || "Subsection"}</Text>
-          <Pressable hitSlop={8} onPress={() => toggleSection(row.subKey)} style={{ padding: 4 }}>
-            <ChevronDown size={16} color={isDark ? tw.gray400 : tw.gray500} style={{ transform: [{ rotate: row.open ? "0deg" : "-90deg" }] }} />
+        <View style={[styles.subHeader, { marginTop: row.first ? 4 : 16, marginBottom: row.open ? 16 : 0 }]}>
+          <Text style={{ fontSize: 16, fontWeight: "600", color: tw.gray900 }}>{row.sub?.name || row.sub?.title || "Subsection"}</Text>
+          <Pressable accessibilityLabel="Show or hide section" hitSlop={10} onPress={() => toggleSection(row.subKey)} style={{ padding: 4 }}>
+            <ChevronDown size={16} color={tw.gray500} style={{ transform: [{ rotate: row.open ? "0deg" : "-90deg" }] }} />
           </Pressable>
         </View>
       );
     }
-    const item = row.item;
-    const quantity = getDishQuantity(item);
-    const disabled = shouldShowGrayscale || isRestaurantOffline;
+    const { item } = row;
+    const id = idOf(item);
     return (
-      <View style={{ paddingHorizontal: 16 }}>
-      <DishCard
-        item={item}
-        restaurant={restaurant}
-        quantity={quantity}
-        disabled={disabled}
-        isRestaurantOffline={isRestaurantOffline}
-        isFavorite={isDishFavorite(item.id || item._id, restaurantKeyId)}
-        highlighted={highlightedDishId === (item.id || item._id)}
-        onPress={() => openItem(item)}
-        onAdd={(e) => !disabled && updateItemQuantity(item, 1, e)}
-        onIncrement={(e) => !disabled && updateItemQuantity(item, quantity + 1, e)}
-        onDecrement={(e) => !disabled && updateItemQuantity(item, Math.max(0, quantity - 1), e)}
-        onBookmark={() => handleBookmarkClick(item)}
-        onShare={() => (s.isRec ? handleSystemShare(item) : openShareModal(dishSharePayload(item)))}
-      />
+      <View style={{ paddingHorizontal: 32 }}>
+        <DishCard
+          item={item}
+          quantity={dishQuantities[id] || 0}
+          disabled={shouldShowGrayscale}
+          updating={Boolean(updating[id])}
+          isFavorite={isDishFavorite(id, restaurantKeyId)}
+          highlighted={highlightedDishId === id}
+          last={s.data[index + 1]?.type !== "item"}
+          onOpen={onOpen}
+          onStep={onStep}
+          onBookmark={onBookmark}
+          onShare={onShare}
+        />
       </View>
     );
   };
 
-  const selectedVariant = selectedItem ? variantFor(selectedItem, selectedVariantId) : null;
-  const selectedQty = selectedItem ? getDishQuantity(selectedItem, selectedVariantId) : 0;
-
   return (
-    <Screen background={pageBg}>
-      <SectionList refreshControl={<ScreenRefreshControl />}
+    <Screen background="#ffffff">
+      <SectionList
+        refreshControl={<ScreenRefreshControl />}
         ref={listRef}
         sections={listSections}
         keyExtractor={(row) => row.key}
@@ -1148,37 +1033,39 @@ function RestaurantDetailsContent() {
         stickySectionHeadersEnabled={false}
         ListHeaderComponent={header}
         ListFooterComponent={footer}
-        style={[{ flex: 1 }, shouldShowGrayscale && { filter: [{ grayscale: 1 }], opacity: 0.75 }]}
+        style={[styles.list, shouldShowGrayscale && { filter: [{ grayscale: 1 }], opacity: 0.75 }]}
         keyboardShouldPersistTaps="handled"
         onEndReachedThreshold={1.5}
         onEndReached={() => setVisibleItemCount((c) => (c >= totalFilteredItems ? c : c + PAGE_SIZE))}
         onScrollToIndexFailed={(info) => {
           listRef.current?.getScrollResponder?.()?.scrollTo?.({ y: info.averageItemLength * info.index, animated: true });
         }}
-        initialNumToRender={12}
-        windowSize={11}
-        extraData={quantities}
+        initialNumToRender={8}
+        windowSize={9}
+        extraData={[dishQuantities, updating, highlightedDishId]}
       />
 
-      <ItemDetailSheet
-        visible={showItemDetail}
-        onClose={() => setShowItemDetail(false)}
-        item={selectedItem}
-        restaurant={restaurant}
-        selectedVariantId={selectedVariantId}
-        onSelectVariant={setSelectedVariantId}
-        quantity={selectedQty}
-        disabled={shouldShowGrayscale}
-        isFavorite={selectedItem ? isDishFavorite(selectedItem.id || selectedItem._id, restaurantKeyId) : false}
-        onBookmark={() => selectedItem && handleBookmarkClick(selectedItem)}
-        onDecrement={(e) => !shouldShowGrayscale && updateItemQuantity(selectedItem, Math.max(0, selectedQty - 1), e, selectedVariant)}
-        onIncrement={(e) => !shouldShowGrayscale && updateItemQuantity(selectedItem, selectedQty + 1, e, selectedVariant)}
-        onAddItem={(e) => {
-          if (shouldShowGrayscale) return;
-          updateItemQuantity(selectedItem, selectedQty + 1, e, selectedVariant);
-          setShowItemDetail(false);
-        }}
-      />
+      {selectedItem ? (
+        <ItemDetailSheet
+          key={idOf(selectedItem)}
+          visible={showItemDetail}
+          onClose={() => setShowItemDetail(false)}
+          item={selectedItem}
+          addons={addons}
+          loadingAddons={loadingAddons}
+          disabled={shouldShowGrayscale}
+          isFavorite={isDishFavorite(idOf(selectedItem), restaurantKeyId)}
+          onBookmark={() => handleBookmarkClick(selectedItem)}
+          onShare={() => {
+            setShowItemDetail(false);
+            openShareModal(dishSharePayload(selectedItem), true);
+          }}
+          onAdd={(item, quantity, e, variant, extras) => {
+            setShowItemDetail(false);
+            changeQuantity(item, quantity, e, variant, { addons: extras, forceAdd: true });
+          }}
+        />
+      ) : null}
       <MenuCategoriesSheet visible={showMenuSheet} onClose={() => setShowMenuSheet(false)} categories={menuCategories} onSelect={onMenuCategory} />
       <FilterSheet
         visible={showFilterSheet}
@@ -1186,7 +1073,6 @@ function RestaurantDetailsContent() {
         filters={filters}
         setFilters={setFilters}
         vegMode={vegMode}
-        vegModeOption={vegModeOption}
         activeFilterCount={activeFilterCount}
       />
       <OffersSheet visible={showOffersSheet} onClose={() => setShowOffersSheet(false)} restaurant={restaurant} />
@@ -1194,7 +1080,7 @@ function RestaurantDetailsContent() {
         visible={showMenuOptionsSheet}
         onClose={() => setShowMenuOptionsSheet(false)}
         restaurant={restaurant}
-        isFavorite={isFavorite(restaurant?.slug || slug || "")}
+        isFavorite={isFavorite(restaurant.slug || slug || "")}
         onToggleCollection={handleAddToCollection}
         onShare={handleShareRestaurant}
       />
@@ -1205,10 +1091,17 @@ function RestaurantDetailsContent() {
         onTarget={openShareTarget}
         onCopy={copyShareLink}
       />
+      <ReplaceCartDialog
+        visible={Boolean(replacePrompt)}
+        currentName={replacePrompt?.name}
+        newName={restaurant.name}
+        loading={replacing}
+        onConfirm={confirmReplace}
+        onCancel={() => setReplacePrompt(null)}
+      />
 
-      {!showScanAnimation ? <MenuFab itemCount={itemCount} onPress={() => setShowMenuSheet(true)} /> : null}
-      {!showScanAnimation ? <AddToCartAnimation bottomOffset={80} linkTo="/food/cart" /> : null}
-      {showScanAnimation ? <MenuScanAnimation duration={2200} onComplete={() => setShowScanAnimation(false)} /> : null}
+      <MenuFab itemCount={itemCount} onPress={() => setShowMenuSheet(true)} />
+      <AddToCartAnimation bottomOffset={80} linkTo="/food/cart" />
     </Screen>
   );
 }
@@ -1249,9 +1142,6 @@ class RestaurantDetailsErrorBoundary extends Component {
   }
 }
 
-// The menu scan animation plays only the first time a restaurant opens in this app session.
-let scanAnimationSeen = false;
-
 function RestaurantDetailsScreen() {
   return (
     <RestaurantDetailsErrorBoundary>
@@ -1262,72 +1152,124 @@ function RestaurantDetailsScreen() {
 
 const styles = StyleSheet.create({
   centerFill: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, paddingHorizontal: 16 },
-  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, gap: 12 },
+  list: { flex: 1, backgroundColor: "#F8F9FA" },
+  row8: { flexDirection: "row", alignItems: "center", gap: 8 },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 24,
+    backgroundColor: "#ffffff",
+  },
+  topRight: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 12 },
   roundBtn: {
-    height: 40,
-    width: 40,
+    height: 44,
+    width: 44,
     borderRadius: 999,
     borderWidth: 1,
+    borderColor: tw.gray200,
+    backgroundColor: "#ffffff",
     alignItems: "center",
     justifyContent: "center",
     boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
   },
-  searchPill: { width: undefined, flexDirection: "row", gap: 8, paddingHorizontal: 16 },
+  searchPill: { width: undefined, flexDirection: "row", gap: 8, paddingHorizontal: 20 },
   searchIcon: { position: "absolute", left: 12, zIndex: 1 },
-  searchInput: { height: 36, borderRadius: 999, borderWidth: 1, paddingLeft: 40, paddingRight: 40, fontSize: 12, paddingVertical: 0 },
+  searchInput: {
+    height: 44,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: ORANGE,
+    backgroundColor: "#ffffff",
+    paddingLeft: 38,
+    paddingRight: 38,
+    paddingVertical: 0,
+    fontSize: 14,
+    color: tw.gray900,
+  },
   searchClear: { position: "absolute", right: 12 },
-  summary: { borderRadius: 24, borderWidth: 1, padding: 16, gap: 16, overflow: "hidden", boxShadow: "0px 16px 40px rgba(15,23,42,0.08)" },
-  summaryBar: { position: "absolute", left: 0, right: 0, top: 0, height: 6 },
-  offlineMenuBadge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: tw.gray400 },
-  ratingPill: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  statusPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  offlineBanner: { borderRadius: 8, borderWidth: 1, borderColor: "#ffccd3", backgroundColor: "#fff1f2", paddingHorizontal: 12, paddingVertical: 8 },
-  discountCard: {
-    borderRadius: 16,
+  main: { paddingHorizontal: 16, paddingTop: 16, gap: 16 },
+  card: {
+    borderRadius: 28,
     borderWidth: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    borderColor: tw.gray100,
+    backgroundColor: "#ffffff",
+    padding: 20,
+    gap: 16,
+    boxShadow: "0px 10px 40px rgba(0,0,0,0.04)",
+  },
+  cardTop: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
+  cardBottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16 },
+  name: { fontSize: 24, lineHeight: 32, fontWeight: "700", letterSpacing: -0.6, marginBottom: 4, color: tw.gray900 },
+  meta: { fontSize: 14, lineHeight: 19, fontWeight: "500", color: tw.gray700 },
+  rating: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: ORANGE },
+  status: { borderRadius: 16, borderWidth: 1, borderColor: "transparent", paddingHorizontal: 16, paddingVertical: 8, backgroundColor: ORANGE },
+  statusOffline: { borderColor: "#ffccd3", backgroundColor: "#ffe4e6" },
+  offlineBanner: { borderRadius: 12, borderWidth: 1, borderColor: "#ffccd3", backgroundColor: "#fff1f2", paddingHorizontal: 16, paddingVertical: 8 },
+  filterArea: { marginHorizontal: -16, borderTopWidth: 1, borderBottomWidth: 1, borderColor: tw.gray200 },
+  filterContent: { flexDirection: "column", gap: 8, paddingHorizontal: 32, paddingVertical: 12 },
+  filterBtn: {
+    height: 32,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    boxShadow: "0px 4px 12px rgba(16,185,129,0.05)",
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: tw.gray300,
+    backgroundColor: "#ffffff",
   },
-  iconBox: { height: 44, width: 44, borderRadius: 16, alignItems: "center", justifyContent: "center" },
-  couponCard: { borderRadius: 16, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 12, boxShadow: "0px 8px 20px rgba(15,23,42,0.08)" },
-  filterArea: { borderTopWidth: 1, borderBottomWidth: 1, marginHorizontal: -16, paddingVertical: 12 },
-  filterBtn: { height: 32, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1 },
+  filterText: { fontSize: 14, fontWeight: "500", color: tw.gray900 },
   pill: { borderRadius: 999 },
+  vegActive: { borderColor: tw.green600, backgroundColor: tw.green50 },
+  nonVegActive: { borderColor: "#bb4d00", backgroundColor: "#fffbeb" },
   filterCount: {
     position: "absolute",
-    top: -6,
-    right: -6,
+    top: -5,
+    right: -5,
     height: 20,
     width: 20,
     borderRadius: 999,
     backgroundColor: tw.red500,
     alignItems: "center",
     justifyContent: "center",
-    zIndex: 10,
   },
   dot: { height: 12, width: 12, borderRadius: 999 },
-  chip: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6 },
-  loadBlock: { height: 96, borderRadius: 16 },
-  emptyBox: { borderRadius: 16, borderWidth: 1, borderStyle: "dashed", paddingHorizontal: 20, alignItems: "center" },
-  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, marginBottom: 4 },
-  subHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: tw.gray300,
+    backgroundColor: "#ffffff",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  loading: { paddingHorizontal: 32, paddingTop: 24, gap: 12 },
+  loadBlock: { height: 96, borderRadius: 16, backgroundColor: tw.gray100 },
+  emptyWrap: { paddingHorizontal: 32, paddingTop: 24, gap: 24 },
+  emptyBox: { borderRadius: 16, borderWidth: 1, borderStyle: "dashed", borderColor: tw.gray300, backgroundColor: "#ffffff", paddingHorizontal: 20, alignItems: "center" },
+  emptyTitle: { fontSize: 14, fontWeight: "500", textAlign: "center", color: tw.gray700 },
+  emptyText: { fontSize: 12, marginTop: 8, textAlign: "center", color: tw.gray500 },
+  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 32, paddingTop: 24, marginBottom: 4 },
+  subHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 32 },
   fssai: {
-    marginTop: 8,
-    marginBottom: 96,
+    marginTop: 32,
     marginHorizontal: 16,
     padding: 16,
     borderTopWidth: 1,
     borderStyle: "dashed",
+    borderColor: tw.gray200,
     borderRadius: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 16,
   },
-  fssaiBox: { height: 48, width: 80, backgroundColor: "#ffffff", borderRadius: 8, borderWidth: 1, borderColor: tw.gray100, boxShadow: "0px 1px 2px rgba(0,0,0,0.05)" },
+  fssaiBox: { height: 48, width: 80, padding: 6, backgroundColor: "#ffffff", borderRadius: 8, borderWidth: 1, borderColor: tw.gray100 },
 });
 
 export default withScreenRefresh(RestaurantDetailsScreen);

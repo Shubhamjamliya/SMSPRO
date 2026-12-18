@@ -1,1 +1,1 @@
-export { QuickSearchScreen as default } from "../../screens/quick/QuickBrowseScreens";
+export { default } from "../../screens/quick/QuickSearchScreen";

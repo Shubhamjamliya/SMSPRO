@@ -3,6 +3,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useState } from "react";
 import { Animated, Easing, StyleSheet } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 
 /**
  * Glint over a box of `width`. The gradient strip is 150% wide and travels from
@@ -68,8 +69,10 @@ export function FadeInUp({ delay = 0, duration = 350, style, children }) {
 
 /** Repeating keyframe loop: returns an Animated.Value cycling 0 → 1 over `duration` (optionally ping-pong). */
 export function useLoop(duration, { delay = 0, linear = false, pingPong = false, native = true } = {}) {
+  const still = useReducedMotion();
   const [v] = useState(() => new Animated.Value(0));
   useEffect(() => {
+    if (still) return undefined;
     const easing = linear ? Easing.linear : Easing.inOut(Easing.ease);
     const cfg = { easing, useNativeDriver: native };
     const step = pingPong
@@ -81,7 +84,7 @@ export function useLoop(duration, { delay = 0, linear = false, pingPong = false,
     const anim = Animated.sequence([Animated.delay(delay), Animated.loop(step)]);
     anim.start();
     return () => anim.stop();
-  }, [v, duration, delay, linear, pingPong, native]);
+  }, [v, duration, delay, linear, pingPong, native, still]);
   return v;
 }
 

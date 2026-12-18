@@ -3,10 +3,10 @@
 import { Platform } from "react-native";
 import RazorpayCheckout from "react-native-razorpay";
 import { getProfile } from "../api/profile";
-import { cancelOrder, verifyPayment } from "../api/orders";
+import { getOrderDetails, markPaymentFailed, verifyPayment } from "../api/orders";
 import { verifyWalletTopupPayment } from "../api/wallet";
 import { getCompanyNameAsync } from "../context/AppSettingsContext";
-import { ASSET_ORIGIN } from "../config";
+import { WEB_ORIGIN } from "../config";
 
 export const PAYMENT_CANCELLED = "PAYMENT_CANCELLED";
 export const PAYMENT_FAILED = "PAYMENT_FAILED";
@@ -63,7 +63,7 @@ export async function openRazorpayCheckout({ razorpay, name, description, image,
     order_id: razorpay.orderId,
     name: name || "SMSPRO",
     description: description || "Order Payment",
-    image: image || `${ASSET_ORIGIN}/logo.png`,
+    image: image || `${WEB_ORIGIN}/logo.png`,
     prefill: {
       name: prefill.name || "",
       email: prefill.email || "",
@@ -88,58 +88,62 @@ export async function openRazorpayCheckout({ razorpay, name, description, image,
 
 const lastTenDigits = (phone) => String(phone || "").replace(/\D/g, "").slice(-10);
 
+const PAID = ["paid", "captured", "authorized", "settled"];
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Closing the gateway can report "cancelled" after the money was already captured,
+// so ask the server a few times before calling an order unpaid (web: pollOrderPaidAfterDismiss).
+async function wasPaidAfterDismiss(orderRef) {
+  for (let i = 0; i < 4; i += 1) {
+    await wait(i === 0 ? 700 : 900);
+    try {
+      const res = await getOrderDetails(orderRef, { force: true });
+      const order = res?.data?.order || res?.data;
+      if (PAID.includes(String(order?.payment?.status || order?.paymentStatus || "").toLowerCase())) return true;
+    } catch {
+      // keep asking
+    }
+  }
+  return false;
+}
+
 /**
- * Cart.jsx online payment after POST /food/orders returned {order, razorpay}.
- * prefill: {name, email, phone} (Cart uses recipient name/phone, else profile).
- * Resolves {status: "paid", order, verify} or {status: "cancelled"|"failed", message, cancelled}
- * after auto-cancelling the unpaid order with the web's reasons. Verification errors throw.
+ * Online payment for an order the server returned with {order, razorpay} (checkout or retry).
+ * prefill: {name, email, phone}. Resolves {status: "paid"} or {status: "cancelled" | "failed", message};
+ * an unpaid order is never cancelled here, the customer retries from the order page.
+ * Verification errors throw.
  */
 export async function payForOrder({ order, razorpay, restaurantId, userId, prefill = {} }) {
   const orderRef = order?._id || order?.id || order?.orderMongoId;
+  if (!orderRef) throw new Error("Unable to verify payment: missing order id from create-order response");
   const companyName = await getCompanyNameAsync();
   let result;
   try {
     result = await openRazorpayCheckout({
       razorpay,
       name: companyName,
-      description: `Order ${order?._id || order?.orderId} - ₹${(Number(razorpay?.amount || 0) / 100).toFixed(2)}`,
+      description: `Order ${orderRef} - ₹${(Number(razorpay?.amount || 0) / 100).toFixed(2)}`,
       prefill: { name: prefill.name || "", email: prefill.email || "", contact: lastTenDigits(prefill.phone) },
-      notes: { orderId: order?._id || order?.orderId, userId: userId || "", restaurantId: restaurantId || "unknown" },
+      notes: { orderId: orderRef, userId: userId || "", restaurantId: restaurantId || "unknown" },
     });
   } catch (err) {
-    const cancelled = isPaymentCancelled(err);
-    let cancelFailed = false;
-    if (orderRef) {
-      try {
-        await cancelOrder(orderRef, {
-          reason: cancelled ? "User closed payment gateway without paying" : "Payment failed or was not completed",
-        });
-      } catch {
-        cancelFailed = true;
-      }
+    if (isPaymentCancelled(err)) {
+      if (await wasPaidAfterDismiss(orderRef)) return { status: "paid" };
+      return { status: "cancelled", message: "Payment not completed. You can retry from this order." };
     }
-    return {
-      status: cancelled ? "cancelled" : "failed",
-      cancelled,
-      cancelFailed,
-      message: cancelled
-        ? cancelFailed
-          ? "Payment was not completed. If you see a pending order, please cancel it manually."
-          : "Payment was not completed. No order has been placed."
-        : err.message,
-    };
+    await markPaymentFailed(orderRef, { note: err.message || "Online payment failed" }).catch(() => {});
+    return { status: "failed", message: err.message || "Payment failed. Please try again." };
   }
-  if (!orderRef) throw new Error("Unable to verify payment: missing order id from create-order response");
   const verify = await verifyPayment({ orderId: orderRef, ...result });
   if (!verify?.success) throw new Error(verify?.message || "Payment verification failed");
-  return { status: "paid", order, verify };
+  return { status: "paid" };
 }
 
 /**
  * AddMoneyModal.jsx: amount in rupees, razorpay from POST /food/user/wallet/topup/order.
  * Resolves {status: "paid", wallet} or {status: "cancelled"|"failed", message}. Verification errors throw.
  */
-export async function payForWalletTopup({ amount, razorpay }) {
+export async function payForWalletTopup({ amount, razorpay, sourceModule }) {
   const amountNum = Number(amount);
   let user = {};
   try {
@@ -156,13 +160,13 @@ export async function payForWalletTopup({ amount, razorpay }) {
       name: companyName,
       description: `Wallet Top-up - ₹${amountNum.toFixed(2)}`,
       prefill: { name: user.name || "", email: user.email || "", contact: lastTenDigits(user.phone) },
-      notes: { type: "wallet_topup", amount: amountNum.toString() },
+      notes: { type: "wallet_topup", amount: amountNum.toString(), ...(sourceModule ? { sourceModule } : {}) },
     });
   } catch (err) {
     const cancelled = isPaymentCancelled(err);
     return { status: cancelled ? "cancelled" : "failed", cancelled, message: err.message };
   }
-  const verify = await verifyWalletTopupPayment({ ...result, amount: amountNum });
+  const verify = await verifyWalletTopupPayment({ ...result, amount: amountNum, ...(sourceModule ? { sourceModule } : {}) });
   return { status: "paid", wallet: verify?.data?.wallet, verify };
 }
 

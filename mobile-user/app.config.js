@@ -17,16 +17,16 @@ module.exports = {
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     runtimeVersion: "1.0.0",
-    owner: "riturajsinghchouhan",
-    extra: { eas: { projectId: "65dde54c-f302-48be-9898-a013c07ca4f1" } },
-    updates: { url: "https://u.expo.dev/65dde54c-f302-48be-9898-a013c07ca4f1" },
+    owner: "amankuril",
+    updates: { url: "https://u.expo.dev/d0bf34d2-c600-484d-9975-61d6082fffc5" },
+    extra: { eas: { projectId: "d0bf34d2-c600-484d-9975-61d6082fffc5" } },
     android: {
       package: "com.smspro.user",
       versionCode: 1,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
-        backgroundColor: "#000000",
+        backgroundColor: "#080809",
       },
       googleServicesFile,
       permissions: [
@@ -63,7 +63,7 @@ module.exports = {
           image: "./assets/splash-native.png",
           imageWidth: 288,
           resizeMode: "contain",
-          backgroundColor: "#000000",
+          backgroundColor: "#080809",
         },
       ],
       [
@@ -81,6 +81,7 @@ module.exports = {
             "SMSPRO SOS sends your location to your family when you hold both volume buttons, even if the app is closed.",
         },
       ],
+      ["expo-camera", { cameraPermission: "Allow SMSPRO to use the camera to scan QR codes.", microphonePermission: false, recordAudioAndroid: false }],
       [
         "expo-image-picker",
         { photosPermission: "Allow SMSPRO to choose a profile photo.", cameraPermission: "Allow SMSPRO to take a profile photo." },
@@ -89,7 +90,7 @@ module.exports = {
         "expo-notifications",
         {
           icon: "./assets/notification-icon.png",
-          color: "#FF6A00",
+          color: "#E8732C",
           defaultChannel: "default",
           sounds: ["./assets/sounds/zomato_sms.mp3"],
         },

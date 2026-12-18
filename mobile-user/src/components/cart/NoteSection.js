@@ -1,70 +1,37 @@
-// "Add note for restaurant" / cutlery toggles and the restaurant-instructions box (Cart.jsx).
-import { Utensils } from "lucide-react-native";
+// Delivery-partner note and cutlery choice.
+import { FileText, Utensils } from "lucide-react-native";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
-import { inputFont, Text } from "../ui";
-import { radius } from "../../theme/tokens";
-import { useCartPalette } from "./palette";
+import { Text, inputFont } from "../ui";
+import { C, cs } from "./cartStyles";
 
-export default function NoteSection({
-  restaurantNote,
-  onChangeNote,
-  showNoteInput,
-  onToggleNoteInput,
-  sendCutlery,
-  onToggleCutlery,
-}) {
-  const p = useCartPalette();
+export default function NoteSection({ note, onChangeNote, open, onToggle, cutlery, onToggleCutlery }) {
   return (
     <>
-      <View style={[p.cardStyle, styles.row]}>
-        <Pressable onPress={onToggleNoteInput} style={[styles.pill, { flex: 1, borderColor: p.border }]}>
-          <Utensils size={16} color={p.t600} />
-          <Text numberOfLines={1} style={[styles.pillText, { color: p.isDark ? "#d1d5dc" : "#4a5565", flex: 1 }]}>
-            {restaurantNote || "Add note for restaurant"}
-          </Text>
+      <View style={[cs.card, styles.card]}>
+        <Pressable onPress={onToggle} style={styles.chip}>
+          <FileText size={14} color={C.g700} />
+          <Text numberOfLines={1} style={[cs.t12, cs.flex, styles.text]}>{note || "Add a note for the delivery partner"}</Text>
         </Pressable>
-        <Pressable
-          onPress={onToggleCutlery}
-          style={[
-            styles.pill,
-            sendCutlery
-              ? { borderColor: p.border }
-              : { borderColor: p.isDark ? p.primary + "80" : p.primary, backgroundColor: p.plumTint },
-          ]}
-        >
-          <Utensils size={16} color={sendCutlery ? p.t600 : p.primary} />
-          <Text style={[styles.pillText, { color: sendCutlery ? (p.isDark ? "#d1d5dc" : "#4a5565") : p.primary }]}>
-            {sendCutlery ? "Send cutlery" : "Don't send"}
-          </Text>
+        <Pressable onPress={onToggleCutlery} style={[styles.chip, !cutlery && styles.off]}>
+          <Utensils size={14} color={cutlery ? C.g700 : C.orange} />
+          <Text style={[cs.t12, styles.text, !cutlery && cs.orange]}>{cutlery ? "Send cutlery" : "Don't send cutlery"}</Text>
         </Pressable>
       </View>
-
-      {showNoteInput ? (
-        <View
-          style={[
-            styles.noteBox,
-            { backgroundColor: p.card, borderColor: p.cardBorder },
-          ]}
-        >
-          <Text style={[styles.noteLabel, { color: p.t500 }]}>Restaurant instructions</Text>
+      {open ? (
+        <View style={[cs.card, cs.pad]}>
+          <Text style={[cs.t11, { color: C.g500, fontWeight: "500", marginBottom: 6 }]}>Delivery instructions</Text>
           <TextInput
-            value={restaurantNote}
+            value={note}
             onChangeText={onChangeNote}
-            placeholder="Eg. Don't add onions, make it extra spicy, etc."
-            placeholderTextColor={p.t400}
-            selectionColor={p.primary}
+            placeholder="Eg. Call when outside, ring bell once, leave at gate"
+            placeholderTextColor={C.g400}
             multiline
             maxLength={240}
-            textAlignVertical="top"
-            style={[
-              styles.textarea,
-              inputFont,
-              { borderColor: p.border, backgroundColor: p.inputBg, color: p.t900 },
-            ]}
+            style={[cs.input, inputFont, styles.area]}
           />
-          <View style={styles.noteFooter}>
-            <Text style={[styles.small, { color: p.t500 }]}>Note for restaurant.</Text>
-            <Text style={[styles.small, { color: p.t400 }]}>{restaurantNote.length}/240</Text>
+          <View style={[cs.between, { marginTop: 6, gap: 12 }]}>
+            <Text style={[cs.t10, { color: C.g500 }]}>Visible to the delivery partner.</Text>
+            <Text style={[cs.t10, { color: C.g400 }]}>{`${note.length}/240`}</Text>
           </View>
         </View>
       ) : null}
@@ -73,20 +40,9 @@ export default function NoteSection({
 }
 
 const styles = StyleSheet.create({
-  row: { paddingVertical: 16, flexDirection: "row", gap: 12 },
-  pill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderRadius: radius.md,
-  },
-  pillText: { fontSize: 14 },
-  noteBox: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.md, borderWidth: 1 },
-  noteLabel: { fontSize: 12, fontWeight: "500", marginBottom: 8 },
-  textarea: { borderWidth: 1, borderRadius: radius.md, padding: 12, fontSize: 14, height: 80 },
-  noteFooter: { marginTop: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  small: { fontSize: 11 },
+  card: { gap: 8, paddingHorizontal: 12, paddingVertical: 10 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, borderWidth: 1, borderColor: C.g100, backgroundColor: C.g50, paddingHorizontal: 10, paddingVertical: 8 },
+  off: { borderColor: "rgba(255,106,0,0.5)", backgroundColor: C.tint },
+  text: { fontWeight: "600", color: C.g700 },
+  area: { height: 80, textAlignVertical: "top", borderColor: C.g100, backgroundColor: C.g50, paddingHorizontal: 10 },
 });

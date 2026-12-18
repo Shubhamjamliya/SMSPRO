@@ -1,292 +1,91 @@
-// Port of Frontend/src/modules/Food/pages/user/dining/TableBookingSuccess.jsx (/dining/book-success).
-// No header; without a booking in the navigation state it goes back to Dining, as on web.
+// Booking ticket (web Food/pages/user/dining/TableBookingSuccess.jsx).
 import { router } from "expo-router";
-import { Calendar, CheckCircle2, Clock, Home, Info, List, MapPin, Users } from "lucide-react-native";
+import { Calendar, CheckCircle2, Clock, Home, List, MapPin, Share2, Users } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import FadeInUp from "../../components/account/FadeInUp";
 import DashedLine from "../../components/orders/DashedLine";
 import { AppImage, Confetti, Screen, Text } from "../../components/ui";
-import { useTheme } from "../../theme/ThemeContext";
+import { useCompanyName } from "../../context/AppSettingsContext";
 import { tw } from "../../theme/tokens";
-import { NAV_KEYS, formatBookingLocation, formatDayMonthYear, getNavState, pal } from "./diningLib";
+import { formatBookingLocation, formatDayMonthYear, getNavState, NAV_KEYS } from "./diningLib";
 
-function PopIn({ style, children }) {
-  const [value] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    const anim = Animated.spring(value, { toValue: 1, useNativeDriver: true });
-    anim.start();
-    return () => anim.stop();
-  }, [value]);
-  return (
-    <Animated.View
-      style={[style, { opacity: value, transform: [{ scale: value.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }] }]}
-    >
-      {children}
-    </Animated.View>
-  );
-}
-
-function FadeIn({ delay, style, children }) {
-  const [value] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    const anim = Animated.timing(value, { toValue: 1, duration: 300, delay, useNativeDriver: true });
-    anim.start();
-    return () => anim.stop();
-  }, [value, delay]);
-  return <Animated.View style={[style, { opacity: value }]}>{children}</Animated.View>;
-}
-
-function TicketField({ label, icon: Icon, children, isDark }) {
-  return (
-    <View style={styles.field}>
-      <Text style={[styles.fieldLabel, { color: isDark ? pal.slate500 : pal.slate400 }]}>{label}</Text>
-      <View style={styles.fieldRow}>
-        {Icon ? <Icon size={16} color={pal.red500} /> : null}
-        {children}
-      </View>
-    </View>
-  );
-}
+const ORANGE = "#FF6A00";
+const Field = ({ label, Icon, value, children }) => (
+  <View style={{ width: "50%", gap: 4 }}>
+    <Text style={{ fontSize: 10, lineHeight: 15, fontWeight: "700", letterSpacing: 0.5, color: tw.slate400 }}>{label}</Text>
+    {children || <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Icon size={16} color={tw.red500} /><Text style={{ fontSize: 16, lineHeight: 24, fontWeight: "700", color: tw.gray800 }}>{value}</Text></View>}
+  </View>
+);
 
 export default function TableBookingSuccessScreen() {
-  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
-  const [{ booking } = {}] = useState(() => getNavState(NAV_KEYS.success) || {});
-  const [imageFailed, setImageFailed] = useState(false);
-
+  const company = useCompanyName();
+  const [booking] = useState(() => getNavState(NAV_KEYS.success)?.booking);
   useEffect(() => {
     if (!booking) router.replace("/food/dining");
   }, [booking]);
-
   if (!booking) return null;
 
-  const isPending = booking.status === "pending";
-  const bookingDate = new Date(booking.date);
-  const formattedDate = Number.isNaN(bookingDate.getTime()) ? "Invalid Date" : formatDayMonthYear(bookingDate);
-  const pageBg = isDark ? pal.slate950 : "#ffffff";
-  const strong = { color: isDark ? pal.slate200 : tw.gray800 };
-  const image = booking.restaurant?.image || booking.restaurant?.profileImage?.url || "";
-
+  const pending = booking.status === "pending";
+  const place = booking.restaurant || {};
+  const date = formatDayMonthYear(new Date(booking.date));
+  const share = () => Share.share({ message: `${place.name}\n${date}, ${booking.timeSlot}, ${booking.guests} People\nBooking ID: ${booking.bookingId}` }).catch(() => {});
   return (
-    <Screen background={pageBg} edges={["top"]}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 96 + insets.bottom }]} showsVerticalScrollIndicator={false}>
-        <PopIn
-          style={[
-            styles.statusCircle,
-            { backgroundColor: isPending ? (isDark ? "rgba(69,26,3,0.2)" : pal.amber50) : isDark ? pal.slate900 : "#F9F9FB" },
-          ]}
-        >
-          {isPending ? <Clock size={48} color={pal.amber500} /> : <CheckCircle2 size={48} color={colors.primary} />}
-        </PopIn>
-
-        <FadeInUp from={20} delay={200} style={styles.headline}>
-          <Text style={[styles.title, { color: isDark ? pal.slate100 : tw.gray900 }]}>
-            {isPending ? "Booking Requested!" : "Seat Confirmed!"}
-          </Text>
-          <Text style={[styles.subtitle, { color: isDark ? pal.slate400 : tw.gray500 }]}>
-            {isPending ? "Waiting for restaurant approval" : "Your table is ready for you"}
-          </Text>
-          <View
-            style={[
-              styles.idPill,
-              {
-                backgroundColor: isDark ? pal.slate900 : "#F9F9FB",
-                borderColor: isDark ? "rgba(192,132,252,0.2)" : colors.primary + "33",
-              },
-            ]}
-          >
-            <Text style={[styles.idText, { color: isDark ? pal.purple400 : colors.primary }]}>BOOKING ID: {booking.bookingId}</Text>
-          </View>
-
-          {isPending ? (
-            <View
-              style={[
-                styles.pendingNote,
-                {
-                  backgroundColor: isDark ? "rgba(69,26,3,0.2)" : pal.amber50,
-                  borderColor: isDark ? "rgba(120,53,15,0.3)" : pal.amber100,
-                },
-              ]}
-            >
-              <View style={styles.pendingIcon}>
-                <Info size={16} color={pal.amber600} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.pendingTitle, { color: isDark ? pal.amber300 : pal.amber900 }]}>Waiting for Confirmation</Text>
-                <Text style={[styles.pendingBody, { color: isDark ? "rgba(251,191,36,0.8)" : pal.amber700 }]}>
-                  The restaurant will review and approve your request shortly. You&apos;ll be notified of the status.
-                </Text>
-              </View>
-            </View>
-          ) : null}
+    <Screen background="#ffffff">
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, alignItems: "center", justifyContent: "center", padding: 24, paddingBottom: 32 + insets.bottom }}>
+        <FadeInUp from={0} style={styles.circle}><CheckCircle2 size={48} color={ORANGE} /></FadeInUp>
+        <FadeInUp from={20} delay={200} style={{ alignItems: "center", gap: 8, marginBottom: 40 }}>
+          <Text heading style={{ fontSize: 30, lineHeight: 36, fontWeight: "700", color: tw.gray900 }}>{pending ? "Booking Requested!" : "Seat Confirmed!"}</Text>
+          <Text style={{ fontSize: 16, lineHeight: 24, fontWeight: "500", letterSpacing: 0.4, color: tw.gray500 }}>{pending ? "Awaiting restaurant's approval" : "Your table is ready for you"}</Text>
+          <View style={styles.id}><Text style={{ fontSize: 12, lineHeight: 16, fontWeight: "700", letterSpacing: 1.2, color: ORANGE }}>BOOKING ID: {booking.bookingId}</Text></View>
         </FadeInUp>
-
-        <FadeInUp from={30} delay={400} style={{ width: "100%", maxWidth: 384 }}>
-          <View
-            style={[
-              styles.ticket,
-              {
-                backgroundColor: isDark ? pal.slate900 : pal.slate50,
-                borderColor: isDark ? pal.slate800 : pal.slate100,
-                boxShadow: isDark ? "none" : "0px 20px 25px -5px rgba(226,232,240,1), 0px 8px 10px -6px rgba(226,232,240,1)",
-              },
-            ]}
-          >
-            <View style={styles.ticketInner}>
-              <View style={styles.restaurantRow}>
-                <View
-                  style={[
-                    styles.thumbBox,
-                    { backgroundColor: isDark ? pal.slate800 : "#ffffff", borderColor: isDark ? pal.slate700 : pal.slate100 },
-                  ]}
-                >
-                  {image && !imageFailed ? (
-                    <AppImage
-                      src={image}
-                      width={56}
-                      placeholderType="none"
-                      style={[styles.thumb, { backgroundColor: "transparent" }]}
-                      onError={() => setImageFailed(true)}
-                    />
-                  ) : null}
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text numberOfLines={1} style={[styles.restaurantName, { color: isDark ? pal.slate100 : tw.gray900 }]}>
-                    {booking.restaurant?.name || "The Great SMSPRO Restaurant"}
-                  </Text>
-                  <View style={styles.addressRow}>
-                    <MapPin size={12} color={isDark ? pal.slate500 : tw.gray400} />
-                    <Text numberOfLines={1} style={[styles.address, { color: isDark ? pal.slate500 : tw.gray400 }]}>
-                      {formatBookingLocation(booking.restaurant?.location)}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-
-              <DashedLine color={isDark ? pal.slate800 : pal.slate200} />
-              <View style={styles.fields}>
-                <TicketField label="DATE" icon={Calendar} isDark={isDark}>
-                  <Text style={[styles.fieldValue, strong]}>{formattedDate}</Text>
-                </TicketField>
-                <TicketField label="TIME" icon={Clock} isDark={isDark}>
-                  <Text style={[styles.fieldValue, strong]}>{booking.timeSlot}</Text>
-                </TicketField>
-                <TicketField label="GUESTS" icon={Users} isDark={isDark}>
-                  <Text style={[styles.fieldValue, strong]}>{booking.guests} People</Text>
-                </TicketField>
-                <TicketField label="STATUS" isDark={isDark}>
-                  <View style={[styles.statusBadge, { backgroundColor: isPending ? pal.amber500 : pal.emerald500 }]}>
-                    <Text style={styles.statusBadgeText}>{isPending ? "PENDING" : "CONFIRMED"}</Text>
-                  </View>
-                </TicketField>
-              </View>
-              <DashedLine color={isDark ? pal.slate800 : pal.slate200} />
-
-              {/* Circle cutouts for the ticket look */}
-              <View style={[styles.cutout, { left: -12, backgroundColor: pageBg, borderColor: isDark ? pal.slate800 : pal.slate100 }]} />
-              <View style={[styles.cutout, { right: -12, backgroundColor: pageBg, borderColor: isDark ? pal.slate800 : pal.slate100 }]} />
+        <FadeInUp from={30} delay={400} style={styles.ticket}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+            <View style={styles.photo}>{place.image ? <AppImage src={place.image} width={56} placeholderType="none" style={{ width: 54, height: 54, borderRadius: 14, overflow: "hidden" }} /> : null}</View>
+            <View style={{ flex: 1 }}>
+              <Text heading numberOfLines={1} style={{ fontSize: 18, lineHeight: 28, fontWeight: "700", color: tw.gray900 }}>{place.name}</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}><MapPin size={12} color={tw.gray400} /><Text numberOfLines={1} style={{ flex: 1, fontSize: 12, lineHeight: 16, color: tw.gray400 }}>{formatBookingLocation(place.location)}</Text></View>
             </View>
           </View>
+          <DashedLine color={tw.slate200} style={{ marginTop: 24 }} />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 16, paddingVertical: 24 }}>
+            <Field label="DATE" Icon={Calendar} value={date} />
+            <Field label="TIME" Icon={Clock} value={booking.timeSlot} />
+            <Field label="GUESTS" Icon={Users} value={`${booking.guests} People`} />
+            <Field label="STATUS">
+              <View style={[styles.status, pending ? { backgroundColor: "#fef3c6", borderColor: "#fee685" } : { backgroundColor: "#d0fae5", borderColor: "#a4f4cf" }]}>
+                <Text style={{ fontSize: 10, lineHeight: 15, fontWeight: "700", color: pending ? "#bb4d00" : "#007a55" }}>{String(booking.status || "pending").toUpperCase()}</Text>
+              </View>
+            </Field>
+          </View>
+          <DashedLine color={tw.slate200} style={{ marginBottom: 24 }} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#4f39f6" }} />
+            <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "700", color: "#4f39f6" }}>10% Cashback with {company} Pay</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Share booking" hitSlop={10} onPress={share}><Share2 size={20} color="#4f39f6" /></Pressable>
+          </View>
+          <View style={[styles.hole, { left: -13 }]} />
+          <View style={[styles.hole, { right: -13 }]} />
         </FadeInUp>
-
-        <FadeIn delay={600} style={styles.actions}>
-          <Pressable onPress={() => router.push("/food/bookings")} style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.9 }]}>
-            <List size={20} color="#ffffff" />
-            <Text style={styles.primaryBtnText}>View My Bookings</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => router.push("/food")}
-            style={({ pressed }) => [
-              styles.secondaryBtn,
-              {
-                backgroundColor: isDark ? (pressed ? pal.slate800 : pal.slate900) : pressed ? pal.slate50 : "#ffffff",
-                borderColor: isDark ? pal.slate800 : pal.slate100,
-              },
-            ]}
-          >
-            <Home size={20} color={isDark ? pal.slate300 : pal.slate600} />
-            <Text style={[styles.secondaryBtnText, { color: isDark ? pal.slate300 : pal.slate600 }]}>Go to Home</Text>
-          </Pressable>
-        </FadeIn>
+        <FadeInUp from={0} delay={600} style={{ marginTop: 48, width: "100%", maxWidth: 384, gap: 12 }}>
+          <Pressable accessibilityRole="button" onPress={() => router.replace("/food/bookings")} style={[styles.button, { backgroundColor: tw.red500 }]}><List size={20} color="#ffffff" /><Text style={{ fontSize: 18, fontWeight: "700", color: "#ffffff" }}>View My Bookings</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.dismissTo("/food")} style={[styles.button, { borderWidth: 2, borderColor: tw.slate100 }]}><Home size={20} color={tw.slate600} /><Text style={{ fontSize: 18, fontWeight: "700", color: tw.slate600 }}>Go to Home</Text></Pressable>
+        </FadeInUp>
+        <Text style={{ marginTop: 32, textAlign: "center", fontSize: 10, lineHeight: 15, fontWeight: "700", letterSpacing: 1, color: tw.slate300 }}>SHOW THIS TICKET AT THE RESTAURANT FOR A SMOOTH ENTRY</Text>
       </ScrollView>
-
-      <Text style={[styles.footerNote, { bottom: 40 + insets.bottom }]}>SHOW THIS TICKET AT THE RESTAURANT FOR A SMOOTH ENTRY</Text>
-      <Confetti count={120} duration={3000} />
+      <Confetti />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-  statusCircle: { width: 80, height: 80, borderRadius: 999, alignItems: "center", justifyContent: "center", marginBottom: 24 },
-  headline: { alignItems: "center", gap: 8, marginBottom: 40 },
-  title: { fontSize: 30, lineHeight: 36, fontWeight: "900", textAlign: "center" },
-  subtitle: { fontSize: 16, fontWeight: "500", fontStyle: "italic", letterSpacing: 0.4, textAlign: "center" },
-  idPill: { marginTop: 8, borderRadius: 999, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 4 },
-  idText: { fontSize: 12, fontWeight: "700", letterSpacing: 1.2 },
-  pendingNote: {
-    marginTop: 24,
-    maxWidth: 320,
-    flexDirection: "row",
-    gap: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 16,
-    boxShadow: "0px 1px 2px rgba(254,243,199,0.5)",
-  },
-  pendingIcon: { alignSelf: "flex-start", backgroundColor: pal.amber100, padding: 8, borderRadius: 12 },
-  pendingTitle: { fontSize: 12, fontWeight: "700" },
-  pendingBody: { marginTop: 4, fontSize: 10, lineHeight: 16 },
-  ticket: { borderRadius: 24, borderWidth: 1 },
-  ticketInner: { padding: 24, gap: 24 },
-  restaurantRow: { flexDirection: "row", alignItems: "center", gap: 16 },
-  thumbBox: { width: 64, height: 64, borderRadius: 16, borderWidth: 1, padding: 4 },
-  thumb: { flex: 1, borderRadius: 12 },
-  restaurantName: { fontSize: 18, fontWeight: "900" },
-  addressRow: { marginTop: 2, flexDirection: "row", alignItems: "center", gap: 4 },
-  address: { flex: 1, fontSize: 12 },
-  fields: { flexDirection: "row", flexWrap: "wrap", rowGap: 16, marginVertical: 0 },
-  field: { width: "50%", gap: 4, paddingRight: 8 },
-  fieldLabel: { fontSize: 10, fontWeight: "700", letterSpacing: 0.5 },
-  fieldRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  fieldValue: { fontSize: 14, fontWeight: "700" },
-  statusBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
-  statusBadgeText: { fontSize: 10, fontWeight: "900", letterSpacing: 1, color: "#ffffff" },
-  cutout: { position: "absolute", top: "50%", marginTop: -12, width: 24, height: 24, borderRadius: 999, borderWidth: 1 },
-  actions: { marginTop: 48, width: "100%", maxWidth: 384, gap: 12 },
-  primaryBtn: {
-    height: 56,
-    width: "100%",
-    borderRadius: 16,
-    backgroundColor: pal.red500,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    boxShadow: "0px 20px 25px -5px rgba(254,226,226,1), 0px 8px 10px -6px rgba(254,226,226,1)",
-  },
-  primaryBtnText: { fontSize: 18, fontWeight: "700", color: "#ffffff" },
-  secondaryBtn: {
-    height: 56,
-    width: "100%",
-    borderRadius: 16,
-    borderWidth: 2,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  secondaryBtnText: { fontSize: 18, fontWeight: "700" },
-  footerNote: {
-    position: "absolute",
-    left: 40,
-    right: 40,
-    textAlign: "center",
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 1,
-    color: pal.slate300,
-  },
+  circle: { width: 80, height: 80, borderRadius: 40, marginBottom: 24, backgroundColor: "#fef2f2", alignItems: "center", justifyContent: "center" },
+  id: { marginTop: 8, borderRadius: 999, borderWidth: 1, borderColor: "rgba(255,106,0,0.2)", backgroundColor: "#fef2f2", paddingHorizontal: 16, paddingVertical: 4 },
+  ticket: { width: "100%", maxWidth: 384, borderRadius: 32, borderWidth: 1, borderColor: tw.slate100, backgroundColor: tw.slate50, padding: 24, overflow: "hidden" },
+  photo: { width: 64, height: 64, borderRadius: 24, borderWidth: 1, borderColor: tw.slate100, backgroundColor: "#ffffff", padding: 4 },
+  status: { alignSelf: "flex-start", borderRadius: 10, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 2 },
+  hole: { position: "absolute", top: "50%", width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: tw.slate100, backgroundColor: "#ffffff" },
+  button: { height: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 24 },
 });

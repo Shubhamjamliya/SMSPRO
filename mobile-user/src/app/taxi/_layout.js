@@ -1,4 +1,4 @@
-// Taxi (web /taxi/*). Booking and rides need a signed-in rider.
+// Taxi (web /taxi/*).
 import { Stack } from "expo-router";
 import { ModuleTheme } from "../../components/kit";
 

@@ -54,7 +54,7 @@ export function ModuleTheme({ module, children }) {
   const theme = MODULE_THEMES[module] || MODULE_THEMES.construction;
   return (
     <ModuleThemeContext.Provider value={theme}>
-      <FontScope family="inter">{children}</FontScope>
+      <FontScope family={module === "serviceProvider" ? "outfit" : "inter"}>{children}</FontScope>
     </ModuleThemeContext.Provider>
   );
 }

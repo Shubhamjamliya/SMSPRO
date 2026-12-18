@@ -15,8 +15,7 @@ export function useVoiceSearch(onResult) {
     if (!activeRef.current) return;
     try {
       ExpoSpeechRecognitionModule.stop();
-    } catch (e) {
-      console.warn("Speech recognition stop error:", e);
+    } catch {
     }
     setIsListening(false);
   }, []);
@@ -35,7 +34,6 @@ export function useVoiceSearch(onResult) {
   useSpeechRecognitionEvent("error", (event) => {
     if (!activeRef.current) return;
     const errorType = event?.error;
-    console.error("Speech recognition error:", errorType);
     if (errorType === "not-allowed") {
       toast.error("Microphone access denied. Please allow permission.");
     } else if (errorType === "no-speech" || errorType === "speech-timeout") {
@@ -67,9 +65,8 @@ export function useVoiceSearch(onResult) {
       }
       activeRef.current = true;
       ExpoSpeechRecognitionModule.start({ lang: "en-IN", interimResults: false, maxAlternatives: 1, continuous: false });
-    } catch (error) {
+    } catch {
       activeRef.current = false;
-      console.error("Speech recognition initialization failed:", error);
       toast.error("Could not start voice search.");
     }
   }, []);

@@ -1,1 +1,1 @@
-export { AssetDetailScreen as default } from "../../../screens/security/SecurityScreens";
+export { default } from "../../../screens/security/TagDetailScreen";

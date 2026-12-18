@@ -15,11 +15,11 @@ export default function UserAvatar({ size, image, initial, fontSize, fontWeight 
     <View
       style={[
         styles.root,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.primary + "33" },
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: "#ffffff" },
       ]}
     >
-      <View style={[StyleSheet.absoluteFill, styles.fallback, { backgroundColor: colors.primary }]}>
-        <Text style={{ color: "#ffffff", fontSize, fontWeight }}>{initial}</Text>
+      <View style={[StyleSheet.absoluteFill, styles.fallback, { backgroundColor: colors.primary + "1A" }]}>
+        <Text style={{ color: colors.primary, fontSize, fontWeight }}>{initial}</Text>
       </View>
       {showImage ? (
         <Image

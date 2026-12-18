@@ -97,3 +97,23 @@ export function submitComplaint(payload) {
     description: payload.subject ? `${payload.subject}: ${payload.description}` : payload.description,
   });
 }
+
+// Reopens payment for an unpaid online order. data: {order, razorpay}
+export function retryPayment(orderId) {
+  return api.post(`/food/orders/${String(orderId)}/retry-payment`, {});
+}
+
+// Body: {note}. Keeps the order alive so the customer can retry.
+export function markPaymentFailed(orderId, body = {}) {
+  return api.patch(`/food/orders/${String(orderId)}/payment-failed`, body ?? {});
+}
+
+// Public: {platformFee, gstRate, deliverySpeedOptions?}
+export function getPublicFeeSummary() {
+  return api.get("/food/fee-settings/public");
+}
+
+// Public: delivery speed tiers from the admin panel.
+export function getPublicDeliverySpeedOptions() {
+  return api.get("/food/delivery-speed-options/public");
+}

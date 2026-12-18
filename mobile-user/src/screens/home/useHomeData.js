@@ -8,7 +8,6 @@ import {
   getMenuByRestaurantId,
   getPublicCategories,
   getPublicExploreIcons,
-  getPublicGourmetRestaurants,
   getPublicLandingSettings,
   getRestaurants,
 } from "../../api";
@@ -33,14 +32,11 @@ const homePageCache = {
   exploreMoreHeading: null,
   recommendedRestaurantIds: null,
   under250PriceLimit: null,
-  mealsUnder: null,
   recommendedRestaurantsFromSettings: null,
-  festBannerImages: null,
+  headerVideoUrl: null,
   heroBannerImages: null,
   heroBannersData: null,
   heroBannersFetched: false,
-  gourmetRestaurants: null,
-  showGourmet: true,
   restaurantsData: null,
 };
 
@@ -71,6 +67,7 @@ export function useHomeCategories({ zoneId, zoneLoading }) {
                 normalizeImageUrl(cat?.image || cat?.imageUrl) ||
                 FOOD_FALLBACK_IMAGES[idx % FOOD_FALLBACK_IMAGES.length],
               type: cat?.type || "",
+              foodTypeScope: cat?.foodTypeScope || "Both",
             }))
           : [];
         setRealCategories(categories);
@@ -95,11 +92,8 @@ export function useLandingConfig({ zoneId, zoneLoading }) {
     exploreMoreHeading: homePageCache.exploreMoreHeading || "Explore More",
     recommendedRestaurantIds: homePageCache.recommendedRestaurantIds || [],
     under250PriceLimit: homePageCache.under250PriceLimit || 250,
-    mealsUnderConfig: homePageCache.mealsUnder || null,
     recommendedRestaurantsFromSettings: homePageCache.recommendedRestaurantsFromSettings || [],
-    festBannerImages: homePageCache.festBannerImages ?? [],
-    gourmetRestaurants: homePageCache.gourmetRestaurants || [],
-    showGourmetSection: homePageCache.showGourmet ?? true,
+    headerVideoUrl: homePageCache.headerVideoUrl || "",
   }));
   const [loadingLandingConfig, setLoadingLandingConfig] = useState(() => !homePageCache.landingExploreFetched);
 
@@ -114,9 +108,8 @@ export function useLandingConfig({ zoneId, zoneLoading }) {
     Promise.all([
       getPublicExploreIcons(zoneId).catch(() => ({})),
       getPublicLandingSettings(zoneId).catch(() => ({})),
-      getPublicGourmetRestaurants(zoneId).catch(() => []),
     ])
-      .then(([exploreData, settings, gourmetData]) => {
+      .then(([exploreData, settings]) => {
         if (cancelled) return;
         const items = Array.isArray(exploreData?.items) ? exploreData.items : Array.isArray(exploreData) ? exploreData : [];
         const exploreMoreData = items.map((it) => ({ ...it, imageUrl: it.imageUrl || it.iconUrl, label: it.label || it.name }));
@@ -126,11 +119,8 @@ export function useLandingConfig({ zoneId, zoneLoading }) {
           exploreMoreHeading: settingsData.exploreMoreHeading || "Explore More",
           recommendedRestaurantIds: settingsData.recommendedRestaurantIds || [],
           under250PriceLimit: Number(settingsData.under250PriceLimit) || 250,
-          mealsUnderConfig: settingsData.mealsUnder || null,
           recommendedRestaurantsFromSettings: settingsData.recommendedRestaurants || [],
-          festBannerImages: Array.isArray(settingsData.festBannerImages) ? settingsData.festBannerImages : [],
-          gourmetRestaurants: Array.isArray(gourmetData) ? gourmetData : [],
-          showGourmetSection: settingsData.showGourmet ?? true,
+          headerVideoUrl: settingsData.headerVideoUrl || "",
         };
         setState(next);
         Object.assign(homePageCache, {
@@ -138,11 +128,8 @@ export function useLandingConfig({ zoneId, zoneLoading }) {
           exploreMoreHeading: next.exploreMoreHeading,
           recommendedRestaurantIds: next.recommendedRestaurantIds,
           under250PriceLimit: next.under250PriceLimit,
-          mealsUnder: next.mealsUnderConfig,
           recommendedRestaurantsFromSettings: next.recommendedRestaurantsFromSettings,
-          festBannerImages: next.festBannerImages,
-          gourmetRestaurants: next.gourmetRestaurants,
-          showGourmet: next.showGourmetSection,
+          headerVideoUrl: next.headerVideoUrl,
           landingExploreFetched: true,
           effectiveZoneId: zoneId,
         });
@@ -154,9 +141,6 @@ export function useLandingConfig({ zoneId, zoneLoading }) {
             landingExploreMore: [],
             exploreMoreHeading: "Explore More",
             recommendedRestaurantsFromSettings: [],
-            festBannerImages: [],
-            gourmetRestaurants: [],
-            showGourmetSection: true,
           }));
         }
         homePageCache.landingExploreFetched = true;

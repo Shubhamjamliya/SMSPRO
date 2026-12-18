@@ -1,322 +1,242 @@
-// One order card from the Orders.jsx list (mobile layout: sm:* lines hidden).
-import { AlertCircle, ChevronRight, Clock, MoreVertical, Phone, RotateCcw, Star } from "lucide-react-native";
+// One order card from the web Orders.jsx list.
+import { AlertCircle, Calendar, ChevronRight, Clock, MoreVertical, RotateCcw, Star } from "lucide-react-native";
 import { memo } from "react";
-import { Linking, Pressable, StyleSheet, View } from "react-native";
-import { useTheme } from "../../theme/ThemeContext";
-import { shadow } from "../../theme/tokens";
+import { Pressable, StyleSheet, View } from "react-native";
+import { shadow, tw } from "../../theme/tokens";
 import { AppImage, Text } from "../ui";
 import DashedLine from "./DashedLine";
-import { formatListDate } from "./orderUtils";
+import { formatListDate, formatScheduledAt, money } from "./orderUtils";
 
 const FALLBACK_IMAGE = "https://images.unsplash.com/photo-1604908176997-125188eb3c52?auto=format&fit=crop&w=200&q=80";
 const ERROR_IMAGE = "https://images.unsplash.com/photo-1555949258-eb67b1ef0ceb?auto=format&fit=crop&w=100&q=80";
+const ORANGE = "#FF6A00";
+const OFFLINE_METHODS = ["cash", "cod", "wallet"];
+const METHOD_LABELS = { cash: "Cash on Delivery", cod: "Cash on Delivery", wallet: "Wallet", razorpay: "Online" };
+const STATUS_LABELS = {
+  preparing: "Preparing", outForDelivery: "Out for delivery", confirmed: "Order confirmed", scheduled: "Scheduled",
+};
+const PAY_BADGES = [
+  [["paid", "completed", "captured"], "#dcfce7", "#008236"],
+  [["failed", "cancelled"], "#ffe2e2", "#c10007"],
+  [["pending", "cod_pending", "created", "pending_qr"], "#fef9c2", "#a65f00"],
+  [["refunded"], "#dbeafe", "#1447e6"],
+];
 
-function VegBox({ isVeg }) {
-  const color = isVeg ? "#00a63e" : "#dc2626";
+function payBadge(status) {
+  const [, bg, fg] = PAY_BADGES.find(([names]) => names.includes(status)) || [null, tw.gray100, tw.gray700];
+  const label = ["cod_pending", "created", "pending_qr"].includes(status)
+    ? "Pending"
+    : ["paid", "captured"].includes(status) ? "Paid" : status;
+  return { bg, fg, label };
+}
+
+function Line({ label, value, color = tw.gray600, valueColor = tw.gray800 }) {
   return (
-    <View style={[styles.vegBox, { borderColor: color }]}>
-      <View style={{ flex: 1, alignSelf: "stretch", borderRadius: 999, backgroundColor: color }} />
+    <View style={styles.between}>
+      <Text style={[styles.xs, { color }]}>{label}</Text>
+      <Text style={[styles.xs, { color: valueColor, fontWeight: "500" }]}>{value}</Text>
     </View>
   );
 }
 
-function paymentLabel(method) {
-  if (method === "cash" || method === "cod") return "Cash on Delivery";
-  if (method === "wallet") return "Wallet";
-  if (method === "razorpay") return "Online";
-  return method || "N/A";
-}
-
-function OrderListCard({ order, countdown, menuOpen, onToggleMenu, onShare, onViewDetails, onOpenRating, onReorder, onOpen, onViewMenu }) {
-  const { colors, isDark } = useTheme();
-  const c = {
-    card: isDark ? "#121212" : "#ffffff",
-    border: isDark ? "#1e2939" : "#f3f4f6",
-    title: isDark ? "#f3f4f6" : "#1e2939",
-    muted: isDark ? "#99a1af" : "#6a7282",
-    strong: isDark ? "#d1d5dc" : "#364153",
-    body: isDark ? "#e5e7eb" : "#1e2939",
-    faint: isDark ? "#6a7282" : "#99a1af",
-  };
-
-  const isCodOrWallet = ["cash", "cod", "wallet"].includes(order.payment?.method) || ["cash", "cod", "wallet"].includes(order.paymentMethod);
-  const isCancelled = order.status === "cancelled" || order.status === "restaurant_cancelled" || order.status === "dead" || order.isDead;
-  const paymentFailed = !isCodOrWallet && !isCancelled && order.payment?.status === "failed";
-  const isDelivered = order.status === "delivered";
-  const isRestaurantCancelled = order.isRestaurantCancelled || order.status === "restaurant_cancelled";
-  const isUserCancelled = order.isUserCancelled || (isCancelled && order.cancelledBy === "user");
-  const isDead = order.isDead || order.status === "dead";
-  const image = order.items?.[0]?.image || order.restaurantImage || FALLBACK_IMAGE;
-  const location =
-    order.restaurantLocation || `${order.address?.city || ""}, ${order.address?.state || ""}`.trim() || "Location not available";
-
-  const payStatus = order.payment?.status;
-  const paidLike = payStatus === "completed" || (isDelivered && isCodOrWallet);
-  const badge = paidLike
-    ? { bg: isDark ? "rgba(20,83,45,0.3)" : "#dcfce7", fg: isDark ? "#05df72" : "#008236" }
-    : payStatus === "failed"
-      ? { bg: isDark ? "rgba(127,29,29,0.3)" : "#ffe2e2", fg: isDark ? "#ff6467" : "#c10007" }
-      : payStatus === "pending" || payStatus === "cod_pending"
-        ? { bg: isDark ? "rgba(113,63,18,0.3)" : "#fef9c2", fg: isDark ? "#fdc700" : "#a65f00" }
-        : { bg: isDark ? "#1e2939" : "#f3f4f6", fg: isDark ? "#d1d5dc" : "#364153" };
-
-  const redIcon = (
-    <View style={[styles.alertCircle, { backgroundColor: isDark ? "rgba(127,29,29,0.3)" : "#ffe2e2" }]}>
-      <AlertCircle size={16} color={isDark ? "#ff6467" : "#fb2c36"} />
+function Item({ item }) {
+  const quantity = item.quantity || 1;
+  const price = Number(item.price) || 0;
+  const veg = item.isVeg ? tw.green600 : tw.red600;
+  return (
+    <View style={styles.item}>
+      {item.image ? <AppImage src={item.image} width={48} placeholderType="none" style={styles.itemImage} /> : null}
+      <View style={[styles.vegBox, { borderColor: veg }]}><View style={[styles.vegDot, { backgroundColor: veg }]} /></View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.itemName}>{quantity} x {item.name}</Text>
+        {item.variantName ? <Text style={styles.sub}>{item.variantName}</Text> : null}
+        {item.description ? <Text numberOfLines={1} style={styles.sub}>{item.description}</Text> : null}
+      </View>
+      <View style={{ alignItems: "flex-end" }}>
+        <Text style={[styles.itemName, { fontWeight: "600" }]}>₹{money(quantity * price)}</Text>
+        {quantity > 1 ? <Text style={[styles.xs, { color: tw.gray500 }]}>₹{money(price)} each</Text> : null}
+      </View>
     </View>
   );
-  const red = isDark ? "#ff6467" : "#fb2c36";
+}
 
-  let footerLeft;
-  if (isRestaurantCancelled) {
-    footerLeft = (
-      <View style={{ gap: 4, flexShrink: 1 }}>
-        <View style={styles.rowCenter}>
-          {redIcon}
-          <Text style={[styles.xsSemibold, { color: red }]}>Restaurant Cancelled</Text>
+function Rated({ letter, value, color }) {
+  return (
+    <View style={[styles.rated, { backgroundColor: color }]}>
+      <Text style={styles.ratedText}>{letter} {value}</Text>
+      <Star size={8} color="#ffffff" fill="#ffffff" />
+    </View>
+  );
+}
+
+function FooterLeft({ order, state, countdown, onOpenRating, onPay }) {
+  if (state.restaurantCancelled) {
+    return (
+      <View style={{ flex: 1, gap: 4 }}>
+        <View style={styles.row}>
+          <View style={[styles.alert, { backgroundColor: tw.red100 }]}><AlertCircle size={16} color={tw.red500} /></View>
+          <Text style={[styles.xsBold, { color: tw.red500 }]}>Restaurant Cancelled</Text>
         </View>
-        {order.cancellationReason ? (
-          <Text style={[styles.xs, { color: isDark ? "#ff6467" : "#dc2626", fontWeight: "500", marginLeft: 28, marginBottom: 4 }]}>
-            Reason: {order.cancellationReason}
-          </Text>
-        ) : null}
-        <Text style={[styles.xs, { color: isDark ? "#99a1af" : "#4a5565", marginLeft: 28 }]}>Refund will be processed in 24-48 hours</Text>
-      </View>
-    );
-  } else if (isDead) {
-    footerLeft = (
-      <View style={{ gap: 8, flex: 1, paddingRight: 16 }}>
-        <View style={styles.rowCenter}>
-          {redIcon}
-          <Text style={[styles.xsSemibold, { color: red }]}>Order Delivery Failed</Text>
-        </View>
-        <Text style={{ fontSize: 10, lineHeight: 13, color: isDark ? "#99a1af" : "#4a5565", marginLeft: 28 }}>
-          We apologize, but your order could not be completed.
-        </Text>
-        <Pressable
-          onPress={() => Linking.openURL("tel:+919755633147").catch(() => {})}
-          style={[
-            styles.supportBtn,
-            {
-              backgroundColor: isDark ? "rgba(127,29,29,0.1)" : "#fef2f2",
-              borderColor: isDark ? "rgba(127,29,29,0.3)" : "#ffe2e2",
-            },
-          ]}
-        >
-          <Phone size={12} color={isDark ? "#ff6467" : "#dc2626"} />
-          <Text style={{ fontSize: 10, fontWeight: "500", color: isDark ? "#ff6467" : "#dc2626" }}>Support / Refund</Text>
-        </Pressable>
-      </View>
-    );
-  } else if (paymentFailed) {
-    footerLeft = (
-      <View style={styles.rowCenter}>
-        {redIcon}
-        <Text style={[styles.xsSemibold, { color: red }]}>Payment failed</Text>
-      </View>
-    );
-  } else if (isDelivered && order.restaurantRating && (!order.deliveryPartnerId || order.deliveryPartnerRating)) {
-    footerLeft = (
-      <View style={[styles.rowCenter, { flexWrap: "wrap" }]}>
-        <Text style={{ fontSize: 14, color: c.body }}>You rated</Text>
-        <View style={[styles.ratePill, { backgroundColor: "#fdc700" }]}>
-          <Text style={styles.ratePillText}>R {order.restaurantRating}</Text>
-          <Star size={8} color="#ffffff" fill="#ffffff" />
-        </View>
-        {order.deliveryPartnerId ? (
-          <View style={[styles.ratePill, { backgroundColor: "#2b7fff" }]}>
-            <Text style={styles.ratePillText}>D {order.deliveryPartnerRating}</Text>
-            <Star size={8} color="#ffffff" fill="#ffffff" />
-          </View>
-        ) : null}
-      </View>
-    );
-  } else if (isDelivered) {
-    footerLeft = (
-      <View>
-        <Text style={[styles.xs, { color: c.muted }]}>Order delivered</Text>
-        <Pressable onPress={() => onOpenRating(order)} hitSlop={6}>
-          <Text style={[styles.xs, { color: colors.primary, fontWeight: "500", marginTop: 2 }]}>
-            Rate restaurant & delivery {">"}
-          </Text>
-        </Pressable>
-      </View>
-    );
-  } else {
-    const label =
-      order.status === "preparing"
-        ? "Preparing"
-        : order.status === "outForDelivery"
-          ? "Out for delivery"
-          : order.status === "confirmed"
-            ? "Order confirmed"
-            : "";
-    footerLeft = (
-      <View>
-        <Text style={[styles.xs, { color: "#6a7282" }]}>{label}</Text>
-        {countdown > 0 ? (
-          <View style={[styles.rowCenter, { gap: 4, marginTop: 4 }]}>
-            <Clock size={12} color={colors.primary} />
-            <Text style={[styles.xs, { color: colors.primary, fontWeight: "500" }]}>
-              {countdown} min{countdown !== 1 ? "s" : ""} remaining
-            </Text>
-          </View>
-        ) : null}
+        <Text style={[styles.xs, { color: tw.gray600, marginLeft: 28 }]}>Refund will be processed in 24-48 hours</Text>
       </View>
     );
   }
-
-  return (
-    <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
-      <View style={styles.head}>
-        <View style={styles.headLeft}>
-          <AppImage src={image} fallbackSrc={ERROR_IMAGE} width={48} placeholderType="food" style={[styles.thumb, { backgroundColor: "#e5e7eb" }]} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={{ fontSize: 16, lineHeight: 20, fontWeight: "600", color: c.title }}>
-              {order.restaurant}
-            </Text>
-            <Text style={{ fontSize: 10, color: c.muted, marginTop: 2 }}>
-              Order ID: <Text style={{ fontSize: 10, fontWeight: "600", color: c.strong }}>{order.orderId || order.id}</Text>
-            </Text>
-            <Text numberOfLines={1} style={{ fontSize: 11, color: c.muted, marginTop: 2 }}>
-              {location}
-            </Text>
-            {order.deliveryPartnerName ? (
-              <Text style={[styles.xs, { color: "#4a5565", marginTop: 4 }]}>
-                <Text style={[styles.xs, { color: "#4a5565", fontWeight: "500" }]}>Delivery:</Text> {order.deliveryPartnerName}
-                {order.deliveryPartnerPhone ? ` | ${order.deliveryPartnerPhone}` : ""}
-              </Text>
-            ) : null}
-            {order.restaurantId ? (
-              <Pressable onPress={() => onViewMenu(order)} hitSlop={4} style={{ alignSelf: "flex-start" }}>
-                <Text style={[styles.xs, { color: colors.primary, fontWeight: "500", marginTop: 4 }]}>View menu {">"}</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
-        <Pressable onPress={() => onToggleMenu(order.id)} hitSlop={6} style={styles.moreBtn}>
-          <MoreVertical size={20} color="#99a1af" />
+  if (state.paymentFailed || state.paymentPending) {
+    return (
+      <View style={styles.row}>
+        <View style={[styles.alert, { backgroundColor: "#fef3c6" }]}><AlertCircle size={16} color="#e17100" /></View>
+        <Text style={[styles.xsBold, { color: "#bb4d00" }]}>{state.paymentFailed ? "Payment failed" : "Payment pending"}</Text>
+        <Pressable accessibilityRole="button" onPress={() => onPay(order)} hitSlop={10}>
+          <Text style={[styles.xs, { color: ORANGE, fontWeight: "700", marginLeft: 4 }]}>Pay now →</Text>
         </Pressable>
       </View>
-
-      {menuOpen ? (
-        <View style={[styles.menu, { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderColor: c.border }]}>
-          <Pressable onPress={() => onShare(order)} style={styles.menuItem}>
-            <Text style={[styles.xs, { color: isDark ? "#e5e7eb" : "#1e2939" }]}>Share restaurant</Text>
-          </Pressable>
-          <Pressable onPress={() => onViewDetails(order)} style={styles.menuItem}>
-            <Text style={[styles.xs, { color: isDark ? "#e5e7eb" : "#1e2939" }]}>Order details</Text>
-          </Pressable>
+    );
+  }
+  if (state.delivered) {
+    if (order.restaurantRating && (!order.deliveryPartnerId || order.deliveryPartnerRating)) {
+      return (
+        <View style={[styles.row, { flex: 1, flexWrap: "wrap" }]}>
+          <Text style={{ fontSize: 14, color: tw.gray800 }}>You rated</Text>
+          <Rated letter="R" value={order.restaurantRating} color={tw.yellow400} />
+          {order.deliveryPartnerId ? <Rated letter="D" value={order.deliveryPartnerRating} color="#2b7fff" /> : null}
+        </View>
+      );
+    }
+    return (
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.xs, { color: tw.gray500 }]}>Order delivered</Text>
+        <Pressable accessibilityRole="button" onPress={() => onOpenRating(order)} hitSlop={8}>
+          <Text style={[styles.link, { marginTop: 2 }]}>Rate restaurant & delivery {">"}</Text>
+        </Pressable>
+      </View>
+    );
+  }
+  return (
+    <View>
+      {STATUS_LABELS[order.status] ? <Text style={[styles.xs, { color: tw.gray500 }]}>{STATUS_LABELS[order.status]}</Text> : null}
+      {countdown > 0 ? (
+        <View style={[styles.row, { gap: 4, marginTop: 4 }]}>
+          <Clock size={12} color={ORANGE} />
+          <Text style={styles.link}>{countdown} min{countdown === 1 ? "" : "s"} remaining</Text>
         </View>
       ) : null}
+    </View>
+  );
+}
 
-      <DashedLine color={isDark ? "#1e2939" : "#e5e7eb"} style={styles.dashed} />
+function OrderListCard({ order, countdown, menuOpen, onToggleMenu, onShare, onViewDetails, onOpenRating, onReorder, onOpen, onPay, onViewMenu }) {
+  const payment = order.payment || {};
+  const offline = OFFLINE_METHODS.includes(payment.method) || OFFLINE_METHODS.includes(order.paymentMethod);
+  const cancelled = order.status === "cancelled" || order.status === "restaurant_cancelled";
+  const state = {
+    cancelled,
+    delivered: order.status === "delivered",
+    restaurantCancelled: order.isRestaurantCancelled || order.status === "restaurant_cancelled",
+    userCancelled: order.isUserCancelled || (cancelled && order.cancelledBy === "user"),
+    paymentFailed: !offline && !cancelled && payment.status === "failed",
+    paymentPending: !offline && !cancelled && ["created", "pending"].includes(payment.status),
+  };
+  const place = [order.address?.city, order.address?.state].filter(Boolean).join(", ");
+  const badge = payment.status ? payBadge(payment.status) : null;
+  const discount = Number(order.pricing?.discount) || 0;
 
-      <View style={styles.items}>
-        {order.items && order.items.length > 0 ? (
-          order.items.map((item, idx) => {
-            const quantity = item.quantity || 1;
-            const price = item.price || 0;
-            return (
-              <View key={item._id || item.id || item.itemId || idx} style={styles.itemRow}>
-                <View style={{ marginTop: 2 }}>
-                  <VegBox isVeg={item.isVeg === true || item.foodType === "Veg" || item.category === "veg" || item.type === "veg"} />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ fontSize: 14, fontWeight: "500", color: c.body }}>
-                    {quantity} x {item.name || item.foodName || "Item"}
-                  </Text>
-                  {item.variantName ? <Text style={[styles.xs, { color: c.muted, marginTop: 2 }]}>{item.variantName}</Text> : null}
-                  {item.description ? (
-                    <Text numberOfLines={1} style={[styles.xs, { color: c.muted, marginTop: 2 }]}>
-                      {item.description}
-                    </Text>
-                  ) : null}
-                </View>
-                <Text style={[styles.xs, { fontWeight: "600", color: isDark ? "#f3f4f6" : "#1e2939" }]}>
-                  {"₹"}
-                  {(quantity * price).toFixed(2)}
-                </Text>
-              </View>
-            );
-          })
-        ) : (
-          <Text style={{ fontSize: 14, color: "#6a7282" }}>No items found</Text>
-        )}
-      </View>
-
-      <View style={[styles.summary, { backgroundColor: isDark ? "#1a1a1a" : "#f9fafb" }]}>
-        {order.pricing?.discount > 0 ? (
-          <View style={[styles.between, { marginBottom: 4 }]}>
-            <Text style={{ fontSize: 11, color: "#00a63e" }}>Discount Applied</Text>
-            <Text style={{ fontSize: 11, color: "#00a63e", fontWeight: "500" }}>
-              -{"₹"}
-              {Number(order.pricing.discount).toFixed(2)}
-            </Text>
-          </View>
-        ) : null}
-        <View style={styles.between}>
-          <Text style={[styles.xs, { fontWeight: "600", color: isDark ? "#e5e7eb" : "#1e2939" }]}>Total Bill</Text>
-          <Text style={{ fontSize: 16, fontWeight: "700", color: isDark ? "#f3f4f6" : "#101828" }}>
-            {"₹"}
-            {Number(order.total).toFixed(2)}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.dateRow}>
+  return (
+    <View style={styles.card}>
+      <View style={styles.head}>
+        <AppImage src={order.items[0]?.image || order.restaurantImage || FALLBACK_IMAGE} fallbackSrc={ERROR_IMAGE} width={56} placeholderType="food" style={styles.thumb} />
         <View style={{ flex: 1 }}>
-          <Text style={[styles.xs, { color: c.faint }]}>Order placed on {formatListDate(order.createdAt)}</Text>
-          {order.deliveredAt ? (
-            <Text style={[styles.xs, { color: c.faint, marginTop: 2 }]}>Delivered on {formatListDate(order.deliveredAt)}</Text>
+          <Text heading style={styles.name}>{order.restaurant}</Text>
+          <Text style={styles.orderId}>
+            Order ID: <Text style={[styles.orderId, { fontWeight: "600", color: tw.gray700 }]}>{order.orderId || order.id}</Text>
+          </Text>
+          <Text style={styles.sub}>{order.restaurantLocation || place || "Location not available"}</Text>
+          {order.deliveryPartnerName ? (
+            <Text style={[styles.xs, { color: tw.gray600, marginTop: 4 }]}>
+              <Text style={[styles.xs, { color: tw.gray600, fontWeight: "500" }]}>Delivery:</Text> {order.deliveryPartnerName}
+              {order.deliveryPartnerPhone ? ` | ${order.deliveryPartnerPhone}` : ""}
+            </Text>
           ) : null}
-          {order.payment ? (
-            <View style={[styles.rowCenter, { gap: 0, marginTop: 4, flexWrap: "wrap" }]}>
-              <Text style={[styles.xs, { color: c.muted }]}>Payment: </Text>
-              <Text style={[styles.xs, { fontWeight: "500", color: isDark ? "#e5e7eb" : "#1e2939", textTransform: "capitalize" }]}>
-                {paymentLabel(order.payment.method)}
-              </Text>
-              {payStatus ? (
-                <View style={[styles.payBadge, { backgroundColor: badge.bg }]}>
-                  <Text style={{ fontSize: 10, fontWeight: "500", color: badge.fg }}>{isDelivered && isCodOrWallet ? "Paid" : payStatus}</Text>
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-          {isDelivered && !paymentFailed ? (
-            <Text style={[styles.xs, { fontWeight: "500", color: "#00a63e", marginTop: 4 }]}>Delivered</Text>
-          ) : null}
-          {isRestaurantCancelled ? (
-            <View style={{ gap: 2 }}>
-              <Text style={[styles.xs, { fontWeight: "500", color: "#fb2c36", marginTop: 4 }]}>Restaurant Cancelled</Text>
-              {order.cancellationReason ? (
-                <Text style={{ fontSize: 10, color: "#ff6467", fontStyle: "italic" }}>Reason: {order.cancellationReason}</Text>
-              ) : null}
-            </View>
-          ) : null}
-          {isUserCancelled ? <Text style={[styles.xs, { fontWeight: "500", color: "#6a7282", marginTop: 4 }]}>Cancelled by you</Text> : null}
-          {isDead ? <Text style={[styles.xs, { fontWeight: "500", color: "#fb2c36", marginTop: 4 }]}>Delivery Failed</Text> : null}
-          {isCancelled && !isRestaurantCancelled && !isUserCancelled && !isDead ? (
-            <Text style={[styles.xs, { fontWeight: "500", color: "#6a7282", marginTop: 4 }]}>Cancelled</Text>
+          {order.restaurantId ? (
+            <Pressable accessibilityRole="button" onPress={() => onViewMenu(order)} hitSlop={8} style={{ alignSelf: "flex-start", marginTop: 4 }}>
+              <Text style={styles.link}>View menu {">"}</Text>
+            </Pressable>
           ) : null}
         </View>
-        <Pressable onPress={() => onOpen(order, isDelivered || isCancelled)} hitSlop={6} style={[styles.rowCenter, { gap: 4, marginLeft: 16 }]}>
-          <Text style={[styles.xs, { color: colors.primary, fontWeight: "500" }]}>View Details</Text>
-          <ChevronRight size={16} color={colors.primary} />
+        <Pressable accessibilityRole="button" accessibilityLabel="More options" onPress={() => onToggleMenu(order.id)} hitSlop={8} style={{ padding: 4 }}>
+          <MoreVertical size={20} color={tw.gray400} />
         </Pressable>
       </View>
 
-      <View style={[styles.solidSep, { backgroundColor: c.border }]} />
+      <DashedLine color={tw.gray200} style={{ marginHorizontal: 16, marginVertical: 4 }} />
 
-      <View style={styles.footer}>
-        {footerLeft}
-        {isDelivered && !paymentFailed ? (
-          <Pressable onPress={() => onReorder(order)} style={[styles.reorder, { backgroundColor: colors.primary }]}>
+      <View style={styles.items}>
+        {order.items.length
+          ? order.items.map((item, index) => <Item key={`${item.itemId}-${index}`} item={item} />)
+          : <Text style={{ fontSize: 14, color: tw.gray500 }}>No items found</Text>}
+      </View>
+
+      <View style={styles.summary}>
+        {order.subtotal > 0 ? <Line label="Subtotal" value={`₹${money(order.subtotal)}`} /> : null}
+        {order.deliveryFee > 0 ? <Line label="Delivery Fee" value={`₹${money(order.deliveryFee)}`} /> : null}
+        {order.tax > 0 ? <Line label="Tax" value={`₹${money(order.tax)}`} /> : null}
+        {discount > 0 ? <Line label="Discount" value={`-₹${money(discount)}`} color={tw.green600} valueColor={tw.green600} /> : null}
+        {order.pricing?.couponCode ? <Line label="Coupon Applied" value={order.pricing.couponCode} /> : null}
+        <View style={[styles.between, styles.total]}>
+          <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: "600", color: tw.gray800 }}>Total</Text>
+          <Text style={{ fontSize: 16, lineHeight: 24, fontWeight: "700", color: tw.gray900 }}>₹{money(order.total)}</Text>
+        </View>
+      </View>
+
+      <View style={[styles.between, { paddingHorizontal: 16, paddingVertical: 8 }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.xs, { color: tw.gray400 }]}>Order placed on {formatListDate(order.createdAt)}</Text>
+          {order.deliveredAt ? <Text style={[styles.xs, { color: tw.gray400, marginTop: 2 }]}>Delivered on {formatListDate(order.deliveredAt)}</Text> : null}
+          <View style={[styles.row, { marginTop: 4, flexWrap: "wrap" }]}>
+            <Text style={[styles.xs, { color: tw.gray500 }]}>
+              Payment: <Text style={[styles.xs, styles.capitalize, { color: tw.gray500 }]}>{METHOD_LABELS[payment.method] || payment.method || "N/A"}</Text>
+            </Text>
+            {badge ? (
+              <View style={{ backgroundColor: badge.bg, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                <Text style={[styles.capitalize, { fontSize: 10, lineHeight: 15, color: badge.fg }]}>{badge.label}</Text>
+              </View>
+            ) : null}
+          </View>
+          {state.delivered ? <Text style={[styles.state, { color: tw.green600 }]}>Delivered</Text> : null}
+          {state.restaurantCancelled ? <Text style={[styles.state, { color: tw.red500 }]}>Restaurant Cancelled</Text> : null}
+          {state.userCancelled ? <Text style={styles.state}>Cancelled by you</Text> : null}
+          {cancelled && !state.restaurantCancelled && !state.userCancelled ? <Text style={styles.state}>Cancelled</Text> : null}
+          {order.status === "scheduled" && order.scheduledAt ? (
+            <View style={styles.scheduled}>
+              <Calendar size={14} color={tw.blue600} />
+              <Text style={styles.scheduledText}>SCHEDULED FOR {formatScheduledAt(order.scheduledAt).toUpperCase()}</Text>
+            </View>
+          ) : null}
+        </View>
+        <Pressable accessibilityRole="button" onPress={() => onOpen(order)} hitSlop={10} style={[styles.row, { gap: 4, marginLeft: 16 }]}>
+          <Text style={styles.link}>View Details</Text>
+          <ChevronRight size={16} color={ORANGE} />
+        </Pressable>
+      </View>
+
+      <View style={{ height: 1, marginHorizontal: 16, backgroundColor: tw.gray100 }} />
+
+      <View style={[styles.between, { paddingHorizontal: 16, paddingVertical: 12 }]}>
+        <FooterLeft order={order} state={state} countdown={countdown} onOpenRating={onOpenRating} onPay={onPay} />
+        {state.delivered && !state.paymentFailed ? (
+          <Pressable accessibilityRole="button" onPress={() => onReorder(order)} style={({ pressed }) => [styles.reorder, pressed && { backgroundColor: "#C83C00" }]}>
             <RotateCcw size={14} color="#ffffff" />
-            <Text style={{ fontSize: 14, fontWeight: "500", color: "#ffffff" }}>Reorder</Text>
+            <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: "500", color: "#ffffff" }}>Reorder</Text>
           </Pressable>
         ) : null}
       </View>
+
+      {/* Last child, so it stays above the rest of the card. */}
+      {menuOpen ? (
+        <View style={styles.menu}>
+          <Pressable accessibilityRole="button" onPress={() => onShare(order)} style={styles.menuItem}><Text style={styles.menuText}>Share restaurant</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => onViewDetails(order)} style={styles.menuItem}><Text style={styles.menuText}>Order details</Text></Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -324,58 +244,43 @@ function OrderListCard({ order, countdown, menuOpen, onToggleMenu, onShare, onVi
 export default memo(OrderListCard);
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 12, borderWidth: 1, overflow: "hidden", ...shadow.sm },
-  head: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", padding: 16, paddingBottom: 8 },
-  headLeft: { flexDirection: "row", gap: 12, flex: 1 },
-  thumb: { width: 48, height: 48, borderRadius: 8, overflow: "hidden" },
-  moreBtn: { padding: 4, borderRadius: 999 },
-  menu: {
-    position: "absolute",
-    right: 12,
-    top: 40,
-    zIndex: 20,
-    elevation: 6,
-    width: 160,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingVertical: 4,
-    ...shadow.lg,
-  },
-  menuItem: { paddingHorizontal: 12, paddingVertical: 8 },
-  dashed: { marginHorizontal: 16, marginVertical: 4 },
-  items: { paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
-  itemRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  vegBox: { width: 16, height: 16, borderWidth: 1, padding: 2, alignItems: "center", justifyContent: "center" },
-  summary: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, marginHorizontal: 12, marginBottom: 8 },
+  card: { borderRadius: 14, borderWidth: 1, borderColor: tw.gray100, backgroundColor: "#ffffff", overflow: "hidden", ...shadow.sm },
+  head: { flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 16, paddingBottom: 8 },
+  thumb: { width: 56, height: 56, borderRadius: 10, overflow: "hidden", backgroundColor: tw.gray200 },
+  name: { fontSize: 18, lineHeight: 22.5, fontWeight: "600", color: tw.gray800 },
+  orderId: { fontSize: 11, lineHeight: 16.5, color: tw.gray500, marginTop: 2 },
+  sub: { fontSize: 12, lineHeight: 16, color: tw.gray500, marginTop: 2 },
+  xs: { fontSize: 12, lineHeight: 16 },
+  xsBold: { fontSize: 12, lineHeight: 16, fontWeight: "600" },
+  link: { fontSize: 12, lineHeight: 16, fontWeight: "500", color: ORANGE },
+  capitalize: { textTransform: "capitalize", fontWeight: "500" },
+  state: { fontSize: 12, lineHeight: 16, fontWeight: "500", color: tw.gray500, marginTop: 4 },
+  row: { flexDirection: "row", alignItems: "center", gap: 8 },
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  dateRow: { paddingHorizontal: 16, paddingVertical: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  payBadge: { marginLeft: 8, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  solidSep: { height: 1, marginHorizontal: 16 },
-  footer: { paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  rowCenter: { flexDirection: "row", alignItems: "center", gap: 8 },
-  alertCircle: { padding: 4, borderRadius: 999 },
-  xs: { fontSize: 12 },
-  xsSemibold: { fontSize: 12, fontWeight: "600" },
-  supportBtn: {
-    marginLeft: 28,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    alignSelf: "flex-start",
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 6,
-    borderWidth: 1,
+  items: { paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
+  item: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  itemImage: { width: 48, height: 48, borderRadius: 10, overflow: "hidden", marginRight: 4, backgroundColor: tw.gray100 },
+  itemName: { fontSize: 14, lineHeight: 20, fontWeight: "500", color: tw.gray800 },
+  vegBox: { width: 16, height: 16, borderWidth: 1, padding: 2, marginTop: 2 },
+  vegDot: { flex: 1, borderRadius: 999 },
+  summary: { paddingHorizontal: 16, paddingVertical: 12, marginHorizontal: 16, marginBottom: 8, gap: 6, borderRadius: 10, backgroundColor: tw.gray50 },
+  total: { borderTopWidth: 1, borderTopColor: tw.gray200, paddingTop: 6 },
+  scheduled: {
+    alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6, padding: 8,
+    borderRadius: 10, borderWidth: 1, borderColor: "#dbeafe", backgroundColor: tw.blue50,
   },
-  ratePill: { flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 4, borderRadius: 4, height: 16 },
-  ratePillText: { fontSize: 10, color: "#ffffff" },
+  scheduledText: { fontSize: 10, lineHeight: 15, fontWeight: "700", letterSpacing: -0.25, color: "#1447e6" },
+  alert: { padding: 4, borderRadius: 999 },
+  rated: { flexDirection: "row", alignItems: "center", gap: 2, height: 16, paddingHorizontal: 4, borderRadius: 4 },
+  ratedText: { fontSize: 10, lineHeight: 14, color: "#ffffff" },
   reorder: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-    ...shadow.sm,
+    flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 16, paddingVertical: 8,
+    borderRadius: 10, backgroundColor: ORANGE, ...shadow.sm,
   },
+  menu: {
+    position: "absolute", right: 12, top: 40, width: 160, paddingVertical: 4, borderRadius: 14, borderWidth: 1,
+    borderColor: tw.gray100, backgroundColor: "#ffffff", ...shadow.lg,
+  },
+  menuItem: { paddingHorizontal: 12, paddingVertical: 10 },
+  menuText: { fontSize: 12, lineHeight: 16, color: tw.gray800 },
 });

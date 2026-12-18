@@ -9,6 +9,7 @@ let accessToken = null;
 let refreshToken = null;
 let zoneContext = { zoneId: null, lat: null, lng: null };
 let sessionExpiredHandler = null;
+let connectionLostHandler = null;
 
 export async function loadTokens() {
   accessToken = await secure.get(KEYS.accessToken);
@@ -44,6 +45,11 @@ export function setZoneContext(next) {
 // Called once by AuthContext so a failed refresh logs the user out.
 export function onSessionExpired(handler) {
   sessionExpiredHandler = handler;
+}
+
+// Called by NetworkGate: a request got no answer, so it checks whether the phone is offline.
+export function onConnectionLost(handler) {
+  connectionLostHandler = handler;
 }
 
 export class ApiError extends Error {
@@ -132,14 +138,23 @@ http.interceptors.response.use(
         const token = await refreshAccessToken();
         original.headers.Authorization = `Bearer ${token}`;
         return http(original);
-      } catch {
+      } catch (refreshError) {
+        // Only a refused refresh ends the session. No network, a rate limit or a server
+        // error says nothing about the login, so the user stays signed in.
+        const code = refreshError?.response?.status ?? refreshError?.status;
+        if (![400, 401, 403, 404].includes(code)) {
+          if (!refreshError?.response) connectionLostHandler?.();
+          throw toApiError(refreshError);
+        }
         await clearTokens();
         await store.remove(KEYS.user);
         sessionExpiredHandler?.();
         throw new ApiError("Your session has expired. Please log in again.", { status: 401 });
       }
     }
-    throw toApiError(err);
+    const error = toApiError(err);
+    if (error.isNetworkError && err?.code !== "ERR_CANCELED") connectionLostHandler?.();
+    throw error;
   },
 );
 

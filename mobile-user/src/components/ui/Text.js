@@ -1,59 +1,47 @@
 import { createContext, useContext } from "react";
 import { Text as RNText, StyleSheet } from "react-native";
 import { useTheme } from "../../theme/ThemeContext";
-import { fontFamilyByWeight, fontSize } from "../../theme/tokens";
+import { fontFamilyByWeight, fontSize, manropeByWeight, outfitByWeight } from "../../theme/tokens";
 
-// Which font family a page renders in on web. Food pages use Poppins (via
-// --main-font-family under UserLayout); the auth module's login page falls back
-// to the system font (Tailwind's ui-sans-serif = Roboto on Android) and public
-// support uses Inter.
-const FontScopeContext = createContext("poppins");
-
-const INTER_BY_WEIGHT = {
-  "400": "Inter_400Regular",
-  normal: "Inter_400Regular",
-  "500": "Inter_500Medium",
-  "600": "Inter_600SemiBold",
-  "700": "Inter_700Bold",
-  bold: "Inter_700Bold",
-  // Inter is loaded up to 700; heavier weights (font-extrabold/black on web) render bold.
-  "800": "Inter_700Bold",
-  "900": "Inter_700Bold",
-  "300": "Inter_400Regular",
-};
+// Heading family of the page: Manrope everywhere, Outfit inside Home Services ("outfit").
+const FontScopeContext = createContext("inter");
 
 export function FontScope({ family, children }) {
   return <FontScopeContext.Provider value={family}>{children}</FontScopeContext.Provider>;
 }
 
-// Font style for TextInputs and other non-Text elements in the current scope.
+// Font style for TextInputs and other non-Text elements.
 export function useScopedFont(weight = "400") {
-  const scope = useContext(FontScopeContext);
-  const w = String(weight);
-  if (scope === "system") return { fontWeight: w };
-  if (scope === "inter") return { fontFamily: INTER_BY_WEIGHT[w] || INTER_BY_WEIGHT["400"] };
-  return { fontFamily: fontFamilyByWeight[w] || fontFamilyByWeight["400"] };
+  return { fontFamily: fontFamilyByWeight[String(weight)] || fontFamilyByWeight["400"] };
+}
+
+// The web gives h1-h6 the heading font. Screens can say so with `heading` (true/false);
+// otherwise large semibold+ text counts as a heading, except amounts, which are never <h*> on web.
+const isAmount = (children) => {
+  const first = Array.isArray(children) ? children.find((c) => c != null && c !== false && c !== "") : children;
+  return typeof first === "number" || (typeof first === "string" && /^\s*[-+]?\s*[₹\d]/.test(first));
+};
+
+function isHeading(heading, flat, weight, children) {
+  if (typeof heading === "boolean") return heading;
+  return (flat.fontSize || fontSize.sm) >= 17 && Number(weight) >= 600 && !isAmount(children);
 }
 
 // App-wide Text: the page's font at the right weight (Android ignores fontWeight
 // with custom fonts) and the theme's text color by default. Body is text-sm (14px).
-export default function Text({ style, children, ...props }) {
+export default function Text({ style, children, heading, ...props }) {
   const { colors } = useTheme();
   const scope = useContext(FontScopeContext);
   const flat = StyleSheet.flatten(style) || {};
-  const weight = String(flat.fontWeight || "400");
-  let font;
-  if (flat.fontFamily) {
-    font = { fontFamily: flat.fontFamily, fontWeight: undefined };
-  } else if (scope === "system") {
-    font = { fontWeight: weight };
-  } else if (scope === "inter") {
-    font = { fontFamily: INTER_BY_WEIGHT[weight] || INTER_BY_WEIGHT["400"], fontWeight: undefined };
-  } else {
-    font = { fontFamily: fontFamilyByWeight[weight] || fontFamilyByWeight["400"], fontWeight: undefined };
+  const weight = flat.fontWeight === "bold" ? "700" : flat.fontWeight === "normal" ? "400" : String(flat.fontWeight || "400");
+  let fontFamily = flat.fontFamily;
+  if (!fontFamily) {
+    const headings = scope === "outfit" ? outfitByWeight : manropeByWeight;
+    const table = isHeading(heading, flat, weight, children) ? headings : fontFamilyByWeight;
+    fontFamily = table[weight] || table["400"];
   }
   return (
-    <RNText {...props} style={[{ color: colors.text, fontSize: fontSize.sm }, flat, font]}>
+    <RNText {...props} style={[{ color: colors.text, fontSize: fontSize.sm }, flat, { fontFamily, fontWeight: fontFamily === "monospace" ? weight : undefined }]}>
       {children}
     </RNText>
   );
