@@ -7,15 +7,19 @@ import { SecurityAlert } from '../models/securityAlert.model.js';
 import { SecurityDriverLink } from '../models/securityDriverLink.model.js';
 import { SecurityDutySession } from '../models/securityDutySession.model.js';
 import { SecurityRegistration } from '../models/securityRegistration.model.js';
+import { SecurityOrg } from '../models/securityOrg.model.js';
+import { SecurityOrgMember } from '../models/securityOrgMember.model.js';
+import { SecurityOrgEvent } from '../models/securityOrgEvent.model.js';
+import { FoodUser } from '../../../core/users/user.model.js';
 import { reverseGeocode } from '../../../core/location/location.service.js';
 import { notifyAdminsSafely } from '../../../core/notifications/firebase.service.js';
 import { uploadImageBuffer } from '../../../services/cloudinary.service.js';
 import sharp from 'sharp';
 import { isMaskingConfigured } from '../security.config.js';
 import { bridgeCall } from './masking.service.js';
-import { normalizeTagCode, isWellFormedTagCode, formatTagCode, hashValue } from '../utils/code.util.js';
+import { normalizeTagCode, isWellFormedTagCode, formatTagCode, hashValue, normalizePhone, phoneVariants } from '../utils/code.util.js';
 import { getSettings, reasonsForAssetType, listReasons, nextSequence } from './settings.service.js';
-import { dispatchAlert, notifyUser } from './notify.service.js';
+import { dispatchAlert, notifyUser, sendSms, sendWhatsApp } from './notify.service.js';
 import { getIO, rooms } from '../../../config/socket.js';
 
 /**
@@ -197,6 +201,9 @@ const recordScan = async ({ tag, asset = null, ownerId = null, req, scannerUserI
     assetId: asset?._id || null,
     ownerId,
     tagState: tag.status,
+    // ID-card QRs carry their organisation and member on the tag itself.
+    orgId: tag.orgId || null,
+    orgMemberId: tag.orgMemberId || null,
     ipHash,
     uaHash,
     ip: req.ip || '',
@@ -255,6 +262,190 @@ const notifyOwnerOfScan = async (scanId) => {
   });
 };
 
+// ---------- School / office ID cards ----------
+
+const ORG_TITLES = { student: 'Student', teacher: 'Teacher', employee: 'Employee' };
+const ORG_EMERGENCY = {
+  student: { key: 'emergency_found_alone', label: 'Child found alone' },
+  teacher: { key: 'emergency_medical', label: 'Medical emergency' },
+  employee: { key: 'emergency_medical', label: 'Medical emergency' },
+};
+
+/**
+ * The card's organisation (active) and member, or null. A member who has left
+ * is still found: their tag is paused, and the scan page says so.
+ */
+const loadOrgCard = async (tag) => {
+  const [org, member] = await Promise.all([
+    SecurityOrg.findOne({ _id: tag.orgId, status: 'active' }).lean(),
+    SecurityOrgMember.findById(tag.orgMemberId).lean(),
+  ]);
+  return org && member ? { org, member } : null;
+};
+
+const orgDetails = (org, member) =>
+  (member.kind === 'student'
+    ? [['Class', [member.group, member.subGroup].filter(Boolean).join(' - ')], ['School', org.name]]
+    : [['Department', member.group], ['Designation', member.subGroup], [org.type === 'school' ? 'School' : 'Company', org.name]]
+  ).filter(([, value]) => value).map(([label, value]) => ({ label, value }));
+
+/**
+ * Who a scanner can call from an ID card. The school / office number is shown
+ * as is (or bridged when masking is on). A parent's number is never shown to a
+ * stranger: it is offered only as a masked call.
+ */
+const orgCalls = (org, member, settings) => {
+  const calls = [];
+  const school = callInfo(org.phone, settings);
+  if (school.canCall) calls.push({ target: 'school', label: org.type === 'school' ? 'Call school' : 'Call office', ...school });
+  const parent = member.guardians?.[0];
+  if (parent?.phone && settings.masking?.enabled && isMaskingConfigured()) {
+    calls.push({ target: 'parent', label: member.kind === 'student' ? 'Call parent' : 'Call emergency contact', callPhone: '', canCall: true, masked: true });
+  }
+  return calls;
+};
+
+/** The first call option also fills the page's main Call button fields. */
+const primaryCall = (calls) =>
+  calls[0] ? { callPhone: calls[0].callPhone, canCall: calls[0].canCall, masked: calls[0].masked } : { callPhone: '', canCall: false, masked: false };
+
+const orgPublicTag = async ({ tag, ident, brand, settings, req, scannerUserId }) => {
+  const card = await loadOrgCard(tag);
+  if (!card) return { ...INACTIVE, ...brand };
+  const { org, member } = card;
+  if (tag.status === 'paused') return { state: 'paused', type: 'org', typeTitle: ORG_TITLES[member.kind], ...brand };
+
+  const scanId = await recordScan({ tag, req, scannerUserId });
+  const calls = orgCalls(org, member, settings);
+  const kind = ORG_EMERGENCY[member.kind];
+  return {
+    state: 'active',
+    ...ident,
+    type: 'org',
+    orgType: org.type,
+    memberKind: member.kind,
+    typeTitle: ORG_TITLES[member.kind],
+    label: member.name,
+    photoUrl: member.photoUrl || '',
+    org: { name: org.name, logoUrl: org.logoUrl || '' },
+    details: orgDetails(org, member),
+    calls,
+    ...primaryCall(calls),
+    emergency: kind ? { label: kind.label, hasMedical: Boolean(member.bloodGroup || member.medicalNotes) } : null,
+    scanId,
+    reasons: [],
+    ...brand,
+  };
+};
+
+const indiaDay = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: TZ });
+
+const orgEmergencyResponse = (org, member, settings) => {
+  const calls = orgCalls(org, member, settings);
+  return {
+    sent: true,
+    medical: [['Blood group', member.bloodGroup], ['Medical notes', member.medicalNotes]]
+      .filter(([, v]) => v)
+      .map(([label, value]) => ({ label, value })),
+    calls,
+    ...primaryCall(calls),
+  };
+};
+
+/**
+ * "Child found alone" (or a staff member's medical emergency) from an ID card:
+ * the parents and the school's staff hear about it at once, with where the
+ * scanner is. Parents without the app get WhatsApp / SMS.
+ */
+const createOrgEmergency = async (tag, body, req) => {
+  const card = await loadOrgCard(tag);
+  const kind = card && ORG_EMERGENCY[card.member.kind];
+  if (!kind) return { sent: false, error: 'This QR has no emergency option' };
+  const { org, member } = card;
+
+  const { ipHash } = fingerprint(req);
+  const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+  const [byMember, byDevice] = await Promise.all([
+    SecurityOrgEvent.countDocuments({ memberId: member._id, type: 'emergency', at: { $gte: hourAgo } }),
+    SecurityOrgEvent.countDocuments({ ipHash, type: 'emergency', at: { $gte: hourAgo } }),
+  ]);
+  const settings = await getSettings();
+  const response = orgEmergencyResponse(org, member, settings);
+  if (byMember >= EMERGENCIES_PER_HOUR || byDevice >= EMERGENCIES_PER_HOUR) return { ...response, repeat: true };
+
+  const hasLoc = body.lat != null && body.lng != null;
+  const point = hasLoc ? { lat: body.lat, lng: body.lng, accuracy: body.accuracy ?? undefined, at: new Date() } : undefined;
+  const event = await SecurityOrgEvent.create({
+    orgId: org._id,
+    memberId: member._id,
+    type: 'emergency',
+    day: indiaDay(),
+    note: [kind.label, body.note].filter(Boolean).join(' — ').slice(0, 280),
+    location: point,
+    trail: point ? [point] : [],
+    ipHash,
+  });
+  SecurityTag.updateOne({ _id: tag._id }, { $inc: { alertCount: 1 } }).catch(() => {});
+  if (body.scanId) SecurityScanEvent.updateOne({ _id: body.scanId, tagId: tag._id }, { $set: { resultedInAlert: true } }).catch(() => {});
+
+  setImmediate(() => {
+    dispatchOrgEmergency({ org, member, kind, event, where: hasLoc ? mapsUrl(body.lat, body.lng) : 'no location shared', settings }).catch((error) =>
+      logger.error(`[security] org emergency dispatch failed for ${event._id}: ${error.message}`),
+    );
+  });
+  return { ...response, alertId: String(event._id) };
+};
+
+const dispatchOrgEmergency = async ({ org, member, kind, event, where, settings }) => {
+  const guardianPhones = [...new Set((member.guardians || []).map((g) => normalizePhone(g.phone)).filter(Boolean))];
+  const staff = (org.staff || []).filter((s) => s.role !== 'driver');
+  const users = await FoodUser.find({ phone: { $in: [...guardianPhones, ...staff.map((s) => s.phone)].flatMap(phoneVariants) } })
+    .select('_id phone')
+    .lean();
+  const userByPhone = new Map(users.map((u) => [normalizePhone(u.phone), String(u._id)]));
+  const payload = { orgEventId: String(event._id), orgId: String(org._id), memberId: String(member._id), severity: 'critical' };
+  const title = `🚨 ${kind.label}: ${member.name}`;
+
+  for (const phone of guardianPhones) {
+    const userId = userByPhone.get(phone);
+    if (userId) {
+      await notifyUser({
+        userId,
+        source: 'SECURITY_ALERT',
+        title,
+        message: `Someone scanned ${member.name}'s ${org.name} ID card and raised an emergency. ${where}`,
+        link: '/security/alerts',
+        event: 'security:alert',
+        payload,
+      });
+    }
+    // Parents without the app (most of them, at first) still have to hear about it.
+    if (settings.channels?.whatsapp) await sendWhatsApp(phone, [member.name, kind.label, where]);
+    if (settings.channels?.sms) {
+      await sendSms(phone, `Alert from ${settings.publicPage?.brandName || 'QR Security'}: ${member.name} - ${kind.label}. Location: ${where}`);
+    }
+  }
+
+  const staffIds = new Set(staff.map((s) => (s.userId ? String(s.userId) : userByPhone.get(s.phone))).filter(Boolean));
+  for (const userId of staffIds) {
+    await notifyUser({
+      userId,
+      source: 'SECURITY_ALERT',
+      title,
+      message: `${[member.group, member.subGroup].filter(Boolean).join('-') || org.name} · ID card scanned with an emergency. ${where}`,
+      link: '/security/alerts',
+      event: 'security:alert',
+      payload,
+    });
+  }
+
+  notifyAdminsSafely({
+    title: `🚨 QR Security: ${kind.label}`,
+    body: `${member.name} (${org.name}) — ${where}`,
+    data: { link: '/admin/security/alerts', module: 'security' },
+  }).catch(() => {});
+};
+
 export const getPublicTag = async (rawCode, req, { scannerUserId = null } = {}) => {
   const settings = await getSettings();
   const brand = { brandName: settings.publicPage?.brandName, supportText: settings.publicPage?.supportText };
@@ -295,6 +486,8 @@ export const getPublicTag = async (rawCode, req, { scannerUserId = null } = {}) 
   }
 
   if (!isTagApproved(tag)) return { ...INACTIVE, ...brand };
+  if (tag.orgMemberId) return orgPublicTag({ tag, ident, brand, settings, req, scannerUserId });
+
   const asset = await SecurityAsset.findOne({ _id: tag.assetId, status: 'active' }).lean();
   if (!asset) return { ...INACTIVE, ...brand };
 
@@ -476,14 +669,18 @@ const CALLS_PER_TAG_PER_HOUR = 8;
  * Number masking is on: the scanner gives their number, the provider rings
  * them and connects them to the owner. Neither sees the other's number.
  */
-export const requestMaskedCall = async (rawCode, { phone, scanId }, req) => {
+export const requestMaskedCall = async (rawCode, { phone, scanId, target = 'owner' }, req) => {
   const settings = await getSettings();
   if (!settings.masking?.enabled) return { ok: false, error: 'Calling through us is switched off.' };
   if (!isMaskingConfigured()) return { ok: false, error: 'Calling is unavailable right now. Please send a message instead.' };
 
   const tag = await resolveTag(rawCode);
   let ownerPhone = '';
-  if (tag?.status === 'active') {
+  if (tag?.status === 'active' && tag.orgMemberId) {
+    const card = await loadOrgCard(tag);
+    if (card && target === 'parent') ownerPhone = normalizePhone(card.member.guardians?.[0]?.phone);
+    else if (card) ownerPhone = card.org.phone || '';
+  } else if (tag?.status === 'active') {
     const asset = await SecurityAsset.findOne({ _id: tag.assetId, status: 'active' }).select('contact').lean();
     ownerPhone = asset?.contact?.phone || '';
   } else if (tag?.status === 'reserved' && tag.registrationId) {
@@ -529,6 +726,7 @@ export const createEmergency = async (rawCode, body, req) => {
   if (body.website) return { sent: true };
   const tag = await resolveTag(rawCode);
   if (!tag || tag.status !== 'active') return { sent: false, error: 'This QR is not active' };
+  if (tag.orgMemberId) return createOrgEmergency(tag, body, req);
   const asset = await SecurityAsset.findOne({ _id: tag.assetId, status: 'active' }).lean();
   const kind = asset && EMERGENCY[asset.type];
   if (!kind) return { sent: false, error: 'This QR has no emergency option' };
@@ -599,7 +797,14 @@ export const addEmergencyLocation = async (alertId, body, req) => {
     { $set: { location: point }, $push: { trail: { $each: [point], $slice: -300 } } },
     { new: true },
   ).select('ownerId').lean();
-  if (!alert) return { saved: false };
+  if (!alert) {
+    // An ID-card emergency lives on the organisation's event log instead.
+    const orgEvent = await SecurityOrgEvent.updateOne(
+      { _id: alertId, ipHash, type: 'emergency', at: { $gte: new Date(Date.now() - EMERGENCY_TRAIL_MS) } },
+      { $set: { location: point }, $push: { trail: { $each: [point], $slice: -300 } } },
+    );
+    return { saved: orgEvent.modifiedCount > 0 };
+  }
   try {
     getIO()?.to(rooms.user(alert.ownerId)).emit('security:emergency-location', { alertId: String(alertId), ...point, mapUrl: mapsUrl(point.lat, point.lng) });
   } catch {

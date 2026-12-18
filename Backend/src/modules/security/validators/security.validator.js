@@ -294,7 +294,9 @@ export const validateEmergency = (body) =>
 export const validateTrailPoint = (body) =>
   parse(z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180), accuracy: optAccuracy }), body);
 
-export const validateCallRequest = (body) => parse(z.object({ phone: mobile, scanId: objectId.optional() }), body);
+// `target` picks who an ID-card QR rings: the school / office, or the parent.
+export const validateCallRequest = (body) =>
+  parse(z.object({ phone: mobile, scanId: objectId.optional(), target: z.enum(['owner', 'school', 'parent']).default('owner') }), body);
 
 export const validatePublicAlert = (body) =>
   parse(
@@ -341,6 +343,102 @@ export const validateBatch = (body) =>
   );
 
 export const validateBatchFormat = (value) => (value === 'zip' ? 'zip' : 'pdf');
+
+// ---------- Schools & offices ----------
+
+/** A school or reception number: mobile or landline with STD code. */
+const orgPhone = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[^\d]/g, '').replace(/^(91|0)(?=\d{10}$)/, ''))
+  .pipe(z.string().regex(/^\d{10,11}$/, 'Enter a valid phone number'));
+
+const orgStaff = z.object({
+  phone: mobile,
+  name: cleanText(60).optional(),
+  role: z.enum(['manager', 'gate', 'driver']).default('manager'),
+});
+
+const orgBody = z.object({
+  type: z.enum(['school', 'office']),
+  name: cleanText(120).pipe(z.string().min(2, 'Enter the name')),
+  address: cleanText(300).optional(),
+  phone: orgPhone.optional().or(z.literal('')),
+  logoUrl: photoUrl,
+  staff: z.array(orgStaff).max(50).optional(),
+});
+
+export const validateCreateOrg = (body) => parse(orgBody, body);
+export const validateUpdateOrg = (body) =>
+  parse(orgBody.omit({ type: true }).partial().extend({ status: z.enum(['active', 'inactive']).optional() }), body);
+
+const orgPerson = z.object({
+  name: cleanText(60).pipe(z.string().min(2, 'Enter the name')),
+  phone: mobile,
+  relation: cleanText(30).optional(),
+});
+
+const memberSchema = z.object({
+  kind: z.enum(['student', 'teacher', 'employee']),
+  name: cleanText(80).pipe(z.string().min(2, 'Name is required')),
+  idNo: cleanText(30).optional(),
+  group: cleanText(40).optional(),
+  subGroup: cleanText(40).optional(),
+  phone: mobile.optional().or(z.literal('')),
+  photoUrl,
+  address: cleanText(300).optional(),
+  bloodGroup: z
+    .string()
+    .trim()
+    .toUpperCase()
+    // Sheets say "B+", "B +ve" or "B Positive".
+    .transform((v) => v.replace(/\s+/g, '').replace(/(POSITIVE|POS|\+VE)$/, '+').replace(/(NEGATIVE|NEG|-VE)$/, '-'))
+    .pipe(z.enum(['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'], { errorMap: () => ({ message: 'Blood group is not valid' }) }))
+    .optional(),
+  medicalNotes: cleanText(200).optional(),
+  guardians: z.array(orgPerson).max(4).optional(),
+  pickupPersons: z.array(orgPerson).max(6).optional(),
+});
+
+/** Students need a parent to reach; staff need at least their own number or an emergency contact. */
+const memberRules = (m, ctx) => {
+  if (m.kind === 'student' && !m.guardians?.length) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['guardians'], message: "Add the parent's name and mobile number" });
+  }
+};
+
+export const validateMember = (body) => parse(memberSchema.superRefine(memberRules), body);
+export const validateMemberUpdate = (body) =>
+  parse(memberSchema.omit({ kind: true }).partial().extend({ status: z.enum(['active', 'inactive']).optional() }), body);
+
+/** One row of a bulk upload. Returns instead of throwing so every bad row can be listed. */
+export const parseMemberRow = (row) => {
+  const result = memberSchema.superRefine(memberRules).safeParse(row ?? {});
+  return result.success ? { ok: true, data: result.data } : { ok: false, error: firstIssue(result) };
+};
+
+export const validateImport = (body) =>
+  parse(z.object({ rows: z.array(z.record(z.any())).min(1, 'The file has no rows').max(2000, 'Up to 2000 rows at a time — split the file') }), body).rows;
+
+export const validateIssueQrs = (body) =>
+  parse(
+    z.object({
+      batchId: objectId.optional(),
+      group: cleanText(40).optional(),
+      memberIds: z.array(objectId).max(2000).optional(),
+    }),
+    body,
+  );
+
+/** ?group=5&ids=a,b,c on the card download. */
+export const validateCardsQuery = (query) =>
+  parse(
+    z.object({
+      group: cleanText(40).optional(),
+      memberIds: z.array(objectId).max(1000).optional(),
+    }),
+    { group: query?.group || undefined, memberIds: query?.ids ? String(query.ids).split(',').filter(Boolean) : undefined },
+  );
 
 export const validateRegistrationReview = (body) =>
   parse(z.object({ decision: z.enum(['approve', 'reject']), note: cleanText(200).optional() }), body);

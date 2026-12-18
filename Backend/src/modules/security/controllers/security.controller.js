@@ -9,6 +9,7 @@ import * as admin from '../services/admin.service.js';
 import * as settings from '../services/settings.service.js';
 import * as registrations from '../services/registration.service.js';
 import * as batches from '../services/batch.service.js';
+import * as orgs from '../services/org.service.js';
 import { verifyAccessToken } from '../../../core/auth/token.util.js';
 import { isMaskingConfigured } from '../security.config.js';
 import { renderSticker } from '../services/sticker.service.js';
@@ -338,3 +339,27 @@ const withProviders = (s) => ({ ...s, providers: { masking: isMaskingConfigured(
 export const adminGetSettings = wrap(async (_req, res) => sendResponse(res, 200, 'Settings', withProviders(await settings.getSettings(true))));
 export const adminUpdateSettings = wrap(async (req, res) =>
   sendResponse(res, 200, 'Settings saved', withProviders(await settings.updateSettings(v.validateSettings(req.body)))));
+
+// ---------- Schools & offices ----------
+
+const orgId = (req) => v.validateObjectId(req.params.id, 'organisation');
+export const adminOrgs = wrap(async (req, res) => sendResponse(res, 200, 'Organisations', await orgs.listOrgs(req.query)));
+export const adminCreateOrg = wrap(async (req, res) => sendResponse(res, 201, 'Organisation created', await orgs.createOrg(v.validateCreateOrg(req.body), req.user)));
+export const adminGetOrg = wrap(async (req, res) => sendResponse(res, 200, 'Organisation', await orgs.getOrg(orgId(req))));
+export const adminUpdateOrg = wrap(async (req, res) => sendResponse(res, 200, 'Saved', await orgs.updateOrg(orgId(req), v.validateUpdateOrg(req.body), req.user)));
+export const adminOrgMembers = wrap(async (req, res) => sendResponse(res, 200, 'Members', await orgs.listMembers(orgId(req), req.query)));
+export const adminCreateOrgMember = wrap(async (req, res) =>
+  sendResponse(res, 201, 'Member added', await orgs.createMember(orgId(req), v.validateMember(req.body), req.user)));
+export const adminUpdateOrgMember = wrap(async (req, res) =>
+  sendResponse(res, 200, 'Saved', await orgs.updateMember(orgId(req), v.validateObjectId(req.params.memberId, 'member'), v.validateMemberUpdate(req.body), req.user)));
+export const adminImportOrgMembers = wrap(async (req, res) => {
+  const r = await orgs.importMembers(orgId(req), v.validateImport(req.body), v.parseMemberRow, req.user);
+  sendResponse(res, 200, `${r.created} added · ${r.updated} updated${r.failed ? ` · ${r.failed} rows need fixing` : ''}`, r);
+});
+export const adminIssueOrgQrs = wrap(async (req, res) => {
+  const r = await orgs.issueQrs(orgId(req), v.validateIssueQrs(req.body), req.user);
+  sendResponse(res, 200, r.message, r);
+});
+export const adminReissueOrgQr = wrap(async (req, res) =>
+  sendResponse(res, 200, 'New QR issued — the old card no longer works', await orgs.reissueQr(orgId(req), v.validateObjectId(req.params.memberId, 'member'), req.user)));
+export const adminOrgCards = wrap(async (req, res) => sendFile(res, await orgs.idCardsPdf(orgId(req), v.validateCardsQuery(req.query))));
