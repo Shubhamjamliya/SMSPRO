@@ -1,7 +1,8 @@
-// QR Security API. Mirrors Frontend/src/modules/security/services/api.js (+ publicApi.js).
+// QR Security API. Mirrors Frontend/src/modules/security/services/api.js.
 import { Directory, File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import api, { getAccessToken } from "./client";
+import { postMultipart, toUploadFile } from "./upload";
 import { API_BASE_URL } from "../config";
 
 const unwrap = (res) => res?.data ?? res;
@@ -9,30 +10,45 @@ const unwrap = (res) => res?.data ?? res;
 export const securityApi = {
   overview: async () => unwrap(await api.get("/security/me")),
 
+  /** A scanned printed QR before it is linked: available, mine, taken, reserved or invalid. */
+  claimPreview: async (code) => unwrap(await api.get(`/security/claim/${encodeURIComponent(code)}`)),
+  /** Personal QR request; an admin approves it. */
+  requestSelf: async (body) => unwrap(await api.post("/security/self/request", body)),
+
   listAssets: async (type) => unwrap(await api.get("/security/assets", { params: type ? { type } : {} }))?.assets || [],
   createAsset: async (body) => unwrap(await api.post("/security/assets", body)),
   getAsset: async (id) => unwrap(await api.get(`/security/assets/${id}`)),
   updateAsset: async (id, body) => unwrap(await api.patch(`/security/assets/${id}`, body)),
   archiveAsset: async (id) => unwrap(await api.delete(`/security/assets/${id}`)),
   setTagStatus: async (id, status) => unwrap(await api.patch(`/security/assets/${id}/tag`, { status })),
+  setLost: async (id, body) => unwrap(await api.patch(`/security/assets/${id}/lost`, body)),
   rotateTag: async (id) => unwrap(await api.post(`/security/assets/${id}/tag/rotate`)),
-  listScans: async (id) => unwrap(await api.get(`/security/assets/${id}/scans`))?.scans || [],
 
   /** Downloads the sticker PDF (needs the login header) and opens the share sheet to print or save it. */
   downloadSticker: async (id, layout, filename) => {
     const dir = new Directory(Paths.cache, "stickers");
-    if (!dir.exists) dir.create();
-    const target = new File(dir, filename || `qr-${layout}.pdf`);
-    if (target.exists) target.delete();
-    const file = await File.downloadFileAsync(
-      `${API_BASE_URL}/security/assets/${id}/sticker.pdf?layout=${encodeURIComponent(layout)}`,
-      target,
-      { headers: { Authorization: `Bearer ${getAccessToken()}` } },
-    );
-    if (await Sharing.isAvailableAsync()) {
-      await Sharing.shareAsync(file.uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf", dialogTitle: filename });
+    if (!dir.exists) dir.create({ intermediates: true });
+    const target = new File(dir, filename);
+    const download = () =>
+      File.downloadFileAsync(`${API_BASE_URL}/security/assets/${id}/sticker.pdf?layout=${encodeURIComponent(layout)}`, target, {
+        headers: { Authorization: `Bearer ${getAccessToken()}` },
+        idempotent: true,
+      });
+    let file;
+    try {
+      file = await download();
+    } catch {
+      // The login may have expired: an ordinary call renews it (or says what is wrong).
+      await securityApi.getAsset(id);
+      file = await download();
     }
-    return file.uri;
+    await Sharing.shareAsync(file.uri, { mimeType: "application/pdf", dialogTitle: filename });
+  },
+  /** One picked photo -> its hosted URL. */
+  uploadPhoto: async (asset) => {
+    const url = unwrap(await postMultipart("/uploads/image", { folder: "security/assets", file: toUploadFile(asset) }))?.url;
+    if (!url) throw new Error("Upload failed");
+    return url;
   },
 
   listAlerts: async (params = {}) => unwrap(await api.get("/security/alerts", { params })),
@@ -43,7 +59,6 @@ export const securityApi = {
     const data = unwrap(await api.get("/security/drivers"));
     return { drivers: data?.drivers || [], invites: data?.invites || [] };
   },
-  createInvite: async (body) => unwrap(await api.post("/security/drivers", body)),
   lookupDriver: async (code) => unwrap(await api.post("/security/drivers/lookup", { code })),
   requestDriver: async (code, vehicleAssetIds = []) => unwrap(await api.post("/security/drivers/request", { code, vehicleAssetIds })),
   cancelInvite: async (id) => unwrap(await api.delete(`/security/drivers/invites/${id}`)),
@@ -54,8 +69,6 @@ export const securityApi = {
   sessionRoute: async (sessionId) => unwrap(await api.get(`/security/sessions/${sessionId}/route`)),
 
   myLinks: async () => unwrap(await api.get("/security/driver/links")),
-  previewInvite: async (code) => unwrap(await api.post("/security/driver/invites/preview", { code })),
-  redeemInvite: async (code, consentVersion) => unwrap(await api.post("/security/driver/invites/redeem", { code, consentVersion })),
   acceptLink: async (id, consentVersion) => unwrap(await api.post(`/security/driver/links/${id}/accept`, { consentVersion })),
   exitLink: async (id) => unwrap(await api.post(`/security/driver/links/${id}/exit`)),
   getPass: async (id) => unwrap(await api.get(`/security/driver/links/${id}/pass`)),
@@ -76,14 +89,6 @@ export const securityApi = {
   sendFamilyLocation: async (points) => unwrap(await api.post("/security/family/location", { points })),
 };
 
-/** Public (no login) scan calls — the same ones a stranger's phone browser makes. */
-export const publicSecurityApi = {
-  getTag: async (code) => unwrap(await api.get(`/security/public/t/${encodeURIComponent(code)}`, { skipAuthRefresh: true })),
-  sendAlert: async (code, body) =>
-    unwrap(await api.post(`/security/public/t/${encodeURIComponent(code)}/alerts`, body, { skipAuthRefresh: true })),
-  verifyPass: async (token) => unwrap(await api.get(`/security/public/d/${encodeURIComponent(token)}`, { skipAuthRefresh: true })),
-};
-
 /** "7k2m9xpaq3td" -> "7K2M-9XPA-Q3TD" while typing. */
 export const formatCodeInput = (raw) =>
   String(raw || "")
@@ -92,25 +97,42 @@ export const formatCodeInput = (raw) =>
     .slice(0, 12)
     .replace(/(.{4})(?=.)/g, "$1-");
 
+/** The tag code inside a QR: our sticker link (".../s/7K2M9XPAQ3TD") or just the code. "" when it is something else. */
+export const codeFromQrText = (text) => {
+  const raw = String(text || "").trim();
+  const fromUrl = raw.match(/\/s\/([0-9A-Za-z-]{8,20})(?:[/?#]|$)/);
+  const code = (fromUrl ? fromUrl[1] : raw).replace(/[\s-]/g, "").toUpperCase();
+  return /^[0-9A-Z]{12}$/.test(code) ? code : "";
+};
+
+export const cleanPlate = (v) => String(v || "").replace(/[\s-]/g, "").toUpperCase();
+export const tenDigits = (phone) => String(phone || "").replace(/\D/g, "").slice(-10);
+export const isMobile = (phone) => /^[6-9]\d{9}$/.test(phone);
+
 export const tagUnderReview = (tag) => Boolean(tag?.review && tag.review.status !== "approved");
 
-export function timeAgo(value) {
-  if (!value) return "";
-  const s = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 1000));
-  if (s < 60) return "just now";
-  const m = Math.round(s / 60);
-  if (m < 60) return `${m} min ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h} h ago`;
-  const d = Math.round(h / 24);
-  return `${d} day${d === 1 ? "" : "s"} ago`;
+export function timeAgo(date) {
+  if (!date) return "";
+  const s = Math.max(0, (Date.now() - new Date(date).getTime()) / 1000);
+  if (s < 45) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  if (s < 7 * 86400) return `${Math.round(s / 86400)} d ago`;
+  return new Date(date).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 }
 
-export const formatKm = (m) => `${(Number(m || 0) / 1000).toFixed(1)} km`;
+export const formatDateTime = (date) =>
+  date ? new Date(date).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+export const formatKm = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m || 0)} m`);
 export function formatDuration(from, to) {
-  if (!from) return "—";
-  const ms = (to ? new Date(to) : new Date()).getTime() - new Date(from).getTime();
-  const mins = Math.max(0, Math.round(ms / 60000));
-  const h = Math.floor(mins / 60);
-  return h ? `${h} h ${mins % 60} min` : `${mins} min`;
+  const mins = Math.max(0, Math.round(((to ? new Date(to) : new Date()) - new Date(from)) / 60000));
+  return mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${mins % 60} min`;
 }
+
+/** What is known about a tag, in one line. */
+export const assetSubtitle = (a) => {
+  if (a.type === "vehicle") return [a.vehicle?.plateNo, [a.vehicle?.color, a.vehicle?.make, a.vehicle?.model].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || "Vehicle";
+  if (a.type === "person") return [a.person?.firstName, a.person?.relation].filter(Boolean).join(" · ") || "Family member";
+  if (a.type === "item") return [a.item?.category ? a.item.category[0].toUpperCase() + a.item.category.slice(1) : null, a.item?.description].filter(Boolean).join(" · ") || "Item";
+  return "Personal QR";
+};
