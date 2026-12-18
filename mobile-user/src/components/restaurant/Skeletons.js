@@ -1,9 +1,6 @@
-// Ports of loading-skeletons.jsx (RestaurantDetailSkeleton, RestaurantGridSkeleton)
-// and MenuScanAnimation.jsx.
+// Ports of loading-skeletons.jsx (RestaurantDetailSkeleton, RestaurantGridSkeleton).
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useState } from "react";
-import { Animated, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StyleSheet, View } from "react-native";
 import { Skeleton } from "../ui";
 import { useTheme } from "../../theme/ThemeContext";
 
@@ -100,30 +97,6 @@ export function RestaurantDetailSkeleton() {
         </View>
       </View>
     </View>
-  );
-}
-
-// Full-screen skeleton shown over the page on open, fading out before `duration` ends.
-export function MenuScanAnimation({ duration = 2200, onComplete }) {
-  const insets = useSafeAreaInsets();
-  const [opacity] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    Animated.timing(opacity, { toValue: 1, duration: 400, useNativeDriver: true }).start();
-    const hide = setTimeout(() => {
-      Animated.timing(opacity, { toValue: 0, duration: 400, useNativeDriver: true }).start();
-    }, duration - 400);
-    const done = setTimeout(() => onComplete?.(), duration);
-    return () => {
-      clearTimeout(hide);
-      clearTimeout(done);
-    };
-  }, [duration, onComplete, opacity]);
-  return (
-    <Animated.View
-      style={[StyleSheet.absoluteFill, { zIndex: 9999, elevation: 30, backgroundColor: "#ffffff", paddingTop: insets.top, opacity }]}
-    >
-      <RestaurantDetailSkeleton />
-    </Animated.View>
   );
 }
 
