@@ -1,5 +1,5 @@
-import { Redirect } from "expo-router";
+import NotificationsScreen from "../../screens/construction/NotificationsScreen";
 
 export default function Screen() {
-  return <Redirect href="/notifications" />;
+  return <NotificationsScreen flavorKey="amc" />;
 }
