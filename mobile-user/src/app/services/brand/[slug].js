@@ -1,1 +1,1 @@
-export { ServicesBrandScreen as default } from "../../../screens/services/ServicesExtraScreens";
+export { default } from "../../../screens/services/ServicesBrandScreen";
