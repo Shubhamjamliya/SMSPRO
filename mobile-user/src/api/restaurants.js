@@ -1,5 +1,5 @@
 // Restaurants, menus, catalog, offers and search. Web: restaurantAPI (public user-app part),
-// getPublicCategories, getPublicFoods, searchAPI, userAPI promocode calls.
+// getPublicCategories, searchAPI, userAPI promocode calls.
 // Pass `{ noCache: true }` as config to bypass the dedupe caches, as on web.
 import { api } from "./client";
 import { createInFlightCache, stableStringify, withoutTs } from "./cache";
@@ -8,7 +8,6 @@ const restaurantsCache = createInFlightCache({ ttlMs: 1000 });
 const menuCache = createInFlightCache({ ttlMs: 300000 });
 const outletTimingsCache = createInFlightCache({ ttlMs: 300000 });
 const categoriesCache = createInFlightCache({ ttlMs: 300000 });
-const foodsCache = createInFlightCache({ ttlMs: 300000 });
 
 const EMPTY = { success: false, data: null };
 
@@ -112,14 +111,6 @@ export function getPublicCategories(zoneId = null, config = {}) {
 }
 
 // Params: zoneId, maxPrice, limit, page. Resolves to the unwrapped data: {foods, total, page, limit}.
-export function getPublicFoods(params = {}, config = {}) {
-  const keyParams = withoutTs(params && typeof params === "object" ? params : {});
-  const { noCache, ...rest } = config || {};
-  const request = () => api.get("/food/restaurant/foods/public", { params: keyParams, ...rest });
-  const p = noCache ? request() : foodsCache.getOrCreate(`foods:${stableStringify(keyParams)}`, request);
-  return p.then((res) => res?.data ?? res ?? {});
-}
-
 // Params: q, categoryId, lat, lng, zoneId, radiusKm, isVeg, minRating, maxDeliveryTime, page, limit.
 export function unifiedSearch(params = {}) {
   return api.get("/food/search/unified", { params });
@@ -129,14 +120,4 @@ export function unifiedSearch(params = {}) {
 // (Categories.jsx, ProfessionalSearch.jsx). Params: zoneId. data.categories.
 export function getSearchCategories(params = {}) {
   return api.get("/food/search/categories/admin", { params });
-}
-
-// data.promocodeList
-export function getActivePromocodes(restaurantId) {
-  return api.get(`/food/promocodes/restaurant/${restaurantId}`);
-}
-
-// Body: {code, restaurantId, orderAmount} -> data: {promocode, discountAmount, finalAmount}
-export function validatePromocode(data) {
-  return api.post("/food/promocodes/validate", data);
 }
