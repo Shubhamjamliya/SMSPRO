@@ -107,7 +107,7 @@ function restaurantCoords(location) {
 // Home.jsx fetchRestaurants: API restaurant → card shape.
 export function transformRestaurant(restaurant, userLat, userLng) {
   const fallbackDeliveryTime = restaurant.estimatedDeliveryTime || "25-30 mins";
-  let distance = restaurant.distance || "1.2 km";
+  let distance = restaurant.distance || "";
   const { lat: restaurantLat, lng: restaurantLng } = restaurantCoords(restaurant.location);
 
   let distanceInKm = null;
@@ -129,11 +129,9 @@ export function transformRestaurant(restaurant, userLat, userLng) {
   }
 
   const cuisine = restaurant.cuisines && restaurant.cuisines.length > 0 ? restaurant.cuisines[0] : "Multi-cuisine";
-  // Cards use menu gallery images only; uploads are oldest-first, so show the newest first.
-  const menuImages = extractImages(
-    (Array.isArray(restaurant.menuImages) ? restaurant.menuImages : [restaurant.menuImages]).filter(Boolean),
-  );
-  const carouselImages = Array.from(new Set(menuImages)).reverse();
+  // Profile photo first, then covers (web useFoodHomeData); menu photos only if there is neither.
+  const photos = extractImages([restaurant.profileImage || restaurant.image, ...[restaurant.coverImages || restaurant.coverImage].flat()].filter(Boolean));
+  const carouselImages = photos.length ? photos : extractImages([restaurant.menuImages].flat().filter(Boolean));
 
   return {
     id: restaurant.restaurantId || restaurant._id,
@@ -287,25 +285,18 @@ export const isDefaultFilterState = (filters) =>
   Object.keys(filters).length === 0 ||
   (!filters.sortBy && !filters.selectedCuisine && (!filters.activeFilters || filters.activeFilters.size === 0));
 
-// The three Explore More tiles. Server icons replace the local ones by label; the local
-// fallback images are unrecoverable, so image is null there (rendered as an empty tile).
-const EXPLORE_FALLBACK = [
-  { id: "offers", label: "Offers", href: "/food/user/offers" },
-  { id: "gourmet", label: "Gourmet", href: "/food/user/gourmet" },
-  { id: "collection", label: "Collections", href: "/food/user/profile/favorites" },
-];
+// Admin "explore icons" -> tiles (web useFoodHomeData). With none configured the row stays empty.
+const EXPLORE_PATHS = { offers: "/food/offers", gourmet: "/food/gourmet", collections: "/food/collections" };
 
-export function buildExploreItems(landingExploreMore) {
-  const fallback = EXPLORE_FALLBACK.map((item) => ({ ...item, image: null, fallbackImage: null }));
-  if (!landingExploreMore || landingExploreMore.length === 0) return fallback;
-  return fallback.map((item) => {
-    const apiItem = landingExploreMore.find((ai) => ai.label?.toLowerCase() === item.label?.toLowerCase());
-    if (!apiItem) return item;
-    const href = apiItem.link ? (apiItem.link.startsWith("/") ? apiItem.link : `/${apiItem.link}`) : item.href;
-    const rawImg = apiItem.imageUrl || apiItem.image || "";
-    const isBrokenCloudinary = typeof rawImg === "string" && /xv4gkshv/i.test(rawImg);
-    return { ...item, image: isBrokenCloudinary ? null : normalizeImageUrl(rawImg) || null, href };
-  });
+export function buildExploreItems(items) {
+  return (items || [])
+    .map((it) => ({
+      ...it,
+      image: normalizeImageUrl(it.image || it.imageUrl || it.iconUrl || it.icon),
+      label: it.label || it.name || "Explore",
+      href: EXPLORE_PATHS[it.linkType] || it.link || it.targetPath || "/food",
+    }))
+    .filter((it) => it.linkType !== "top-10" && !it.label.toLowerCase().includes("top 10"));
 }
 
 // "Recommended For You": admin-picked restaurants from landing settings, merged with the list data.
@@ -388,41 +379,6 @@ export function buildRecommended({ zoneId, recommendedIds, fromSettings, restaur
   return [...ordered, ...missing].filter(matchesVegMode).slice(0, 12);
 }
 
-export function buildGourmet({ show, gourmetRestaurants, restaurantsData, matchesVegMode }) {
-  if (!show || !Array.isArray(gourmetRestaurants) || gourmetRestaurants.length === 0) return [];
-  return gourmetRestaurants
-    .slice()
-    .sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0))
-    .map((gItem) => {
-      const gId = String(gItem._id || gItem.mongoId || gItem.id || gItem.restaurantId || "");
-      const matched = (restaurantsData || []).find((r) => {
-        const rId = String(r.mongoId || r.id || r._id || "");
-        return rId && rId === gId;
-      });
-      if (matched) return { ...matched, priority: gItem.priority ?? 0 };
-      const name = gItem.name || gItem.restaurantName || "Restaurant";
-      const slug = gItem.slug || name.toLowerCase().replace(/\s+/g, "-");
-      const coverImages = Array.isArray(gItem.coverImages) ? gItem.coverImages : [];
-      const profileImg = gItem.profileImage?.url || gItem.profileImage;
-      const images = coverImages.length > 0 ? coverImages : profileImg ? [profileImg] : [];
-      return {
-        ...gItem,
-        id: gId,
-        mongoId: gId,
-        name,
-        slug,
-        rating: Number(gItem.rating) || 0,
-        cuisines: Array.isArray(gItem.cuisines) ? gItem.cuisines : [],
-        images,
-        coverImages,
-        image: images[0] || null,
-        priority: gItem.priority ?? 0,
-      };
-    })
-    .filter((r) => !r.isBanned && matchesVegMode(r));
-}
-
-// Category rail entries from the menu sections union (used when admin categories are empty).
 export function categoriesFromMenus(menus) {
   const categoryMap = new Map();
   menus.forEach((menu) => {
