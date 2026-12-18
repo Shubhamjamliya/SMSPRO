@@ -1,1 +1,1 @@
-export { SiteVisitDetailScreen as default } from "../../../screens/construction/FollowScreens";
+export { SiteVisitDetailScreen as default } from "../../../screens/construction/VisitScreens";

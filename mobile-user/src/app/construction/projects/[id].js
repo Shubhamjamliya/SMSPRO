@@ -1,1 +1,5 @@
-export { ProjectDetailScreen as default } from "../../../screens/construction/ProjectScreens";
+import ProjectDetailScreen from "../../../screens/construction/ProjectDetailScreen";
+
+export default function Screen() {
+  return <ProjectDetailScreen flavorKey="construction" />;
+}
