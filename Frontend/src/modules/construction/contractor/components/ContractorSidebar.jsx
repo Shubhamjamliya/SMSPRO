@@ -67,7 +67,7 @@ export default function ContractorSidebar({ open, onClose }) {
 
   const signOut = () => {
     clearContractorAuth();
-    navigate("/all/vendorapps", { replace: true });
+    navigate("/partners", { replace: true });
   };
 
   return (

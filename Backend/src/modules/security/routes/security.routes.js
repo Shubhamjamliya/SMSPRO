@@ -126,6 +126,17 @@ router.get('/admin/qr-batches/:id/download', ...admin('security::tags', 'view'),
 router.get('/admin/qr-batches/:id/tags/:tagId/png', ...admin('security::tags', 'view'), c.adminDownloadBatchTag);
 router.delete('/admin/qr-batches/:id', ...admin('security::tags', 'delete'), c.adminDeleteBatch);
 router.delete('/admin/qr-batches/:id/tags/:tagId', ...admin('security::tags', 'delete'), c.adminDeleteBatchTag);
+router.get('/admin/orgs', ...admin('security::orgs', 'view'), c.adminOrgs);
+router.post('/admin/orgs', ...admin('security::orgs', 'create'), c.adminCreateOrg);
+router.get('/admin/orgs/:id', ...admin('security::orgs', 'view'), c.adminGetOrg);
+router.patch('/admin/orgs/:id', ...admin('security::orgs', 'edit'), c.adminUpdateOrg);
+router.get('/admin/orgs/:id/members', ...admin('security::orgs', 'view'), c.adminOrgMembers);
+router.post('/admin/orgs/:id/members', ...admin('security::orgs', 'create'), c.adminCreateOrgMember);
+router.post('/admin/orgs/:id/members/import', ...admin('security::orgs', 'create'), c.adminImportOrgMembers);
+router.patch('/admin/orgs/:id/members/:memberId', ...admin('security::orgs', 'edit'), c.adminUpdateOrgMember);
+router.post('/admin/orgs/:id/members/:memberId/reissue', ...admin('security::orgs', 'edit'), c.adminReissueOrgQr);
+router.post('/admin/orgs/:id/qrs', ...admin('security::orgs', 'create'), c.adminIssueOrgQrs);
+router.get('/admin/orgs/:id/cards.pdf', ...admin('security::orgs', 'view'), c.adminOrgCards);
 router.get('/admin/registrations', ...admin('security::tags', 'view'), c.adminRegistrations);
 router.patch('/admin/registrations/:id/review', ...admin('security::tags', 'edit'), c.adminReviewRegistration);
 router.get('/admin/scans', ...admin('security::alerts', 'view'), c.adminScans);

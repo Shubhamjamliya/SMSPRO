@@ -96,7 +96,14 @@ function BatchDrawer({ id, onClose }) {
       key: "linked",
       label: "Linked to",
       render: (t) =>
-        t.asset ? (
+        t.member ? (
+          <div>
+            <p className="font-medium">{t.member.name}</p>
+            <p className="text-xs text-gray-500">
+              ID card{t.member.group ? ` · ${t.member.group}` : ""} · {t.member.org}
+            </p>
+          </div>
+        ) : t.asset ? (
           <div>
             <p className="font-medium">{t.asset.label}</p>
             <p className="text-xs text-gray-500">

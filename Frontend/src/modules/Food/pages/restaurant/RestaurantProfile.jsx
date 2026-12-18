@@ -136,13 +136,13 @@ export default function RestaurantProfile({ isOpen, onClose }) {
 
       setTimeout(() => {
         onClose()
-        navigate("/all/vendorapps", { replace: true })
+        navigate("/partners", { replace: true })
       }, 300)
     } catch (error) {
       debugError("Error during logout:", error)
       clearModuleAuth("restaurant")
       window.dispatchEvent(new Event("restaurantAuthChanged"))
-      navigate("/all/vendorapps", { replace: true })
+      navigate("/partners", { replace: true })
     } finally {
       setIsLoggingOut(false)
     }
@@ -184,13 +184,13 @@ export default function RestaurantProfile({ isOpen, onClose }) {
 
       setTimeout(() => {
         onClose()
-        navigate("/all/vendorapps", { replace: true })
+        navigate("/partners", { replace: true })
       }, 300)
     } catch (error) {
       debugError("Error during logout from all devices:", error)
       clearAuthData()
       window.dispatchEvent(new Event("restaurantAuthChanged"))
-      navigate("/all/vendorapps", { replace: true })
+      navigate("/partners", { replace: true })
     } finally {
       setIsLoggingOut(false)
     }

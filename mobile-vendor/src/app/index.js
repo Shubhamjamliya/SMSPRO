@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import Screen from "../components/ui/Screen";
 import { colors, radius } from "../theme/tokens";
 
-// Mirrors the web's /all/vendorapps picker (VendorAppsScreen.jsx). Each card opens that
+// Mirrors the web's /partners picker (VendorAppsScreen.jsx). Each card opens that
 // partner app's login; a signed-in partner goes straight to their own app.
 const VENDOR_APPS = [
   { id: "restaurant", title: "Login to Restaurant", tagline: "Manage menu & orders", href: "/restaurant/login" },

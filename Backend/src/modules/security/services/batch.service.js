@@ -95,6 +95,8 @@ export const getBatch = async (id) => {
     .sort({ _id: 1 })
     .populate('assetId', 'type label assetNo vehicle.plateNo')
     .populate('ownerId', 'name phone')
+    .populate('orgMemberId', 'name group subGroup')
+    .populate('orgId', 'name')
     .lean();
   return {
     id: String(batch._id),
@@ -114,6 +116,10 @@ export const getBatch = async (id) => {
       lastScannedAt: t.lastScannedAt,
       asset: t.assetId ? { type: t.assetId.type, label: t.assetId.label, assetNo: t.assetId.assetNo, plateNo: t.assetId.vehicle?.plateNo } : null,
       owner: t.ownerId ? { name: t.ownerId.name || '', phone: t.ownerId.phone || '' } : null,
+      // An ID card: the student / employee it was issued to.
+      member: t.orgMemberId
+        ? { name: t.orgMemberId.name, group: [t.orgMemberId.group, t.orgMemberId.subGroup].filter(Boolean).join('-'), org: t.orgId?.name || '' }
+        : null,
     })),
   };
 };

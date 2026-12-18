@@ -761,13 +761,13 @@ export default function RestaurantOnboarding() {
       clearOnboardingFromLocalStorage()
       clearOnboardingFileCache()
       window.dispatchEvent(new Event("restaurantAuthChanged"))
-      navigate("/all/vendorapps", { replace: true })
+      navigate("/partners", { replace: true })
     } catch (error) {
       debugError("Logout failed:", error)
       clearModuleAuth("restaurant")
       clearOnboardingFromLocalStorage()
       clearOnboardingFileCache()
-      navigate("/all/vendorapps", { replace: true })
+      navigate("/partners", { replace: true })
     } finally {
       setIsLoggingOut(false)
     }

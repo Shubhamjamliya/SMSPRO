@@ -71,10 +71,10 @@ export default function RestaurantProfilePage() {
       clearModuleAuth("restaurant")
       localStorage.removeItem("restaurant_onboarding")
       window.dispatchEvent(new Event("restaurantAuthChanged"))
-      navigate("/all/vendorapps", { replace: true })
+      navigate("/partners", { replace: true })
     } catch {
       clearModuleAuth("restaurant")
-      navigate("/all/vendorapps", { replace: true })
+      navigate("/partners", { replace: true })
     } finally {
       setIsLoggingOut(false)
     }
