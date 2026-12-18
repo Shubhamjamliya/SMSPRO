@@ -1,1 +1,4 @@
-export { default } from "../../../screens/orders/OrdersScreen";
+import { withProtected } from "../../../navigation/Protected";
+import OrdersScreen from "../../../screens/orders/OrdersScreen";
+
+export default withProtected(OrdersScreen);

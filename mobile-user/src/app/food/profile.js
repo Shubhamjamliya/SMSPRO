@@ -1,4 +1,5 @@
-import { withProtected } from "../../../navigation/Protected";
-import ProfileScreen from "../../../screens/account/ProfileScreen";
+import { Redirect } from "expo-router";
 
-export default withProtected(ProfileScreen);
+export default function Screen() {
+  return <Redirect href="/profile?from=food" />;
+}
