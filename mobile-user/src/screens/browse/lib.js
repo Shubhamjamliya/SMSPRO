@@ -45,27 +45,3 @@ export const flattenMenuItems = (menu) => {
   });
   return items;
 };
-
-// Under250.jsx: item-specific discount, then smart rules, else the restaurant discount (%).
-export const getUnder250DiscountPercent = (restaurant, item) => {
-  let discountPercentage = restaurant?.discount || 0;
-  const specific = (restaurant?.itemDiscounts || []).find((d) => String(d.itemId) === String(item?.id || item?._id));
-  if (specific) {
-    discountPercentage = specific.discountValue || 0;
-  } else {
-    const rule = (restaurant?.discountRules || []).find((r) => {
-      const val = Number(r.conditionValue);
-      if (r.conditionType === "PRICE_ABOVE" && item.price > val) return true;
-      if (r.conditionType === "PRICE_BELOW" && item.price < val) return true;
-      return false;
-    });
-    if (rule) discountPercentage = rule.discountValue || 0;
-  }
-  return discountPercentage;
-};
-
-export const slugify = (value) =>
-  String(value || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
