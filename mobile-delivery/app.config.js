@@ -11,14 +11,14 @@ module.exports = {
     name: "SMSPRO Delivery",
     slug: "smspro-delivery",
     scheme: "smsprodelivery",
-    version: "1.0.0",
+    version: "1.0.1",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     runtimeVersion: "1.0.0",
     android: {
       package: "com.smspro.driver",
-      versionCode: 1,
+      versionCode: 2,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
