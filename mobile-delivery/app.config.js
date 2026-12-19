@@ -1,7 +1,7 @@
-const fs = require("fs");
+﻿const fs = require("fs");
 const path = require("path");
 
-// Push needs Firebase's google-services.json for com.smspro.delivery. Without it the app builds without FCM.
+// Push needs Firebase's google-services.json for com.smspro.driver. Without it the app builds without FCM.
 const googleServicesFile = fs.existsSync(path.join(__dirname, "google-services.json"))
   ? "./google-services.json"
   : undefined;
@@ -17,12 +17,12 @@ module.exports = {
     userInterfaceStyle: "automatic",
     runtimeVersion: "1.0.0",
     android: {
-      package: "com.smspro.delivery",
+      package: "com.smspro.driver",
       versionCode: 1,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
-        backgroundColor: "#ffffff",
+        backgroundColor: "#080809",
       },
       googleServicesFile,
       permissions: [
@@ -40,9 +40,12 @@ module.exports = {
       "expo-secure-store",
       "expo-font",
       "expo-image",
-      ["expo-splash-screen", { image: "./assets/splash-native.png", imageWidth: 288, resizeMode: "contain", backgroundColor: "#ffffff" }],
-      ["expo-location", { locationWhenInUsePermission: "SMSPRO Delivery uses your location." }],
-      ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#C9A04A", defaultChannel: "default" }],
+      ["expo-splash-screen", { image: "./assets/splash-native.png", imageWidth: 288, resizeMode: "contain", backgroundColor: "#080809" }],
+      ["expo-location", { locationWhenInUsePermission: "SMSPRO Delivery uses your location to show nearby orders and share live tracking with customers." }],
+      ["expo-image-picker", { photosPermission: "SMSPRO Delivery uses your photos for your profile and documents.", cameraPermission: "SMSPRO Delivery uses the camera for your profile photo, documents and delivery proof." }],
+      ["react-native-maps", { androidGoogleMapsApiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY }],
+      ["expo-audio", { microphonePermission: false }],
+      ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#E8732C", defaultChannel: "default" }],
     ],
     experiments: { typedRoutes: false },
   },
