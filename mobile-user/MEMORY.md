@@ -15,8 +15,8 @@ Modules: hub (`/`), login, profile, Food (delivery, dining, invoices), Groceries
 | Android package | `com.smspro.user` (`app.config.js`) |
 | API base | `EXPO_PUBLIC_API_BASE_URL` in `mobile-user/.env` (live: `https://smsproventure.tech/api/v1`) |
 | Socket | `EXPO_PUBLIC_SOCKET_URL` in `.env` (live: `https://smsproventure.tech`) |
-| Google Maps key | `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` in `.env`: **empty**, so Google maps show "Map unavailable". QR Security uses OpenStreetMap tiles and needs no key. |
-| Firebase / push | needs `mobile-user/google-services.json` for `com.smspro.user` (missing; app builds without push) |
+| Google Maps key | `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` in `mobile-user/.env` (copied from `Backend/.env`; unrestricted, replace with an Android-only key). QR Security uses OpenStreetMap tiles and needs no key. |
+| Firebase / push | `mobile-user/google-services.json` (git-ignored; from Firebase project `smspro-90d55`). EAS builds need it as the `GOOGLE_SERVICES_JSON` file variable. |
 | Razorpay | public key comes from the server per order; no secret in the app |
 | Test login | see `CONVERSION_CHECKLIST.md` → "Test account" |
 | Icons / splash | `assets/icon.png`, `assets/android-icon-*.png`, `assets/splash-native.png` (from the web logo) |
@@ -56,6 +56,7 @@ Sockets: `src/lib/socket.js` (one shared connection; `subscribeToUserEvents`, `s
 - PDF downloads (stickers, invoices) → downloaded to the cache, then the share sheet.
 - canvas-confetti → `components/ui/Confetti`; sonner → `components/ui/Toast`.
 - Pages the mobile web can't reach (listed in the checklist) are not ported.
+- Screen changes have no animation (`animation: "none"` on every Stack), as on the web, and hidden screens are frozen (`freezeOnBlur: true`) so stacked pages don't re-render in the background. The branded launch splash stays 0.8 s (`BrandSplash` MIN_MS).
 - Changes that differ from the web on purpose are listed in `CONVERSION_CHECKLIST.md` → "Differences from the web".
 
 ## 8. Backend changes
@@ -78,8 +79,8 @@ Low-memory local build (8 GB PC): from `android/`, `./gradlew :app:assembleDebug
 
 ## 10. Known issues
 
-- No Google Maps key: Taxi, Porter and Construction maps show "Map unavailable".
-- No `google-services.json`: no push notifications.
+- Push delivery fails on the live server: its Firebase service account doesn't parse as JSON. The app's token registration works.
+- The emulator often boots with its network down (`ping` says unreachable, the debug app can't reach Metro at 10.0.2.2): toggle `adb shell svc wifi disable/enable` and `svc data disable/enable`.
 - Live admin images saved as `http://localhost:5000/...` don't load (on the web either); the app shows a fallback.
 - Zone-based modules (Food, Home Services, AMC) follow the phone's GPS: an emulator left at its default location (California) shows "not in your area". Set it with `adb emu geo fix 75.8577 22.7196` (Indore).
 - A clean install hasn't been tested on a wiped device; installs were over an earlier build.

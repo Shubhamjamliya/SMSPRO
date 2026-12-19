@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { Animated, Easing, StyleSheet } from "react-native";
 
-const MIN_MS = 2000;
+const MIN_MS = 800;
 const logo = require("../../../assets/splash-native.png");
 
 export default function BrandSplash() {

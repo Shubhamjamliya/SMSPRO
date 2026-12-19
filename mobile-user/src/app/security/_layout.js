@@ -9,7 +9,7 @@ export default function Layout() {
     <ModuleTheme module="security">
       <Protected>
         <SecurityLive />
-        <Stack screenOptions={{ headerShown: false, animation: "slide_from_right" }} />
+        <Stack screenOptions={{ headerShown: false, animation: "none", freezeOnBlur: true }} />
       </Protected>
     </ModuleTheme>
   );

@@ -1,14 +1,14 @@
 # Releases
 
-## SMSPRO user app 1.0.1 (Android)
+## SMSPRO user app 1.0.2 (Android)
 
 | | |
 |---|---|
-| File | `SMSPRO-user-v1.0.1.apk` (156 MB, all CPU types) |
-| Package | `com.smspro.user`, version 1.0.1 (code 2); installs as an update over 1.0.0 |
-| Built | 18 Dec 2026, EAS Build, `production` profile, from `main` (QR Security `/scan/` links, SOS screens) |
+| File | `SMSPRO-user-v1.0.2.apk` (156 MB, all CPU types) |
+| Package | `com.smspro.user`, version 1.0.2 (code 3); installs as an update over 1.0.0 and 1.0.1 |
+| Built | 18 Dec 2026, EAS Build, `production` profile, from `main`: Google Maps, Firebase push registration, instant screen changes (no slide), hidden screens paused, 0.8 s launch splash |
 | Server | `https://smsproventure.tech` |
-| SHA-256 (file) | `07a78333dcae3b9babad8099997cf2a09896662a35eb7246f8b5129f79f0ce89` |
+| SHA-256 (file) | `221b60123e583e896a4cf63fa4a600c4bc6cdb8ea0f7619c799ff3e890a02104` |
 | Signing key SHA-1 | `59:5A:D7:AC:A3:CC:C2:5C:4F:B2:03:5C:17:00:2A:B2:FD:B0:12:56` |
 
 The APK is larger than GitHub's 100 MB file limit, so it isn't stored in git: `*.apk` in this folder is ignored. Get it from the EAS build page (expo.dev, project `@amankuril/smspro-user`) or with `eas build:list`, and attach it to a GitHub Release to share it.
@@ -31,3 +31,4 @@ Rebuild: in `mobile-user/`, run `eas build --platform android --profile producti
 For testing only. It is signed with the debug keystore, so it can't go to the Play Store, and a later EAS-signed build won't install over it (uninstall first). Built without `google-services.json`, so push notifications don't arrive while the app is closed.
 
 Rebuild: in `mobile-delivery/`, run `npx expo prebuild --platform android`, then `npx expo run:android --variant release` with a phone connected (or `android\gradlew.bat assembleRelease`). On Windows, the native build needs SDK CMake 3.31.6 set in `android/local.properties` (`cmake.dir=...`), because CMake 3.22.1's ninja fails on long paths.
+Rebuild: in `mobile-user/`, run `eas build --platform android --profile production`. The Maps key (`EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`) and `GOOGLE_SERVICES_JSON` come from the project's EAS environment variables, not from git.

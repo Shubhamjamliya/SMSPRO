@@ -17,8 +17,8 @@ Live server, phone `5550001234`, OTP `1234` (the server accepts `1234` for any n
 |---|---|---|
 | API base URL | `mobile-user/.env` `EXPO_PUBLIC_API_BASE_URL` (web: `Frontend/.env` `VITE_API_BASE_URL`) | Verified |
 | Socket URL | `mobile-user/.env` `EXPO_PUBLIC_SOCKET_URL` | Verified |
-| Google Maps key | `mobile-user/.env` `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`: empty | Blocked (key needed) |
-| Firebase for push | `mobile-user/google-services.json`: missing | Blocked (file needed) |
+| Google Maps key | `mobile-user/.env` `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` (same key as `Backend/.env`; unrestricted, should become an Android-only key) | Verified (Taxi, Porter, Construction maps on the emulator, debug build) |
+| Firebase for push | `mobile-user/google-services.json` (project `smspro-90d55`, same as the backend; git-ignored; on EAS via the `GOOGLE_SERVICES_JSON` file variable) | Verified: app registers its FCM token. Sending is Blocked on the server: its Firebase service account fails to parse ("Expected property name or '}' in JSON") |
 | Razorpay key | sent by the server with each order | Built, not tested (no real payment made) |
 | App name, logo, icon, splash | web logo `Frontend/public` → `assets/` | Verified |
 | Package / scheme | `app.config.js`: `com.smspro.user`, `smspro://` | Verified |
@@ -39,7 +39,7 @@ Live server, phone `5550001234`, OTP `1234` (the server accepts `1234` for any n
 | No-network message + retry on every list | `components/kit` `useLoad` / ErrorState | Verified |
 | Permissions asked at first use (location, camera, photos) | per feature | Verified |
 | Sockets (orders, rides, security links) | `src/lib/socket.js`, `src/lib/hsSocket.js` | Built, not tested (no live event received) |
-| Push notifications | `src/api/push.js` | Blocked (google-services.json) |
+| Push notifications | `src/api/push.js` | Token saved: Verified. Delivery Blocked (live server's Firebase service account is invalid JSON) |
 | No tokens, OTPs or personal data in logs | `console.` only behind `__DEV__` | Verified (code search) |
 | Release APK, EAS-managed keystore | `eas.json` production `buildType: apk` | see "Build" |
 

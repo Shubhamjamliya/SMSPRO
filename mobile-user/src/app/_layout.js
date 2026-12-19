@@ -88,7 +88,8 @@ function RootStack() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: colors.background },
-          animation: "slide_from_right",
+          animation: "none",
+          freezeOnBlur: true,
         }}
       />
       <ModuleNav />

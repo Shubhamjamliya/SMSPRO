@@ -13,7 +13,7 @@ module.exports = {
     name: "SMSPRO",
     slug: "smspro-user",
     scheme: "smspro",
-    version: "1.0.1",
+    version: "1.0.2",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
@@ -23,7 +23,7 @@ module.exports = {
     extra: { eas: { projectId: "d0bf34d2-c600-484d-9975-61d6082fffc5" } },
     android: {
       package: "com.smspro.user",
-      versionCode: 2,
+      versionCode: 3,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
