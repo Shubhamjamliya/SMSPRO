@@ -5,7 +5,7 @@
 import { Image } from "expo-image";
 import * as Location from "expo-location";
 import { router } from "expo-router";
-import { AlertTriangle, Bell, Bike, CheckCircle2, ChevronDown, Clock, Contact, LocateFixed, Minus, Navigation2, Package, Play, Plus, ShieldCheck, Truck, Zap } from "lucide-react-native";
+import { AlertTriangle, Bell, Bike, CheckCircle2, ChevronDown, Clock, Contact, LocateFixed, Minus, Navigation2, Package, Play, Plus, RefreshCw, ShieldCheck, Truck, Zap } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Linking, Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -152,17 +152,19 @@ export default function FeedScreen() {
   const routePolyline = useRef(null);
 
   // Profile → vehicle + enrollments; emergency numbers.
+  const loadProfile = useCallback(() => getProfile()
+    .then(async (p) => {
+      if (!p) return;
+      setProfile(p);
+      setUser(p);
+      await store.set(KEYS.user("delivery"), p);
+      seedFromProfile(p);
+    })
+    .catch(() => {}), []); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (user) seedFromProfile(user);
-    getProfile()
-      .then(async (p) => {
-        if (!p) return;
-        setProfile(p);
-        setUser(p);
-        await store.set(KEYS.user("delivery"), p);
-        seedFromProfile(p);
-      })
-      .catch(() => {});
+    loadProfile();
     getEmergencyHelp().then((d) => setEmergency(d || {})).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -183,9 +185,21 @@ export default function FeedScreen() {
     refreshWalletGate();
   }, [refreshWalletGate]);
 
+  const loadUnread = useCallback(() => getInbox({ limit: 20 }).then((d) => setUnread(Number(d?.unreadCount || 0))).catch(() => {}), []);
   useEffect(() => {
-    getInbox({ limit: 20 }).then((d) => setUnread(Number(d?.unreadCount || 0))).catch(() => {});
-  }, [inboxTick]);
+    loadUnread();
+  }, [inboxTick, loadUnread]);
+
+  // Manual refresh: header button and pull-down on the request list.
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+  const refreshAll = useCallback(async () => {
+    setManualRefreshing(true);
+    try {
+      await Promise.all([loadProfile(), refreshWalletGate(), loadUnread(), isOnline && !activeOrder ? refreshOffers() : null]);
+    } finally {
+      setManualRefreshing(false);
+    }
+  }, [loadProfile, refreshWalletGate, loadUnread, isOnline, activeOrder, refreshOffers]);
 
   useEffect(() => {
     if (!forcedOfflineEvent) return;
@@ -728,6 +742,9 @@ export default function FeedScreen() {
                 </>
               )}
             </Pressable>
+            <Pressable onPress={refreshAll} disabled={manualRefreshing} style={styles.bell} accessibilityLabel="Refresh">
+              {manualRefreshing ? <ActivityIndicator size="small" color="#fff" /> : <RefreshCw size={16} color="#fff" />}
+            </Pressable>
             <Pressable onPress={() => router.push("/notifications")} style={styles.bell} accessibilityLabel="Notifications">
               <Bell size={16} color="#fff" />
               {unread > 0 ? <View style={styles.dot} /> : null}
@@ -831,6 +848,8 @@ export default function FeedScreen() {
             loading={offersLoading}
             error={offersError}
             onRetry={refreshOffers}
+            refreshing={manualRefreshing}
+            onRefresh={refreshAll}
             onGoOnline={toggleOnline}
             onAccept={feedAccept}
             onDecline={feedDecline}

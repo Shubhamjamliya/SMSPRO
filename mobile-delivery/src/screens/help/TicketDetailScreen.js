@@ -20,7 +20,7 @@ const caption = { fontSize: 10, fontWeight: "900", color: SLATE[400], letterSpac
 
 export default function TicketDetailScreen() {
   const { ticketId } = useLocalSearchParams();
-  const { data, loading } = useLoad(async () => {
+  const { data, loading, refreshing, refresh } = useLoad(async () => {
     const res = await getSupportTicket(ticketId);
     return res?.ticket || res || null;
   }, [ticketId]);
@@ -28,7 +28,7 @@ export default function TicketDetailScreen() {
   const t = tone(ticket?.status);
 
   return (
-    <Page title="Ticket Info" backTo="/help/tickets">
+    <Page title="Ticket Info" backTo="/help/tickets" refreshing={refreshing} onRefresh={refresh}>
       {loading ? (
         <ActivityIndicator color={colors.primary} style={{ marginTop: 60 }} />
       ) : !ticket ? (

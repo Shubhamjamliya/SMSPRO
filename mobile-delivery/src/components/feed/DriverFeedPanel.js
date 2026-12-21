@@ -2,7 +2,7 @@
 // FeedRequestSkeleton): the bottom sheet over the map listing queued offers.
 import { AlertCircle, CarTaxiFront, ChevronUp, Inbox, Radio, RefreshCw, WifiOff } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { buildFeedRequestViewModel } from "../../lib/delivery/feedRequestFormatters";
 import { useDeliveryStore } from "../../store/deliveryStore";
 import { colors } from "../../theme/tokens";
@@ -87,7 +87,7 @@ function Skeleton() {
   );
 }
 
-export default function DriverFeedPanel({ isOnline, offers = [], loading, error, onRetry, onGoOnline, onAccept, onDecline, onOpenOffer, busyOrderId, variant = "default" }) {
+export default function DriverFeedPanel({ isOnline, offers = [], loading, error, onRetry, refreshing, onRefresh, onGoOnline, onAccept, onDecline, onOpenOffer, busyOrderId, variant = "default" }) {
   const riderLocation = useDeliveryStore((s) => s.riderLocation);
   const { height } = useWindowDimensions();
   const [expandedId, setExpandedId] = useState(null);
@@ -113,7 +113,7 @@ export default function DriverFeedPanel({ isOnline, offers = [], loading, error,
         </View>
       </Pressable>
       {!collapsed ? (
-        <ScrollView style={{ maxHeight: height * 0.42 }} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12, gap: 10 }} nestedScrollEnabled>
+        <ScrollView style={{ maxHeight: height * 0.42 }} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12, gap: 10 }} nestedScrollEnabled refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} colors={[colors.primary]} /> : undefined}>
           {loading ? <Skeleton /> : error ? <ErrorState message={error} onRetry={onRetry} /> : !vms.length ? <EmptyState isOnline={isOnline} onGoOnline={onGoOnline} taxi={taxi} /> : null}
           {!loading && !error
             ? vms.map((vm, i) => (

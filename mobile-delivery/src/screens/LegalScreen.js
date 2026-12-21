@@ -1,6 +1,6 @@
 // Port of DeliveryV2 TermsAndConditionsV2 / PrivacyPolicyV2 / RefundPolicyV2 / ShippingPolicyV2 /
 // CancellationPolicyV2: GET /food/pages/:key?role=delivery rendered under a back header.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { getPage } from "../api/delivery";
 import HtmlBlocks from "../components/HtmlBlocks";
@@ -19,23 +19,24 @@ export default function LegalScreen({ pageKey, title, loadingText }) {
   const [content, setContent] = useState("");
   const [updatedAt, setUpdatedAt] = useState("");
 
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(() => getPage(pageKey).then((page) => {
+    setContent(page?.content || "");
+    setUpdatedAt(page?.updatedAt || "");
+  }), [pageKey]);
+
   useEffect(() => {
-    let active = true;
-    getPage(pageKey)
-      .then((page) => {
-        if (!active) return;
-        setContent(page?.content || "");
-        setUpdatedAt(page?.updatedAt || "");
-      })
-      .catch(() => {})
-      .finally(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
-  }, [pageKey]);
+    load().catch(() => {}).finally(() => setLoading(false));
+  }, [load]);
+
+  const refresh = () => {
+    setRefreshing(true);
+    load().catch(() => {}).finally(() => setRefreshing(false));
+  };
 
   return (
-    <Page title={title} backTo="/" contentStyle={{ paddingHorizontal: 20, paddingTop: 20 }}>
+    <Page title={title} backTo="/" refreshing={refreshing} onRefresh={refresh} contentStyle={{ paddingHorizontal: 20, paddingTop: 20 }}>
       {loading ? (
         <View style={{ alignItems: "center", paddingVertical: 80 }}>
           <ActivityIndicator size="large" color={colors.primary} />

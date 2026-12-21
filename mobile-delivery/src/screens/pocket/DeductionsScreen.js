@@ -10,7 +10,7 @@ const DOTS = ["#22C55E", "#EF4444", "#3B82F6"];
 
 export default function DeductionsScreen() {
   const [range, setRange] = useState(() => weekRangeOf());
-  const { data, loading } = useLoad(async () => {
+  const { data, loading, refreshing, refresh } = useLoad(async () => {
     const all = await getTransactions("deduction");
     return all.filter((t) => {
       const type = String(t.type || "").trim().toLowerCase();
@@ -22,7 +22,7 @@ export default function DeductionsScreen() {
   const list = data || [];
 
   return (
-    <Page title="Deduction statement" backTo="/pocket" contentStyle={{ backgroundColor: POCKET_BG, flexGrow: 1, paddingTop: 24 }}>
+    <Page title="Deduction statement" backTo="/pocket" refreshing={refreshing} onRefresh={refresh} contentStyle={{ backgroundColor: POCKET_BG, flexGrow: 1, paddingTop: 24 }}>
       <WeekSelector range={range} onChange={setRange} />
       {loading ? (
         <View style={{ alignItems: "center", paddingVertical: 48, gap: 14 }}>

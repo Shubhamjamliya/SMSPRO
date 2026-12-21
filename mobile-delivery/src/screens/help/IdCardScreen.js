@@ -1,7 +1,7 @@
 // Port of Frontend/src/modules/DeliveryV2/pages/help/ShowIdCardV2.jsx.
 import { Image } from "expo-image";
 import { X } from "lucide-react-native";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getProfile } from "../../api/delivery";
 import { PrimaryButton, SLATE, Text, goBack, useLoad } from "../../components/kit";
@@ -12,7 +12,7 @@ const avatar = (name) => `https://ui-avatars.com/api/?name=${encodeURIComponent(
 
 export default function IdCardScreen() {
   const companyName = useCompanyName();
-  const { data: p, loading } = useLoad(getProfile, []);
+  const { data: p, loading, refreshing, refresh } = useLoad(getProfile, []);
 
   if (loading) {
     return (
@@ -43,7 +43,7 @@ export default function IdCardScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#000" }} edges={["top"]}>
-      <ScrollView style={{ backgroundColor: "#fff" }} contentContainerStyle={{ flexGrow: 1 }}>
+      <ScrollView style={{ backgroundColor: "#fff" }} contentContainerStyle={{ flexGrow: 1 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} colors={["#EF4444"]} />}>
         <View style={styles.top}>
           <Pressable onPress={() => goBack("/profile")} style={styles.close} accessibilityLabel="Close">
             <X size={24} color="#000" />

@@ -14,7 +14,7 @@ const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2,
 
 export default function PocketStatementScreen() {
   const [range, setRange] = useState(() => weekRangeOf());
-  const { data, loading } = useLoad(async () => {
+  const { data, loading, refreshing, refresh } = useLoad(async () => {
     const [trips, bonuses] = await Promise.all([
       getTripHistory({ period: "weekly", date: isoDay(range.start), status: "Completed", limit: 1000 }),
       getTransactions("bonus", 1000).catch(() => []),
@@ -36,7 +36,7 @@ export default function PocketStatementScreen() {
   }, [trips, bonuses, range]);
 
   return (
-    <Page title="Pocket statement" backTo="/pocket" contentStyle={{ backgroundColor: POCKET_BG, flexGrow: 1, paddingTop: 24 }}>
+    <Page title="Pocket statement" backTo="/pocket" refreshing={refreshing} onRefresh={refresh} contentStyle={{ backgroundColor: POCKET_BG, flexGrow: 1, paddingTop: 24 }}>
       <WeekSelector range={range} onChange={setRange} />
       <View style={{ backgroundColor: "#fff", borderRadius: 12, borderWidth: 1, borderColor: SLATE[100], padding: 20, marginTop: 16, marginBottom: 24 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16 }}>

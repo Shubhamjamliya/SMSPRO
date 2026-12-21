@@ -23,7 +23,7 @@ const fromProfile = (p) => ({
 });
 
 export default function ProfileBankScreen() {
-  const { data: profile, loading } = useLoad(getProfile, []);
+  const { data: profile, loading, refreshing, refresh } = useLoad(getProfile, []);
   const [form, setForm] = useState(fromProfile(null));
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -61,6 +61,8 @@ export default function ProfileBankScreen() {
     <Page
       title="Bank Details"
       backTo="/profile"
+      refreshing={refreshing}
+      onRefresh={editing ? undefined : refresh}
       right={
         !editing && !loading ? (
           <Pressable onPress={() => setEditing(true)} style={{ padding: 8, borderRadius: 12, backgroundColor: "#FFF7ED" }} accessibilityLabel="Edit">

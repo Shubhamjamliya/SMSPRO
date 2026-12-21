@@ -7,7 +7,7 @@ import { DetailRow, POCKET_BG } from "../../components/pocket";
 import { colors } from "../../theme/tokens";
 
 export default function CashLimitScreen() {
-  const { data, loading } = useLoad(async () => {
+  const { data, loading, refreshing, refresh } = useLoad(async () => {
     const w = (await getWallet())?.wallet || {};
     return {
       total: Number(w.totalCashLimit) || 0,
@@ -20,7 +20,7 @@ export default function CashLimitScreen() {
   const s = data || {};
 
   return (
-    <Page title="Available cash limit" backTo="/pocket" contentStyle={{ backgroundColor: POCKET_BG, flexGrow: 1, paddingTop: 24 }}>
+    <Page title="Available cash limit" backTo="/pocket" refreshing={refreshing} onRefresh={refresh} contentStyle={{ backgroundColor: POCKET_BG, flexGrow: 1, paddingTop: 24 }}>
       {loading ? (
         <View style={{ alignItems: "center", paddingVertical: 80, gap: 10 }}>
           <ActivityIndicator size="large" color={colors.primary} />

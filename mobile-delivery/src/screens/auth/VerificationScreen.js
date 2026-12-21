@@ -148,7 +148,7 @@ export default function VerificationScreen() {
       : isDocsRequired ? "Re-upload required" : "Your delivery profile is under review";
 
   return (
-    <Page contentStyle={{ flexGrow: 1, justifyContent: "center", paddingVertical: 20 }}>
+    <Page refreshing={checking} onRefresh={() => fetchStatus()} contentStyle={{ flexGrow: 1, justifyContent: "center", paddingVertical: 20 }}>
       <Card style={{ boxShadow: "0px 10px 25px -10px rgba(15,23,42,0.18)" }}>
         <View style={[styles.iconWrap, { backgroundColor: iconTone.bg }]}>
           {loading ? <ActivityIndicator color={iconTone.fg} /> : <StatusIcon size={32} color={iconTone.fg} />}
