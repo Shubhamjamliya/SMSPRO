@@ -1,0 +1,441 @@
+// @native
+import { Button, Div, H2, Label, P, Span } from "@/dom/elements";
+import { Form, Input } from "@/dom/forms";
+import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate, Link, useLocation } from "@/modules/homeService/lib/router";
+import { FiPhone, FiArrowRight, FiChevronLeft, FiLock, FiEye, FiEyeOff, FiCheckCircle, FiX } from "@/dom/react-icons";
+import { toast } from "@/dom/toast";
+import { sendOTP, verifyLogin } from "@/modules/homeService/modules/vendor/services/authService";
+import BackToVendorAppsButton from "@/modules/common/components/BackToVendorAppsButton";
+import { LoginShell } from "@/modules/common/components/auth/BrandLogin";
+import LogoLoader from "@/modules/homeService/components/common/LogoLoader";
+
+import { z } from "zod";
+
+import { hsLocal, hsSession } from "@/modules/homeService/lib/storage";
+
+import { brandName as __hsBrandName } from "@/modules/homeService/lib/brand";
+
+// Zod schema
+const phoneSchema = z.object({
+  phone: z.string().regex(/^[6-9]\d{9}$/, "Please enter a valid 10-digit Indian phone number"),
+});
+
+const clearOtherRoleTokens = (otherRole) => {
+  const keys = otherRole === 'worker'
+    ? ['workerAccessToken', 'workerRefreshToken', 'workerData']
+    : ['vendorAccessToken', 'vendorRefreshToken', 'vendorData'];
+  keys.forEach((key) => {
+    hsLocal.removeItem(key);
+    hsSession.removeItem(key);
+  });
+};
+
+const VendorLogin = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [isCheckingAuth, setIsCheckingAuth] = useState(() => {
+    const workerToken = hsLocal.getItem('workerAccessToken') || hsSession.getItem('workerAccessToken');
+    const vendorToken = hsLocal.getItem('vendorAccessToken') || hsSession.getItem('vendorAccessToken');
+    return !!(workerToken || vendorToken);
+  });
+  const [step, setStep] = useState('phone'); // 'phone' or 'otp'
+  const [phoneNumber, setPhoneNumber] = useState(location.state?.phone || '');
+  const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [otpToken, setOtpToken] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [resendTimer, setResendTimer] = useState(0);
+  const toastShownRef = useRef(false);
+
+  // Show prefill toast
+  useEffect(() => {
+    if (location.state?.phone && !toastShownRef.current) {
+      toast.success('Phone number prefilled. Please login.');
+      toastShownRef.current = true;
+    }
+  }, [location.state]);
+
+  // Timer countdown effect
+  useEffect(() => {
+    let interval;
+    if (resendTimer > 0) {
+      interval = setInterval(() => {
+        setResendTimer((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [resendTimer]);
+
+  // Refs for auto-focus
+  const phoneInputRef = useRef(null);
+  const otpInputRefs = useRef([]);
+
+  // Auto-focus and session restore logic
+  useEffect(() => {
+    const workerToken = hsLocal.getItem('workerAccessToken') || hsSession.getItem('workerAccessToken');
+    const vendorToken = hsLocal.getItem('vendorAccessToken') || hsSession.getItem('vendorAccessToken');
+
+    if (workerToken) {
+      navigate('/worker/dashboard', { replace: true });
+      return;
+    }
+    if (vendorToken) {
+      navigate('/vendor/dashboard', { replace: true });
+      return;
+    }
+
+    setIsCheckingAuth(false);
+
+    if (step === 'phone' && phoneInputRef.current) {
+      setTimeout(() => phoneInputRef.current?.focus(), 100);
+    } else if (step === 'otp' && otpInputRefs.current[0]) {
+      setTimeout(() => otpInputRefs.current[0]?.focus(), 100);
+    }
+  }, [step, navigate]);
+
+  const handlePhoneSubmit = async (e) => {
+    e.preventDefault();
+
+    // Zod Validation
+    const validationResult = phoneSchema.safeParse({ phone: phoneNumber });
+    if (!validationResult.success) {
+      toast.error(validationResult.error.issues[0].message);
+      return;
+    }
+
+    const cleanPhone = phoneNumber.replace(/\D/g, '');
+    setIsLoading(true);
+    try {
+      const response = await sendOTP(cleanPhone);
+      if (response.success) {
+        if (response.vendor?.adminApproval?.toLowerCase() === 'pending') {
+          navigate('/vendor/pending-approval');
+          return;
+        }
+
+        setOtpToken(response.token);
+        setIsLoading(false);
+        setStep('otp');
+        setResendTimer(120);
+        toast.success('OTP sent successfully');
+
+      } else {
+        setIsLoading(false);
+        toast.error(response.message || 'Failed to send OTP');
+      }
+    } catch (err) {
+      console.error('Login OTP Error:', err);
+      setIsLoading(false);
+
+      if (err.response?.status === 404) {
+        toast.error('Number not registered. Please register first.');
+        setTimeout(() => {
+          navigate('/vendor/signup', { state: { phone: cleanPhone } });
+        }, 1500);
+      } else {
+        const errorMessage = err.response?.data?.message || 'Failed to send OTP. Please try again.';
+        toast.error(errorMessage);
+      }
+    }
+  };
+
+  const handleOtpChange = (index, value) => {
+    const cleanValue = value.replace(/\D/g, '').slice(0, 1);
+    const newOtp = [...otp];
+    newOtp[index] = cleanValue;
+    setOtp(newOtp);
+
+    if (cleanValue && index < 5) {
+      otpInputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleOtpKeyDown = (index, e) => {
+    if (e.key === 'Backspace' && !otp[index] && index > 0) {
+      otpInputRefs.current[index - 1]?.focus();
+    }
+  };
+
+  // Auto-verify as last digit enters
+  const handleOtpSubmitRef = useRef(null);
+  useEffect(() => {
+    handleOtpSubmitRef.current = handleOtpSubmit;
+  });
+  useEffect(() => {
+    const otpValue = otp.join('');
+    if (otpValue.length === 6 && !isLoading && otpToken) {
+      handleOtpSubmitRef.current?.();
+    }
+  }, [otp]);
+
+  const handleOtpSubmit = async (e, directOtpValue = null) => {
+    if (e) e.preventDefault();
+    const otpValue = directOtpValue || otp.join('');
+    if (otpValue.length !== 6) {
+      toast.error('Please enter complete OTP');
+      return;
+    }
+    if (!otpToken) {
+      toast.error('Please request OTP first');
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const response = await verifyLogin({
+        phone: phoneNumber.replace(/\D/g, ''),
+        otp: otpValue
+      });
+
+      if (response.success) {
+        if (response.isNewUser) {
+          navigate('/vendor/signup', {
+            state: { phone: phoneNumber.replace(/\D/g, ''), verificationToken: response.verificationToken }
+          });
+          toast.success('Phone verified! Please complete registration.');
+        } else {
+          if (response.isWorker) {
+            clearOtherRoleTokens('vendor');
+            hsLocal.setItem('workerAccessToken', response.accessToken);
+            hsLocal.setItem('workerRefreshToken', response.refreshToken);
+            hsLocal.setItem('workerData', JSON.stringify(response.worker));
+            hsLocal.setItem('role', 'worker');
+            navigate('/worker', { replace: true });
+            toast.success('Welcome Back! Logged into worker account.');
+            return;
+          }
+
+          if (response.vendor?.adminApproval === 'rejected' || response.vendor?.adminApproval === 'REJECTED' || response.vendor?.approvalStatus === 'REJECTED') {
+            setIsLoading(false);
+            toast.error('Your application has been rejected.');
+            return;
+          }
+
+          const isApproved = response.vendor?.approvalStatus?.toLowerCase() === 'approved';
+          if (!isApproved) {
+            clearOtherRoleTokens('worker');
+            hsLocal.setItem('vendorAccessToken', response.accessToken);
+            hsLocal.setItem('vendorRefreshToken', response.refreshToken);
+            hsLocal.setItem('vendorData', JSON.stringify(response.vendor));
+            hsLocal.setItem('role', 'vendor');
+            if (response.vendor?._id || response.vendor?.id) {
+              hsSession.setItem('pendingVendorId', (response.vendor._id || response.vendor.id).toString());
+            }
+            navigate('/vendor/verification');
+            return;
+          }
+
+          clearOtherRoleTokens('worker');
+          hsLocal.setItem('vendorAccessToken', response.accessToken);
+          hsLocal.setItem('vendorRefreshToken', response.refreshToken);
+          hsLocal.setItem('vendorData', JSON.stringify(response.vendor));
+          hsLocal.setItem('role', 'vendor');
+
+          navigate('/vendor', { replace: true });
+          toast.success('Welcome Back! Logged in successfully.');
+        }
+      } else {
+        setIsLoading(false);
+        toast.error(response.message || 'Login failed');
+      }
+    } catch (error) {
+      setIsLoading(false);
+      const errorMessage = error.response?.data?.message || 'Verification failed. Please try again.';
+      toast.error(errorMessage);
+    }
+  };
+
+  if (isCheckingAuth) {
+    return <LogoLoader fullScreen={true} size="w-16 h-16" />;
+  }
+
+  return (
+    <LoginShell companyName={__hsBrandName()} tagline="Service Provider Partner">
+      {step === 'phone' && <BackToVendorAppsButton />}
+      <Div className="relative w-full rounded-[28px] bg-white/90 backdrop-blur-xl border border-white/70 shadow-[0_24px_60px_-20px_rgba(60,20,0,0.35)] overflow-hidden">
+
+        {/* Bottom Section: Form Fields */}
+        <Div className="flex-1 px-6 pt-8 pb-6 flex flex-col justify-between">
+          <Div>
+            <H2 className="text-center text-2xl font-extrabold text-slate-900 tracking-tight leading-tight">
+              {step === 'phone'
+                ? 'Service Provider Sign In'
+                : 'Verify Identity'}
+            </H2>
+            <P className="mt-1.5 text-center text-sm text-slate-500 font-normal">
+              {step === 'phone'
+                ? 'Manage your services and bookings'
+                : `We've sent a 6-digit code to ${phoneNumber}`
+              }
+            </P>
+
+            <Div className="mt-4">
+              {/* STEP 1: PHONE */}
+              {step === 'phone' && (
+                <Form className="space-y-4" onSubmit={handlePhoneSubmit}>
+                  <Div>
+                    <Label htmlFor="phone" className="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
+                      Phone Number
+                    </Label>
+                    <Div className="relative rounded-2xl bg-white border border-slate-200 overflow-hidden focus-within:border-[#E8732C] focus-within:ring-4 focus-within:ring-[#E8732C]/15 transition-all">
+                      <Div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                        <Span className="text-gray-500 font-medium text-sm border-r border-gray-200 pr-3">+91</Span>
+                      </Div>
+                      <Input
+                        ref={phoneInputRef}
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        maxLength={10}
+                        name="phone"
+                        id="phone"
+                        className="block w-full pl-16 pr-4 py-2.5 bg-transparent border-0 text-sm text-gray-900 focus:outline-none focus:ring-0 focus:border-0"
+                        placeholder="98765 43210"
+                        value={phoneNumber}
+                        onChange={(e) => {
+                          let raw = e.target.value;
+                          let digits = raw.replace(/\D/g, '');
+                          if (digits.length > 10 && digits.startsWith('91')) {
+                            digits = digits.slice(2);
+                          } else if (digits.length > 10 && digits.startsWith('0')) {
+                            digits = digits.slice(1);
+                          }
+                          digits = digits.slice(0, 10);
+                          if (digits.length === 0) {
+                            setPhoneNumber('');
+                            return;
+                          }
+                          if (/^[6-9]/.test(digits)) {
+                            setPhoneNumber(digits);
+                          }
+                        }}
+                      />
+                    </Div>
+                  </Div>
+
+                  <Button
+                    type="submit"
+                    disabled={isLoading || phoneNumber.length < 10}
+                    className="w-full py-3 bg-gradient-to-r from-[#F08A3E] via-[#E06A26] to-[#B9471A] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-2xl transition-all duration-300 text-center flex justify-center items-center gap-2 shadow-[0_12px_28px_-10px_rgba(224,106,38,0.75)] cursor-pointer active:scale-[0.98]"
+                  >
+                    {isLoading ? (
+                      <Div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    ) : (
+                      <>
+                        <Span>Continue</Span>
+                        <FiArrowRight />
+                      </>
+                    )}
+                  </Button>
+                </Form>
+              )}
+
+              {/* STEP 3: OTP */}
+              {step === 'otp' && (
+                <Form className="space-y-4" onSubmit={handleOtpSubmit}>
+                  <Div>
+                    <Label className="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-2 text-center">
+                      Enter OTP Code
+                    </Label>
+                    <Div className="flex justify-between gap-2.5 py-1">
+                      {otp.map((digit, index) => (
+                        <Input
+                          key={index}
+                          ref={(el) => (otpInputRefs.current[index] = el)}
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={1}
+                          value={digit}
+                          onChange={(e) => handleOtpChange(index, e.target.value)}
+                          onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                          className="w-full h-11 text-center text-lg font-semibold bg-white border-2 border-slate-200 rounded-xl focus:bg-white focus:border-[#E8732C] focus:ring-1 focus:ring-[#E8732C] outline-none transition-all text-[#E8732C]"
+                        />
+                      ))}
+                    </Div>
+                  </Div>
+
+                  <Div className="flex items-center justify-between text-[11px] font-medium">
+                    <Button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setOtp(['', '', '', '', '', '']);
+                        setOtpToken('');
+                        setStep('phone');
+                        setResendTimer(0);
+                      }}
+                      className="flex items-center text-gray-500 transition-colors gap-0.5 cursor-pointer"
+                    >
+                      <FiChevronLeft /> Edit number
+                    </Button>
+
+                    <Button
+                      type="button"
+                      onClick={async () => {
+                        if (isLoading || resendTimer > 0) return;
+                        try {
+                          setIsLoading(true);
+                          const response = await sendOTP(phoneNumber.replace(/\D/g, ''));
+                          if (response.success) {
+                            setOtpToken(response.token);
+                            setResendTimer(120);
+                            toast.success('New code sent!');
+                          }
+                        } catch (err) {
+                          toast.error('Error sending OTP');
+                        } finally {
+                          setIsLoading(false);
+                        }
+                      }}
+                      disabled={isLoading || resendTimer > 0}
+                      className="text-[#E8732C] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {resendTimer > 0
+                        ? `Resend in ${Math.floor(resendTimer / 60)}:${String(resendTimer % 60).padStart(2, '0')}`
+                        : 'Resend OTP'}
+                    </Button>
+                  </Div>
+
+                  <Button
+                    type="submit"
+                    disabled={isLoading || otp.join('').length !== 6}
+                    className="w-full py-3 bg-gradient-to-r from-[#F08A3E] via-[#E06A26] to-[#B9471A] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-2xl transition-all duration-300 text-center flex justify-center items-center gap-2 shadow-[0_12px_28px_-10px_rgba(224,106,38,0.75)] cursor-pointer active:scale-[0.98]"
+                  >
+                    {isLoading ? (
+                      <Div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    ) : (
+                      <>
+                        <Span>Login to Dashboard</Span>
+                        <FiArrowRight />
+                      </>
+                    )}
+                  </Button>
+                </Form>
+              )}
+            </Div>
+          </Div>
+
+          {/* Footer Navigation */}
+          <Div className="mt-4">
+            {step === 'phone' && (
+              <P className="text-center text-xs text-gray-500 font-medium">
+                Don't have a vendor account?{' '}
+                <Link to="/vendor/signup" state={{ phone: phoneNumber }} className="text-[#E8732C] font-semibold transition-colors">
+                  Register Now
+                </Link>
+              </P>
+            )}
+            <P className="mt-2 text-center text-[10px] text-gray-400 font-normal">
+              By continuing, you agree to {__hsBrandName()}' <Link to="/vendor/terms-and-conditions" className="text-gray-500 underline font-medium">Terms & Conditions</Link> & <Link to="/vendor/privacy-policy" className="text-gray-500 underline font-medium">Privacy Policy</Link>
+            </P>
+            <P className="mt-1 text-center text-[10px] text-gray-400 font-normal">
+              &copy; {new Date().getFullYear()} {__hsBrandName()}. All rights reserved.
+            </P>
+          </Div>
+        </Div>
+
+      </Div>
+    </LoginShell>
+  );
+};
+
+export default VendorLogin;

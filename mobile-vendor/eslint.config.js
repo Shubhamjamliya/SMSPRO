@@ -2,16 +2,22 @@
 const { defineConfig } = require('eslint/config');
 const expoConfig = require('eslint-config-expo/flat');
 
+// The screens keep the web app's logic line for line, so React-compiler style advice on that logic
+// stays a warning. Real mistakes (undefined names, broken imports, hook order) are errors.
+const ADVICE = ['set-state-in-effect', 'refs', 'immutability', 'purity', 'static-components', 'preserve-manual-memoization', 'use-memo', 'globals', 'error-boundaries', 'set-state-in-render'];
+
 module.exports = defineConfig([
   expoConfig,
+  { ignores: ['dist/*', 'android/*', 'scripts/*'] },
   {
-    ignores: ['dist/*'],
-  },
-  {
+    files: ['src/**/*.js'],
+    settings: { 'import/resolver': { typescript: { project: './jsconfig.json' } } },
     rules: {
-      // Screens load data in effects the way the web pages do (setLoading(true) then fetch).
-      // Keep it visible as a warning instead of contorting every fetch-on-mount effect.
-      'react-hooks/set-state-in-effect': 'warn',
+      'no-undef': 'error',
+      'import/named': 'error',
+      'react/no-unescaped-entities': 'off',
+      'react/display-name': 'off',
+      ...Object.fromEntries(ADVICE.map((r) => [`react-hooks/${r}`, 'warn'])),
     },
   },
 ]);

@@ -1,9 +1,4 @@
-import { Redirect } from "expo-router";
-import { useAuth } from "../../context/AuthContext";
-import { SPLoginScreen } from "../../screens/serviceProvider/SPAuthScreens";
-
-export default function ServiceProviderLogin() {
-  const { ready, role } = useAuth();
-  if (ready && role === "service_provider") return <Redirect href="/service-provider" />;
-  return <SPLoginScreen />;
-}
+import Login from "@/modules/homeService/modules/vendor/pages/login";
+import { SignedOut } from "@/modules/homeService/guards";
+import { screen } from "@/shell/screen";
+export default screen(Login, { guard: SignedOut, frame: { top: "#140b07", bottom: "#2a160c", light: true } });

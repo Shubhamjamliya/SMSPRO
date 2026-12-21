@@ -1,0 +1,218 @@
+// @native
+import { CustomEvent, Event, localStorage, window } from "@/dom/browser";
+import { Button, Span } from "@/dom/elements";
+import { useState, useEffect, useCallback } from "react"
+import { useNavigate } from "@/dom/router"
+import {
+  LayoutDashboard, ShoppingBag, ClipboardList, CalendarCheck,
+  UtensilsCrossed, Package, Tag, Store, Clock, MapPin,
+  Wallet, BarChart2, ArrowDownToLine, FileDown,
+  Star, ChefHat, MessageSquare, User, Landmark, LifeBuoy,
+} from "@/dom/lucide"
+import { restaurantAPI } from "@/services/api"
+import { loadBusinessSettings } from "@/modules/common/utils/businessSettings"
+import { clearModuleAuth } from "@/modules/Food/utils/auth"
+import useNotificationInbox from "@/modules/Food/hooks/useNotificationInbox"
+import PanelStack from "@/shell/PanelStack"
+import PartnerShell from "@/shared/layout/PartnerShell"
+import { RestaurantLayoutContext } from "@/modules/Food/components/restaurant/RestaurantLayoutContext"
+import { RestaurantRealtimeProvider } from "@/modules/Food/context/RestaurantRealtimeContext"
+
+const BASE = "/food/restaurant"
+
+/* ─── Navigation structure ─────────────────────────────────────── */
+const NAV_GROUPS = [
+  {
+    label: "Operations",
+    items: [
+      { label: "Dashboard",      icon: LayoutDashboard, path: BASE, end: true },
+      { label: "Live Orders",    icon: ShoppingBag,     path: `${BASE}/live-orders`,  badge: true },
+      { label: "All Orders",     icon: ClipboardList,   path: `${BASE}/orders/all` },
+      { label: "Reservations",   icon: CalendarCheck,   path: `${BASE}/reservations` },
+    ],
+  },
+  {
+    label: "Menu & Catalog",
+    items: [
+      { label: "Menu Categories", icon: UtensilsCrossed, path: `${BASE}/menu-categories` },
+      { label: "Inventory",        icon: Package,         path: `${BASE}/inventory` },
+      { label: "Coupons",          icon: Tag,             path: `${BASE}/create-coupons` },
+    ],
+  },
+  {
+    label: "Outlet",
+    items: [
+      { label: "Outlet Info",        icon: Store,    path: `${BASE}/outlet-info` },
+      { label: "Outlet Operations",  icon: Clock,    path: `${BASE}/outlet-operations` },
+      { label: "Zone Setup",         icon: MapPin,   path: `${BASE}/zone-setup` },
+    ],
+  },
+  {
+    label: "Finance",
+    items: [
+      { label: "Hub Finance",          icon: Wallet,          path: `${BASE}/hub-finance` },
+      { label: "Finance Details",      icon: BarChart2,       path: `${BASE}/finance-details` },
+      { label: "Withdrawal History",   icon: ArrowDownToLine, path: `${BASE}/withdrawal-history` },
+      { label: "Download Report",      icon: FileDown,        path: `${BASE}/download-report` },
+      { label: "Bank Details",         icon: Landmark,        path: `${BASE}/update-bank-details` },
+    ],
+  },
+  {
+    label: "Feedback",
+    items: [
+      { label: "Ratings & Reviews", icon: Star,          path: `${BASE}/ratings-reviews` },
+      { label: "Dish Ratings",       icon: ChefHat,       path: `${BASE}/dish-ratings` },
+      { label: "Customer Feedback",  icon: MessageSquare, path: `${BASE}/feedback` },
+    ],
+  },
+  {
+    label: "Account",
+    items: [
+      { label: "Account",  icon: User,     path: `${BASE}/account` },
+      { label: "Support",  icon: LifeBuoy, path: `${BASE}/help-centre/support` },
+    ],
+  },
+]
+
+/* Bottom nav tabs (mobile); the shell adds "More", which opens the full sidebar. */
+const BOTTOM_TABS = [
+  { label: "Home",    icon: LayoutDashboard, path: BASE, end: true },
+  { label: "Orders",  icon: ShoppingBag,     path: `${BASE}/live-orders`, badge: true },
+  { label: "Menu",    icon: UtensilsCrossed, path: `${BASE}/menu-categories` },
+  { label: "Finance", icon: Wallet,          path: `${BASE}/hub-finance` },
+]
+
+/* ─── Main layout ──────────────────────────────────────────────── */
+export default function RestaurantLayout() {
+  const navigate = useNavigate()
+
+  const [restaurantData, setRestaurantData] = useState(null)
+  const [pendingOrders, setPendingOrders] = useState(0)
+  const [status, setStatus]               = useState("Offline")
+
+  const { unreadCount } = useNotificationInbox("restaurant", { limit: 20, pollMs: 5 * 60 * 1000 })
+
+  /* Pending onboarding sessions must stay on the waiting page until approved. */
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("restaurant_user")
+      const user = raw ? JSON.parse(raw) : null
+      if (String(user?.status || "").toLowerCase() === "pending") {
+        navigate("/food/restaurant/pending-verification", { replace: true })
+      }
+    } catch {
+      // ignore
+    }
+  }, [navigate])
+
+  useEffect(() => {
+    loadBusinessSettings().catch(() => {})
+  }, [])
+
+  /* Restaurant data */
+  useEffect(() => {
+    const fetch = async () => {
+      try {
+        const res = await restaurantAPI.getCurrentRestaurant()
+        const data =
+          res?.data?.data?.restaurant ||
+          res?.data?.restaurant ||
+          res?.data?.data?.user ||
+          res?.data?.user ||
+          res?.data?.data
+        if (data) {
+          setRestaurantData(data)
+          if (data.isAcceptingOrders !== undefined) {
+            const isOnline = Boolean(data.isAcceptingOrders)
+            setStatus(isOnline ? "Online" : "Offline")
+            try {
+              localStorage.setItem("restaurant_online_status", JSON.stringify(isOnline))
+              window.dispatchEvent(new CustomEvent("restaurantStatusChanged", { detail: { isOnline } }))
+            } catch {}
+          }
+        }
+      } catch {}
+    }
+    fetch()
+  }, [])
+
+  /* Online/offline status */
+  useEffect(() => {
+    const update = () => {
+      try {
+        const saved = localStorage.getItem("restaurant_online_status")
+        setStatus(saved !== null ? (JSON.parse(saved) ? "Online" : "Offline") : "Offline")
+      } catch {
+        setStatus("Offline")
+      }
+    }
+    update()
+    const handler = (e) => setStatus(e.detail?.isOnline ? "Online" : "Offline")
+    window.addEventListener("restaurantStatusChanged", handler)
+    return () => window.removeEventListener("restaurantStatusChanged", handler)
+  }, [])
+
+  /* Pending orders count (for badge) */
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await restaurantAPI.getOrders({ status: "pending,confirmed,preparing", limit: 1 })
+        const meta = res?.data?.data?.meta || res?.data?.meta
+        if (meta?.total !== undefined) setPendingOrders(meta.total)
+      } catch {}
+    }
+    load()
+    const id = setInterval(load, 60_000)
+    const onRefresh = () => load()
+    window.addEventListener("restaurantOrdersRefresh", onRefresh)
+    return () => {
+      clearInterval(id)
+      window.removeEventListener("restaurantOrdersRefresh", onRefresh)
+    }
+  }, [])
+
+  const handleLogout = useCallback(() => {
+    clearModuleAuth("restaurant")
+    window.dispatchEvent(new Event("restaurantAuthChanged"))
+    navigate("/partners", { replace: true })
+  }, [navigate])
+
+  const restaurantName = restaurantData?.name || "My Restaurant"
+
+  const statusPill = (
+    <Button
+      onClick={() => navigate(`${BASE}/status`)}
+      className={`mr-0.5 flex h-9 flex-shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-bold text-white transition-colors ${
+        status === "Online"
+          ? "border-white/20 bg-white/20"
+          : "border-white/10 bg-white/10 text-white/80"
+      }`}
+    >
+      <Span className={`h-2 w-2 shrink-0 rounded-full ${status === "Online" ? "bg-green-400" : "bg-gray-400"}`} />
+      <Span className="whitespace-nowrap">{status === "Online" ? "Online" : "Offline"}</Span>
+    </Button>
+  )
+
+  return (
+    <RestaurantLayoutContext.Provider value={true}>
+      <RestaurantRealtimeProvider restaurantName={restaurantName}>
+        <PartnerShell
+          navGroups={NAV_GROUPS}
+          badgeCount={pendingOrders}
+          bottomTabs={BOTTOM_TABS}
+          userName={restaurantName}
+          userSubtitle={restaurantData?.location?.city}
+          userImage={restaurantData?.profileImage?.url}
+          profilePath={`${BASE}/profile`}
+          morePath={`${BASE}/more`}
+          notificationsPath={`${BASE}/notifications`}
+          unreadCount={unreadCount}
+          headerExtra={statusPill}
+          onLogout={handleLogout}
+        >
+          <PanelStack background="#F5F5F5" />
+        </PartnerShell>
+      </RestaurantRealtimeProvider>
+    </RestaurantLayoutContext.Provider>
+  )
+}
