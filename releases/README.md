@@ -1,18 +1,20 @@
 # Releases
 
-## SMSPRO Partner app 1.0.0 (Android)
+## SMSPRO Partner app 1.0.1 (Android)
 
 | | |
 |---|---|
-| File | `SMSPRO-partner-v1.0.0.apk` (137 MB, all CPU types) |
-| Package | `com.smspro.partner`, version 1.0.0 (code 1); first release |
-| Built | 21 Dec 2026, EAS Build, `production` profile: restaurant, seller, service provider and contractor panels |
+| File | `SMSPRO-partner-v1.0.1.apk` (137 MB, all CPU types) |
+| Package | `com.smspro.partner`, version 1.0.1 (code 2); installs as an update over 1.0.0 |
+| Built | 21 Dec 2026, EAS Build, `production` profile |
 | Server | `https://smsproventure.tech` |
-| SHA-256 (file) | `40ca27f1cefe0a476826de6f7bdcdda95c770af81e8dfb234eab05dbea2ceac6` |
+| SHA-256 (file) | `2b74f3b0b4c71684a44358eccb49a8259b191096d3e7ed45b6a85f099e78ba67` |
 | Signing key SHA-1 | `AC:4F:12:D1:32:FE:3C:C2:33:F3:B7:8E:34:8F:C9:7B:E5:46:DA:C7` |
 | Signing key SHA-256 | `79:A0:74:0B:97:21:5B:0B:4D:5B:D0:F7:A0:5D:2B:D8:B0:A3:B2:AB:81:F3:EE:25:00:03:36:09:FA:BB:C6:02` |
 
-Uses the same Firebase project (`smspro-90d55`) and Maps key as the user app. The signing key is managed by EAS (project `@amankuril/smspro-partner`). Register the SHA-1 above with Google Maps and Firebase for `com.smspro.partner`, or maps stay blank in this build.
+Changes since 1.0.0: new orders and service booking requests ring with the order alert sound while the app is closed, on a new "New orders and booking requests" channel created at first launch. Needs the matching backend change (commit `7c7471d`) on the server. Tested on the emulator with the app closed: restaurant-style and provider-style pushes both rang on the new channel.
+
+Uses the same Firebase project (`smspro-90d55`) and Maps key as the user app. The signing key is managed by EAS (project `@amankuril/smspro-partner`). Register the SHA-1 above with Google Maps and Firebase for `com.smspro.partner`, or maps stay blank.
 
 Rebuild: in `mobile-vendor/`, raise `version` and `versionCode` in `app.config.js`, then run `eas build --platform android --profile production`. The Maps key and `GOOGLE_SERVICES_JSON` come from the EAS project's environment variables.
 
