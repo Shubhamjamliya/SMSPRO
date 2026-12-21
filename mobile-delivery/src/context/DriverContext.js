@@ -95,8 +95,27 @@ const normalizeOffer = (order) =>
       })
     : null;
 
-const listOf = (payload) =>
-  Array.isArray(payload?.docs) ? payload.docs : Array.isArray(payload?.items) ? payload.items : Array.isArray(payload) ? payload : [];
+// /orders/available returns buildPaginatedResult's { data: [...], meta }; reading only docs/items
+// here made every reload empty, so offers missed by the socket (app closed) never popped up.
+const listOf = (payload) => {
+  if (Array.isArray(payload)) return payload;
+  for (const key of ["data", "docs", "items", "orders"]) {
+    if (Array.isArray(payload?.[key])) return payload[key];
+  }
+  return [];
+};
+
+const rideToOffer = (ride) => ({
+  ...ride,
+  module: "taxi",
+  jobType: "ride",
+  id: ride?.rideId || ride?.id,
+  rideId: ride?.rideId || ride?.id,
+  orderId: ride?.rideNumber || ride?.rideId || ride?.orderId,
+  orderMongoId: ride?.rideId || ride?.orderMongoId,
+  total: ride?.fareEstimateTotal || ride?.fare?.total,
+  deliveryAddress: ride?.drop,
+});
 
 const offerableFromList = (o) => {
   const dispatch = String(o?.dispatch?.status || "").toLowerCase();
@@ -210,14 +229,9 @@ export function DriverProvider({ children }) {
         return;
       }
       if (useDeliveryStore.getState().activeOrder) return;
-      const list = listOf(await getAvailableOrders({ limit: 20, page: 1 }));
-      const next = list.find((o) => {
-        const dispatch = o?.dispatch?.status;
-        const status = String(o?.orderStatus || o?.status || "").toLowerCase();
-        const ok = isReturnPickupTrip(o) ? RETURN_OFFERABLE : ["preparing", "ready_for_pickup"];
-        return ["unassigned", "assigned"].includes(dispatch) && ok.includes(status);
-      });
-      if (next) enqueueOffer(next);
+      // Same filter as refreshOffers: a fresh offer is usually still "confirmed", which the old
+      // preparing/ready-only check skipped, so offers missed while backgrounded never popped up.
+      listOf(await getAvailableOrders({ limit: 20, page: 1 })).filter(offerableFromList).forEach(enqueueOffer);
     } catch {
       // Best effort.
     }
@@ -265,19 +279,7 @@ export function DriverProvider({ children }) {
     socket.on("connect_error", () => setIsConnected(false));
     socket.on("new_order", onOffer);
     socket.on("new_order_available", onOffer);
-    socket.on("new_ride_available", (ride) =>
-      onOffer({
-        ...ride,
-        module: "taxi",
-        jobType: "ride",
-        id: ride?.rideId || ride?.id,
-        rideId: ride?.rideId || ride?.id,
-        orderId: ride?.rideNumber || ride?.rideId || ride?.orderId,
-        orderMongoId: ride?.rideId || ride?.orderMongoId,
-        total: ride?.fareEstimateTotal || ride?.fare?.total,
-        deliveryAddress: ride?.drop,
-      }),
-    );
+    socket.on("new_ride_available", (ride) => onOffer(rideToOffer(ride)));
     socket.on("new_parcel_available", (trip) =>
       onOffer({
         ...trip,
@@ -323,16 +325,36 @@ export function DriverProvider({ children }) {
     };
   }, [partnerId, activeVehicleId, enqueueOffer, recover, commit]);
 
+  // Tapped offer push: the socket event was likely missed while backgrounded/closed, so restore
+  // the popup from the push data (taxi) or the available-orders list (food / returns).
+  const openOfferFromPush = useCallback((data = {}) => {
+    const type = String(data.type || data.event_type || "").toLowerCase();
+    if (String(data.ring) !== "true" && !/new_order|new_ride|new_parcel/.test(type)) return;
+    const expiresAt = Date.parse(data.expires_at || "");
+    if (Number.isFinite(expiresAt) && expiresAt <= Date.now()) return;
+    setIsMinimized(false);
+    if (data.offer) {
+      try {
+        const raw = JSON.parse(data.offer);
+        const offer = data.module === "taxi" || raw?.rideId ? rideToOffer(raw) : raw;
+        if (isActionable(offer)) enqueueOffer(offer);
+      } catch {
+        // Bad payload; fall through to the list reload.
+      }
+    }
+    recover();
+  }, [enqueueOffer, recover]);
+
   // FCM token for offers while the app is closed.
   useEffect(() => {
     registerForPushNotifications();
     const offRefresh = subscribePushTokenRefresh();
-    const offTaps = subscribeNotificationTaps();
+    const offTaps = subscribeNotificationTaps(openOfferFromPush);
     return () => {
       offRefresh();
       offTaps();
     };
-  }, []);
+  }, [openOfferFromPush]);
 
   // Module switch: drop offers for other modules and reload.
   useEffect(() => {

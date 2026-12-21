@@ -77,9 +77,29 @@ export function subscribePushTokenRefresh() {
   return () => sub.remove();
 }
 
-/** Tapping a push opens the feed, where the offer / trip is waiting. */
-export function subscribeNotificationTaps() {
-  const sub = Notifications.addNotificationResponseReceivedListener(() => router.navigate("/feed"));
+const responseData = (response) => {
+  const request = response?.notification?.request;
+  // FCM data can sit on the content or, for tray taps, on the raw remote message.
+  return { ...(request?.trigger?.remoteMessage?.data || {}), ...(request?.content?.data || {}) };
+};
+
+/**
+ * Tapping a push opens the feed and hands its data to `onTap` so the offer popup can be
+ * restored. Also handles the tap that cold-started the app (the listener misses that one).
+ */
+export function subscribeNotificationTaps(onTap) {
+  const handle = (response) => {
+    if (!response) return;
+    router.navigate("/feed");
+    onTap?.(responseData(response));
+    Notifications.clearLastNotificationResponse?.();
+  };
+  try {
+    handle(Notifications.getLastNotificationResponse?.());
+  } catch {
+    // ignore
+  }
+  const sub = Notifications.addNotificationResponseReceivedListener(handle);
   return () => sub.remove();
 }
 

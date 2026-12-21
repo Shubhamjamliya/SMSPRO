@@ -303,6 +303,11 @@ export async function tryAssignRide(rideId, maxKm = undefined) {
         }
     }
 
+    // The full offer rides along in the push so tapping it can restore the popup even when the
+    // socket event was missed (app closed). FCM data caps at 4KB, so drop it if too large.
+    const offerJson = JSON.stringify(payload);
+    const pushOffer = offerJson.length <= 3000 ? offerJson : undefined;
+
     try {
         await notifyOwnersSafely(
             targets.map((p) => ({ ownerType: 'DELIVERY_PARTNER', ownerId: p.partnerId })),
@@ -320,6 +325,7 @@ export async function tryAssignRide(rideId, maxKm = undefined) {
                     order_id: ride.rideNumber || String(ride._id),
                     orderId: ride.rideNumber || String(ride._id),
                     orderMongoId: String(ride._id),
+                    offer: pushOffer,
                     link: '/food/delivery',
                 },
             },
