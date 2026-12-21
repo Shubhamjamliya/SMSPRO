@@ -294,9 +294,15 @@ async function sendNotificationToVendor(vendorId, payload, includeMobile = true)
 
     console.log(`[FCM] 📤 Sending notification to vendor ${vendor.businessName || vendor.name} (${vendorId}) on ${tokens.length} devices`);
 
+    // These pushes are data-only, so the partner app (Expo) shows them itself and takes the
+    // Android channel from data.channelId. Without one it used Expo's "Miscellaneous" channel.
+    // New booking requests ring on "partner_orders" (order_alert sound); the rest use "default".
+    const type = String(payload.data?.type || '');
+    const ring = ['booking_request', 'new_booking_request'].includes(type) || String(payload.data?.ring) === 'true';
     const finalPayload = {
       ...payload,
-      title: `🏢 [Partner] ${payload.title}` // Add identification
+      title: `🏢 [Partner] ${payload.title}`, // Add identification
+      data: { ...(payload.data || {}), channelId: payload.data?.channelId || (ring ? 'partner_orders' : 'default') }
     };
 
     await sendPushNotification(tokens, finalPayload);

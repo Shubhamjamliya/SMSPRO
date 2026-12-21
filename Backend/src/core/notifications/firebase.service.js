@@ -44,6 +44,17 @@ const isDeliveryOfferPush = (ownerType, payload = {}) =>
     String(ownerType || '').toUpperCase() === 'DELIVERY_PARTNER' &&
     (String(payload.data?.ring) === 'true' || DELIVERY_OFFER_TYPES.has(String(payload.data?.type || '')));
 
+// Partner app (com.smspro.partner) new-order pushes ring on its "partner_orders" channel with the
+// bundled order_alert sound, so they ring while the app is closed too. Channels are fixed once a
+// phone creates them, hence a new id rather than changing "default". Older app builds without
+// that channel fall back to the manifest default channel, as before.
+const PARTNER_ORDER_CHANNEL = 'partner_orders';
+const PARTNER_OWNER_TYPES = new Set(['RESTAURANT', 'SELLER', 'QUICK_SELLER', 'CONTRACTOR', 'SERVICE_PROVIDER']);
+const PARTNER_RING_TYPES = new Set(['new_order', 'new_seller_order', 'booking_request', 'new_booking_request']);
+const isPartnerOrderPush = (ownerType, payload = {}) =>
+    PARTNER_OWNER_TYPES.has(String(ownerType || '').toUpperCase()) &&
+    (String(payload.data?.ring) === 'true' || PARTNER_RING_TYPES.has(String(payload.data?.type || '')));
+
 const OWNER_APP_PREFIXES = {
     USER: '👤 [User]',
     RESTAURANT: '🏪 [Shop]',
@@ -172,6 +183,11 @@ const buildMessagePayload = (payload = {}, token) => {
         body: sanitizeString(payload.body || payload.notification?.body || '')
     };
     const data = normalizeDataMap(payload.data || {});
+    // A data-only message has no android.notification for the phone to read; the Expo apps take
+    // the channel from data.channelId instead.
+    if (payload.androidChannelId && !data.channelId) {
+        data.channelId = sanitizeString(payload.androidChannelId);
+    }
     const image =
         sanitizeString(payload.icon || payload.notification?.image || payload.notification?.icon || data.image || data.imageUrl);
 
@@ -392,6 +408,9 @@ export const sendNotificationToOwner = async ({ ownerType, ownerId, payload, pla
     if (isDeliveryOfferPush(ownerType, enrichedPayload) && !enrichedPayload.androidChannelId) {
         enrichedPayload.androidChannelId = DELIVERY_OFFER_CHANNEL;
         enrichedPayload.androidSound = 'alert';
+    } else if (isPartnerOrderPush(ownerType, enrichedPayload) && !enrichedPayload.androidChannelId) {
+        enrichedPayload.androidChannelId = PARTNER_ORDER_CHANNEL;
+        enrichedPayload.androidSound = 'order_alert';
     }
 
     // 🏷️ Add Highlighter Prefix to the Title

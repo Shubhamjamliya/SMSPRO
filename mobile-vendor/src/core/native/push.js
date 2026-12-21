@@ -5,6 +5,7 @@ import * as Notifications from "expo-notifications";
 import { localStorage } from "@/dom/browser";
 
 const CHANNEL = "default";
+const ORDER_CHANNEL = "partner_orders";
 const TOKEN_KEY = "partner_push_device";
 let asking = null;
 let warned = false;
@@ -13,19 +14,37 @@ export function configureNotificationHandler() {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
   });
+  // Channels exist from the first launch, so a push that arrives while the app is closed
+  // always finds its channel and its sound.
+  ensureChannels().catch(() => {});
+}
+
+// "partner_orders": new orders and booking requests ring with the same alert the app plays when
+// open (the backend targets it). A new id because Android never changes a channel's sound once
+// a phone has created it.
+async function ensureChannels() {
+  // eslint-disable-next-line import/namespace -- re-exported from a TS enum
+  const { AndroidImportance, AndroidNotificationVisibility } = Notifications;
+  await Notifications.setNotificationChannelAsync(CHANNEL, {
+    name: "Orders and bookings",
+    importance: AndroidImportance.HIGH,
+    sound: "zomato_sms.mp3",
+    vibrationPattern: [200, 100, 200, 100, 300],
+  });
+  await Notifications.setNotificationChannelAsync(ORDER_CHANNEL, {
+    name: "New orders and booking requests",
+    importance: AndroidImportance.MAX,
+    sound: "order_alert.mp3",
+    vibrationPattern: [0, 500, 300, 500, 300, 500],
+    lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+  });
 }
 
 /** Ask permission (first use only) and return this phone's FCM token, or null. */
 export function getDeviceToken() {
   asking ??= (async () => {
     try {
-      await Notifications.setNotificationChannelAsync(CHANNEL, {
-        name: "Orders and bookings",
-        // eslint-disable-next-line import/namespace -- re-exported from a TS enum
-        importance: Notifications.AndroidImportance.HIGH,
-        sound: "zomato_sms.mp3",
-        vibrationPattern: [200, 100, 200, 100, 300],
-      });
+      await ensureChannels();
       let { status, canAskAgain } = await Notifications.getPermissionsAsync();
       if (status !== "granted" && canAskAgain) ({ status } = await Notifications.requestPermissionsAsync());
       if (status !== "granted") return null;
