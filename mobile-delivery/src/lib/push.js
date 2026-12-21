@@ -10,18 +10,35 @@ import { KEYS, store } from "../storage";
 const ROLE = "delivery";
 let inFlight = null;
 
+// Offer pushes from the backend target this channel (firebase.service DELIVERY_OFFER_CHANNEL).
+export const ORDER_CHANNEL_ID = "new_orders";
+
 export function configureNotificationHandler() {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
   });
+  // Create channels at startup so a push never lands before its channel exists.
+  ensureAndroidChannels().catch(() => {});
 }
 
-async function ensureAndroidChannel() {
+async function ensureAndroidChannels() {
   if (Platform.OS !== "android") return;
   // eslint-disable-next-line import/namespace -- TS enum re-export
   const importance = Notifications.AndroidImportance.MAX;
+  // eslint-disable-next-line import/namespace -- TS enum re-export
+  const lockscreenVisibility = Notifications.AndroidNotificationVisibility.PUBLIC;
   // No `sound` key: the channel then uses the system default sound ("default" means a bundled file here).
-  await Notifications.setNotificationChannelAsync("default", { name: "Orders", importance, vibrationPattern: [250, 150, 250, 150, 400] });
+  await Notifications.setNotificationChannelAsync("default", { name: "General", importance, vibrationPattern: [250, 150, 250, 150, 400] });
+  // Android channels are immutable once created, so the ringing offer channel has its own id.
+  // alert.mp3 is bundled into res/raw by the expo-notifications plugin `sounds` option.
+  await Notifications.setNotificationChannelAsync(ORDER_CHANNEL_ID, {
+    name: "New orders",
+    importance,
+    sound: "alert.mp3",
+    vibrationPattern: [0, 500, 300, 500, 300, 500],
+    lockscreenVisibility,
+    bypassDnd: true,
+  });
 }
 
 /** Ask permission, get the FCM token and POST /fcm-tokens/mobile/save. Resolves to the token or null. */
@@ -29,16 +46,20 @@ export function registerForPushNotifications() {
   if (inFlight) return inFlight;
   inFlight = (async () => {
     try {
-      await ensureAndroidChannel();
+      await ensureAndroidChannels();
       let { status } = await Notifications.getPermissionsAsync();
       if (status !== "granted") ({ status } = await Notifications.requestPermissionsAsync());
-      if (status !== "granted") return null;
+      if (status !== "granted") {
+        console.warn("[push] notification permission not granted");
+        return null;
+      }
       const { data: token } = await Notifications.getDevicePushTokenAsync();
       if (!token) return null;
       await store.set(KEYS.fcmToken(ROLE), token);
       await saveFcmToken(token);
       return token;
-    } catch {
+    } catch (err) {
+      console.warn("[push] FCM registration failed:", err?.message || err);
       return null;
     } finally {
       inFlight = null;

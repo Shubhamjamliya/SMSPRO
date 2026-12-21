@@ -107,35 +107,43 @@ const offerableFromList = (o) => {
 /** Looping offer alert (web alert.mp3 loop + native ring). */
 function useAlertRing() {
   const player = useRef(null);
+  const ringing = useRef(false);
   useEffect(() => {
-    setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
+    setAudioModeAsync({ playsInSilentMode: true, interruptionMode: "duckOthers" }).catch(() => {});
     return () => {
       player.current?.remove?.();
       player.current = null;
     };
   }, []);
+  // Idempotent: calling start while already ringing must not restart the clip from 0.
   const start = useCallback(() => {
+    if (ringing.current) return;
+    ringing.current = true;
     try {
       if (!player.current) {
         player.current = createAudioPlayer(ALERT_SOUND);
         player.current.loop = true;
-        player.current.volume = 0.9;
+        player.current.volume = 1;
+      } else {
+        player.current.seekTo(0).catch(() => {});
       }
-      player.current.seekTo(0);
       player.current.play();
-    } catch {
-      // Sound is best-effort; the sheet still shows.
+    } catch (err) {
+      console.warn("[ring] alert sound failed:", err?.message || err);
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
   }, []);
   const stop = useCallback(() => {
+    if (!ringing.current) return;
+    ringing.current = false;
     try {
       player.current?.pause();
     } catch {
       // ignore
     }
   }, []);
-  return { start, stop };
+  // Stable identity: effects depending on the ring must not re-run every render.
+  return useMemo(() => ({ start, stop }), [start, stop]);
 }
 
 export function DriverProvider({ children }) {
