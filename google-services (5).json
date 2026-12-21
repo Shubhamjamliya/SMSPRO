@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "932747813150",
+    "firebase_url": "https://smspro-90d55-default-rtdb.firebaseio.com",
+    "project_id": "smspro-90d55",
+    "storage_bucket": "smspro-90d55.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:932747813150:android:558c98129aaa8c5ec7690f",
+        "android_client_info": {
+          "package_name": "com.smspro.driver"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAK9VwdJZzemFbc-jENRcYBOPNPv_4C4H0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:932747813150:android:912c478e5fb6414fc7690f",
+        "android_client_info": {
+          "package_name": "com.smspro.partner"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAK9VwdJZzemFbc-jENRcYBOPNPv_4C4H0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:932747813150:android:a154d20057968532c7690f",
+        "android_client_info": {
+          "package_name": "com.smspro.user"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAK9VwdJZzemFbc-jENRcYBOPNPv_4C4H0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -36,6 +36,14 @@ const OWNER_TOKEN_FIELDS = {
     web: 'fcmTokens',
     mobile: 'fcmTokenMobile'
 };
+// Rider new-offer pushes go to the delivery app's "new_orders" channel, which rings with the
+// bundled alert sound. Apps without that channel fall back to the manifest default channel.
+const DELIVERY_OFFER_CHANNEL = 'new_orders';
+const DELIVERY_OFFER_TYPES = new Set(['new_order', 'new_ride_available', 'new_parcel_available']);
+const isDeliveryOfferPush = (ownerType, payload = {}) =>
+    String(ownerType || '').toUpperCase() === 'DELIVERY_PARTNER' &&
+    (String(payload.data?.ring) === 'true' || DELIVERY_OFFER_TYPES.has(String(payload.data?.type || '')));
+
 const OWNER_APP_PREFIXES = {
     USER: '👤 [User]',
     RESTAURANT: '🏪 [Shop]',
@@ -182,15 +190,16 @@ const buildMessagePayload = (payload = {}, token) => {
         message.data = data;
     }
 
+    // FCM v1 rejects unknown fields (an `actions` key here failed every send with
+    // INVALID_ARGUMENT), and a `click_action` no activity handles makes taps do nothing
+    // in the native apps, so only documented AndroidNotification fields go here.
     message.android = {
         priority: 'high',
         notification: {
-            channel_id: 'default',
-            sound: 'default',
+            channel_id: sanitizeString(payload.androidChannelId) || 'default',
+            sound: sanitizeString(payload.androidSound) || 'default',
             default_vibrate_timings: true,
-            default_light_settings: true,
-            click_action: 'FLUTTER_NOTIFICATION_CLICK',
-            actions: [] 
+            default_light_settings: true
         }
     };
 
@@ -221,10 +230,17 @@ const parseFirebaseError = async (response) => {
     }
 };
 
+// Only drop a token when FCM says the token itself is dead. A generic INVALID_ARGUMENT
+// is usually a bad payload, and treating it as a bad token wiped every saved device.
 const shouldRemoveTokenFromError = (errorJson, response) => {
     const status = response?.status;
     const message = String(errorJson?.error?.message || '').toUpperCase();
-    return status === 404 || message.includes('UNREGISTERED') || message.includes('INVALID_ARGUMENT');
+    const fcmCodes = (Array.isArray(errorJson?.error?.details) ? errorJson.error.details : [])
+        .map((d) => String(d?.errorCode || '').toUpperCase());
+    return status === 404 ||
+        fcmCodes.includes('UNREGISTERED') ||
+        message.includes('UNREGISTERED') ||
+        message.includes('NOT A VALID FCM REGISTRATION TOKEN');
 };
 
 const getOwnerModel = (ownerType) => OWNER_MODELS[String(ownerType || '').toUpperCase()] || null;
@@ -373,6 +389,10 @@ export const sendPushNotification = async (tokens, payload = {}) => {
 export const sendNotificationToOwner = async ({ ownerType, ownerId, payload, platform } = {}) => {
     // 💡 Clone the payload to avoid side-effects (e.g. adding multiple prefixes to the same object during broadcasting)
     const enrichedPayload = { ...payload };
+    if (isDeliveryOfferPush(ownerType, enrichedPayload) && !enrichedPayload.androidChannelId) {
+        enrichedPayload.androidChannelId = DELIVERY_OFFER_CHANNEL;
+        enrichedPayload.androidSound = 'alert';
+    }
 
     // 🏷️ Add Highlighter Prefix to the Title
     if (enrichedPayload && !enrichedPayload.skipHighlighter) {
