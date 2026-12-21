@@ -51,6 +51,8 @@ export const KEYS = {
   accessToken: (role) => `${role}_accessToken`,
   refreshToken: (role) => `${role}_refreshToken`,
   user: (role) => `auth:user:${role}`,
+  onboarding: (role) => `auth:onboarding:${role}`,
+  settings: "settings:public",
   activeRole: "auth:activeRole",
   theme: "appTheme",
   location: "location:current",
