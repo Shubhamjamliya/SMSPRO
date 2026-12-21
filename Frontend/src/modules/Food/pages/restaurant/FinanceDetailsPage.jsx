@@ -165,7 +165,7 @@ export default function FinanceDetailsPage() {
             {isActive && (
               <motion.div
                 layoutId="financeTopTabActive"
-                className="absolute inset-0 bg-[#FF6A00] rounded-full -z-10"
+                className="absolute inset-0 bg-orange-500 rounded-full -z-10"
                 initial={false}
                 transition={{
                   type: "spring",
@@ -205,7 +205,7 @@ export default function FinanceDetailsPage() {
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Active Earnings</p>
-                      <p className="text-2xl font-bold text-[#FF6A00] mb-1">
+                      <p className="text-2xl font-bold text-orange-500 mb-1">
                         ₹{estimatedPayout.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </p>
                       <p className="text-xs text-gray-500 dark:text-gray-400">from {settlementData.start} - {settlementData.end} {settlementData.month}'{settlementData.year}</p>
@@ -503,10 +503,10 @@ export default function FinanceDetailsPage() {
                     </div>
 
                     {/* Est. payout */}
-                    <div className="px-4 py-3 border-t-2 border-[#FF6A00] bg-[#FF6A00]/5 dark:bg-[#FF6A00]/10">
+                    <div className="px-4 py-3 border-t-2 border-orange-500 bg-orange-500/5 dark:bg-orange-500/10">
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-bold text-gray-900 dark:text-white">Est. payout (A + B - C - D - E)</span>
-                        <span className="text-sm font-bold text-[#FF6A00]">
+                        <span className="text-sm font-bold text-orange-500">
                           ₹{estimatedPayout.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </span>
                       </div>
@@ -547,7 +547,7 @@ export default function FinanceDetailsPage() {
         </p>
         <button
           onClick={() => setShowDownloadPopup(false)}
-          className="w-full py-3 bg-[#FF6A00] hover:bg-[#e05e00] text-white rounded-xl font-semibold transition-colors"
+          className="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-semibold transition-colors"
         >
           Close
         </button>
@@ -566,7 +566,7 @@ export default function FinanceDetailsPage() {
         </p>
         <button
           onClick={() => setShowEmailPopup(false)}
-          className="w-full py-3 bg-[#FF6A00] hover:bg-[#e05e00] text-white rounded-xl font-semibold transition-colors"
+          className="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-semibold transition-colors"
         >
           Close
         </button>

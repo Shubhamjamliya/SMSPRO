@@ -13,11 +13,31 @@ const LIMITS = [
 export default function SecurityAdminSettings() {
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [providers, setProviders] = useState({});
+  const [maskBusy, setMaskBusy] = useState(false);
+
+  /** Masking takes effect the moment it is switched, without the Save button. */
+  const toggleMasking = async (enabled) => {
+    if (enabled && !providers.masking && !window.confirm("The calling provider (Exotel) is not configured on the server yet. With masking on, scanners will not see any Call button until it is. Turn it on anyway?")) return;
+    setMaskBusy(true);
+    try {
+      const saved = await securityAdminApi.saveSettings({ masking: { enabled } });
+      setForm((f) => ({ ...f, masking: { enabled: Boolean(saved?.masking?.enabled) } }));
+      toast.success(enabled ? "Number masking is ON — owners' numbers are hidden" : "Number masking is OFF — the real number is shown");
+    } catch (e) {
+      toast.error(adminErrorMessage(e));
+    } finally {
+      setMaskBusy(false);
+    }
+  };
 
   useEffect(() => {
     securityAdminApi
       .settings()
-      .then((s) => setForm({ limits: { ...s.limits }, channels: { ...s.channels }, publicPage: { ...s.publicPage } }))
+      .then((s) => {
+        setForm({ limits: { ...s.limits }, channels: { ...s.channels }, publicPage: { ...s.publicPage }, masking: { enabled: Boolean(s.masking?.enabled) } });
+        setProviders(s.providers || {});
+      })
       .catch((e) => toast.error(adminErrorMessage(e)));
   }, []);
 
@@ -26,7 +46,8 @@ export default function SecurityAdminSettings() {
   const save = async () => {
     setSaving(true);
     try {
-      await securityAdminApi.saveSettings(form);
+      const { masking: _masking, ...rest } = form;
+      await securityAdminApi.saveSettings(rest);
       toast.success("Settings saved");
     } catch (e) {
       toast.error(adminErrorMessage(e));
@@ -73,6 +94,34 @@ export default function SecurityAdminSettings() {
           </Panel>
 
           <div className="space-y-4">
+            <Panel title="Number masking">
+              <div className="flex items-start justify-between gap-4 text-sm">
+                <span>
+                  <span className="block font-semibold text-gray-900">{form.masking.enabled ? "On — numbers are hidden" : "Off — real numbers are shown"}</span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-gray-500">
+                    On: the scan page never shows the owner's number. The Call button asks for the caller's number, rings them, and connects them to the
+                    owner — neither sees the other's number. Off: the Call button dials the owner's number directly.
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={form.masking.enabled}
+                  aria-label="Number masking"
+                  disabled={maskBusy}
+                  onClick={() => toggleMasking(!form.masking.enabled)}
+                  className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50 ${form.masking.enabled ? "bg-emerald-600" : "bg-gray-300"}`}
+                >
+                  <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${form.masking.enabled ? "left-5.5" : "left-0.5"}`} />
+                </button>
+              </div>
+              <p className={`mt-3 rounded-lg px-3 py-2 text-xs ${providers.masking ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
+                {providers.masking
+                  ? "Calling provider (Exotel) is connected."
+                  : "Calling provider (Exotel) is not configured. Set EXOTEL_SID, EXOTEL_API_KEY, EXOTEL_API_TOKEN and EXOTEL_CALLER_ID on the server."}
+              </p>
+            </Panel>
+
             <Panel title="Alert channels">
               <div className="space-y-3 text-sm">
                 {[

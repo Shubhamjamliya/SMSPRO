@@ -12,6 +12,10 @@ export const errorMessage = (error, fallback = "Something went wrong. Please try
  */
 export const securityApi = {
   overview: async () => unwrap(await axiosInstance.get("/security/me")),
+  /** Checks a scanned printed QR before the link form: available, mine, taken, reserved or invalid. */
+  claimPreview: async (code) => unwrap(await axiosInstance.get(`/security/claim/${encodeURIComponent(code)}`)),
+  /** Personal QR request; an admin approves it. */
+  requestSelf: async (body) => unwrap(await axiosInstance.post("/security/self/request", body)),
 
   listAssets: async (type) =>
     unwrap(await axiosInstance.get("/security/assets", { params: type ? { type } : {} }))?.assets || [],
@@ -20,6 +24,7 @@ export const securityApi = {
   updateAsset: async (id, body) => unwrap(await axiosInstance.patch(`/security/assets/${id}`, body)),
   archiveAsset: async (id) => unwrap(await axiosInstance.delete(`/security/assets/${id}`)),
   setTagStatus: async (id, status) => unwrap(await axiosInstance.patch(`/security/assets/${id}/tag`, { status })),
+  setLost: async (id, body) => unwrap(await axiosInstance.patch(`/security/assets/${id}/lost`, body)),
   rotateTag: async (id) => unwrap(await axiosInstance.post(`/security/assets/${id}/tag/rotate`)),
   listScans: async (id) => unwrap(await axiosInstance.get(`/security/assets/${id}/scans`))?.scans || [],
 
@@ -50,6 +55,11 @@ export const securityApi = {
   },
   /** Issues a one-time code (valid 24 h) for the owner to give to their driver. */
   createInvite: async (body) => unwrap(await axiosInstance.post("/security/drivers", body)),
+  /** Who owns this personal QR code (name + last 4 phone digits), before sending a request. */
+  lookupDriver: async (code) => unwrap(await axiosInstance.post("/security/drivers/lookup", { code })),
+  /** Sends a driver request; the driver accepts it in their own app. */
+  requestDriver: async (code, vehicleAssetIds = []) =>
+    unwrap(await axiosInstance.post("/security/drivers/request", { code, vehicleAssetIds })),
   cancelInvite: async (id) => unwrap(await axiosInstance.delete(`/security/drivers/invites/${id}`)),
   updateDriver: async (linkId, body) => unwrap(await axiosInstance.patch(`/security/drivers/${linkId}`, body)),
   revokeDriver: async (linkId) => unwrap(await axiosInstance.delete(`/security/drivers/${linkId}`)),
@@ -70,6 +80,20 @@ export const securityApi = {
     unwrap(await axiosInstance.post("/security/driver/duty/start", { linkId, vehicleAssetId: vehicleAssetId || null })),
   stopDuty: async () => unwrap(await axiosInstance.post("/security/driver/duty/stop")),
   sendLocations: async (points) => unwrap(await axiosInstance.post("/security/driver/location/batch", { points })),
+
+  // ---------- Family ----------
+  /** { members: people I track, requests: waiting for my answer, trackedBy: who tracks me } */
+  listFamily: async (group = "family") => unwrap(await axiosInstance.get("/security/family", { params: { group } })),
+  lookupFamilyMember: async (code, group = "family") => unwrap(await axiosInstance.post("/security/family/lookup", { code, group })),
+  requestFamilyMember: async (body) => unwrap(await axiosInstance.post("/security/family/request", body)),
+  familyMember: async (linkId) => unwrap(await axiosInstance.get(`/security/family/members/${linkId}`)),
+  updateFamilyMember: async (linkId, body) => unwrap(await axiosInstance.patch(`/security/family/members/${linkId}`, body)),
+  removeFamilyMember: async (linkId) => unwrap(await axiosInstance.delete(`/security/family/members/${linkId}`)),
+  acceptFamilyRequest: async (id, consentVersion) =>
+    unwrap(await axiosInstance.post(`/security/family/requests/${id}/accept`, { consentVersion })),
+  leaveFamily: async (id) => unwrap(await axiosInstance.post(`/security/family/requests/${id}/leave`)),
+  setFamilySharing: async (id, on) => unwrap(await axiosInstance.patch(`/security/family/requests/${id}/sharing`, { on })),
+  sendFamilyLocation: async (points) => unwrap(await axiosInstance.post("/security/family/location", { points })),
 
   uploadPhoto: async (file) => {
     const form = new FormData();

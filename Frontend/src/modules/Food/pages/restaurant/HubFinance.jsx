@@ -737,7 +737,7 @@ export default function HubFinance() {
             onClick={() => setActiveTab("payouts")}
             className={`flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm transition-colors ${
               activeTab === "payouts"
-                ? "bg-[#FF6A00] text-white"
+                ? "bg-orange-500 text-white"
                 : "bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
             }`}
           >Payouts</button>
@@ -745,7 +745,7 @@ export default function HubFinance() {
             onClick={() => setActiveTab("invoices")}
             className={`flex-1 py-2.5 px-4 rounded-xl font-semibold text-sm transition-colors ${
               activeTab === "invoices"
-                ? "bg-[#FF6A00] text-white"
+                ? "bg-orange-500 text-white"
                 : "bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
             }`}
           >Invoices & Taxes</button>
@@ -757,13 +757,13 @@ export default function HubFinance() {
         {activeTab === "payouts" && (
           <div className="space-y-5">
             {/* Withdrawable Balance */}
-            <div className="bg-gradient-to-br from-[#FF6A00] to-[#e05e00] rounded-2xl p-5 text-white">
+            <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl p-5 text-white">
               {loading ? (
                 <div className="py-8 text-center text-orange-200">Loading…</div>
               ) : (
                 <>
                   <p className="text-xs text-orange-200 font-medium mb-1">Available for withdrawal</p>
-                  <p className="text-4xl font-black mb-5">
+                  <p className="text-3xl sm:text-4xl font-black mb-5 break-words">
                     ₹{(financeData?.earnings?.availableBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </p>
                   <button
@@ -771,7 +771,7 @@ export default function HubFinance() {
                     disabled={!(financeData?.earnings?.availableBalance > 0)}
                     className={`w-full py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
                       financeData?.earnings?.availableBalance > 0
-                        ? "bg-white text-[#FF6A00] active:scale-[0.98]"
+                        ? "bg-white text-orange-500 active:scale-[0.98]"
                         : "bg-white/20 text-white/50 cursor-not-allowed"
                     }`}
                   >
@@ -804,7 +804,7 @@ export default function HubFinance() {
             <div className="bg-white dark:bg-[#111] rounded-2xl border border-gray-100 dark:border-gray-800 p-4">
               <div className="flex items-center justify-between mb-3">
                 <p className="text-sm font-bold text-gray-900 dark:text-white">Referral earnings</p>
-                <button onClick={() => navigate("/restaurant/refer-earn")} className="text-xs font-semibold text-[#FF6A00]">Refer more</button>
+                <button onClick={() => navigate("/restaurant/refer-earn")} className="text-xs font-semibold text-orange-500">Refer more</button>
               </div>
               <div className="flex items-center justify-between">
                 <div>
@@ -813,8 +813,8 @@ export default function HubFinance() {
                   </p>
                   <p className="text-xs text-gray-400 mt-1">From {referralStats?.referralCount || 0} approved referrals</p>
                 </div>
-                <div className="w-12 h-12 bg-[#FF6A00]/10 rounded-2xl flex items-center justify-center">
-                  <Gift className="w-6 h-6 text-[#FF6A00]" />
+                <div className="w-12 h-12 bg-orange-500/10 rounded-2xl flex items-center justify-center">
+                  <Gift className="w-6 h-6 text-orange-500" />
                 </div>
               </div>
               <p className="text-[11px] text-gray-400 mt-3 pt-3 border-t border-gray-50 dark:border-gray-800">
@@ -826,7 +826,7 @@ export default function HubFinance() {
             <div className="bg-white dark:bg-[#111] rounded-2xl border border-gray-100 dark:border-gray-800 overflow-hidden">
               <div className="px-4 py-3 border-b border-gray-50 dark:border-gray-800/60 flex items-center justify-between">
                 <p className="text-sm font-bold text-gray-900 dark:text-white">Withdrawal requests</p>
-                <button onClick={() => navigate("/restaurant/withdrawal-history")} className="text-xs font-semibold text-[#FF6A00]">View all</button>
+                <button onClick={() => navigate("/restaurant/withdrawal-history")} className="text-xs font-semibold text-orange-500">View all</button>
               </div>
               <div className="p-4">
                 {loadingWithdrawals ? (
@@ -1076,7 +1076,7 @@ export default function HubFinance() {
                         ))}
                       </div>
                     ) : (pastCyclesData && pastCyclesData.orders && pastCyclesData.orders.length === 0) ? (
-                      <div className="bg-white rounded-lg p-8 text-center border border-dashed border-gray-300">
+                      <div className="bg-white rounded-lg p-5 sm:p-8 text-center border border-dashed border-gray-300">
                         <p className="text-sm text-gray-500 italic">No orders found for this selected range.</p>
                       </div>
                     ) : null}
@@ -1112,7 +1112,7 @@ export default function HubFinance() {
                     {(!pastCyclesData || (!pastCyclesData.orders || pastCyclesData.orders.length === 0)) && 
                      (!financeData?.currentCycle?.orders || financeData.currentCycle.orders.length === 0) && 
                      !loadingPastCycles && !loading && (
-                      <div className="bg-white rounded-lg p-12 text-center border border-gray-200">
+                      <div className="bg-white rounded-lg p-6 sm:p-12 text-center border border-gray-200">
                         <p className="text-gray-400 mb-2">No transaction history available</p>
                         <p className="text-xs text-gray-500">Your earnings and order payouts will appear here.</p>
                       </div>

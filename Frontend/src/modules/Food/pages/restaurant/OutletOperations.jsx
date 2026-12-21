@@ -133,7 +133,7 @@ function OpeningTimingsTab({ companyName }) {
         {/* Section divider */}
         <div className="flex items-center gap-3 px-1">
           <div className="flex-1 h-px bg-gray-200 dark:bg-gray-800" />
-          <span className="text-[10px] font-bold text-[#FF6A00] uppercase tracking-widest">{companyName} delivery hours</span>
+          <span className="text-[10px] font-bold text-orange-500 uppercase tracking-widest">{companyName} delivery hours</span>
           <div className="flex-1 h-px bg-gray-200 dark:bg-gray-800" />
         </div>
 
@@ -148,9 +148,9 @@ function OpeningTimingsTab({ companyName }) {
                 <div className={`flex items-center justify-between px-4 py-3.5 transition-colors ${expanded ? "bg-gray-50 dark:bg-gray-800/30" : ""}`}>
                   <button onClick={() => toggleDay(day)} className="flex items-center gap-3 flex-1 text-left">
                     {expanded
-                      ? <ChevronUp className="w-4 h-4 text-[#FF6A00]" />
+                      ? <ChevronUp className="w-4 h-4 text-orange-500" />
                       : <ChevronDown className="w-4 h-4 text-gray-400" />}
-                    <span className={`text-sm font-semibold ${expanded ? "text-[#FF6A00]" : "text-gray-900 dark:text-white"}`}>{day}</span>
+                    <span className={`text-sm font-semibold ${expanded ? "text-orange-500" : "text-gray-900 dark:text-white"}`}>{day}</span>
                   </button>
                   <div className="flex items-center gap-3">
                     <span className={`text-xs font-semibold ${d.isOpen ? "text-green-600 dark:text-green-400" : "text-gray-400"}`}>
@@ -191,7 +191,7 @@ function OpeningTimingsTab({ companyName }) {
                                       textField: {
                                         variant: "outlined", size: "small",
                                         sx: {
-                                          "& .MuiOutlinedInput-root": { height: "36px", fontSize: "13px", backgroundColor: "transparent", "& fieldset": { borderColor: "transparent" }, "&:hover fieldset": { borderColor: "transparent" }, "&.Mui-focused fieldset": { borderColor: "#FF6A00", borderWidth: "1px" } },
+                                          "& .MuiOutlinedInput-root": { height: "36px", fontSize: "13px", backgroundColor: "transparent", "& fieldset": { borderColor: "transparent" }, "&:hover fieldset": { borderColor: "transparent" }, "&.Mui-focused fieldset": { borderColor: "var(--color-orange-500)", borderWidth: "1px" } },
                                           "& .MuiInputBase-input": { padding: "8px 4px", fontSize: "13px", fontWeight: 600 },
                                         }
                                       }
@@ -234,8 +234,8 @@ function RushHourTab() {
   return (
     <div className="py-5 space-y-4">
       {/* Info banner */}
-      <div className="bg-[#FF6A00]/5 dark:bg-[#FF6A00]/10 border border-[#FF6A00]/20 rounded-2xl p-4 flex items-start gap-3">
-        <div className="w-10 h-10 bg-[#FF6A00] rounded-xl flex items-center justify-center flex-shrink-0">
+      <div className="bg-orange-500/5 dark:bg-orange-500/10 border border-orange-500/20 rounded-2xl p-4 flex items-start gap-3">
+        <div className="w-10 h-10 bg-orange-500 rounded-xl flex items-center justify-center flex-shrink-0">
           <Zap className="w-5 h-5 text-white" strokeWidth={2.5} fill="white" />
         </div>
         <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed pt-1">
@@ -252,7 +252,7 @@ function RushHourTab() {
           {RUSH_BENEFITS.map(({ icon: Icon, text }, i) => (
             <div key={i} className="flex items-center gap-3 px-4 py-3">
               <div className="w-8 h-8 rounded-lg bg-gray-50 dark:bg-gray-800 flex items-center justify-center flex-shrink-0">
-                <Icon className="w-4 h-4 text-[#FF6A00]" strokeWidth={2} />
+                <Icon className="w-4 h-4 text-orange-500" strokeWidth={2} />
               </div>
               <p className="text-sm text-gray-700 dark:text-gray-300">{text}</p>
             </div>
@@ -274,13 +274,13 @@ function RushHourTab() {
                 onClick={() => setSelectedTime(opt.value)}
                 className={`flex flex-col items-start p-3.5 rounded-xl border text-left transition-all duration-150 ${
                   active
-                    ? "bg-[#FF6A00]/5 border-[#FF6A00] dark:border-[#FF6A00]/60"
+                    ? "bg-orange-500/5 border-orange-500 dark:border-orange-500/60"
                     : "bg-gray-50 dark:bg-gray-800/40 border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700"
                 }`}
               >
-                <span className={`text-sm font-bold ${active ? "text-[#FF6A00]" : "text-gray-900 dark:text-white"}`}>{opt.label}</span>
+                <span className={`text-sm font-bold ${active ? "text-orange-500" : "text-gray-900 dark:text-white"}`}>{opt.label}</span>
                 <span className="text-xs text-gray-400 mt-0.5">{opt.desc}</span>
-                {active && <span className="mt-2 text-[10px] font-semibold text-[#FF6A00] bg-[#FF6A00]/10 px-2 py-0.5 rounded-full">Selected</span>}
+                {active && <span className="mt-2 text-[10px] font-semibold text-orange-500 bg-orange-500/10 px-2 py-0.5 rounded-full">Selected</span>}
               </button>
             )
           })}
@@ -303,7 +303,7 @@ function RushHourTab() {
             key="btn"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             onClick={handleConfirm}
-            className="w-full h-12 bg-[#FF6A00] hover:bg-[#e05e00] text-white font-semibold text-sm rounded-2xl active:scale-[0.98] transition-all"
+            className="w-full h-12 bg-orange-500 hover:bg-orange-600 text-white font-semibold text-sm rounded-2xl active:scale-[0.98] transition-all"
           >
             Confirm Rush Hour · {RUSH_OPTIONS.find(o => o.value === selectedTime)?.label}
           </motion.button>
@@ -385,8 +385,8 @@ function DeliverySettingsTab() {
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
         <div className="bg-white dark:bg-[#111] rounded-2xl border border-gray-100 dark:border-gray-800 p-4">
           <div className="flex items-center gap-3 mb-5">
-            <div className="w-10 h-10 bg-[#FF6A00]/10 rounded-xl flex items-center justify-center">
-              <Truck className="w-5 h-5 text-[#FF6A00]" />
+            <div className="w-10 h-10 bg-orange-500/10 rounded-xl flex items-center justify-center">
+              <Truck className="w-5 h-5 text-orange-500" />
             </div>
             <div>
               <h2 className="text-sm font-bold text-gray-900 dark:text-white">Delivery Status</h2>
@@ -501,7 +501,7 @@ export default function OutletOperations() {
             onClick={() => switchTab(id)}
             className={`flex items-center gap-1.5 px-4 py-3.5 text-xs font-bold whitespace-nowrap border-b-2 transition-all flex-shrink-0 ${
               active
-                ? "border-[#FF6A00] text-[#FF6A00]"
+                ? "border-orange-500 text-orange-500"
                 : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
             }`}
           >

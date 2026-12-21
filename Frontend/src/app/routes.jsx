@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate, useLocation, Outlet } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation, useParams, Outlet } from 'react-router-dom'
 import useAppThemeSync from '@/shared/theme/useAppThemeSync'
 import { Suspense, lazy, useEffect, useLayoutEffect } from 'react'
 import {
@@ -75,6 +75,15 @@ const AmcGate = ({ children }) => (
 const SecurityApp = lazy(() => import('../modules/security/routes'))
 const SecurityScanPage = lazy(() => import('../modules/security/public/ScanPage'))
 const SecurityVerifyDriver = lazy(() => import('../modules/security/public/VerifyDriver'))
+
+// A QR scan path with an extra leading segment (a sticker printed while the base
+// URL was misconfigured). Only a real 12-character QR code opens the scan page;
+// anything else goes where an unknown path always goes.
+function PrefixedScanRoute() {
+  const { code } = useParams()
+  if (!/^[0-9A-Za-z]{12}$/.test(String(code || '').replace(/-/g, ''))) return <Navigate to="/" replace />
+  return <Suspense fallback={null}><SecurityScanPage /></Suspense>
+}
 const SellerApp = lazy(() => import('../modules/seller/routes'))
 
 
@@ -253,7 +262,8 @@ const AppRoutes = () => {
         <Route path="/modules" element={<ModuleSelectionScreen />} />
         <Route path="/select-module" element={<ModuleSelectionScreen />} />
         {/* Partner app picker: restaurant / seller / vendor / contractor logins; their logouts land here */}
-        <Route path="/all/vendorapps" element={<VendorAppsScreen />} />
+        <Route path="/partners" element={<VendorAppsScreen />} />
+        <Route path="/all/vendorapps" element={<Navigate to="/partners" replace />} />
         {/* The one customer profile. Outside the Food layout on purpose, so it carries no Food chrome. */}
         <Route path="/profile" element={<ProtectedRoute requiredRole="user" loginPath="/user/auth/login"><GlobalProfilePage /></ProtectedRoute>} />
         {/* Profile sub-pages: global chrome too, so none of them sit inside the Food header and bottom bar. */}
@@ -295,6 +305,11 @@ const AppRoutes = () => {
             module is switched off (the API then answers "unavailable"). */}
         <Route path="/s/d/:token" element={<Suspense fallback={null}><SecurityVerifyDriver /></Suspense>} />
         <Route path="/s/:code" element={<Suspense fallback={null}><SecurityScanPage /></Suspense>} />
+        <Route path="/scan/:code" element={<Suspense fallback={null}><SecurityScanPage /></Suspense>} />
+        {/* Stickers printed while the base URL was misconfigured carry an extra
+            segment (e.g. "/:5173/s/CODE"). Still land them on the scan page. */}
+        <Route path="/:prefix/s/:code" element={<PrefixedScanRoute />} />
+        <Route path="/:prefix/scan/:code" element={<PrefixedScanRoute />} />
 
         {/* QR Security owner + driver app */}
         <Route

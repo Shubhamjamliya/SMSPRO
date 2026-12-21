@@ -135,7 +135,7 @@ export default function NewAdvertisementPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f6e9dc] overflow-x-hidden pb-24 md:pb-6">
+    <div className="min-h-screen bg-orange-100 overflow-x-hidden pb-24 md:pb-6">
       {/* Header */}
       <div className="bg-white border-b border-gray-200 px-4 py-3 sticky top-0 z-50 flex items-center gap-3">
         <button 
@@ -204,7 +204,7 @@ export default function NewAdvertisementPage() {
                   <span className={`text-sm ${formData.validity ? 'text-gray-900' : 'text-gray-400'}`}>
                     {formData.validity || "Select date"}
                   </span>
-                  <Calendar className="w-5 h-5 text-[#ff8100]" />
+                  <Calendar className="w-5 h-5 text-orange-500" />
                 </button>
                 {showValidityPicker && (
                   <motion.div
@@ -219,7 +219,7 @@ export default function NewAdvertisementPage() {
                         handleInputChange("validity", e.target.value)
                         setShowValidityPicker(false)
                       }}
-                      className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff8100]"
+                      className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
                     />
                   </motion.div>
                 )}
@@ -251,7 +251,7 @@ export default function NewAdvertisementPage() {
                     placeholder="Enter description"
                     maxLength={100}
                     rows={4}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff8100] resize-none"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none"
                   />
                   <div className="absolute bottom-2 right-2 text-xs text-gray-400">
                     {getCharacterCount(formData.description)}
@@ -311,7 +311,7 @@ export default function NewAdvertisementPage() {
                       placeholder="Enter description"
                       maxLength={100}
                       rows={3}
-                      className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff8100] resize-none"
+                      className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none"
                     />
                     <div className="absolute bottom-2 right-2 text-xs text-gray-400">
                       {getCharacterCount(formData.fileDescription)}
@@ -370,7 +370,7 @@ export default function NewAdvertisementPage() {
                   <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
                     <Megaphone className="w-5 h-5 text-purple-600" />
                   </div>
-                  <button className="px-3 py-1 bg-[#ff8100] hover:bg-[#e67300] text-white text-xs font-medium rounded-lg transition-colors">
+                  <button className="px-3 py-1 bg-orange-500 hover:bg-orange-600 text-white text-xs font-medium rounded-lg transition-colors">
                     Preview
                   </button>
                 </div>
@@ -407,7 +407,7 @@ export default function NewAdvertisementPage() {
               // Navigate to advertisements list after creation
               navigate("/restaurant/advertisements")
             }}
-            className="flex-1 bg-[#ff8100] hover:bg-[#e67300] text-white font-semibold py-3 rounded-lg"
+            className="flex-1 bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 rounded-lg"
           >
             Create Ads
           </Button>

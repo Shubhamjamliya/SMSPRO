@@ -189,7 +189,7 @@ export default function AddCouponPage(props) {
   }
 
   return (
-    <div className="h-screen bg-[#f6e9dc] overflow-x-hidden overflow-y-auto pb-32 md:pb-6">
+    <div className="h-screen bg-orange-100 overflow-x-hidden overflow-y-auto pb-32 md:pb-6">
       {/* Header */}
       <div className="bg-white border-b border-gray-200 px-4 py-3 sticky top-0 z-50 flex items-center gap-3">
         <button 
@@ -205,7 +205,7 @@ export default function AddCouponPage(props) {
 
       {isFetching ? (
         <div className="flex items-center justify-center py-12">
-          <Loader2 className="w-8 h-8 text-[#ff8100] animate-spin" />
+          <Loader2 className="w-8 h-8 text-orange-500 animate-spin" />
         </div>
       ) : (
       {/* Main Content */}
@@ -247,7 +247,7 @@ export default function AddCouponPage(props) {
                   />
                   <button
                     onClick={generateCouponCode}
-                    className="p-2.5 bg-[#ff8100] hover:bg-[#e67300] rounded-lg transition-colors flex items-center justify-center"
+                    className="p-2.5 bg-orange-500 hover:bg-orange-600 rounded-lg transition-colors flex items-center justify-center"
                   >
                     <Wand2 className="w-5 h-5 text-white" />
                   </button>
@@ -371,7 +371,7 @@ export default function AddCouponPage(props) {
                     onClick={() => setShowStartDatePicker(!showStartDatePicker)}
                     className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5"
                   >
-                    <Calendar className="w-5 h-5 text-[#ff8100]" />
+                    <Calendar className="w-5 h-5 text-orange-500" />
                   </button>
                 </div>
                 {showStartDatePicker && (
@@ -387,7 +387,7 @@ export default function AddCouponPage(props) {
                         handleInputChange("startDate", e.target.value)
                         setShowStartDatePicker(false)
                       }}
-                      className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff8100]"
+                      className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
                     />
                   </motion.div>
                 )}
@@ -412,7 +412,7 @@ export default function AddCouponPage(props) {
                     onClick={() => setShowEndDatePicker(!showEndDatePicker)}
                     className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5"
                   >
-                    <Calendar className="w-5 h-5 text-[#ff8100]" />
+                    <Calendar className="w-5 h-5 text-orange-500" />
                   </button>
                 </div>
                 {showEndDatePicker && (
@@ -428,7 +428,7 @@ export default function AddCouponPage(props) {
                         handleInputChange("endDate", e.target.value)
                         setShowEndDatePicker(false)
                       }}
-                      className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#ff8100]"
+                      className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
                     />
                   </motion.div>
                 )}
@@ -443,7 +443,7 @@ export default function AddCouponPage(props) {
         <Button
           onClick={handleSubmit}
           disabled={isSaving}
-          className="w-full bg-[#ff8100] hover:bg-[#e67300] text-white font-semibold py-3 rounded-lg flex items-center justify-center gap-2"
+          className="w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 rounded-lg flex items-center justify-center gap-2"
         >
           {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
           {isEditMode ? "Update" : "Add"}

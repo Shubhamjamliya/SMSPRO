@@ -207,7 +207,7 @@ export default function OutletTimings() {
           {/* Section header */}
           <div className="mb-4 flex items-center gap-3">
             <div className="flex-1 h-px bg-gray-200 dark:bg-gray-800" />
-            <span className="text-xs font-bold text-[#FF6A00] uppercase tracking-widest">{companyName} delivery</span>
+            <span className="text-xs font-bold text-orange-500 uppercase tracking-widest">{companyName} delivery</span>
             <div className="flex-1 h-px bg-gray-200 dark:bg-gray-800" />
           </div>
 
@@ -230,11 +230,11 @@ export default function OutletTimings() {
                       className="flex items-center gap-3 flex-1 text-left"
                     >
                       {isExpanded ? (
-                        <ChevronUp className="w-4 h-4 text-[#FF6A00]" />
+                        <ChevronUp className="w-4 h-4 text-orange-500" />
                       ) : (
                         <ChevronDown className="w-4 h-4 text-gray-400" />
                       )}
-                      <span className={`text-sm font-semibold ${isExpanded ? "text-[#FF6A00]" : "text-gray-900 dark:text-white"}`}>{day}</span>
+                      <span className={`text-sm font-semibold ${isExpanded ? "text-orange-500" : "text-gray-900 dark:text-white"}`}>{day}</span>
                     </button>
                     <div className="flex items-center gap-3">
                       <span className={`text-xs font-semibold ${dayData.isOpen ? "text-green-600 dark:text-green-400" : "text-gray-400"}`}>

@@ -9,6 +9,7 @@ import {
   DeliveryField,
 } from "../../components/ui/deliveryUi"
 import { deliveryAPI } from "@food/api"
+import { getOtpLength } from "@/core/firebase/phoneOtp"
 import { setAuthData as storeAuthData, clearModuleAuth } from "@food/utils/auth"
 import {
   clearDeliveryOnboardingOnlyGate,
@@ -25,9 +26,12 @@ const debugWarn = (...args) => {}
 const debugError = (...args) => {}
 
 
+const OTP_LEN = getOtpLength(4)
+
 export default function DeliveryOTP() {
   const navigate = useNavigate()
-  const [otp, setOtp] = useState(["", "", "", ""])
+  // 6 digits when Firebase sends the OTP, 4 otherwise.
+  const [otp, setOtp] = useState(() => Array(OTP_LEN).fill(""))
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
@@ -117,12 +121,12 @@ export default function DeliveryOTP() {
     setError("")
 
     // Auto-focus next input
-    if (value && index < 3) {
+    if (value && index < OTP_LEN - 1) {
       inputRefs.current[index + 1]?.focus()
     }
 
-    // Auto-submit when all 4 digits are entered and we are in OTP step
-    if (!showNameInput && newOtp.every((digit) => digit !== "") && newOtp.length === 4) {
+    // Auto-submit when every digit is entered and we are in OTP step
+    if (!showNameInput && newOtp.every((digit) => digit !== "") && newOtp.length === OTP_LEN) {
       handleVerify(newOtp.join(""))
     }
   }
@@ -147,15 +151,15 @@ export default function DeliveryOTP() {
     if (e.key === "v" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault()
       navigator.clipboard.readText().then((text) => {
-        const digits = text.replace(/\D/g, "").slice(0, 4).split("")
+        const digits = text.replace(/\D/g, "").slice(0, OTP_LEN).split("")
         const newOtp = [...otp]
         digits.forEach((digit, i) => {
-          if (i < 4) {
+          if (i < OTP_LEN) {
             newOtp[i] = digit
           }
         })
         setOtp(newOtp)
-        if (digits.length === 4) {
+        if (digits.length === OTP_LEN) {
           handleVerify(newOtp.join(""))
         } else {
           inputRefs.current[digits.length]?.focus()
@@ -167,15 +171,15 @@ export default function DeliveryOTP() {
   const handlePaste = (e) => {
     e.preventDefault()
     const pastedData = e.clipboardData.getData("text")
-    const digits = pastedData.replace(/\D/g, "").slice(0, 4).split("")
+    const digits = pastedData.replace(/\D/g, "").slice(0, OTP_LEN).split("")
     const newOtp = [...otp]
     digits.forEach((digit, i) => {
-      if (i < 4) {
+      if (i < OTP_LEN) {
         newOtp[i] = digit
       }
     })
     setOtp(newOtp)
-    if (!showNameInput && digits.length === 4) {
+    if (!showNameInput && digits.length === OTP_LEN) {
       handleVerify(newOtp.join(""))
       return
     }
@@ -190,7 +194,7 @@ export default function DeliveryOTP() {
 
     const code = otpValue || otp.join("")
 
-    if (code.length !== 4) {
+    if (code.length !== OTP_LEN) {
       return
     }
 
@@ -542,7 +546,7 @@ export default function DeliveryOTP() {
       })
     }, 1000)
 
-    setOtp(["", "", "", ""])
+    setOtp(Array(OTP_LEN).fill(""))
     setShowNameInput(false)
     setName("")
     setNameError("")
@@ -692,7 +696,7 @@ export default function DeliveryOTP() {
                     disabled={isLoading}
                     autoComplete="off"
                     autoFocus={false}
-                    className="w-12 h-12 text-center text-lg font-semibold p-0 border border-slate-200 rounded-xl focus-visible:ring-2 focus-visible:ring-primary-orange/30 focus-visible:border-primary-orange bg-white"
+                    className={`${OTP_LEN > 4 ? "w-11" : "w-12"} h-12 text-center text-lg font-semibold p-0 border border-slate-200 rounded-xl focus-visible:ring-2 focus-visible:ring-primary-orange/30 focus-visible:border-primary-orange bg-white`}
                   />
                 ))}
               </div>

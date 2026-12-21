@@ -102,6 +102,8 @@ const PREFIXES = [
   ["/construction", "construction"],
   ["/contractor", "contractor"],
   ["/seller", "seller"],
+  // Before "/food": the restaurant panel lives under /food but has its own theme.
+  ["/food/restaurant", "restaurant"],
   ["/restaurant", "restaurant"],
   ["/delivery", "delivery"],
   ["/food", "food"],

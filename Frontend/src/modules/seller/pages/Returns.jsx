@@ -387,7 +387,7 @@ const Returns = () => {
                                     <BlurFade key={label} delay={0.1 + i * 0.05}>
                                         <MagicCard
                                             className="border-none shadow-sm ring-1 ring-slate-100 p-0 overflow-hidden group bg-white"
-                                            gradientColor="#eef2ff"
+                                            gradientColor="#FBF7EC"
                                         >
                                             <div className="flex items-center gap-2 sm:gap-3 p-3 sm:p-4 relative z-10">
                                                 <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-lg flex items-center justify-center bg-slate-900 text-white shadow-sm shrink-0">

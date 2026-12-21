@@ -8,7 +8,7 @@ const foodHeroBannerSchema = new mongoose.Schema(
         },
         publicId: {
             type: String,
-            required: true
+            default: ""
         },
         title: {
             type: String,

@@ -1,3 +1,4 @@
+const { isFirebaseOtpOn } = require('../utils/firebaseOtpContext');
 const axios = require('axios');
 const { isDefaultOtpEnabled } = require('../utils/otpMode');
 
@@ -111,6 +112,10 @@ const sendSMS = async (phone, message) => {
  * @param {string} appName - Application name for DLT template variable
  */
 const sendOTP = async (phone, otp) => {
+  // Phone OTP is sent by Firebase from the app when FIREBASE_OTP_ENABLED=true.
+  if (isFirebaseOtpOn()) {
+    return { success: true, skipped: 'firebase' };
+  }
   // Same SMS India Hub account + DLT template SMSPRO itself uses (core/otp/otp.service.js),
   // so Home Service provider OTPs go out exactly like every other SMSPRO OTP.
   const message = `Welcome to the Appzeto powered by SMSINDIAHUB. Your OTP for registration is ${otp}`;

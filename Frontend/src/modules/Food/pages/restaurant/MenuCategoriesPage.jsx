@@ -265,7 +265,7 @@ export default function MenuCategoriesPage() {
         <div className="flex gap-2">
           <button
             onClick={openCreateModal}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#FF6A00] px-4 py-3 font-semibold text-white"
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-3 font-semibold text-white"
           >
             <Plus className="h-5 w-5" />
             Add Category
@@ -356,7 +356,7 @@ export default function MenuCategoriesPage() {
                     </button>
                     <button
                       onClick={() => openEditModal(category)}
-                      className="rounded-xl bg-[#FF6A00]/10 p-2 text-[#FF6A00] hover:bg-[#FF6A00]/20 transition-colors"
+                      className="rounded-xl bg-orange-500/10 p-2 text-orange-500 hover:bg-orange-500/20 transition-colors"
                     >
                       <Edit2 className="h-4 w-4" />
                     </button>
@@ -398,7 +398,7 @@ export default function MenuCategoriesPage() {
             <button
               onClick={handleSaveCategory}
               disabled={uploadingImage || isNameDuplicate}
-              className="flex-1 rounded-xl bg-[#FF6A00] hover:bg-[#e05e00] py-3 font-semibold text-white disabled:opacity-60"
+              className="flex-1 rounded-xl bg-orange-500 hover:bg-orange-600 py-3 font-semibold text-white disabled:opacity-60"
             >
               {uploadingImage ? "Uploading…" : editingCategory ? "Save & Resubmit" : "Create"}
             </button>
@@ -415,7 +415,7 @@ export default function MenuCategoriesPage() {
                     excludeId={editingCategory?._id || editingCategory?.id}
                     entityLabel="category"
                     placeholder="Enter category name"
-                    inputClassName="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 px-4 py-3 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-[#FF6A00] focus:ring-1 focus:ring-[#FF6A00]/30"
+                    inputClassName="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 px-4 py-3 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/30"
                     onDuplicateChange={setIsNameDuplicate}
                   />
                 </div>
@@ -425,7 +425,7 @@ export default function MenuCategoriesPage() {
                   <select
                     value={formData.foodTypeScope}
                     onChange={(e) => setFormData((prev) => ({ ...prev, foodTypeScope: e.target.value }))}
-                    className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 px-4 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-[#FF6A00]"
+                    className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 px-4 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-orange-500"
                   >
                     <option value="Veg">Veg</option>
                     <option value="Non-Veg">Non-Veg</option>
@@ -440,7 +440,7 @@ export default function MenuCategoriesPage() {
                     value={formData.type}
                     onChange={(e) => setFormData((prev) => ({ ...prev, type: e.target.value }))}
                     placeholder="Examples: Starters, Desserts, Drinks"
-                    className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 px-4 py-3 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-[#FF6A00]"
+                    className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 px-4 py-3 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 outline-none focus:border-orange-500"
                   />
                 </div>
 
@@ -474,7 +474,7 @@ export default function MenuCategoriesPage() {
                     type="checkbox"
                     checked={formData.isActive}
                     onChange={() => setFormData((prev) => ({ ...prev, isActive: !prev.isActive }))}
-                    className="accent-[#FF6A00]"
+                    className="accent-orange-500"
                   />
                   Keep category active
                 </label>

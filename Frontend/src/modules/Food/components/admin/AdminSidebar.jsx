@@ -79,6 +79,8 @@ import {
   Trash2,
   Bike,
   Banknote,
+  QrCode,
+  ScanLine,
 } from "lucide-react";
 import { cn } from "@food/utils/utils";
 import { Input } from "@food/components/ui/input";
@@ -117,6 +119,9 @@ const DEFAULT_ENABLED_MODULES = {
 
 // Icon mapping
 const iconMap = {
+  QrCode,
+  UserCheck,
+  ScanLine,
   LayoutDashboard,
   UtensilsCrossed,
   Building2,

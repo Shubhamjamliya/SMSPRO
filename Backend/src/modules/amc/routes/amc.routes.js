@@ -92,6 +92,7 @@ import {
   mySubscriptionsController,
   mySubscriptionController,
   subscriptionPaymentController,
+  cancelMySubscriptionController,
   verifySubscriptionPaymentController,
 } from '../controllers/amcMembership.controller.js';
 import { requireApprovedContractor } from '../../construction/middleware/contractorGuard.middleware.js';
@@ -164,6 +165,7 @@ router.get('/memberships/:id', ...customerAuth, customerMembershipController);
 router.post('/subscriptions', ...customerAuth, purchaseMembershipController);
 router.get('/subscriptions', ...customerLiveAuth, mySubscriptionsController);
 router.get('/subscriptions/:id', ...customerLiveAuth, mySubscriptionController);
+router.post('/subscriptions/:id/cancel', ...customerLiveAuth, cancelMySubscriptionController);
 router.post('/subscriptions/:id/payment', ...customerLiveAuth, subscriptionPaymentController);
 router.post('/subscriptions/:id/verify-payment', ...customerLiveAuth, verifySubscriptionPaymentController);
 router.get('/subscriptions/:id/visits', ...customerLiveAuth, ops.myPlanExtrasController);

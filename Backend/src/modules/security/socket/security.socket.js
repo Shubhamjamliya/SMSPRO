@@ -1,5 +1,6 @@
 import { logger } from '../../../utils/logger.js';
 import { canWatch, recordLocations, watchRoom } from '../services/driver.service.js';
+import { canWatchFamily } from '../services/family.service.js';
 
 /**
  * Per-connection QR Security socket handlers.
@@ -16,7 +17,7 @@ export function registerSecuritySocketHandlers(socket) {
   socket.on('security:watch', async (payload, ack) => {
     const linkId = payload?.linkId;
     try {
-      const ok = await canWatch(userId, linkId);
+      const ok = (await canWatch(userId, linkId)) || (await canWatchFamily(userId, linkId));
       if (ok) socket.join(watchRoom(linkId));
       if (typeof ack === 'function') ack({ ok });
     } catch (error) {

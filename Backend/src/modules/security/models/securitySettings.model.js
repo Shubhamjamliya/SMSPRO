@@ -17,6 +17,14 @@ const securitySettingsSchema = new mongoose.Schema(
       sms: { type: Boolean, default: true },
       whatsapp: { type: Boolean, default: true },
     },
+    /**
+     * Number masking. On: the scan page never shows the owner's number; the
+     * Call button rings the scanner and bridges them to the owner through the
+     * telephony provider (security.config → masking). Off: the real number.
+     */
+    masking: {
+      enabled: { type: Boolean, default: false },
+    },
     publicPage: {
       brandName: { type: String, default: 'SMSPRO QR Security', maxlength: 60 },
       supportText: {

@@ -73,18 +73,18 @@ export default function WithdrawalHistoryPage() {
           onClick={() => setTab(t.id)}
           className={`relative pb-3 text-sm font-semibold transition-colors flex items-center gap-2 ${
             tab === t.id
-              ? "text-[#FF6A00]"
+              ? "text-orange-500"
               : "text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
           }`}
         >
           {t.label}
           {t.count > 0 && (
             <span className={`text-[10px] font-bold min-w-[18px] h-[18px] flex items-center justify-center rounded-full px-1 ${
-              tab === t.id ? "bg-[#FF6A00] text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
+              tab === t.id ? "bg-orange-500 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
             }`}>{t.count}</span>
           )}
           {tab === t.id && (
-            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#FF6A00] rounded-t-full" />
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-orange-500 rounded-t-full" />
           )}
         </button>
       ))}

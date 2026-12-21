@@ -100,8 +100,8 @@ export function Modal({
             {(title || showClose) && (
               <div className="flex items-start gap-3 px-5 pt-5 pb-3 flex-shrink-0">
                 {Icon && (
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-[#FF6A00]/10 ${iconClassName}`}>
-                    <Icon className="w-5 h-5 text-[#FF6A00]" strokeWidth={2} />
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-orange-500/10 ${iconClassName}`}>
+                    <Icon className="w-5 h-5 text-orange-500" strokeWidth={2} />
                   </div>
                 )}
                 <div className="min-w-0 flex-1">

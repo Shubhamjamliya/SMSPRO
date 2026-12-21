@@ -437,6 +437,7 @@ const DashboardLayout = ({ children, title }) => {
                 userSubtitle={user?.shopInfo?.zoneName || user?.email || user?.phone}
                 userImage={user?.shopInfo?.shopImage}
                 profilePath="/seller/profile"
+                morePath="/seller/more"
                 notificationsPath="/seller/notifications"
                 unreadCount={unreadCount}
                 onSearch={(q) => navigate(`/seller/products?q=${encodeURIComponent(q)}`)}
@@ -471,7 +472,7 @@ const DashboardLayout = ({ children, title }) => {
                             initial={{ scale: 0.9, opacity: 0, y: 20 }}
                             animate={{ scale: 1, opacity: 1, y: 0 }}
                             exit={{ scale: 0.9, opacity: 0, y: 20 }}
-                            className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl border border-slate-100"
+                            className="bg-white rounded-3xl p-5 sm:p-8 max-w-md w-full shadow-2xl border border-slate-100"
                         >
                             <div className="flex flex-col items-center text-center">
                                 <div className="h-20 w-20 bg-primary/10 rounded-full flex items-center justify-center mb-6 animate-bounce">

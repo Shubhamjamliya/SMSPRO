@@ -25,6 +25,7 @@ export default function AmcMyPlanDetail() {
   const [extras, setExtras] = useState(null);
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -90,6 +91,21 @@ export default function AmcMyPlanDetail() {
       toast.error(error?.response?.data?.message || error?.message || "Could not open the payment. Please try again.");
     } finally {
       setPaying(false);
+    }
+  };
+
+  const cancelBooking = async () => {
+    if (!window.confirm("Cancel this booking? You have not paid, so nothing will be charged.")) return;
+    setCancelling(true);
+    try {
+      const next = await amcApi.cancelSubscription(id);
+      setPlan(next);
+      toast.success("Booking cancelled.");
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Could not cancel this booking");
+      load();
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -172,6 +188,17 @@ export default function AmcMyPlanDetail() {
             className="w-full rounded-xl bg-orange-600 px-4 py-3 text-sm font-extrabold text-white shadow-md hover:bg-orange-500 disabled:opacity-60"
           >
             {paying ? "Opening payment…" : `Pay ${rupees(plan.payment?.amount)} to start`}
+          </button>
+        ) : null}
+
+        {unpaid ? (
+          <button
+            type="button"
+            onClick={cancelBooking}
+            disabled={cancelling || paying}
+            className="w-full rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-bold text-red-600 hover:bg-red-50 disabled:opacity-60"
+          >
+            {cancelling ? "Cancelling…" : "Cancel booking"}
           </button>
         ) : null}
 

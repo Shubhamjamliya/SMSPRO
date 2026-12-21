@@ -1,4 +1,5 @@
 import axiosInstance from "@core/api/axios";
+import { isFirebaseOtpEnabled, sendPhoneOtp, confirmPhoneOtp } from "@/core/firebase/phoneOtp";
 
 const normalizeResponse = (response) => {
   const payload =
@@ -20,11 +21,20 @@ const normalizeResponse = (response) => {
 const call = (request) => request.then(normalizeResponse);
 
 export const sellerApi = {
-  requestOtp: (phone) =>
-    call(axiosInstance.post("/seller/auth/request-otp", { phone })),
+  // Phone OTP through Firebase (core/firebase/phoneOtp.js): the backend checks the
+  // account first, Firebase sends the SMS, and verify posts the Firebase ID token.
+  requestOtp: async (phone) => {
+    const response = await call(axiosInstance.post("/seller/auth/request-otp", { phone }));
+    if (isFirebaseOtpEnabled()) await sendPhoneOtp(phone);
+    return response;
+  },
 
-  verifyOtp: (phone, otp) =>
-    call(axiosInstance.post("/seller/auth/verify-otp", { phone, otp })),
+  verifyOtp: async (phone, otp) => {
+    const proof = isFirebaseOtpEnabled()
+      ? { firebaseToken: await confirmPhoneOtp(phone, otp) }
+      : { otp };
+    return call(axiosInstance.post("/seller/auth/verify-otp", { phone, ...proof }));
+  },
 
   getProducts: (params = {}) =>
     call(axiosInstance.get("/seller/products", { params })),

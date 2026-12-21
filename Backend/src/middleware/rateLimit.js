@@ -273,6 +273,19 @@ export const securityPublicReadLimiter = rateLimit({
     message: { success: false, message: 'Too many scans. Please wait a minute.' },
 });
 
+/**
+ * QR Security "find your driver by QR code". Each lookup reveals who owns a
+ * code, so it is capped per account to stop anyone guessing through codes.
+ */
+export const securityDriverLookupLimiter = rateLimit({
+    windowMs: 5 * 60 * 1000,
+    max: config.nodeEnv === 'development' ? 300 : 40,
+    ...commonLimiterOptions,
+    store: new LazyRedisStore('rl:secsearch:'),
+    keyGenerator: identityKey,
+    message: { success: false, message: 'Too many searches. Please wait a few minutes.' },
+});
+
 export const securityPublicWriteLimiter = rateLimit({
     windowMs: 10 * 60 * 1000,
     max: config.nodeEnv === 'development' ? 100 : 6,
@@ -280,4 +293,21 @@ export const securityPublicWriteLimiter = rateLimit({
     store: new LazyRedisStore('rl:secwrite:'),
     keyGenerator: (req) => normaliseIp(req.ip),
     message: { success: false, message: 'Too many alerts from this device. Please try again later.' },
+});
+
+/**
+ * QR Security SOS calls from the phone's background service (device key, no
+ * JWT). Keyed by the key itself so people behind one mobile carrier IP don't
+ * share a bucket; ~1 location post every 10 s fits easily.
+ */
+export const securitySosDeviceLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: config.nodeEnv === 'development' ? 600 : 30,
+    ...commonLimiterOptions,
+    store: new LazyRedisStore('rl:secsos:'),
+    keyGenerator: (req) => {
+        const key = String(req.get('x-sos-key') || '');
+        return key ? `k:${key.slice(0, 16)}` : `ip:${normaliseIp(req.ip)}`;
+    },
+    message: { success: false, message: 'Too many SOS requests. Please wait a minute.' },
 });

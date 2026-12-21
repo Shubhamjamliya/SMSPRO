@@ -156,7 +156,7 @@ const Earnings = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
         <BlurFade delay={0.15}>
-          <Card className="bg-gradient-to-br from-[#FF6A00] to-[#E85D04] text-white border-none shadow-lg h-full">
+          <Card className="bg-gradient-to-br from-orange-500 to-orange-600 text-white border-none shadow-lg h-full">
             <div className="flex justify-between items-start gap-3">
               <div className="min-w-0">
                 <p className="text-sm sm:text-base text-orange-100 font-medium">Total Net Earnings</p>
@@ -251,7 +251,7 @@ const Earnings = () => {
               ) : null}
               <div className="pt-2 border-t border-slate-100 flex justify-between items-center">
                 <span className="text-slate-900 font-black">Net payout</span>
-                <span className="text-[#FF6A00] font-black">
+                <span className="text-orange-500 font-black">
                   {formatINR(totalNetEarnings)}
                 </span>
               </div>
@@ -287,7 +287,7 @@ const Earnings = () => {
             value: totalWithdrawn,
             icon: Banknote,
             valueClass: "text-slate-900",
-            iconClass: "bg-orange-50 text-[#FF6A00]",
+            iconClass: "bg-orange-50 text-orange-500",
           },
           {
             label: "Pending Payouts",
@@ -321,7 +321,7 @@ const Earnings = () => {
         <Card className="border-none shadow-md bg-white">
           <div className="flex justify-between items-center mb-4 sm:mb-6">
             <h3 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
-              <BarChart3 className="h-5 w-5 shrink-0 text-[#FF6A00]" />
+              <BarChart3 className="h-5 w-5 shrink-0 text-orange-500" />
               Monthly Revenue Performance
             </h3>
           </div>
@@ -356,7 +356,7 @@ const Earnings = () => {
                     }
                   />
                   <Tooltip
-                    cursor={{ fill: "#fff7ed" }}
+                    cursor={{ fill: "var(--color-orange-50)" }}
                     contentStyle={{
                       borderRadius: "12px",
                       border: "none",
@@ -383,8 +383,8 @@ const Earnings = () => {
                       x2="0"
                       y2="1"
                     >
-                      <stop offset="5%" stopColor="#FF6A00" stopOpacity={1} />
-                      <stop offset="95%" stopColor="#FB923C" stopOpacity={1} />
+                      <stop offset="5%" style={{ stopColor: "var(--color-orange-500)" }} stopOpacity={1} />
+                      <stop offset="95%" style={{ stopColor: "var(--color-orange-400)" }} stopOpacity={1} />
                     </linearGradient>
                   </defs>
                 </BarChart>
@@ -401,10 +401,10 @@ const Earnings = () => {
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="w-full max-w-md relative z-10 bg-white rounded-lg shadow-2xl overflow-hidden p-8 text-center"
+              className="w-full max-w-md relative z-10 bg-white rounded-lg shadow-2xl overflow-hidden p-5 sm:p-8 text-center"
             >
               <div className="h-16 w-16 bg-orange-50 rounded-full flex items-center justify-center mx-auto mb-6 shadow-sm">
-                <Banknote className="h-8 w-8 text-[#FF6A00]" />
+                <Banknote className="h-8 w-8 text-orange-500" />
               </div>
 
               <h2 className="text-2xl font-black text-slate-900 mb-2">
@@ -412,7 +412,7 @@ const Earnings = () => {
               </h2>
               <p className="text-sm text-slate-600 font-medium mb-8">
                 Available Balance:{" "}
-                <span className="text-[#FF6A00] font-bold">
+                <span className="text-orange-500 font-bold">
                   {formatINR(settledBalance)}
                 </span>
               </p>
@@ -428,7 +428,7 @@ const Earnings = () => {
                     </span>
                     <input
                       type="number"
-                      className="w-full pl-8 pr-4 py-3 rounded-lg border-slate-200 bg-slate-50 font-bold text-slate-900 focus:ring-2 focus:ring-[#FF6A00]/20 focus:border-[#FF6A00] transition-all outline-none"
+                      className="w-full pl-8 pr-4 py-3 rounded-lg border-slate-200 bg-slate-50 font-bold text-slate-900 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all outline-none"
                       placeholder="0.00"
                       value={withdrawAmount}
                       onChange={(e) => setWithdrawAmount(e.target.value)}
@@ -440,8 +440,8 @@ const Earnings = () => {
                   <label className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5 block">
                     Select Bank Account
                   </label>
-                  <div className="p-4 border border-slate-200 rounded-lg flex items-center gap-4 cursor-pointer hover:border-[#FF6A00] hover:bg-orange-50/40 transition-all group">
-                    <div className="h-10 w-10 bg-slate-100 rounded-lg flex items-center justify-center text-slate-600 group-hover:bg-orange-100 group-hover:text-[#FF6A00] transition-colors">
+                  <div className="p-4 border border-slate-200 rounded-lg flex items-center gap-4 cursor-pointer hover:border-orange-500 hover:bg-orange-50/40 transition-all group">
+                    <div className="h-10 w-10 bg-slate-100 rounded-lg flex items-center justify-center text-slate-600 group-hover:bg-orange-100 group-hover:text-orange-500 transition-colors">
                       <Building2 className="h-5 w-5" />
                     </div>
                     <div className="flex-1">
@@ -452,7 +452,7 @@ const Earnings = () => {
                         Primary Account
                       </p>
                     </div>
-                    <div className="h-5 w-5 rounded-full border-2 border-slate-200 group-hover:border-[#FF6A00] group-hover:bg-[#FF6A00] transition-all" />
+                    <div className="h-5 w-5 rounded-full border-2 border-slate-200 group-hover:border-orange-500 group-hover:bg-orange-500 transition-all" />
                   </div>
                 </div>
               </div>
@@ -467,7 +467,7 @@ const Earnings = () => {
                 <button
                   onClick={handleWithdraw}
                   disabled={isWithdrawing}
-                  className="py-3 rounded-lg bg-[#FF6A00] text-white font-black shadow-lg shadow-orange-200 hover:bg-[#E85D04] transition-all disabled:opacity-60"
+                  className="py-3 rounded-lg bg-orange-500 text-white font-black shadow-lg shadow-orange-200 hover:bg-orange-600 transition-all disabled:opacity-60"
                 >
                   {isWithdrawing ? "SUBMITTING..." : "CONFIRM"}
                 </button>

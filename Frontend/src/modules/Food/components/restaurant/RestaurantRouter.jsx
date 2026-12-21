@@ -6,6 +6,8 @@ import { AuthPageGuard } from "@core/guards/RouteGuard"
 import Loader from "@food/components/Loader"
 import ErrorBoundary from "@food/components/ErrorBoundary"
 import RestaurantLayout from "./RestaurantLayout"
+import PartnerMorePage from "@/shared/layout/PartnerMorePage"
+import { enablePartnerTheme, RESTAURANT_THEME } from "@/shared/theme/partnerTheme"
 
 // Auth pages
 const Welcome              = lazy(() => import("@food/pages/restaurant/auth/Welcome"))
@@ -75,6 +77,9 @@ export default function RestaurantRouter() {
     setAppType("restaurant")
     loadBusinessSettings()
   }, [])
+
+  // Every restaurant route, auth and onboarding included, wears the panel theme.
+  useEffect(() => enablePartnerTheme(RESTAURANT_THEME), [])
 
   return (
     <ErrorBoundary>
@@ -149,6 +154,9 @@ export default function RestaurantRouter() {
             <Route path="edit-address"        element={<EditRestaurantAddress />} />
             <Route path="fssai/update"        element={<FssaiUpdate />} />
             <Route path="help-centre/support" element={<RestaurantSupport />} />
+
+            {/* Mobile "More": every section as a card grid */}
+            <Route path="more"                element={<PartnerMorePage />} />
 
             {/* Misc */}
             <Route path="reservations"        element={<DiningReservations />} />

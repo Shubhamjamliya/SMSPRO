@@ -288,9 +288,9 @@ const DeliveryTracking = () => {
                   className="border-none shadow-sm ring-1 ring-slate-100 p-0 overflow-hidden group bg-white"
                   gradientColor={
                     stat.color === "text-primary"
-                      ? "#e0f2fe"
+                      ? "#FBF7EC"
                       : stat.color === "text-amber-600"
-                        ? "#fef3c7"
+                        ? "#FBF7EC"
                         : stat.color === "text-rose-600"
                           ? "#ffe4e6"
                           : "#dcfce7"

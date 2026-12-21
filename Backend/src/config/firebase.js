@@ -45,7 +45,9 @@ const getServiceAccountFromEnv = () => {
  */
 export const initializeFirebaseRealtime = () => {
     try {
-        if (admin.apps.length > 0) {
+        // Only the default app counts: the OTP verifier (core/otp/firebasePhoneOtp.js)
+        // adds a named "otp" app, which must not stop the default one being set up.
+        if (admin.apps.some((app) => app?.name === '[DEFAULT]')) {
             db = admin.database();
             messaging = admin.messaging();
             return { db, messaging };

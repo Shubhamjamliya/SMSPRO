@@ -409,7 +409,7 @@ export default function Feedback() {
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`px-4 sm:px-6 py-2 rounded-full text-sm font-bold transition-all whitespace-nowrap ${
-                activeTab === tab.id ? "bg-[#FF6A00] text-white shadow-lg shadow-[#FF6A00]/20" : "bg-white dark:bg-[#111] text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700"
+                activeTab === tab.id ? "bg-orange-500 text-white shadow-lg shadow-orange-500/20" : "bg-white dark:bg-[#111] text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700"
               }`}
             >
               {tab.label}
@@ -440,7 +440,7 @@ export default function Feedback() {
 
             <AnimatePresence mode="wait">
               {isComplaintsLoading ? (
-                <div className="flex justify-center p-10"><Loader2 className="animate-spin text-gray-400" /></div>
+                <div className="flex justify-center p-6 sm:p-10"><Loader2 className="animate-spin text-gray-400" /></div>
               ) : complaints.length === 0 ? (
                 <div className="text-center py-20 bg-gray-50 rounded-3xl border border-dashed border-gray-200">
                   <p className="text-sm text-gray-500 font-medium">No complaints found</p>
@@ -505,7 +505,7 @@ export default function Feedback() {
                   <div className="flex items-center gap-3">
                     <img src={review.userImage} className="w-8 h-8 rounded-full border border-gray-100" />
                     <p className="font-bold text-gray-900 text-sm">{review.userName}</p>
-                    <div className="ml-auto flex items-center gap-1 bg-[#FF6A00] text-white px-1.5 py-0.5 rounded text-[10px] font-bold">
+                    <div className="ml-auto flex items-center gap-1 bg-orange-500 text-white px-1.5 py-0.5 rounded text-[10px] font-bold">
                       {review.rating} <Star className="w-2 h-2 fill-current" />
                     </div>
                   </div>

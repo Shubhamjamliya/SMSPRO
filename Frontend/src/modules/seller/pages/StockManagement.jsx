@@ -578,7 +578,7 @@ const StockManagement = () => {
                         </div>
                         <div className="divide-y divide-slate-50">
                             {history.length === 0 ? (
-                                <div className="p-10 text-center text-slate-600 font-black uppercase tracking-widest">No history found</div>
+                                <div className="p-6 sm:p-10 text-center text-slate-600 font-black uppercase tracking-widest">No history found</div>
                             ) : history.map((log) => (
                                 <div key={log._id} className="p-6 hover:bg-slate-50/50 transition-colors flex items-center justify-between group">
                                     <div className="flex items-center gap-5">
@@ -655,7 +655,7 @@ const StockManagement = () => {
                                 </button>
                             </div>
 
-                            <div className="p-8 space-y-6">
+                            <div className="p-5 sm:p-8 space-y-6">
                                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-4">
                                     <div className="h-12 w-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-600 overflow-hidden">
                                         {selectedItem.mainImage ? (

@@ -102,3 +102,31 @@ export function useWatchDriver(linkId, onPosition, onDuty) {
     };
   }, [linkId]);
 }
+
+/** Head: join a family member's live-location room (server checks the link). */
+export function useWatchFamilyMember(linkId, onPosition, onUpdate) {
+  const posRef = useRef(onPosition);
+  const updRef = useRef(onUpdate);
+  posRef.current = onPosition;
+  updRef.current = onUpdate;
+
+  useEffect(() => {
+    const s = getSecuritySocket();
+    if (!s || !linkId) return undefined;
+    users += 1;
+    const join = () => s.emit("security:watch", { linkId });
+    const pos = (p) => p?.linkId === linkId && posRef.current?.(p);
+    const upd = (p) => p?.linkId === linkId && updRef.current?.(p);
+    s.on("connect", join);
+    s.on("security:family-position", pos);
+    s.on("security:family-update", upd);
+    if (s.connected) join();
+    return () => {
+      s.emit("security:unwatch", { linkId });
+      s.off("connect", join);
+      s.off("security:family-position", pos);
+      s.off("security:family-update", upd);
+      users -= 1;
+    };
+  }, [linkId]);
+}

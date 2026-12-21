@@ -4,7 +4,7 @@ import { notifyOwnerSafely } from '../../../core/notifications/firebase.service.
 import { FoodUser } from '../../../core/users/user.model.js';
 import { getIO, rooms } from '../../../config/socket.js';
 import { logger } from '../../../utils/logger.js';
-import { securityConfig, isSmsConfigured, isWhatsAppConfigured } from '../security.config.js';
+import { securityConfig } from '../security.config.js';
 import { SecurityAlert } from '../models/securityAlert.model.js';
 import { getSettings } from './settings.service.js';
 
@@ -65,8 +65,8 @@ export const notifyUser = async ({ userId, source, title, message, link = '', ev
 
 // ---------- SMS (SMS India Hub, DLT template) ----------
 
-const sendSms = async (phone, message) => {
-  if (!isSmsConfigured()) return { status: 'skipped', reason: 'not_configured' };
+export const sendSms = async (phone, message, templateId = securityConfig.sms.templateId) => {
+  if (!templateId || !securityConfig.sms.apiKey || !securityConfig.sms.senderId) return { status: 'skipped', reason: 'not_configured' };
   const digits = String(phone || '').replace(/\D/g, '');
   if (digits.length < 10) return { status: 'skipped', reason: 'no_phone' };
   const msisdn = digits.length === 10 ? `91${digits}` : digits;
@@ -80,7 +80,7 @@ const sendSms = async (phone, message) => {
     url.searchParams.append('gwid', '2');
     url.searchParams.append('fl', '0');
     if (securityConfig.sms.username) url.searchParams.append('uname', securityConfig.sms.username);
-    url.searchParams.append('DLT_TE_ID', securityConfig.sms.templateId);
+    url.searchParams.append('DLT_TE_ID', templateId);
 
     const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
     const text = await response.text();
@@ -98,12 +98,12 @@ const sendSms = async (phone, message) => {
 
 // ---------- WhatsApp (Meta Cloud API, approved utility template) ----------
 
-const sendWhatsApp = async (phone, params) => {
-  if (!isWhatsAppConfigured()) return { status: 'skipped', reason: 'not_configured' };
+export const sendWhatsApp = async (phone, params, template = securityConfig.whatsapp.alertTemplate) => {
+  if (!template || !securityConfig.whatsapp.token || !securityConfig.whatsapp.phoneNumberId) return { status: 'skipped', reason: 'not_configured' };
   const digits = String(phone || '').replace(/\D/g, '');
   if (digits.length < 10) return { status: 'skipped', reason: 'no_phone' };
   const to = digits.length === 10 ? `91${digits}` : digits;
-  const { token, phoneNumberId, alertTemplate, templateLang } = securityConfig.whatsapp;
+  const { token, phoneNumberId, templateLang } = securityConfig.whatsapp;
 
   try {
     const response = await fetch(`https://graph.facebook.com/v20.0/${phoneNumberId}/messages`, {
@@ -114,7 +114,7 @@ const sendWhatsApp = async (phone, params) => {
         to,
         type: 'template',
         template: {
-          name: alertTemplate,
+          name: template,
           language: { code: templateLang },
           components: [
             { type: 'body', parameters: params.map((text) => ({ type: 'text', text: String(text).slice(0, 200) })) },

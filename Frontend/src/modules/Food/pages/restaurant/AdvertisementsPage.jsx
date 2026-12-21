@@ -95,7 +95,7 @@ export default function AdvertisementsPage() {
   ]
 
   return (
-    <div className="min-h-screen bg-[#f6e9dc] overflow-x-hidden pb-20 md:pb-6">
+    <div className="min-h-screen bg-orange-100 overflow-x-hidden pb-20 md:pb-6">
       {/* Header */}
       <div className="bg-white border-b border-gray-200 px-4 py-3 sticky top-0 z-50 flex items-center gap-3">
         <button 
@@ -128,7 +128,7 @@ export default function AdvertisementsPage() {
               {activeFilter === filter.id && (
                 <motion.div
                   layoutId="activeFilter"
-                  className="absolute inset-0 bg-[#ff8100] rounded-full z-0"
+                  className="absolute inset-0 bg-orange-500 rounded-full z-0"
                   transition={{ type: "spring", stiffness: 500, damping: 30 }}
                 />
               )}
@@ -249,7 +249,7 @@ export default function AdvertisementsPage() {
                         onClick={() => {
                           navigate(`/restaurant/advertisements/${ad.id}`)
                         }}
-                        className="p-2 bg-[#ff8100] hover:bg-[#e67300] rounded-lg transition-colors"
+                        className="p-2 bg-orange-500 hover:bg-orange-600 rounded-lg transition-colors"
                       >
                         <ChevronRight className="w-5 h-5 text-white" />
                       </motion.button>
@@ -279,7 +279,7 @@ export default function AdvertisementsPage() {
         onClick={() => {
           navigate("/restaurant/advertisements/new")
         }}
-        className="fixed bottom-20 md:bottom-6 right-4 md:right-6 w-14 h-14 bg-[#ff8100] hover:bg-[#e67300] text-white rounded-full shadow-lg flex items-center justify-center z-40 transition-colors"
+        className="fixed bottom-20 md:bottom-6 right-4 md:right-6 w-14 h-14 bg-orange-500 hover:bg-orange-600 text-white rounded-full shadow-lg flex items-center justify-center z-40 transition-colors"
       >
         <Plus className="w-6 h-6" />
       </motion.button>

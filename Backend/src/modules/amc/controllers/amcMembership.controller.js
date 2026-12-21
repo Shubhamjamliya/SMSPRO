@@ -121,6 +121,12 @@ export const mySubscriptionController = wrap(async (req, res) => {
   return sendResponse(res, 200, 'My AMC plan', { subscription });
 });
 
+export const cancelMySubscriptionController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'plan id');
+  const subscription = await memberships.cancelMyUnpaidSubscription(req.user.userId, id, req.body?.reason);
+  return sendResponse(res, 200, 'Booking cancelled', { subscription });
+});
+
 export const subscriptionPaymentController = wrap(async (req, res) => {
   const id = validateObjectId(req.params.id, 'plan id');
   return sendResponse(res, 200, 'Payment', await memberships.getPaymentCheckout(req.user.userId, id));

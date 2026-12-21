@@ -31,14 +31,14 @@ const PANEL_CARD =
   "rounded-2xl border border-white/80 dark:border-gray-800 bg-white dark:bg-[#111] p-4 sm:p-5 shadow-[0_20px_48px_-34px_rgba(15,23,42,0.45)]"
 
 const inputClass =
-  "w-full h-11 px-4 border border-slate-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#FF6A00]/30 focus:border-[#FF6A00] text-sm sm:text-base transition-colors bg-slate-50 dark:bg-[#1a1a1a] text-slate-900 dark:text-white focus:bg-white dark:focus:bg-[#111]"
+  "w-full h-11 px-4 border border-slate-200 dark:border-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 text-sm sm:text-base transition-colors bg-slate-50 dark:bg-[#1a1a1a] text-slate-900 dark:text-white focus:bg-white dark:focus:bg-[#111]"
 
 const sectionClass = PANEL_CARD
 
 const chipClass = (selected) =>
   `px-3 py-2 sm:py-1.5 rounded-full border text-sm font-medium transition-colors min-h-[40px] sm:min-h-0 ${
     selected
-      ? "bg-[#FF6A00]/10 border-[#FF6A00] text-[#FF6A00]"
+      ? "bg-orange-500/10 border-orange-500 text-orange-500"
       : "bg-white dark:bg-[#1a1a1a] border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600"
   }`
 
@@ -187,7 +187,7 @@ export default function EditCouponPage() {
       type="button"
       onClick={handleSubmit}
       disabled={isSaving}
-      className="bg-[#FF6A00] hover:bg-[#e05e00] text-white flex items-center gap-2 rounded-xl"
+      className="bg-orange-500 hover:bg-orange-600 text-white flex items-center gap-2 rounded-xl"
     >
       {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
       Save
@@ -204,7 +204,7 @@ export default function EditCouponPage() {
         contentClassName={PAGE_WRAP}
       >
         <div className="flex items-center justify-center py-16">
-          <Loader2 className="w-8 h-8 animate-spin text-[#FF6A00]" />
+          <Loader2 className="w-8 h-8 animate-spin text-orange-500" />
         </div>
       </RestaurantPageShell>
     )
@@ -485,7 +485,7 @@ export default function EditCouponPage() {
         <button
           type="submit"
           disabled={isSaving}
-          className="w-full bg-[#FF6A00] hover:bg-[#e05e00] disabled:bg-[#FF6A00]/50 disabled:cursor-not-allowed text-white font-bold py-4 rounded-xl text-base transition-colors flex items-center justify-center gap-2"
+          className="w-full bg-orange-500 hover:bg-orange-600 disabled:bg-orange-500/50 disabled:cursor-not-allowed text-white font-bold py-4 rounded-xl text-base transition-colors flex items-center justify-center gap-2"
         >
           {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
           {isSaving ? "Saving..." : isNewCoupon ? "Create Coupon" : "Update Coupon"}

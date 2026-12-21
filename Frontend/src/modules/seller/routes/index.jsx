@@ -3,6 +3,8 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import DashboardLayout from "@shared/layout/DashboardLayout";
 import { useAuth } from "@core/context/AuthContext";
 import Orders from "../pages/Orders";
+import PartnerMorePage from "@shared/layout/PartnerMorePage";
+import { enablePartnerTheme, SELLER_THEME } from "@/shared/theme/partnerTheme";
 
 const Dashboard = React.lazy(() => import("../pages/Dashboard"));
 const ProductManagement = React.lazy(
@@ -47,6 +49,7 @@ const SellerWorkspace = () => (
       <Route path="profile" element={<Profile />} />
       <Route path="notifications" element={<Notifications />} />
       <Route path="support" element={<SellerSupportPage />} />
+      <Route path="more" element={<PartnerMorePage />} />
       <Route path="*" element={<Navigate to="/seller" replace />} />
     </Routes>
   </DashboardLayout>
@@ -130,10 +133,15 @@ const SellerAccessRouter = () => {
   );
 };
 
-const SellerRoutes = () => (
-  <Suspense fallback={<Loader />}>
-    <SellerAccessRouter />
-  </Suspense>
-);
+const SellerRoutes = () => {
+  // Every seller route, onboarding and pending approval included, wears the panel theme.
+  useEffect(() => enablePartnerTheme(SELLER_THEME), []);
+
+  return (
+    <Suspense fallback={<Loader />}>
+      <SellerAccessRouter />
+    </Suspense>
+  );
+};
 
 export default SellerRoutes;

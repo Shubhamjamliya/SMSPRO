@@ -10,7 +10,10 @@ import {
 } from "@food/utils/auth"
 import { checkOnboardingStatus, isRestaurantOnboardingComplete } from "@food/utils/onboardingUtils"
 import { useCompanyName } from "@food/hooks/useCompanyName"
+import { getOtpLength } from "@/core/firebase/phoneOtp"
 import { loadBusinessSettings, getAppLogo, getRestaurantLoginBanner } from "@common/utils/businessSettings"
+
+const OTP_LEN = getOtpLength(4)
 
 export default function RestaurantOTP() {
   const companyName = useCompanyName()
@@ -21,7 +24,8 @@ export default function RestaurantOTP() {
     const b = getRestaurantLoginBanner()
     return b?.url && b?.active ? b.url : loginBg
   })
-  const [otp, setOtp] = useState(["", "", "", ""])
+  // 6 digits when Firebase sends the OTP, 4 otherwise.
+  const [otp, setOtp] = useState(() => Array(OTP_LEN).fill(""))
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [resendTimer, setResendTimer] = useState(0)
@@ -121,8 +125,8 @@ export default function RestaurantOTP() {
     newOtp[index] = value
     setOtp(newOtp)
     setError("")
-    if (value && index < 3) inputRefs.current[index + 1]?.focus()
-    if (newOtp.every((d) => d !== "") && newOtp.length === 4) {
+    if (value && index < OTP_LEN - 1) inputRefs.current[index + 1]?.focus()
+    if (newOtp.every((d) => d !== "") && newOtp.length === OTP_LEN) {
       if (!hasSubmittedRef.current) {
         hasSubmittedRef.current = true
         handleVerify(newOtp.join(""))
@@ -146,11 +150,11 @@ export default function RestaurantOTP() {
     if (e.key === "v" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault()
       navigator.clipboard.readText().then((text) => {
-        const digits = text.replace(/\D/g, "").slice(0, 4).split("")
+        const digits = text.replace(/\D/g, "").slice(0, OTP_LEN).split("")
         const newOtp = [...otp]
-        digits.forEach((d, i) => { if (i < 4) newOtp[i] = d })
+        digits.forEach((d, i) => { if (i < OTP_LEN) newOtp[i] = d })
         setOtp(newOtp)
-        if (digits.length === 4) handleVerify(newOtp.join(""))
+        if (digits.length === OTP_LEN) handleVerify(newOtp.join(""))
         else inputRefs.current[digits.length]?.focus()
       })
     }
@@ -158,19 +162,19 @@ export default function RestaurantOTP() {
 
   const handlePaste = (index, e) => {
     e.preventDefault()
-    const digits = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 4).split("")
+    const digits = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, OTP_LEN).split("")
     const newOtp = [...otp]
-    digits.forEach((d, i) => { if (i < 4) newOtp[i] = d })
+    digits.forEach((d, i) => { if (i < OTP_LEN) newOtp[i] = d })
     setOtp(newOtp)
-    if (digits.length === 4) handleVerify(newOtp.join(""))
+    if (digits.length === OTP_LEN) handleVerify(newOtp.join(""))
     else inputRefs.current[digits.length]?.focus()
   }
 
   const handleVerify = async (otpValue = null) => {
     const code = otpValue || otp.join("")
     if (hasSubmittedRef.current && !otpValue) return
-    if (code.length !== 4) {
-      setError("Please enter the complete 4-digit code")
+    if (code.length !== OTP_LEN) {
+      setError(`Please enter the complete ${OTP_LEN}-digit code`)
       hasSubmittedRef.current = false
       return
     }
@@ -249,7 +253,7 @@ export default function RestaurantOTP() {
         return
       }
       setError(message)
-      setOtp(["", "", "", ""])
+      setOtp(Array(OTP_LEN).fill(""))
       hasSubmittedRef.current = false
       inputRefs.current[0]?.focus()
     } finally {
@@ -278,7 +282,7 @@ export default function RestaurantOTP() {
       })
     }, 1000)
     setIsLoading(false)
-    setOtp(["", "", "", ""])
+    setOtp(Array(OTP_LEN).fill(""))
     inputRefs.current[0]?.focus()
   }
 
@@ -310,7 +314,7 @@ export default function RestaurantOTP() {
 
       {/* ── Right form panel ── */}
       <div
-        className="flex-1 flex flex-col min-h-screen lg:min-h-0 lg:h-screen lg:overflow-y-auto"
+        className="flex-1 min-w-0 flex flex-col min-h-screen lg:min-h-0 lg:h-screen lg:overflow-y-auto"
         style={{ paddingBottom: keyboardInset ? `${keyboardInset}px` : undefined }}
       >
         {/* Form area */}
@@ -319,7 +323,7 @@ export default function RestaurantOTP() {
           <div className="mb-10 w-full max-w-sm">
             <button
               onClick={() => navigate("/food/restaurant/login")}
-              className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-[#FF6A00] transition-colors mb-8 group"
+              className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-orange-500 transition-colors mb-8 group"
             >
               <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" strokeWidth={2} />
               Back to login
@@ -327,7 +331,7 @@ export default function RestaurantOTP() {
             {logoUrl ? (
               <img src={logoUrl} alt={companyName} className="h-12 w-auto object-contain mb-6 rounded-xl" />
             ) : (
-              <div className="w-12 h-12 bg-[#FF6A00] rounded-2xl flex items-center justify-center mb-6">
+              <div className="w-12 h-12 bg-orange-500 rounded-2xl flex items-center justify-center mb-6">
                 <ShieldCheck className="w-6 h-6 text-white" strokeWidth={2} />
               </div>
             )}
@@ -341,7 +345,7 @@ export default function RestaurantOTP() {
 
           <div ref={otpSectionRef} className="w-full max-w-sm space-y-6">
             {/* OTP boxes */}
-            <div className="flex justify-center gap-3 sm:gap-4">
+            <div className={`flex justify-center ${OTP_LEN > 4 ? "gap-2 sm:gap-3" : "gap-3 sm:gap-4"}`}>
               {otp.map((digit, index) => (
                 <input
                   key={index}
@@ -356,13 +360,13 @@ export default function RestaurantOTP() {
                   onFocus={() => setFocusedIndex(index)}
                   onBlur={() => setFocusedIndex(null)}
                   disabled={isLoading}
-                  className={`w-[68px] h-[72px] sm:w-[76px] sm:h-[80px] rounded-2xl text-center text-2xl font-bold border-2 outline-none transition-all duration-150 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white caret-[#FF6A00] ${
+                  className={`${OTP_LEN > 4 ? "min-w-0 flex-1 max-w-[56px] h-14 sm:h-16 text-xl" : "w-[68px] h-[72px] sm:w-[76px] sm:h-[80px] text-2xl"} rounded-2xl text-center font-bold border-2 outline-none transition-all duration-150 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white caret-orange-500 ${
                     error
                       ? "border-red-400 dark:border-red-600 bg-red-50 dark:bg-red-950/20"
                       : focusedIndex === index
-                      ? "border-[#FF6A00] ring-4 ring-[#FF6A00]/10 bg-white dark:bg-gray-800"
+                      ? "border-orange-500 ring-4 ring-orange-500/10 bg-white dark:bg-gray-800"
                       : digit
-                      ? "border-[#FF6A00]/40 dark:border-[#FF6A00]/30"
+                      ? "border-orange-500/40 dark:border-orange-500/30"
                       : "border-gray-200 dark:border-gray-800"
                   }`}
                 />
@@ -381,7 +385,7 @@ export default function RestaurantOTP() {
               disabled={isLoading || !isOtpComplete}
               className={`w-full rounded-2xl font-semibold text-sm tracking-wide transition-all duration-200 border-0 flex items-center justify-center gap-2 ${
                 isOtpComplete && !isLoading
-                  ? "bg-[#FF6A00] hover:bg-[#e05e00] text-white shadow-lg shadow-[#FF6A00]/25 active:scale-[0.98]"
+                  ? "bg-orange-500 hover:bg-orange-600 text-white shadow-lg shadow-orange-500/25 active:scale-[0.98]"
                   : "bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-600 cursor-not-allowed"
               }`}
               style={{ height: 52 }}
@@ -400,17 +404,17 @@ export default function RestaurantOTP() {
             <div className="flex justify-center">
               {resendTimer > 0 ? (
                 <div className="flex items-center gap-2 bg-gray-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-800 px-4 py-2 rounded-full">
-                  <Timer className="w-3.5 h-3.5 text-[#FF6A00]" strokeWidth={2} />
+                  <Timer className="w-3.5 h-3.5 text-orange-500" strokeWidth={2} />
                   <span className="text-xs text-gray-400 dark:text-gray-500">
                     Resend in{" "}
-                    <span className="text-[#FF6A00] font-bold tabular-nums">{resendTimer}s</span>
+                    <span className="text-orange-500 font-bold tabular-nums">{resendTimer}s</span>
                   </span>
                 </div>
               ) : (
                 <button
                   onClick={handleResend}
                   disabled={isLoading}
-                  className="flex items-center gap-2 text-[#FF6A00] font-semibold text-sm bg-transparent border-0 p-0 cursor-pointer hover:underline"
+                  className="flex items-center gap-2 text-orange-500 font-semibold text-sm bg-transparent border-0 p-0 cursor-pointer hover:underline"
                 >
                   <RefreshCw className="w-3.5 h-3.5" strokeWidth={2} />
                   Resend code

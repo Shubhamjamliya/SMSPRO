@@ -84,6 +84,11 @@ const getResolvedUserWalletBalance = async (userId, fallbackBalance = 0) => {
   return Math.max(0, Number(fallbackBalance) || 0);
 };
 
+// Profile → Delete account sets all three (userProfile.service deleteCurrentUserAccount);
+// an admin deactivation only turns isActive off.
+const isSelfDeleted = (user) => user?.isDeleted === true || user?.accountStatus === 'deleted';
+const isAdminDeactivated = (user) => user?.isActive === false && !isSelfDeleted(user);
+
 export const requestUserOtp = async (phone) => {
   if (!phone) {
     throw new ValidationError("Phone or Email is required");
@@ -105,7 +110,9 @@ export const requestUserOtp = async (phone) => {
     userDoc = await FoodUser.findOne({ phone });
   }
 
-  if (userDoc && userDoc.isActive === false) {
+  // Only an admin deactivation blocks sign-in. An account the person deleted
+  // themselves is reopened when they verify the OTP (see verifyUserOtpAndLogin).
+  if (userDoc && isAdminDeactivated(userDoc)) {
     throw new AuthError("Your account has been deactivated by the admin.");
   }
 
@@ -122,8 +129,9 @@ export const verifyUserOtpAndLogin = async (
   fcmToken,
   platform,
   name,
+  firebaseToken,
 ) => {
-  const result = await verifyOtp(phone, otp);
+  const result = await verifyOtp(phone, otp, { firebaseToken });
 
   if (!result.valid) {
     throw new AuthError(result.reason || "OTP verification failed");
@@ -180,11 +188,18 @@ export const verifyUserOtpAndLogin = async (
     if (needsSave) await userDoc.save();
   }
 
-  // Block login for deactivated or deleted users
-  if (userDoc.isActive === false || userDoc.isDeleted === true || userDoc.accountStatus === 'deleted') {
-    throw new AuthError(
-      "Your account has been deleted/deactivated. Please contact support.",
-    );
+  // Signing in again with the number of an account the person deleted themselves
+  // reopens it (deletion is a soft delete, so their data comes back with it).
+  if (isSelfDeleted(userDoc)) {
+    userDoc.isDeleted = false;
+    userDoc.accountStatus = 'active';
+    userDoc.isActive = true;
+    await userDoc.save();
+  }
+
+  // An admin deactivation still blocks login.
+  if (isAdminDeactivated(userDoc)) {
+    throw new AuthError("Your account has been deactivated by the admin. Please contact support.");
   }
 
   // Update FCM token if provided
@@ -390,8 +405,8 @@ export const requestRestaurantOtp = async (phone) => {
   return shouldExposeOtp ? { otp } : {};
 };
 
-export const verifyRestaurantOtpAndLogin = async (phone, otp, fcmToken, platform) => {
-  const result = await verifyOtp(phone, otp);
+export const verifyRestaurantOtpAndLogin = async (phone, otp, fcmToken, platform, firebaseToken) => {
+  const result = await verifyOtp(phone, otp, { firebaseToken });
   if (!result.valid) {
     throw new AuthError(result.reason || "OTP verification failed");
   }
@@ -553,8 +568,8 @@ const normalizePhoneForDelivery = (phone) => {
   return digits.slice(-10) || null;
 };
 
-export const verifyDeliveryOtpAndLogin = async (phone, otp, fcmToken, platform) => {
-  const result = await verifyOtp(phone, otp);
+export const verifyDeliveryOtpAndLogin = async (phone, otp, fcmToken, platform, firebaseToken) => {
+  const result = await verifyOtp(phone, otp, { firebaseToken });
   if (!result.valid) {
     throw new AuthError(result.reason || "OTP verification failed");
   }

@@ -4,6 +4,7 @@
  */
 
 import apiClient from "./axios.js";
+import { isFirebaseOtpEnabled, sendPhoneOtp, confirmPhoneOtp, FIREBASE_OTP_LENGTH } from "@/core/firebase/phoneOtp";
 
 const AUTH = {
   USER_REQUEST_OTP: "/food/auth/user/request-otp",
@@ -32,6 +33,24 @@ function normalizePhone(phone) {
 /** User phone: exactly 10 digits, numeric only. */
 const USER_PHONE_LENGTH = 10;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/*
+ * Phone OTP through Firebase (core/firebase/phoneOtp.js): the backend request still runs
+ * first (it checks the account), then Firebase sends the SMS. On verify, Firebase checks
+ * the 6-digit code and the backend gets the Firebase ID token instead of the code.
+ */
+const withFirebaseSend = (request, phone) =>
+  isFirebaseOtpEnabled()
+    ? request.then(async (response) => {
+        await sendPhoneOtp(phone);
+        return response;
+      })
+    : request;
+
+const phoneProof = async (phone, otpStr) =>
+  isFirebaseOtpEnabled()
+    ? { firebaseToken: await confirmPhoneOtp(phone, otpStr) }
+    : { otp: otpStr };
 
 /**
  * Request OTP for user login.
@@ -63,7 +82,7 @@ export function requestUserOtp(phone) {
   if (normalized.length !== USER_PHONE_LENGTH) {
     return Promise.reject(new Error("Phone number must be exactly 10 digits"));
   }
-  return apiClient.post(AUTH.USER_REQUEST_OTP, { phone: normalized });
+  return withFirebaseSend(apiClient.post(AUTH.USER_REQUEST_OTP, { phone: normalized }), normalized);
 }
 
 /**
@@ -102,23 +121,29 @@ export function verifyUserOtp(
       return Promise.reject(new Error("Phone number must be exactly 10 digits"));
     }
   }
+  // Email OTP stays 4 digits; phone OTP is 6 digits when Firebase sends it.
+  const otpLength = !isEmail && isFirebaseOtpEnabled() ? FIREBASE_OTP_LENGTH : 4;
   const otpStr = String(otp ?? "")
     .replace(/\D/g, "")
-    .slice(0, 4);
+    .slice(0, otpLength);
   if (!otpStr) {
     return Promise.reject(new Error("OTP is required"));
   }
-  if (otpStr.length !== 4) {
-    return Promise.reject(new Error("OTP must be exactly 4 digits"));
+  if (otpStr.length !== otpLength) {
+    return Promise.reject(new Error(`OTP must be exactly ${otpLength} digits`));
   }
   const refValue = typeof ref === "string" ? ref.trim() : "";
-  return apiClient.post(AUTH.USER_VERIFY_OTP, {
-    phone: normalized,
-    otp: otpStr,
+  const extras = {
     ...(refValue ? { ref: refValue } : {}),
     ...(name ? { name } : {}),
     ...(fcmToken ? { fcmToken, platform } : {}),
-  });
+  };
+  if (isEmail) {
+    return apiClient.post(AUTH.USER_VERIFY_OTP, { phone: normalized, otp: otpStr, ...extras });
+  }
+  return phoneProof(normalized, otpStr).then((proof) =>
+    apiClient.post(AUTH.USER_VERIFY_OTP, { phone: normalized, ...proof, ...extras }),
+  );
 }
 
 /**
@@ -298,7 +323,7 @@ export function requestRestaurantOtp(phone) {
   if (normalized.length < 8) {
     return Promise.reject(new Error("Phone must be at least 8 digits"));
   }
-  return apiClient.post(AUTH.RESTAURANT_REQUEST_OTP, { phone: normalized });
+  return withFirebaseSend(apiClient.post(AUTH.RESTAURANT_REQUEST_OTP, { phone: normalized }), normalized);
 }
 
 export function verifyRestaurantOtp(phone, otp, fcmToken = null, platform = "web") {
@@ -307,11 +332,13 @@ export function verifyRestaurantOtp(phone, otp, fcmToken = null, platform = "web
   if (!normalized || otpStr.length < 4) {
     return Promise.reject(new Error("Phone and 4-digit OTP are required"));
   }
-  return apiClient.post(AUTH.RESTAURANT_VERIFY_OTP, {
-    phone: normalized,
-    otp: otpStr,
-    ...(fcmToken ? { fcmToken, platform } : {}),
-  });
+  return phoneProof(normalized, otpStr).then((proof) =>
+    apiClient.post(AUTH.RESTAURANT_VERIFY_OTP, {
+      phone: normalized,
+      ...proof,
+      ...(fcmToken ? { fcmToken, platform } : {}),
+    }),
+  );
 }
 
 /**
@@ -322,7 +349,7 @@ export function requestDeliveryOtp(phone) {
   if (normalized.length < 8) {
     return Promise.reject(new Error("Phone must be at least 8 digits"));
   }
-  return apiClient.post(AUTH.DELIVERY_REQUEST_OTP, { phone: normalized });
+  return withFirebaseSend(apiClient.post(AUTH.DELIVERY_REQUEST_OTP, { phone: normalized }), normalized);
 }
 
 export function verifyDeliveryOtp(phone, otp, fcmToken = null, platform = "web") {
@@ -331,9 +358,11 @@ export function verifyDeliveryOtp(phone, otp, fcmToken = null, platform = "web")
   if (!normalized || otpStr.length < 4) {
     return Promise.reject(new Error("Phone and 4-digit OTP are required"));
   }
-  return apiClient.post(AUTH.DELIVERY_VERIFY_OTP, {
-    phone: normalized,
-    otp: otpStr,
-    ...(fcmToken ? { fcmToken, platform } : {}),
-  });
+  return phoneProof(normalized, otpStr).then((proof) =>
+    apiClient.post(AUTH.DELIVERY_VERIFY_OTP, {
+      phone: normalized,
+      ...proof,
+      ...(fcmToken ? { fcmToken, platform } : {}),
+    }),
+  );
 }

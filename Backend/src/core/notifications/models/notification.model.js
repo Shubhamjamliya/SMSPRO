@@ -52,6 +52,11 @@ const notificationSchema = new mongoose.Schema(
                 // QR Security
                 'SECURITY_ALERT',       // someone scanned an owner's QR and sent an alert
                 'SECURITY_DRIVER',      // driver invite, accept, duty start/stop, pass verified
+                'SECURITY_TAG_REVIEW',  // admin approved or rejected an owner's new QR
+                'SECURITY_FAMILY',      // family request, accept, leave
+                'SECURITY_SOS',         // a family member sent an SOS, or marked themselves safe
+                'SECURITY_SCAN',        // someone scanned an owner's QR (time, device, location)
+                'SECURITY_REGISTRATION', // admin approved or rejected a personal-QR request
             ],
             default: 'ADMIN_BROADCAST',
             index: true

@@ -1,17 +1,24 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import confetti from "canvas-confetti";
 import { toast } from "sonner";
-import { Bike, Car, Check, ChevronRight, Eye, IdCard, Lock, Package, ShieldCheck, Users } from "lucide-react";
+import { Bike, Car, Check, ChevronRight, Eye, IdCard, Package, QrCode, ScanLine, ShieldCheck, Users } from "lucide-react";
+import { useAuth } from "@core/context/AuthContext";
 import { securityApi, errorMessage } from "../services/api";
 import PhotoPicker from "../components/PhotoPicker";
-import StickerDownloads from "../components/StickerDownloads";
+import QrScanner, { codeFromQrText } from "../components/QrScanner";
 import { Button, Card, ChoiceChips, Field, QrImage, SecurityShell, T, TextInput, TopBar } from "../components/ui";
 
+/**
+ * Link a printed Shuzox QR to an item, vehicle or family member.
+ * Step 1 what · Step 2 scan the QR · Step 3 the details people see when they scan it.
+ * One QR protects one thing, and stays linked; the details can be edited later.
+ */
+
 const TYPES = [
-  { value: "vehicle", title: "Vehicle", text: "Car, bike or scooter. Get alerts for wrong parking, lights on, towing or damage.", icon: Car, tint: "#E6EEF7", ink: "#1F4E85" },
-  { value: "person", title: "Family member", text: "A child or elder. If someone finds them, they can alert you instantly.", icon: Users, tint: "#FBEADF", ink: "#9A4A16" },
+  { value: "vehicle", title: "Vehicle", text: "Car, bike or scooter. People who scan see the vehicle number and can call you.", icon: Car, tint: "#E6EEF7", ink: "#1F4E85" },
+  { value: "person", title: "Family member", text: "A child or elder without a phone. People who scan see the parents' names and can call you.", icon: Users, tint: "#FBEADF", ink: "#9A4A16" },
   { value: "item", title: "Item or pet", text: "Bag, keys, wallet, gadget or your pet's collar.", icon: Package, tint: "#E7F2EA", ink: "#2C6B40" },
 ];
 
@@ -31,14 +38,21 @@ const ITEM_CATEGORIES = [
   { value: "other", label: "Other" },
 ];
 
-const initialForm = {
+const initialForm = (user) => ({
   label: "",
   photoUrl: "",
   vehicle: { kind: "car", plateNo: "", color: "", make: "", model: "" },
   person: { firstName: "", relation: "", notes: "" },
   item: { category: "pet", description: "" },
+  contact: {
+    name: user?.name || "",
+    phone: String(user?.phone || "").replace(/\D/g, "").slice(-10),
+    address: "",
+    fatherName: "",
+    motherName: "",
+  },
   guardianConsent: false,
-};
+});
 
 const suggestLabel = (type, f) => {
   if (type === "vehicle") {
@@ -50,31 +64,113 @@ const suggestLabel = (type, f) => {
   return "";
 };
 
+const PHONE_RX = /^[6-9]\d{9}$/;
+
+/** Step 2: scan the printed QR (or type its code) and check it is still free. */
+function ScanStep({ onReady }) {
+  const [manual, setManual] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [scanKey, setScanKey] = useState(0);
+
+  const check = async (code) => {
+    if (!code) return;
+    setChecking(true);
+    setProblem("");
+    try {
+      const preview = await securityApi.claimPreview(code);
+      if (preview.state === "available") onReady(preview);
+      else setProblem(preview.message);
+    } catch (e) {
+      setProblem(errorMessage(e, "Could not check this QR"));
+    } finally {
+      setChecking(false);
+      setScanKey((k) => k + 1); // restart the camera for another try
+    }
+  };
+
+  return (
+    <div className="space-y-4 px-4 pt-4">
+      <div className="rounded-[20px] p-4" style={{ backgroundColor: "#F3EFE8" }}>
+        <p className="flex items-center gap-2 text-[14px] font-bold">
+          <ScanLine size={17} /> Scan your Shuzox QR
+        </p>
+        <p className="mt-1 text-[12.5px] leading-snug" style={{ color: T.inkSoft }}>
+          Use a new QR sticker you got from us. Once linked, it stays with this item for good.
+        </p>
+      </div>
+      {checking ? (
+        <div className="flex aspect-square w-full max-w-[320px] items-center justify-center rounded-[22px] bg-black/80 text-white mx-auto">Checking…</div>
+      ) : (
+        <QrScanner key={scanKey} onCode={check} prompt="Point the camera at the new QR sticker" />
+      )}
+      {problem ? <p className="rounded-xl bg-red-50 px-3 py-2 text-[13px] text-red-800">{problem}</p> : null}
+      <Field label="Or type the code printed under the QR">
+        <div className="flex gap-2">
+          <TextInput
+            value={manual}
+            onChange={(e) => setManual(e.target.value.toUpperCase())}
+            placeholder="7K2M-9XPA-Q3TD"
+            className="font-mono tracking-wider"
+            maxLength={16}
+          />
+          <Button variant="outline" onClick={() => check(codeFromQrText(manual))} disabled={checking || !codeFromQrText(manual)}>
+            Check
+          </Button>
+        </div>
+      </Field>
+    </div>
+  );
+}
+
 export default function AddAsset() {
   const navigate = useNavigate();
+  const { user } = useAuth() || {};
   const [params, setParams] = useSearchParams();
   const type = TYPES.some((t) => t.value === params.get("type")) ? params.get("type") : null;
-  const [form, setForm] = useState(initialForm);
+  const codeParam = codeFromQrText(params.get("code") || "");
+  const [qr, setQr] = useState(null); // { code, displayCode } once checked
+  const [form, setForm] = useState(() => initialForm(user));
   const [labelTouched, setLabelTouched] = useState(false);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState(null);
 
+  // Arrived from the scan page with a code: check it straight away.
+  useEffect(() => {
+    if (!codeParam || qr) return;
+    securityApi
+      .claimPreview(codeParam)
+      .then((preview) => (preview.state === "available" ? setQr(preview) : toast.error(preview.message)))
+      .catch((e) => toast.error(errorMessage(e, "Could not check this QR")));
+  }, [codeParam]);
+
   const set = (group, key, value) =>
     setForm((f) => (group ? { ...f, [group]: { ...f[group], [key]: value } } : { ...f, [key]: value }));
+  const setContact = (key) => (e) => set("contact", key, key === "phone" ? e.target.value.replace(/\D/g, "").slice(0, 10) : e.target.value);
 
   const label = labelTouched ? form.label : suggestLabel(type, form);
   const meta = useMemo(() => TYPES.find((t) => t.value === type), [type]);
 
   const validate = () => {
     const e = {};
-    if (!label.trim()) e.label = "Give it a name people will see when they scan";
-    if (type === "vehicle" && form.vehicle.plateNo && !/^[A-Z0-9]{4,12}$/.test(form.vehicle.plateNo.replace(/[\s-]/g, ""))) e.plateNo = "Enter a valid number plate";
+    const c = form.contact;
+    if (!label.trim()) e.label = type === "item" ? "What is it called?" : "Give it a name people will see when they scan";
+    if (!PHONE_RX.test(c.phone)) e.phone = "Enter a valid 10-digit mobile number";
+    if (type === "vehicle") {
+      if (!/^[A-Z0-9]{4,12}$/.test(form.vehicle.plateNo.replace(/[\s-]/g, ""))) e.plateNo = "Enter a valid vehicle number";
+      if (c.name.trim().length < 2) e.name = "Enter the owner's name";
+    }
+    if (type === "item") {
+      if (c.name.trim().length < 2) e.name = "Enter the owner's name";
+      if (c.address.trim().length < 5) e.address = "Enter the address";
+    }
     if (type === "person") {
-      if (!form.person.firstName.trim()) e.firstName = "First name is required";
+      if (!form.person.firstName.trim()) e.firstName = "Name is required";
+      if (c.fatherName.trim().length < 2 && c.motherName.trim().length < 2) e.fatherName = "Enter the father's or mother's name";
+      if (c.address.trim().length < 5) e.address = "Enter the address";
       if (!form.guardianConsent) e.consent = "Please confirm you are the parent or guardian";
     }
-    if (type === "item" && !label.trim()) e.label = "What is it called?";
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -83,13 +179,21 @@ export default function AddAsset() {
     if (!validate()) return;
     setSaving(true);
     try {
-      const body = { type, label: label.trim(), photoUrl: form.photoUrl || undefined };
-      if (type === "vehicle") body.vehicle = { ...form.vehicle, plateNo: form.vehicle.plateNo.replace(/[\s-]/g, "").toUpperCase() };
+      const c = form.contact;
+      const body = { type, code: qr.code, label: label.trim(), photoUrl: form.photoUrl || undefined };
+      if (type === "vehicle") {
+        body.vehicle = { ...form.vehicle, plateNo: form.vehicle.plateNo.replace(/[\s-]/g, "").toUpperCase() };
+        body.contact = { name: c.name.trim(), phone: c.phone };
+      }
       if (type === "person") {
         body.person = form.person;
         body.guardianConsent = true;
+        body.contact = { fatherName: c.fatherName.trim(), motherName: c.motherName.trim(), address: c.address.trim(), phone: c.phone };
       }
-      if (type === "item") body.item = form.item;
+      if (type === "item") {
+        body.item = form.item;
+        body.contact = { name: c.name.trim(), address: c.address.trim(), phone: c.phone };
+      }
       const asset = await securityApi.createAsset(body);
       setCreated(asset);
       confetti({ particleCount: 80, spread: 70, origin: { y: 0.35 }, colors: ["#C9A04A", "#1C1A17", "#E8C27A"] });
@@ -100,14 +204,14 @@ export default function AddAsset() {
     }
   };
 
-  // ---------- Step 3: done ----------
+  // ---------- Done ----------
   if (created) {
     return (
       <SecurityShell>
-        <TopBar title="Your QR is ready" backTo="/security/tags" />
+        <TopBar title="QR linked" backTo="/security/tags" />
         <div className="px-4 pt-6 text-center">
           <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mx-auto w-fit">
-            <QrImage svg={created.tag?.qrSvg} size={220} className="shadow-[0_10px_30px_rgba(28,26,23,0.12)]" />
+            <QrImage svg={created.tag?.qrSvg} size={200} className="shadow-[0_10px_30px_rgba(28,26,23,0.12)]" />
           </motion.div>
           <p className="mt-4 text-[22px] font-extrabold" style={{ fontFamily: T.heading }}>
             {created.label} is protected
@@ -116,16 +220,22 @@ export default function AddAsset() {
             {created.tag?.displayCode}
           </p>
           <p className="mx-auto mt-2 max-w-[320px] text-[13px] leading-relaxed" style={{ color: T.inkSoft }}>
-            Print the sticker and attach it. Anyone who scans it can alert you — they never see your number.
+            Stick the QR on it now. Anyone who scans it sees the details you entered and can call you — and you get notified with their location.
           </p>
         </div>
-        <div className="px-4 pt-6">
-          <p className="mb-2 text-[13px] font-bold">Download & print</p>
-          <StickerDownloads asset={created} />
-        </div>
-        <div className="flex gap-2 px-4 pt-5">
-          <Button variant="outline" className="flex-1" onClick={() => { setCreated(null); setForm(initialForm); setLabelTouched(false); }}>
-            Add another
+        <div className="flex gap-2 px-4 pt-6">
+          <Button
+            variant="outline"
+            className="flex-1"
+            onClick={() => {
+              setCreated(null);
+              setQr(null);
+              setForm(initialForm(user));
+              setLabelTouched(false);
+              setParams({});
+            }}
+          >
+            Link another
           </Button>
           <Button className="flex-1" onClick={() => navigate(`/security/tags/${created.id}`, { replace: true })}>
             View tag
@@ -139,11 +249,16 @@ export default function AddAsset() {
   if (!type) {
     return (
       <SecurityShell>
-        <TopBar title="Protect something" subtitle="Step 1 of 2 · What are you adding?" backTo="/security/tags" />
+        <TopBar title="Link a QR" subtitle="Step 1 of 3 · What will you stick it on?" backTo="/security/tags" />
         <div className="space-y-2.5 px-4 pt-4">
+          {qr ? (
+            <p className="flex items-center gap-2 rounded-2xl bg-white px-4 py-3 text-[13px]" style={{ border: `1px solid ${T.line}` }}>
+              <QrCode size={16} /> QR <span className="font-mono font-semibold tracking-wider">{qr.displayCode}</span> is ready to link
+            </p>
+          ) : null}
           {TYPES.map((t, i) => (
             <motion.div key={t.value} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
-              <Card onClick={() => setParams({ type: t.value })} className="flex items-center gap-4 p-4">
+              <Card onClick={() => setParams({ type: t.value, ...(codeParam ? { code: codeParam } : {}) })} className="flex items-center gap-4 p-4">
                 <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: t.tint, color: t.ink }}>
                   <t.icon size={26} />
                 </span>
@@ -172,19 +287,30 @@ export default function AddAsset() {
     );
   }
 
-  // ---------- Step 2: details ----------
+  // ---------- Step 2: scan ----------
+  if (!qr) {
+    return (
+      <SecurityShell>
+        <TopBar title={`Link ${meta.title.toLowerCase()}`} subtitle="Step 2 of 3 · Scan the QR" onBack={() => setParams({})} />
+        <ScanStep onReady={setQr} />
+      </SecurityShell>
+    );
+  }
+
+  // ---------- Step 3: details ----------
+  const c = form.contact;
   return (
     <SecurityShell>
-      <TopBar title={`Add ${meta.title.toLowerCase()}`} subtitle="Step 2 of 2 · A few details" onBack={() => setParams({})} />
+      <TopBar title={`Link ${meta.title.toLowerCase()}`} subtitle={`Step 3 of 3 · QR ${qr.displayCode}`} onBack={() => setQr(null)} />
 
       <AnimatePresence mode="wait">
         <motion.div key={type} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} className="space-y-5 px-4 pt-4">
           {type === "vehicle" ? (
             <>
-              <Field label="Type" as="div">
+              <Field label="Vehicle type" as="div">
                 <ChoiceChips value={form.vehicle.kind} onChange={(v) => set("vehicle", "kind", v)} options={VEHICLE_KINDS} />
               </Field>
-              <Field label="Number plate" optional hint="Private. Helps you tell vehicles apart." error={errors.plateNo}>
+              <Field label="Vehicle number" error={errors.plateNo}>
                 <TextInput
                   value={form.vehicle.plateNo}
                   onChange={(e) => set("vehicle", "plateNo", e.target.value.toUpperCase())}
@@ -207,7 +333,7 @@ export default function AddAsset() {
 
           {type === "person" ? (
             <>
-              <Field label="First name" error={errors.firstName}>
+              <Field label="Name" error={errors.firstName}>
                 <TextInput value={form.person.firstName} onChange={(e) => set("person", "firstName", e.target.value)} placeholder="Aarav" maxLength={40} autoComplete="off" />
               </Field>
               <Field label="Relation" optional as="div">
@@ -230,31 +356,44 @@ export default function AddAsset() {
             </>
           ) : null}
 
-          {/* Public label — explained clearly, it is the only thing a stranger sees */}
-          <div className="rounded-[20px] p-4" style={{ backgroundColor: "#F3EFE8" }}>
-            <Field
-              label={
-                <span className="flex items-center gap-1.5">
-                  <Eye size={14} /> Name shown when scanned
-                </span>
-              }
-              error={errors.label}
-              hint={type === "person" ? "Use a first name or nickname. Never a full name or school." : "Something people can match, like “White Swift”."}
-            >
+          {/* Everything in this box is shown to whoever scans the QR */}
+          <div className="space-y-4 rounded-[20px] p-4" style={{ backgroundColor: "#F3EFE8" }}>
+            <p className="flex items-center gap-1.5 text-[13px] font-bold">
+              <Eye size={14} /> Shown to the person who scans
+            </p>
+            <Field label={type === "item" ? "Item name" : type === "person" ? "Name shown" : "Vehicle name"} error={errors.label}>
               <TextInput
                 value={label}
                 onChange={(e) => {
                   setLabelTouched(true);
                   set(null, "label", e.target.value);
                 }}
-                placeholder={type === "item" ? "Bruno / Black backpack" : "Name"}
+                placeholder={type === "item" ? "Black backpack" : type === "person" ? "Aarav" : "White Swift"}
                 maxLength={40}
               />
             </Field>
-            <p className="mt-3 flex items-start gap-1.5 text-[12px] leading-snug" style={{ color: T.inkSoft }}>
-              <Lock size={13} className="mt-0.5 shrink-0" />
-              Your phone number, address and photos are never shown to the person who scans.
-            </p>
+            {type === "person" ? (
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Father's name" error={errors.fatherName}>
+                  <TextInput value={c.fatherName} onChange={setContact("fatherName")} maxLength={60} />
+                </Field>
+                <Field label="Mother's name">
+                  <TextInput value={c.motherName} onChange={setContact("motherName")} maxLength={60} />
+                </Field>
+              </div>
+            ) : (
+              <Field label="Owner's name" error={errors.name}>
+                <TextInput value={c.name} onChange={setContact("name")} maxLength={60} autoComplete="name" />
+              </Field>
+            )}
+            <Field label="Mobile number for the Call button" error={errors.phone}>
+              <TextInput value={c.phone} onChange={setContact("phone")} inputMode="numeric" placeholder="98765 43210" maxLength={10} />
+            </Field>
+            {type !== "vehicle" ? (
+              <Field label="Address" error={errors.address}>
+                <TextInput value={c.address} onChange={setContact("address")} placeholder="House no., street, area, city" maxLength={300} />
+              </Field>
+            ) : null}
           </div>
 
           <Field label="Photo" optional as="div">
@@ -275,7 +414,7 @@ export default function AddAsset() {
                 {form.guardianConsent ? <Check size={14} color="#fff" strokeWidth={3} /> : null}
               </span>
               <span className="text-[13px] leading-snug">
-                I am this person's parent or legal guardian, and I consent to storing these details to help keep them safe.
+                I am this person's parent or legal guardian, and I consent to showing these details to anyone who scans this QR.
                 {errors.consent ? <span className="mt-1 block text-[12px] text-red-700">{errors.consent}</span> : null}
               </span>
             </button>
@@ -285,7 +424,7 @@ export default function AddAsset() {
 
       <div className="sticky bottom-0 mt-6 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3" style={{ background: "linear-gradient(to top, var(--app-bg,#FBF8F3) 70%, transparent)" }}>
         <Button size="lg" className="w-full" icon={ShieldCheck} loading={saving} onClick={submit}>
-          Create my QR
+          Link this QR
         </Button>
       </div>
     </SecurityShell>

@@ -60,7 +60,7 @@ export default function ContractorStatus() {
 
   const signOut = () => {
     clearContractorAuth();
-    navigate("/all/vendorapps", { replace: true });
+    navigate("/partners", { replace: true });
   };
 
   const pending = documents.filter((d) => d.status === "pending").length;

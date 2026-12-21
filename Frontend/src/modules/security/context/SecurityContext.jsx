@@ -38,6 +38,7 @@ export function SecurityProvider({ children }) {
   const [error, setError] = useState("");
   const [alertTick, setAlertTick] = useState(0);
   const [driverTick, setDriverTick] = useState(0);
+  const [familyTick, setFamilyTick] = useState(0);
 
   const refresh = useCallback(async () => {
     try {
@@ -79,8 +80,22 @@ export function SecurityProvider({ children }) {
       setDriverTick((n) => n + 1);
       refresh();
     },
+    "security:family-update": (payload) => {
+      setFamilyTick((n) => n + 1);
+      if (payload?.title) {
+        toast(payload.title, { description: payload.message, action: { label: "Open", onClick: () => navigate("/security/family") } });
+      }
+    },
+    "security:tag-review": (payload) => {
+      refresh();
+      if (payload?.title) {
+        const show = payload.review === "rejected" ? toast.error : toast.success;
+        show(payload.title, { description: payload.message });
+      }
+    },
     "security:driver-invite": (payload) => {
       setDriverTick((n) => n + 1);
+      refresh();
       if (payload?.title) {
         toast(payload.title, { description: payload.message, action: { label: "Open", onClick: () => navigate("/security/driver") } });
       }
@@ -96,8 +111,9 @@ export function SecurityProvider({ children }) {
       unread: overview?.unreadAlerts || 0,
       alertTick,
       driverTick,
+      familyTick,
     }),
-    [overview, loading, error, refresh, alertTick, driverTick],
+    [overview, loading, error, refresh, alertTick, driverTick, familyTick],
   );
 
   return <SecurityContext.Provider value={value}>{children}</SecurityContext.Provider>;

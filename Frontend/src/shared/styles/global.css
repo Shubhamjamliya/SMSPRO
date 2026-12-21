@@ -4,6 +4,8 @@
 @import "./design-system.css";
 /* Home Service colour tokens (all namespaced hs-*) */
 @import "../../modules/homeService/styles/theme.css";
+/* Restaurant + seller panel theme (scoped to html.restaurant-theme / html.seller-theme) */
+@import "./partner-theme.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -138,7 +140,7 @@
 
   --color-page-bg: #FFFFFF;
   --color-primary-orange: #FF6A00;
-  --color-primary-hover: #E85D04;
+  --color-primary-hover: var(--primary-hover);
   --color-primary-dark: #C74D00;
   --font-poppins: var(--font-poppins);
   --font-outfit: var(--font-outfit);

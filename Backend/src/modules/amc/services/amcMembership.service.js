@@ -563,7 +563,9 @@ export const purchaseMembership = async (customerId, dto) => {
 export const getPaymentCheckout = async (customerId, id) => {
   const sub = await AmcSubscription.findOne({ _id: id, customerId });
   if (!sub) throw new ValidationError('Plan not found');
-  if (sub.payment?.status !== 'pending') throw new ValidationError('This plan is not waiting for payment');
+  if (sub.payment?.status !== 'pending' || sub.status !== 'pending_payment') {
+    throw new ValidationError('This plan is not waiting for payment');
+  }
   if (!isRazorpayConfigured()) {
     throw new ValidationError('Online payment is not available right now. Please try again later.');
   }
@@ -576,6 +578,31 @@ export const getPaymentCheckout = async (customerId, id) => {
   }
   const razorpay = await ensureOrder(sub);
   return { subscription: toCustomerSubscription(sub.toObject()), razorpay };
+};
+
+/**
+ * The customer drops a booking they have not paid for. Only an unpaid purchase can be
+ * cancelled here — once money has moved, the office handles it as a refund. The update is
+ * conditional, so a payment confirmed a moment earlier wins and the cancel is refused.
+ */
+export const cancelMyUnpaidSubscription = async (customerId, id, reason = '') => {
+  const now = new Date();
+  const cancelled = await AmcSubscription.findOneAndUpdate(
+    { _id: id, customerId, status: 'pending_payment', 'payment.status': 'pending' },
+    { $set: { status: 'cancelled', cancelledAt: now, cancelReason: String(reason || '').trim().slice(0, 300) || 'Cancelled by customer before payment' } },
+    { new: true },
+  );
+  if (!cancelled) {
+    const exists = await AmcSubscription.exists({ _id: id, customerId });
+    if (!exists) throw new ValidationError('Plan not found');
+    throw new ValidationError('This booking can no longer be cancelled here because it is already paid or closed.');
+  }
+  await audit('amc_subscription', 'amc_subscription.cancelled_unpaid', {
+    entityId: cancelled._id,
+    after: { reason: cancelled.cancelReason },
+    performedBy: { userId: customerId, role: 'USER', actionAt: now },
+  });
+  return toCustomerSubscription(cancelled.toObject());
 };
 
 /**
@@ -598,6 +625,7 @@ export const confirmMembershipPayment = async (
   }
   if (sub.payment?.status === 'paid') return toCustomerSubscription(sub.toObject());
   if (sub.payment?.status !== 'pending') throw new ValidationError('This plan is not waiting for payment');
+  if (sub.status === 'cancelled') throw new ValidationError('This booking was cancelled');
 
   const orderIdClean = String(orderId || '').trim();
   const paymentIdClean = String(paymentId || '').trim();
@@ -625,7 +653,7 @@ export const confirmMembershipPayment = async (
   let claimed;
   try {
     claimed = await AmcSubscription.findOneAndUpdate(
-      { _id: sub._id, 'payment.status': 'pending' },
+      { _id: sub._id, 'payment.status': 'pending', status: { $ne: 'cancelled' } },
       {
         $set: {
           'payment.status': 'paid',

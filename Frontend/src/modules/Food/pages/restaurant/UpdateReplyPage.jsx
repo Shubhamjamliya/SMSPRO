@@ -52,7 +52,7 @@ export default function UpdateReplyPage() {
   }, [id, reviewData])
 
   return (
-    <div className="min-h-screen bg-[#f6e9dc] overflow-x-hidden pb-24 md:pb-6">
+    <div className="min-h-screen bg-orange-100 overflow-x-hidden pb-24 md:pb-6">
       {/* Header */}
       <div className="bg-white border-b border-gray-200 px-4 py-3 sticky top-0 z-50 flex items-center gap-3">
         <button 
@@ -112,7 +112,7 @@ export default function UpdateReplyPage() {
                         key={i}
                         className={`w-4 h-4 ${
                           i < reviewData.rating
-                            ? "fill-[#ff8100] text-[#ff8100]"
+                            ? "fill-orange-500 text-orange-500"
                             : "text-gray-300"
                         }`}
                       />
@@ -152,7 +152,7 @@ export default function UpdateReplyPage() {
                 onChange={(e) => setReplyText(e.target.value)}
                 placeholder="Write your reply..."
                 disabled={!reviewData}
-                className="w-full min-h-[120px] bg-red-50 border-red-200 text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-[#ff8100] focus:border-[#ff8100] resize-none"
+                className="w-full min-h-[120px] bg-red-50 border-red-200 text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 resize-none"
                 rows={5}
               />
             </CardContent>
@@ -169,7 +169,7 @@ export default function UpdateReplyPage() {
             navigate("/restaurant/reviews")
           }}
           disabled={!reviewData}
-          className="w-full bg-[#ff8100] hover:bg-[#e67300] text-white font-semibold py-3 rounded-lg"
+          className="w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 rounded-lg"
         >
           Update Review
         </Button>

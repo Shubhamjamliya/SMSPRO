@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
+import getImageUrl from "@/shared/utils/getImageUrl";
 import securityAdminApi, { adminErrorMessage } from "../adminApi";
 import { AdminHeader, AdminPage, Badge, Pager, SEVERITY_LABEL, SEVERITY_TONE, Table, fmtDateTime, inputCls } from "../adminUi";
 
@@ -50,6 +51,19 @@ export default function SecurityAdminAlerts() {
             {a.alertNo} · {fmtDateTime(a.createdAt)}
           </p>
           {a.note ? <p className="mt-1 rounded bg-gray-50 px-2 py-1 text-xs text-gray-700">“{a.note}”</p> : null}
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+            {a.kind === "emergency" ? <Badge tone="red">Emergency button</Badge> : null}
+            {a.mapUrl ? (
+              <a href={a.mapUrl} target="_blank" rel="noreferrer" className="font-medium text-blue-700 hover:underline">
+                Location
+              </a>
+            ) : null}
+            {a.photoUrl ? (
+              <a href={getImageUrl(a.photoUrl)} target="_blank" rel="noreferrer">
+                <img src={getImageUrl(a.photoUrl)} alt="Photo from the scanner" className="h-12 w-12 rounded object-cover" />
+              </a>
+            ) : null}
+          </div>
         </div>
       ),
     },

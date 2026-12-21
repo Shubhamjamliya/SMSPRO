@@ -1,6 +1,6 @@
 import { useId } from "react"
 import { Link } from "react-router-dom"
-import { ChevronRight, Loader2, AlertCircle, Bike, Heart, Leaf, MapPin } from "lucide-react"
+import { ChevronRight, Loader2, AlertCircle, Mail } from "lucide-react"
 
 /**
  * Shared building blocks for the branded phone-OTP login screens
@@ -8,31 +8,95 @@ import { ChevronRight, Loader2, AlertCircle, Bike, Heart, Leaf, MapPin } from "l
  * supplies its own hero/background around <PhoneLoginCard />.
  */
 
+const COPPER_THEME = {
+  accent: "text-[#E8732C]",
+  link: "text-[#E8732C]",
+  focus: "focus-within:border-[#E8732C] focus-within:ring-[#E8732C]/15",
+  caret: "caret-[#E8732C]",
+  button: "bg-gradient-to-r from-[#F08A3E] via-[#E06A26] to-[#B9471A] shadow-[0_12px_28px_-10px_rgba(224,106,38,0.75)]",
+  bar: "from-[#F08A3E] to-[#B9471A]",
+}
+
+/** Every app shares the one copper look; the keys stay so callers can keep passing a theme. */
 export const LOGIN_THEMES = {
-  delivery: {
-    accent: "text-[#E8732C]",
-    link: "text-[#E8732C]",
-    focus: "focus-within:border-[#E8732C] focus-within:ring-[#E8732C]/15",
-    caret: "caret-[#E8732C]",
-    button: "bg-gradient-to-r from-[#F08A3E] via-[#E06A26] to-[#B9471A] shadow-[0_12px_28px_-10px_rgba(224,106,38,0.75)]",
-    bar: "from-[#F08A3E] to-[#B9471A]",
-  },
-  user: {
-    accent: "text-[#F2542D]",
-    link: "text-[#F2542D]",
-    focus: "focus-within:border-[#F7782F] focus-within:ring-[#F7782F]/15",
-    caret: "caret-[#F2542D]",
-    button: "bg-gradient-to-r from-[#FFA23A] via-[#F7782F] to-[#F2542D] shadow-[0_12px_28px_-10px_rgba(242,84,45,0.7)]",
-    bar: "from-[#FFA23A] to-[#F2542D]",
-  },
-  restaurant: {
-    accent: "text-[#D7141F]",
-    link: "text-[#D7141F]",
-    focus: "focus-within:border-[#D7141F] focus-within:ring-[#D7141F]/15",
-    caret: "caret-[#D7141F]",
-    button: "bg-gradient-to-r from-[#E8242C] via-[#D7141F] to-[#A50E17] shadow-[0_12px_28px_-10px_rgba(215,20,31,0.7)]",
-    bar: "from-[#E8242C] to-[#A50E17]",
-  },
+  delivery: COPPER_THEME,
+  user: COPPER_THEME,
+  restaurant: COPPER_THEME,
+  seller: COPPER_THEME,
+  admin: COPPER_THEME,
+}
+
+export const LOGIN_BG = "bg-[#140b07]"
+
+/** Dark copper background with glow, flowing ribbons and floating message tiles. */
+export function LoginBackdrop({ tiles = true }) {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[520px] h-[520px] rounded-full bg-[#E8732C]/25 blur-[110px]" />
+      <div className="absolute bottom-[-120px] -right-20 w-[380px] h-[380px] rounded-full bg-[#C2541F]/30 blur-[100px]" />
+      <svg className="absolute inset-0 w-full h-full" viewBox="0 0 400 860" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="login-rib" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#F3A06A" stopOpacity="0.55" />
+            <stop offset="1" stopColor="#7A2E10" stopOpacity="0.1" />
+          </linearGradient>
+        </defs>
+        <path d="M-40 120 C 80 60, 60 260, -20 340" stroke="url(#login-rib)" strokeWidth="38" fill="none" />
+        <path d="M440 520 C 320 560, 360 720, 440 760" stroke="url(#login-rib)" strokeWidth="44" fill="none" />
+        <path d="M-20 780 C 120 700, 280 860, 420 720 L420 900 L-20 900 Z" fill="#2a160c" />
+        <path d="M-20 790 C 120 710, 280 870, 420 730" stroke="#F3A06A" strokeOpacity="0.55" strokeWidth="1.5" fill="none" />
+        <path d="M60 170 Q 200 80 340 170" stroke="#E8732C" strokeOpacity="0.35" strokeDasharray="2 7" fill="none" />
+      </svg>
+      {tiles && (<>
+      <div className="absolute top-[11%] left-[7%] -rotate-12 w-12 h-12 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm flex items-center justify-center shadow-lg">
+        <Mail className="w-6 h-6 text-[#F3A06A]" />
+      </div>
+      <div className="absolute top-[9%] right-[7%] rotate-6 w-12 h-12 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm flex items-center justify-center shadow-lg">
+        <Mail className="w-6 h-6 text-[#F3A06A]" />
+      </div>
+      </>)}
+    </div>
+  )
+}
+
+/** Logo + wordmark + tagline block shown above the login card. */
+export function LoginBrandHeader({ companyName, compact = false, tagline = "Business Messaging Platform" }) {
+  return (
+    <div className={`relative z-10 flex flex-col items-center text-center px-5 ${compact ? "pt-8 pb-5" : "pt-14 pb-8"}`}>
+      <BrandLogo
+        companyName={companyName}
+        className={`${compact ? "w-14 h-14" : "w-24 h-24"} drop-shadow-[0_8px_24px_rgba(232,115,44,0.55)] transition-all`}
+      />
+      <BrandWordmark name={companyName} className="mt-3 text-3xl" baseClass="text-white" accentClass="text-[#E8732C]" />
+      {!compact && tagline && (
+        <p className="mt-2 text-[10px] font-medium tracking-[0.35em] uppercase text-white/60">{tagline}</p>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Full login screen frame: dark copper background, brand header, centred content, footer.
+ * Wrap a <PhoneLoginCard /> (or any custom login form) in it.
+ */
+export function LoginShell({ companyName, children, keyboardInset = 0, tagline, footer, className = "" }) {
+  return (
+    <div
+      className={`relative min-h-screen w-full overflow-hidden ${LOGIN_BG} flex flex-col ${className}`}
+      style={{ paddingBottom: keyboardInset ? keyboardInset + 24 : undefined }}
+    >
+      <LoginBackdrop />
+      <LoginBrandHeader companyName={companyName} compact={!!keyboardInset} tagline={tagline} />
+      <div className="relative z-10 flex-1 px-5">
+        <div className="mx-auto w-full max-w-md">{children}</div>
+      </div>
+      <p
+        className={`relative z-10 text-center text-[11px] text-white/50 py-6 tracking-[0.3em] uppercase ${keyboardInset ? "hidden" : ""}`}
+      >
+        {footer ?? `© ${new Date().getFullYear()} ${companyName || ""}`}
+      </p>
+    </div>
+  )
 }
 
 /** "SMS" + accented "PRO" style wordmark; accents a trailing "pro" if present. */
@@ -63,59 +127,32 @@ export function BrandLogo({ companyName, className = "w-16 h-16" }) {
   )
 }
 
-/** Warm food-themed background used by the customer (user) login screens. */
-export function UserLoginBackdrop() {
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-      <div className="absolute -top-14 -right-16 w-[230px] h-[230px] sm:w-[320px] sm:h-[320px] rounded-full overflow-hidden ring-8 ring-white/70 shadow-2xl">
-        <img src="/food/paneer_tikka_masala.png" alt="" className="w-full h-full object-cover scale-125" />
-      </div>
-      <div className="absolute top-[44%] -left-16 w-36 h-36 sm:w-44 sm:h-44 rounded-full overflow-hidden ring-[6px] ring-white/70 shadow-xl">
-        <img src="/food/chicken_biryani_deluxe.png" alt="" className="w-full h-full object-cover scale-125" />
-      </div>
-      <div className="absolute top-[30%] right-[-60px] w-56 h-56 rounded-full bg-[#FFD9A8]/50 blur-2xl" />
-      <span className="absolute top-[24%] left-[56%] w-3.5 h-3.5 rounded-full bg-[#F2542D] shadow" />
-      <Leaf className="absolute top-[12%] left-[52%] w-5 h-5 text-green-600/80 -rotate-12" />
-      <Leaf className="absolute top-[21%] right-[24%] w-6 h-6 text-green-600/80 rotate-45" />
-      <Heart className="absolute top-[24%] right-[8%] w-5 h-5 text-[#F2542D]/80" />
-      <Leaf className="absolute top-[58%] right-[5%] w-5 h-5 text-green-600/70 rotate-12" />
-      <MapPin className="absolute bottom-[20%] right-[8%] w-7 h-7 text-[#F2542D] fill-[#F2542D]/20" />
-      <img
-        src="/city_skyline_footer.png"
-        alt=""
-        className="absolute bottom-4 left-1/2 -translate-x-1/2 w-[620px] max-w-none opacity-25 mix-blend-multiply"
-      />
-      <svg className="absolute bottom-0 inset-x-0 w-full h-28" viewBox="0 0 400 120" preserveAspectRatio="none">
-        <path d="M0 60 C 120 15, 260 115, 400 45 L400 120 L0 120 Z" fill="#FFA23A" fillOpacity="0.8" />
-        <path d="M0 88 C 140 50, 270 125, 400 78 L400 120 L0 120 Z" fill="#F7782F" />
-      </svg>
-      <div className="absolute bottom-9 right-6 w-14 h-14 rounded-full bg-white shadow-lg flex items-center justify-center">
-        <Bike className="w-7 h-7 text-[#F2542D]" />
-      </div>
-    </div>
-  )
-}
+/** Shared class strings so every login form (phone, OTP, password) looks the same. */
+export const LOGIN_LABEL = "text-[11px] font-bold uppercase tracking-wider text-slate-600"
+export const LOGIN_FIELD =
+  "flex items-center h-14 rounded-2xl bg-white border border-slate-200 transition-all duration-200 focus-within:border-[#E8732C] focus-within:ring-4 focus-within:ring-[#E8732C]/15"
+export const LOGIN_INPUT =
+  "flex-1 min-w-0 h-full bg-transparent border-0 outline-none ring-0 shadow-none focus:ring-0 px-3 text-base font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 caret-[#E8732C]"
+export const LOGIN_OTP_BOX =
+  "h-14 min-w-0 flex-1 max-w-12 rounded-2xl bg-white border-2 border-slate-200 text-center text-2xl font-bold text-slate-900 outline-none transition-all focus:border-[#E8732C] focus:ring-4 focus:ring-[#E8732C]/15"
+export const LOGIN_BUTTON = `w-full h-[52px] rounded-2xl flex items-center justify-center gap-2 text-white font-semibold text-[15px] transition-all duration-200 ${COPPER_THEME.button} hover:brightness-105 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:brightness-100 disabled:active:scale-100`
 
-/** Logo, wordmark and "Good Food Brighter Days" headline for customer login. */
-export function UserLoginHero({ companyName, compact = false }) {
+/** Frosted white card with the "Welcome back" heading; wraps any login form. */
+export function LoginCard({ title = "Welcome", accent = "back", subtitle, children, className = "", showTopBar = false }) {
   return (
-    <div className={`relative z-10 w-full max-w-md mx-auto px-6 ${compact ? "pt-8 pb-5" : "pt-10 pb-7"}`}>
-      <div className="flex flex-col items-start">
-        <BrandLogo companyName={companyName} className="w-14 h-14" />
-        <BrandWordmark name={companyName} className="mt-1 text-lg" accentClass="text-[#F2542D]" />
-      </div>
-      {!compact && (
-        <>
-          <h2 className="mt-6 text-[34px] leading-[1.05] font-extrabold tracking-tight text-slate-900">
-            Good Food
-            <br />
-            <span className="italic text-[#F2542D]">Brighter</span> Days
-          </h2>
-          <p className="mt-3 max-w-[15rem] text-sm text-slate-600 leading-relaxed">
-            Order your favorite food from top restaurants near you
-          </p>
-        </>
+    <div
+      className={`relative w-full rounded-[28px] bg-white/90 backdrop-blur-xl border border-white/70 shadow-[0_24px_60px_-20px_rgba(60,20,0,0.35)] px-6 pt-8 pb-7 sm:px-8 ${className}`}
+    >
+      {showTopBar && (
+        <span className={`absolute top-3 left-1/2 -translate-x-1/2 h-1 w-14 rounded-full bg-gradient-to-r ${COPPER_THEME.bar}`} />
       )}
+      <div className="text-center mb-7">
+        <h1 className="text-[28px] sm:text-[32px] font-extrabold tracking-tight text-slate-900 leading-tight">
+          {title} {accent && <span className={COPPER_THEME.accent}>{accent}</span>}
+        </h1>
+        {subtitle && <p className="mt-1.5 text-sm text-slate-500">{subtitle}</p>}
+      </div>
+      {children}
     </div>
   )
 }

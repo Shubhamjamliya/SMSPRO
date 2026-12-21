@@ -56,7 +56,7 @@ export default function ChatDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f6e9dc] flex flex-col overflow-hidden">
+    <div className="min-h-screen bg-orange-100 flex flex-col overflow-hidden">
       {/* Header */}
       <div className="bg-white border-b border-gray-200 px-4 py-4 md:py-3 flex items-center gap-4 rounded-b-3xl md:rounded-b-none fixed top-0 left-0 right-0 z-50">
         <button
@@ -66,7 +66,7 @@ export default function ChatDetailPage() {
           <ArrowLeft className="w-5 h-5 text-gray-600" />
         </button>
         <div className="flex-1 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-[#ff8100] flex items-center justify-center flex-shrink-0">
+          <div className="w-10 h-10 rounded-full bg-orange-500 flex items-center justify-center flex-shrink-0">
             <span className="text-white font-semibold text-sm">SF</span>
           </div>
           <div className="flex-1 min-w-0">
@@ -105,7 +105,7 @@ export default function ChatDetailPage() {
             <div
               className={`max-w-[75%] md:max-w-[60%] rounded-2xl px-4 py-2.5 ${
                 msg.sender === "me"
-                  ? "bg-[#ff8100] text-white rounded-br-sm"
+                  ? "bg-orange-500 text-white rounded-br-sm"
                   : "bg-white text-gray-900 rounded-bl-sm shadow-sm"
               }`}
             >
@@ -136,13 +136,13 @@ export default function ChatDetailPage() {
                 handleSend()
               }
             }}
-            className="flex-1 rounded-full border border-gray-200 focus:border-[#ff8100] focus:ring-1 focus:ring-[#ff8100]"
+            className="flex-1 rounded-full border border-gray-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-500"
           />
           <motion.div whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}>
             <Button
               onClick={handleSend}
               disabled
-              className="rounded-full bg-[#ff8100] hover:bg-[#e67300] text-white p-2.5 w-10 h-10 flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="rounded-full bg-orange-500 hover:bg-orange-600 text-white p-2.5 w-10 h-10 flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Send className="w-5 h-5" />
             </Button>

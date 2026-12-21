@@ -137,7 +137,7 @@ export const CustomerDetailsSection = memo(function CustomerDetailsSection({ mod
             {model.customer.phone ? (
               <a
                 href={`tel:${model.customer.phone}`}
-                className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#FF6A00]"
+                className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-orange-500"
               >
                 <Phone className="h-3.5 w-3.5" />
                 {model.customer.phone}
@@ -297,9 +297,9 @@ export const RestaurantEarningsSection = memo(function RestaurantEarningsSection
       title="Restaurant earnings"
       subtitle="How your payout is calculated for this order"
       icon={Wallet}
-      className="border-[#FF6A00]/20"
+      className="border-orange-500/20"
     >
-      <div className="mb-3 rounded-xl bg-gradient-to-br from-[#FF6A00] to-[#ff8a3d] p-4 text-white">
+      <div className="mb-3 rounded-xl bg-gradient-to-br from-orange-500 to-orange-400 p-4 text-white">
         <p className="text-[11px] font-bold uppercase tracking-wide text-white/80">
           Net restaurant earnings
         </p>
@@ -346,7 +346,7 @@ export const DeliveryInfoSection = memo(function DeliveryInfoSection({ delivery 
       <div className="space-y-3">
         {hasPartner ? (
           <div className="flex items-start gap-3 rounded-xl bg-gray-50/80 p-3 dark:bg-gray-900/50">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#FF6A00] shadow-sm dark:bg-[#111]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-orange-500 shadow-sm dark:bg-[#111]">
               <Bike className="h-4.5 w-4.5" />
             </div>
             <div className="min-w-0">
@@ -356,7 +356,7 @@ export const DeliveryInfoSection = memo(function DeliveryInfoSection({ delivery 
               {delivery.partnerPhone ? (
                 <a
                   href={`tel:${delivery.partnerPhone}`}
-                  className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-[#FF6A00]"
+                  className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-orange-500"
                 >
                   <Phone className="h-3.5 w-3.5" />
                   {delivery.partnerPhone}

@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, RefreshCw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** Small admin kit for QR Security, in the same neutral style as the other admin modules. */
@@ -153,6 +153,39 @@ export function Pager({ page, total, limit, onPage }) {
         <ChevronRight className="h-4 w-4" />
       </button>
     </div>
+  );
+}
+
+export function Modal({ title, subtitle, onClose, children, footer, wide = false }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-0 sm:items-center sm:p-4" onClick={onClose}>
+      <div
+        className={cn("flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white sm:rounded-2xl", wide ? "max-w-3xl" : "max-w-lg")}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4">
+          <div>
+            <h2 className="text-base font-bold text-gray-900">{title}</h2>
+            {subtitle ? <p className="mt-0.5 text-xs text-gray-500">{subtitle}</p> : null}
+          </div>
+          <button type="button" onClick={onClose} className={`${btnOutline} h-8 w-8 px-0`} aria-label="Close">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {footer ? <div className="flex flex-wrap justify-end gap-2 border-t border-gray-100 px-5 py-3">{footer}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+export function Field({ label, hint, children, className }) {
+  return (
+    <label className={cn("block text-sm font-semibold text-gray-700", className)}>
+      {label}
+      {hint ? <span className="ml-1 font-normal text-gray-400">{hint}</span> : null}
+      <div className="mt-1">{children}</div>
+    </label>
   );
 }
 

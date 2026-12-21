@@ -18,15 +18,20 @@ const schema = z.object({
   otp: z
     .string()
     .length(4, "OTP must be exactly 4 digits")
-    .regex(/^\d{4}$/, "OTP must be numeric and exactly 4 digits"),
+    .regex(/^\d{4}$/, "OTP must be numeric and exactly 4 digits")
+    .optional(),
+  // Phone OTP through Firebase: the client sends the Firebase ID token instead of the code.
+  firebaseToken: z.string().min(20).max(4096).optional(),
   ref: z.string().trim().max(64).optional().or(z.literal("")),
   fcmToken: z.string().optional(),
   platform: z.enum(["web", "mobile"]).optional(),
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(100).optional(),
 });
 
+const schemaWithProof = schema.refine((v) => v.otp || v.firebaseToken, { message: "OTP is required" });
+
 export const validateUserOtpVerifyDto = (body) => {
-  const result = schema.safeParse(body);
+  const result = schemaWithProof.safeParse(body);
   if (!result.success) {
     throw new ValidationError(result.error.errors[0].message);
   }

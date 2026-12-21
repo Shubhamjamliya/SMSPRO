@@ -41,7 +41,7 @@ export default function RatingsReviews() {
         <div className="flex-1 min-w-0">
           <p className="text-sm font-bold text-gray-900 dark:text-white">Your restaurant rating</p>
           <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">Based on customer orders</p>
-          <button className="mt-2 text-xs font-semibold text-[#FF6A00] flex items-center gap-1">
+          <button className="mt-2 text-xs font-semibold text-orange-500 flex items-center gap-1">
             <MessageSquare className="w-3 h-3" strokeWidth={2} />
             View all reviews
           </button>
@@ -98,7 +98,7 @@ export default function RatingsReviews() {
             <div className="grid grid-cols-2 gap-3">
               <button
                 onClick={() => setFeedback("helpful")}
-                className="flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 border-[#FF6A00]/30 bg-[#FF6A00]/5 text-[#FF6A00] text-sm font-semibold hover:bg-[#FF6A00]/10 transition-colors"
+                className="flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 border-orange-500/30 bg-orange-500/5 text-orange-500 text-sm font-semibold hover:bg-orange-500/10 transition-colors"
               >
                 <ThumbsUp className="w-4 h-4" strokeWidth={2} />
                 Yes, helpful
@@ -120,7 +120,7 @@ export default function RatingsReviews() {
         ) : (
           <div className="text-center">
             <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Sorry to hear that. Need more help?</p>
-            <button className="h-10 px-5 bg-[#FF6A00] text-white text-sm font-semibold rounded-xl">
+            <button className="h-10 px-5 bg-orange-500 text-white text-sm font-semibold rounded-xl">
               Contact Support
             </button>
           </div>

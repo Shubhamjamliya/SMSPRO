@@ -703,7 +703,7 @@ export default function DaySlots() {
         {dayData.slots.length < 3 && (
           <button
             onClick={addSlot}
-            className="w-full text-[#FF6A00] hover:text-[#e05e00] text-sm font-medium py-3 transition-colors"
+            className="w-full text-orange-500 hover:text-orange-600 text-sm font-medium py-3 transition-colors"
           >
             + Add time slot
           </button>
@@ -719,7 +719,7 @@ export default function DaySlots() {
               id="copy-to-all"
               checked={copyToAllDays}
               onCheckedChange={setCopyToAllDays}
-              className="w-5 h-5 border-2 border-gray-300 rounded data-[state=checked]:bg-[#FF6A00] data-[state=checked]:border-[#FF6A00]"
+              className="w-5 h-5 border-2 border-gray-300 rounded data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500"
             />
             <label
               htmlFor="copy-to-all"
@@ -737,7 +737,7 @@ export default function DaySlots() {
           {/* Save Button */}
           <Button
             onClick={handleSave}
-            className="w-full bg-[#FF6A00] hover:bg-[#e05e00] text-white font-semibold py-3 rounded-xl"
+            className="w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 rounded-xl"
           >
             Save
           </Button>

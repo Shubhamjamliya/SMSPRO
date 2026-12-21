@@ -90,6 +90,7 @@ export const MODULE_PERMISSION_CATALOG = {
     keys: [
       'security::dashboard',
       'security::tags',
+      'security::orgs',
       'security::alerts',
       // Abuse reports show which owners are being harassed through their
       // stickers; keep this to trust & safety staff.

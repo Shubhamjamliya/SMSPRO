@@ -1217,12 +1217,14 @@ export const verifySellerOtpController = async (req, res) => {
   try {
     const phone = str(req.body?.phone);
     const otp = str(req.body?.otp);
+    // Phone OTP through Firebase: the client sends the Firebase ID token instead of the code.
+    const firebaseToken = str(req.body?.firebaseToken);
 
-    if (!phone || !otp) {
+    if (!phone || (!otp && !firebaseToken)) {
       return sendError(res, 400, "Phone and OTP are required");
     }
 
-    const verification = await verifyOtp(phone, otp);
+    const verification = await verifyOtp(phone, otp, { firebaseToken });
     if (!verification.valid) {
       return sendError(
         res,

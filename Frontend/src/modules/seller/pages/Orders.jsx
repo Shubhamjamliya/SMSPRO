@@ -1167,9 +1167,9 @@ const Orders = () => {
                   className="border-none shadow-sm ring-1 ring-slate-100 p-0 overflow-hidden group bg-white"
                   gradientColor={
                     stat.bg.includes("orange")
-                      ? "#eef2ff"
+                      ? "#FBF7EC"
                       : stat.bg.includes("amber")
-                        ? "#fffbeb"
+                        ? "#FBF7EC"
                         : stat.bg.includes("emerald")
                           ? "#ecfdf5"
                           : "#fff1f2"

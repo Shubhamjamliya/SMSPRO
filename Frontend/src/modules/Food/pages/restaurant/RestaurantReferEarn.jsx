@@ -93,7 +93,7 @@ export default function RestaurantReferEarn() {
 
       <div className="max-w-lg mx-auto px-4 py-4 space-y-4">
         {/* Hero card */}
-        <div className="bg-gradient-to-br from-[#FF6A00] to-[#e05e00] rounded-2xl p-5 text-white">
+        <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl p-5 text-white">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">
               <Gift className="w-5 h-5 text-white" strokeWidth={2} />
@@ -109,7 +109,7 @@ export default function RestaurantReferEarn() {
           <button
             onClick={handleShare}
             disabled={!referralLink}
-            className="w-full h-11 bg-white text-[#FF6A00] font-bold text-sm rounded-xl disabled:opacity-50 flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
+            className="w-full h-11 bg-white text-orange-500 font-bold text-sm rounded-xl disabled:opacity-50 flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
           >
             <Share2 className="w-4 h-4" strokeWidth={2.5} />
             Share Referral Link
@@ -124,7 +124,7 @@ export default function RestaurantReferEarn() {
             { icon: Wallet,       label: "Earned",    value: `₹${stats.totalReferralEarnings}` },
           ].map(({ icon: Icon, label, value }) => (
             <div key={label} className="bg-white dark:bg-[#111] rounded-2xl border border-gray-100 dark:border-gray-800 p-3 text-center">
-              <Icon className="w-4 h-4 text-[#FF6A00] mx-auto mb-1.5" strokeWidth={2} />
+              <Icon className="w-4 h-4 text-orange-500 mx-auto mb-1.5" strokeWidth={2} />
               <p className="text-xs text-gray-400 dark:text-gray-500">{label}</p>
               <p className="text-lg font-bold text-gray-900 dark:text-white mt-0.5">{value}</p>
             </div>

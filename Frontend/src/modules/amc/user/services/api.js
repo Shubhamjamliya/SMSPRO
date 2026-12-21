@@ -64,6 +64,9 @@ const amcApi = {
   getMySubscription: async (id) => unwrap(await axiosInstance.get(`/amc/subscriptions/${id}`))?.subscription,
   /** Re-open checkout for a purchase that was started but not paid. */
   getSubscriptionPayment: async (id) => unwrap(await axiosInstance.post(`/amc/subscriptions/${id}/payment`)),
+  /** Drop a booking that has not been paid for yet. */
+  cancelSubscription: async (id, reason = "") =>
+    unwrap(await axiosInstance.post(`/amc/subscriptions/${id}/cancel`, { reason }))?.subscription,
   verifySubscriptionPayment: async (id, body) =>
     unwrap(await axiosInstance.post(`/amc/subscriptions/${id}/verify-payment`, body))?.subscription,
 

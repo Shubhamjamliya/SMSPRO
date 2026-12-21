@@ -3,10 +3,9 @@ import { useNavigate, Link, useLocation } from '../../../lib/router';
 import { FiPhone, FiArrowRight, FiChevronLeft, FiLock, FiEye, FiEyeOff, FiCheckCircle, FiX } from 'react-icons/fi';
 import { toast } from 'react-hot-toast';
 import { sendOTP, verifyLogin } from '../services/authService';
-import Logo from '../../../components/common/Logo';
 import BackToVendorAppsButton from '@common/components/BackToVendorAppsButton';
+import { LoginShell } from '@common/components/auth/BrandLogin';
 import LogoLoader from '../../../components/common/LogoLoader';
-import loginIllustration from '../../../assets/images/loginpage.png';
 
 import { z } from "zod";
 
@@ -249,32 +248,19 @@ const VendorLogin = () => {
   }
 
   return (
-    <div className="min-h-[100dvh] flex flex-col justify-start md:justify-center md:py-12 md:px-6 lg:px-8 relative overflow-x-hidden font-['Montserrat'] bg-[#F4F5F8] md:bg-gray-100 text-gray-900">
-      <div className="w-full max-w-md mx-auto md:rounded-3xl md:shadow-2xl overflow-hidden flex flex-col min-h-[100dvh] md:min-h-0 relative animate-fade-in bg-white border-0 md:border md:border-gray-100">
-        
-        {step === 'phone' && <BackToVendorAppsButton />}
-
-        {/* Top Section: Header Banner with Illustration */}
-        <div className="w-full h-[220px] relative flex items-center justify-center select-none border-b border-gray-100 overflow-hidden bg-[#F4F5F8]">
-          <img 
-            src={loginIllustration} 
-            alt="Service Provider Sign In" 
-            loading="eager"
-            fetchPriority="high"
-            className="w-full h-full object-cover scale-105 transition-all duration-300" 
-            style={{ transform: 'scale(1.05)' }}
-          />
-        </div>
+    <LoginShell companyName={__hsBrandName()} tagline="Service Provider Partner">
+      {step === 'phone' && <BackToVendorAppsButton />}
+      <div className="relative w-full rounded-[28px] bg-white/90 backdrop-blur-xl border border-white/70 shadow-[0_24px_60px_-20px_rgba(60,20,0,0.35)] overflow-hidden">
 
         {/* Bottom Section: Form Fields */}
-        <div className="flex-1 bg-white px-7 py-6 flex flex-col justify-between">
+        <div className="flex-1 px-6 pt-8 pb-6 sm:px-8 flex flex-col justify-between">
           <div>
-            <h2 className="text-xl font-bold text-gray-900 tracking-tight">
+            <h2 className="text-center text-2xl font-extrabold text-slate-900 tracking-tight leading-tight">
               {step === 'phone'
                 ? 'Service Provider Sign In'
                 : 'Verify Identity'}
             </h2>
-            <p className="mt-1 text-xs text-gray-500 font-normal">
+            <p className="mt-1.5 text-center text-sm text-slate-500 font-normal">
               {step === 'phone'
                 ? 'Manage your services and bookings'
                 : `We've sent a 6-digit code to ${phoneNumber}`
@@ -289,7 +275,7 @@ const VendorLogin = () => {
                     <label htmlFor="phone" className="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
                       Phone Number
                     </label>
-                    <div className="relative rounded-2xl border border-gray-200 overflow-hidden focus-within:border-[#FF6A00] focus-within:ring-1 focus-within:ring-[#FF6A00] transition-all">
+                    <div className="relative rounded-2xl bg-white border border-slate-200 overflow-hidden focus-within:border-[#E8732C] focus-within:ring-4 focus-within:ring-[#E8732C]/15 transition-all">
                       <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                         <span className="text-gray-500 font-medium text-sm border-r border-gray-200 pr-3">+91</span>
                       </div>
@@ -328,7 +314,7 @@ const VendorLogin = () => {
                   <button
                     type="submit"
                     disabled={isLoading || phoneNumber.length < 10}
-                    className="w-full py-3 bg-[#FF6A00] hover:bg-[#E85D04] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-2xl transition-all duration-300 text-center flex justify-center items-center gap-2 shadow-lg shadow-[#FF6A00]/20 cursor-pointer active:scale-[0.98]"
+                    className="w-full py-3 bg-gradient-to-r from-[#F08A3E] via-[#E06A26] to-[#B9471A] hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-2xl transition-all duration-300 text-center flex justify-center items-center gap-2 shadow-[0_12px_28px_-10px_rgba(224,106,38,0.75)] cursor-pointer active:scale-[0.98]"
                   >
                     {isLoading ? (
                       <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -360,7 +346,7 @@ const VendorLogin = () => {
                           value={digit}
                           onChange={(e) => handleOtpChange(index, e.target.value)}
                           onKeyDown={(e) => handleOtpKeyDown(index, e)}
-                          className="w-full h-11 text-center text-lg font-semibold bg-[#FFF5F5] border border-[#FCD7D9] rounded-xl focus:bg-white focus:border-[#FF6A00] focus:ring-1 focus:ring-[#FF6A00] outline-none transition-all text-[#FF6A00]"
+                          className="w-full h-11 text-center text-lg font-semibold bg-white border-2 border-slate-200 rounded-xl focus:bg-white focus:border-[#E8732C] focus:ring-1 focus:ring-[#E8732C] outline-none transition-all text-[#E8732C]"
                         />
                       ))}
                     </div>
@@ -376,7 +362,7 @@ const VendorLogin = () => {
                         setStep('phone');
                         setResendTimer(0);
                       }}
-                      className="flex items-center text-gray-500 hover:text-[#FF6A00] transition-colors gap-0.5 cursor-pointer"
+                      className="flex items-center text-gray-500 hover:text-[#E8732C] transition-colors gap-0.5 cursor-pointer"
                     >
                       <FiChevronLeft /> Edit number
                     </button>
@@ -400,7 +386,7 @@ const VendorLogin = () => {
                         }
                       }}
                       disabled={isLoading || resendTimer > 0}
-                      className="text-[#FF6A00] hover:text-[#E85D04] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      className="text-[#E8732C] hover:text-[#D2611F] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
                       {resendTimer > 0
                         ? `Resend in ${Math.floor(resendTimer / 60)}:${String(resendTimer % 60).padStart(2, '0')}`
@@ -411,7 +397,7 @@ const VendorLogin = () => {
                   <button
                     type="submit"
                     disabled={isLoading || otp.join('').length !== 6}
-                    className="w-full py-3 bg-[#FF6A00] hover:bg-[#E85D04] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-2xl transition-all duration-300 text-center flex justify-center items-center gap-2 shadow-lg shadow-[#FF6A00]/20 cursor-pointer active:scale-[0.98]"
+                    className="w-full py-3 bg-gradient-to-r from-[#F08A3E] via-[#E06A26] to-[#B9471A] hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-2xl transition-all duration-300 text-center flex justify-center items-center gap-2 shadow-[0_12px_28px_-10px_rgba(224,106,38,0.75)] cursor-pointer active:scale-[0.98]"
                   >
                     {isLoading ? (
                       <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -432,7 +418,7 @@ const VendorLogin = () => {
             {step === 'phone' && (
               <p className="text-center text-xs text-gray-500 font-medium">
                 Don't have a vendor account?{' '}
-                <Link to="/vendor/signup" state={{ phone: phoneNumber }} className="text-[#FF6A00] hover:text-[#E85D04] font-semibold transition-colors">
+                <Link to="/vendor/signup" state={{ phone: phoneNumber }} className="text-[#E8732C] hover:text-[#D2611F] font-semibold transition-colors">
                   Register Now
                 </Link>
               </p>
@@ -447,8 +433,7 @@ const VendorLogin = () => {
         </div>
 
       </div>
-
-    </div>
+    </LoginShell>
   );
 };
 

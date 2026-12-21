@@ -315,33 +315,72 @@ const Withdrawals = () => {
                             />
                         </div>
                     </div>
-                    <div className="overflow-x-auto">
+                    {/* Mobile: one card per request */}
+                    <div className="md:hidden divide-y divide-slate-100">
+                        {filteredHistory.length === 0 ? (
+                            <p className="px-4 py-12 text-center text-slate-600 text-sm font-medium">
+                                {withdrawalHistory.length === 0 ? "No withdrawal requests yet." : "No matches for your search."}
+                            </p>
+                        ) : paginatedHistory.map((item, idx) => (
+                            <div key={item.id || item.ref || item.reference || `wd-m-${idx}`} className="px-4 py-3.5">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="truncate text-sm font-black text-slate-900">{item.id}</p>
+                                        <p className="text-xs font-semibold text-slate-600 mt-0.5">{item.date} • {item.time}</p>
+                                    </div>
+                                    <p className="shrink-0 text-base font-black text-slate-900">₹{Math.abs(item.amount).toLocaleString()}</p>
+                                </div>
+                                <div className="mt-2.5 flex items-center justify-between gap-3">
+                                    <div className="flex min-w-0 items-center gap-2">
+                                        <Badge
+                                            variant={item.status === 'Settled' ? 'success' : (item.status === 'Pending' || item.status === 'Processing') ? 'warning' : 'danger'}
+                                            className="shrink-0 text-[10px] font-black px-2 py-0.5 rounded-lg"
+                                        >
+                                            {item.status}
+                                        </Badge>
+                                        {item.customer && <span className="truncate text-xs font-semibold text-slate-500">{item.customer}</span>}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleDownloadReceipt(item)}
+                                        className="shrink-0 h-9 px-3 rounded-lg text-xs font-bold text-primary bg-primary/5 flex items-center gap-1.5"
+                                    >
+                                        Receipt <Download className="h-3.5 w-3.5" />
+                                    </button>
+                                </div>
+                                {item.reason && <p className="mt-2 text-xs font-semibold text-rose-600">{item.reason}</p>}
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* Table (tablet and up) */}
+                    <div className="hidden md:block overflow-x-auto">
                         <table className="w-full text-left min-w-[640px]">
                             <thead>
                                 <tr className="bg-slate-50/50">
-                                    <th className="px-8 py-4 text-xs font-black text-slate-600 uppercase tracking-widest">Request Details</th>
-                                    <th className="px-8 py-4 text-xs font-black text-slate-600 uppercase tracking-widest">Amount</th>
-                                    <th className="px-8 py-4 text-xs font-black text-slate-600 uppercase tracking-widest text-center">Status</th>
-                                    <th className="px-8 py-4 text-xs font-black text-slate-600 uppercase tracking-widest text-right">Method</th>
+                                    <th className="px-6 py-4 text-xs font-black text-slate-600 uppercase tracking-widest">Request Details</th>
+                                    <th className="px-6 py-4 text-xs font-black text-slate-600 uppercase tracking-widest">Amount</th>
+                                    <th className="px-6 py-4 text-xs font-black text-slate-600 uppercase tracking-widest text-center">Status</th>
+                                    <th className="px-6 py-4 text-xs font-black text-slate-600 uppercase tracking-widest text-right">Method</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50">
                                 {filteredHistory.length === 0 ? (
                                     <tr>
-                                        <td colSpan={4} className="px-8 py-12 text-center text-slate-600 text-sm font-medium">
+                                        <td colSpan={4} className="px-6 py-12 text-center text-slate-600 text-sm font-medium">
                                             {withdrawalHistory.length === 0 ? "No withdrawal requests yet." : "No matches for your search."}
                                         </td>
                                     </tr>
                                 ) : paginatedHistory.map((item, idx) => (
                                     <tr key={item.id || item.ref || item.reference || `wd-${idx}`} className="group hover:bg-slate-50/50 transition-all">
-                                        <td className="px-8 py-5">
+                                        <td className="px-6 py-5">
                                             <p className="text-sm font-black text-slate-900">{item.id}</p>
                                             <p className="text-xs font-bold text-slate-600 mt-0.5 uppercase tracking-tighter">{item.date} • {item.time}</p>
                                         </td>
-                                        <td className="px-8 py-5">
+                                        <td className="px-6 py-5">
                                             <p className="text-sm font-black text-slate-900">₹{Math.abs(item.amount).toLocaleString()}</p>
                                         </td>
-                                        <td className="px-8 py-5 text-center">
+                                        <td className="px-6 py-5 text-center">
                                             <Badge
                                                 variant={item.status === 'Settled' ? 'success' : (item.status === 'Pending' || item.status === 'Processing') ? 'warning' : 'danger'}
                                                 className="text-[8px] font-black px-2.5 py-0.5 uppercase tracking-widest rounded-lg"
@@ -351,7 +390,7 @@ const Withdrawals = () => {
                                             </Badge>
                                             {item.reason && <p className="text-[9px] text-rose-500 font-bold mt-1 uppercase italic">{item.reason}</p>}
                                         </td>
-                                        <td className="px-8 py-5 text-right">
+                                        <td className="px-6 py-5 text-right">
                                             <p className="text-xs font-bold text-slate-600">{item.customer}</p>
                                             <button
                                                 type="button"

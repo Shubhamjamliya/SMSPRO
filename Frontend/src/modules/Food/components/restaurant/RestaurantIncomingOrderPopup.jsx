@@ -148,7 +148,7 @@ const paymentStatusMeta = (status, method) => {
     return { label: "Paid", className: "bg-green-50 text-green-700 border-green-200" };
   }
   if (s === "refunded") {
-    return { label: "Refunded", className: "bg-purple-50 text-purple-700 border-purple-200" };
+    return { label: "Refunded", className: "bg-slate-50 text-slate-700 border-slate-200" };
   }
   if (["failed", "cancelled"].includes(s)) {
     return { label: "Failed", className: "bg-red-50 text-red-700 border-red-200" };
@@ -236,7 +236,7 @@ function Section({ title, icon: Icon, children }) {
   return (
     <section className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
       <div className="px-3 py-2.5 border-b border-gray-100 flex items-center gap-2 bg-gray-50/80">
-        {Icon ? <Icon className="w-3.5 h-3.5 text-[#FF6A00]" /> : null}
+        {Icon ? <Icon className="w-3.5 h-3.5 text-orange-500" /> : null}
         <h4 className="text-[11px] font-bold uppercase tracking-wider text-gray-700">
           {title}
         </h4>
@@ -604,7 +604,7 @@ export default function RestaurantIncomingOrderPopup() {
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
-              <div className="bg-[#FF6A00] px-5 py-4 flex justify-between items-center text-white border-b border-red-600/20 shrink-0">
+              <div className="bg-orange-500 px-5 py-4 flex justify-between items-center text-white border-b border-red-600/20 shrink-0">
                 <div className="min-w-0">
                   <p className="text-white/90 text-[10px] font-bold uppercase tracking-widest mb-0.5">
                     Incoming Order
@@ -662,10 +662,10 @@ export default function RestaurantIncomingOrderPopup() {
                       <Calendar className="w-4 h-4 text-green-600" />
                     </div>
                     <div>
-                      <p className="text-[10px] font-bold text-[#FF6A00] uppercase tracking-wider">
+                      <p className="text-[10px] font-bold text-orange-500 uppercase tracking-wider">
                         Scheduled Order
                       </p>
-                      <p className="text-sm font-bold text-[#FF6A00]">
+                      <p className="text-sm font-bold text-orange-500">
                         For {formatDateTime(order.scheduledAt)}
                       </p>
                     </div>
@@ -1093,7 +1093,7 @@ export default function RestaurantIncomingOrderPopup() {
                     lockedLabel="Accepting..."
                     onConfirm={handleAccept}
                     disabled={isAcceptingOrder}
-                    color="bg-[#FF6A00]"
+                    color="bg-orange-500"
                     successLabel="Accepted ✓"
                     timeProgress={(countdown / AUTO_ACCEPT_SECONDS) * 100}
                   />
@@ -1101,7 +1101,7 @@ export default function RestaurantIncomingOrderPopup() {
                     type="button"
                     onClick={() => setShowRejectPopup(true)}
                     disabled={isAcceptingOrder}
-                    className="w-full py-3 bg-white border border-[#FF6A00]/20 text-[#FF6A00] rounded-xl font-bold text-sm hover:bg-red-50 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full py-3 bg-white border border-orange-500/20 text-orange-500 rounded-xl font-bold text-sm hover:bg-red-50 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Reject Order
                   </button>
