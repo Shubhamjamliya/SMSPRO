@@ -135,6 +135,6 @@ dist
 branch_structure.json
 
 # Release builds are too large for git; see releases/README.md
-# releases/*.apk
-# releases/*.aab
-# config.bat
+releases/*.apk
+releases/*.aab
+config.bat

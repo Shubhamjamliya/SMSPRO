@@ -17,6 +17,21 @@ The signing key is managed by EAS (`eas credentials`). Register the SHA-1 above 
 
 Rebuild: in `mobile-user/`, run `eas build --platform android --profile production`. The Maps key (`EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`) and `GOOGLE_SERVICES_JSON` come from the project's EAS environment variables, not from git.
 
+## SMSPRO delivery app 1.0.2 (Android, test build)
+
+| | |
+|---|---|
+| File | `SMSPRO-delivery-v1.0.2.apk` (62 MB, arm64-v8a + armeabi-v7a only) |
+| Package | `com.smspro.driver`, version 1.0.2 (code 3); installs as an update over 1.0.1 |
+| Built | 21 Dec 2026, local Gradle `assembleRelease` on Windows |
+| Server | `https://smsproventure.tech` |
+| SHA-256 (file) | `cccfb449bf8b6eeaf1aadc30e101890d20144c8ca14d124a7d8cd9bf4751752b` |
+| Signing key SHA-1 | `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25` (Android debug keystore) |
+
+Changes since 1.0.1: pull-to-refresh on cash limit, deductions, pocket statement, ticket detail, bank details (not while editing), ID card, verification status and the policy pages; a refresh button in the map header that reloads profile, wallet, notifications and nearby requests, plus pull-to-refresh on the request list.
+
+Same rebuild steps and debug-keystore caveat as 1.0.1 below.
+
 ## SMSPRO delivery app 1.0.1 (Android, test build)
 
 | | |
