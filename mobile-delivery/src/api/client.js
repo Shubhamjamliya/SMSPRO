@@ -19,6 +19,7 @@ export async function setActiveRole(role) {
 
 export const getActiveRole = () => activeRole;
 export const getAccessToken = () => accessToken;
+export const getRefreshToken = () => refreshToken;
 
 export async function setTokens(next) {
   if (!activeRole) return;
