@@ -30,7 +30,7 @@ import { getSettings } from './settings.service.js';
 import { planForContract, settleAmcPayouts } from '../../amc/services/amcPayout.service.js';
 import { AmcVisit } from '../../amc/models/amcVisit.model.js';
 import { resolveCommissionRule } from './commission.service.js';
-import { notifyAdmins } from './notify.service.js';
+import { notifyAdmins, tellCustomer } from './notify.service.js';
 import { recordLedgerEntry, recomputeProjectTotals } from './paymentLedger.service.js';
 import {
   buildSchedule, getPendingCashTotal, assertPayableNow, validateNewPlan, amcPaymentLock,
@@ -326,6 +326,12 @@ const applyFundingHold = async (project, { customerId, requested, reference, met
     }
     project.lastActivityAt = new Date();
     await project.save();
+
+    tellCustomer(project, {
+      title: 'Payment received',
+      message: `₹${requested.toLocaleString('en-IN')} is received and held safely for ${project.projectNumber}.`,
+      metadata: { amount: requested },
+    });
 
     // AMC: the contractor's upfront share is earned the moment the advance is in.
     if (project.segment === 'amc') await settleAmcPayouts(project._id);
@@ -958,6 +964,11 @@ export const holdProject = async (projectId, reason, reqUser = null) => {
     after: { reason: project.onHoldReason },
     performedBy: performer,
   });
+  tellCustomer(project, {
+    title: 'Your project is on hold',
+    message: `${project.projectNumber} is on hold.`
+      + (project.onHoldReason ? ` Reason: ${project.onHoldReason}` : ''),
+  });
   return project.toObject();
 };
 
@@ -1099,6 +1110,12 @@ export const reassignContractor = async (projectId, {
     },
   });
 
+  tellCustomer(project, {
+    title: 'Your project has a new contractor',
+    message: `${incoming.businessName} is now the contractor for ${project.projectNumber}. `
+      + `Reason: ${trimmedReason}. The project is on hold until work restarts.`,
+  });
+
   return {
     project: project.toObject(),
     stagesTransferred: transferable.length,
@@ -1124,6 +1141,10 @@ export const resumeProject = async (projectId, reqUser = null) => {
     entityId: project._id,
     action: 'project.resumed',
     performedBy: performer,
+  });
+  tellCustomer(project, {
+    title: 'Your project has resumed',
+    message: `${project.projectNumber} is active again.`,
   });
   return project.toObject();
 };
@@ -1219,6 +1240,13 @@ export const cancelProject = async (projectId, reason, reqUser = null) => {
     action: 'project.cancelled',
     after: { reason: project.cancelledReason, returnedToCustomer: held, returnedToWallet, cashToReturn },
     performedBy: performer,
+  });
+  tellCustomer(project, {
+    title: 'Your project was cancelled',
+    message: `${project.projectNumber} has been cancelled.`
+      + (returnedToWallet > 0 ? ` ₹${returnedToWallet.toLocaleString('en-IN')} is back in your wallet.` : '')
+      + (cashToReturn > 0 ? ` Our team will return ₹${cashToReturn.toLocaleString('en-IN')} in cash.` : '')
+      + (project.cancelledReason ? ` Reason: ${project.cancelledReason}` : ''),
   });
   return project.toObject();
 };

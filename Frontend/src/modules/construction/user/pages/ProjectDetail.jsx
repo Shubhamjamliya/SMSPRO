@@ -10,6 +10,7 @@ import constructionApi from "../services/api";
 import { useFlavor } from "../flavor";
 import { AmcVisitSchedule } from "../components/AmcQuoteView";
 import MoneyBar from "../../shared/MoneyBar";
+import WeeklySummaryCard from "../components/WeeklySummaryCard";
 import StageTimeline from "../../shared/StageTimeline";
 import DocumentVault from "../../shared/DocumentVault";
 import MessageThread from "../../shared/MessageThread";
@@ -254,6 +255,8 @@ export default function ProjectDetail() {
             {error}
           </p>
         )}
+
+        {!tab && project.status === "active" && project.segment !== "amc" && <WeeklySummaryCard projectId={id} />}
 
         {!tab && (
           <ProjectMenu

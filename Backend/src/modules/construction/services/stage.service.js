@@ -9,7 +9,7 @@ import { getSettings } from './settings.service.js';
 import { touchProject, round2 } from './project.service.js';
 import { stageCommission } from './commission.service.js';
 import { logger } from '../../../utils/logger.js';
-import { notify, notifyAdmins } from './notify.service.js';
+import { notify, notifyAdmins, tellCustomer } from './notify.service.js';
 import { customerProjectBase } from '../utils/packageLinks.js';
 import { recordLedgerEntry } from './paymentLedger.service.js';
 
@@ -316,6 +316,18 @@ export const approveStage = async (stageId, {
     metadata: { projectId: String(project._id), stageId: String(stage._id), amount: contractorGets },
   }).catch(() => {});
 
+  // The customer already knows about their own approval; tell them when someone else signed it off.
+  if (via !== 'customer') {
+    tellCustomer(project, {
+      source: 'STAGE_APPROVED',
+      title: via === 'auto' ? 'Stage approved automatically' : 'Stage approved by our team',
+      message: via === 'auto'
+        ? `"${stage.name}" was approved automatically because the waiting period ended.`
+        : `"${stage.name}" was reviewed and approved by our team.`,
+      metadata: { stageId: String(stage._id) },
+    });
+  }
+
   notifyAdmins({
     source: 'STAGE_APPROVED',
     title: 'Contractor payout due',
@@ -571,6 +583,16 @@ export const releaseStagePayout = async (stageId, {
   });
 
   const freshProject = await ConstructionProject.findById(project._id);
+  const stillHeld = round2(
+    freshProject.fundedAmount - freshProject.releasedAmount - freshProject.refundedAmount,
+  );
+  tellCustomer(freshProject, {
+    source: 'PAYMENT_RELEASED',
+    title: 'Payment released to your contractor',
+    message: `₹${payableNow.toLocaleString('en-IN')} for "${stage.name}" has been released. `
+      + `₹${stillHeld.toLocaleString('en-IN')} is still held safely for your project.`,
+    metadata: { stageId: String(stage._id), amount: payableNow },
+  });
   await advanceProject(freshProject);
 
   return {

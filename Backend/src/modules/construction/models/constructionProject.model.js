@@ -212,6 +212,7 @@ const constructionProjectSchema = new mongoose.Schema(
     startedAt: { type: Date, default: null },
     expectedCompletionAt: { type: Date, default: null },
     stagesCompletedAt: { type: Date, default: null },
+    weeklyDigestSentAt: { type: Date, default: null },
     handedOverAt: { type: Date, default: null },
     closedAt: { type: Date, default: null },
 

@@ -1,6 +1,7 @@
 import { sendResponse, sendError } from '../../../utils/response.js';
 import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { ValidationError } from '../../../core/auth/errors.js';
+import { getWeeklySummary } from '../services/weeklySummary.service.js';
 import * as projectService from '../services/project.service.js';
 import * as stageService from '../services/stage.service.js';
 import * as handoverService from '../services/handover.service.js';
@@ -36,6 +37,12 @@ export const getMyProjectController = wrap(async (req, res) => {
   const id = validateObjectId(req.params.id, 'project id');
   const result = await projectService.getProjectForCustomer(req.user.userId, id);
   return sendResponse(res, 200, 'Project', result);
+});
+
+export const getMyProjectWeeklyController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'project id');
+  const summary = await getWeeklySummary(req.user.userId, id);
+  return sendResponse(res, 200, 'Weekly update', summary);
 });
 
 export const getMyProjectMoneyController = wrap(async (req, res) => {

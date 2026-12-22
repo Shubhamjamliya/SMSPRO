@@ -113,6 +113,8 @@ const constructionApi = {
   getProject: async (id) => unwrap(await axiosInstance.get(`/construction/projects/${id}`)),
   /** The payment schedule: what is held, what is paid, what is still to come. */
   getProjectMoney: async (id) => unwrap(await axiosInstance.get(`/construction/projects/${id}/money`)),
+  /** This week's progress: stages, photos, money and what is next. */
+  getProjectWeekly: async (id) => unwrap(await axiosInstance.get(`/construction/projects/${id}/weekly`)),
   /** Every payment on this project, online or cash — the same record the office sees. */
   getProjectLedger: async (id) =>
     unwrap(await axiosInstance.get(`/construction/projects/${id}/ledger`))?.entries || [],
