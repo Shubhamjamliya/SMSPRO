@@ -621,6 +621,14 @@ function Defaults() {
           </span>
         </label>
         <label className="mt-4 block text-sm">
+          <span className="mb-1.5 block text-sm font-medium text-gray-700">Usually not included (one per line)</span>
+          <Textarea
+            rows={4}
+            value={(q.defaultExclusions || []).join("\n")}
+            onChange={(e) => set("defaultExclusions", e.target.value.split("\n"))}
+          />
+        </label>
+        <label className="mt-4 block text-sm">
           <span className="mb-1.5 block text-sm font-medium text-gray-700">Default terms</span>
           <Textarea rows={6} value={q.defaultTerms || ""} onChange={(e) => set("defaultTerms", e.target.value)} />
           <Hint>Pre-filled on every new quotation. The office can edit them per quotation.</Hint>

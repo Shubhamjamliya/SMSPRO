@@ -178,7 +178,9 @@ export const saveVisitReportController = wrap(async (req, res) => {
 /** The customer accepted the contract — this is the contractor's half of the handshake. */
 export const confirmPackageContractController = wrap(async (req, res) => {
   const id = validateObjectId(req.params.id, 'request id');
-  const request = await visits.confirmContractByContractor(req.user.userId, id);
+  const request = await visits.confirmContractByContractor(req.user.userId, id, {
+    revision: Number(req.body?.revision) || undefined,
+  });
   return sendResponse(res, 200, 'Contract confirmed', { request });
 });
 

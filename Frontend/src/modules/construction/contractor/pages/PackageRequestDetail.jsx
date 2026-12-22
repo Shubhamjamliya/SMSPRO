@@ -10,6 +10,8 @@ import { PhotoPicker } from "../../shared/FilePicker";
 import ContractorShell from "../components/ContractorShell";
 import AmcQuoteForm from "../components/AmcQuoteForm";
 import RouteCard from "../components/RouteCard";
+import QuoteChanges from "../../shared/QuoteChanges";
+import QuoteScope from "../../shared/QuoteScope";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
@@ -209,10 +211,11 @@ export default function PackageRequestDetail() {
   }, "It's yours — the customer's details are now shown");
 
   const confirmTheContract = async () => {
+    const beforeCustomer = request.contract?.status === "pending_contractor";
     const result = await run(
       "contract-confirm",
-      () => contractorApi.confirmPackageContract(id),
-      "Confirmed — your site visit fee has been refunded",
+      () => contractorApi.confirmPackageContract(id, request.contract?.revision),
+      beforeCustomer ? "Confirmed — the quotation has gone to the customer" : "Confirmed — your site visit fee has been refunded",
     );
     if (result?.project?._id) {
       navigate(`/contractor/projects/${result.project._id}`);
@@ -220,12 +223,15 @@ export default function PackageRequestDetail() {
   };
 
   const declineTheContract = async () => {
-    const note = window.prompt("Tell the customer why you can't take this on (optional). This does not refund your site visit fee.");
+    const beforeCustomer = request.contract?.status === "pending_contractor";
+    const note = window.prompt(beforeCustomer
+      ? "Tell our team what is wrong with this quotation (optional). The customer has not seen it."
+      : "Tell the customer why you can't take this on (optional). This does not refund your site visit fee.");
     if (note === null) return;
     await run("contract-decline", async () => {
       await contractorApi.declinePackageContract(id, note.trim());
       return contractorApi.getPackageRequest(id);
-    }, "Told the customer you can't take this on");
+    }, beforeCustomer ? "Sent back to the office" : "Told the customer you can't take this on");
   };
 
   const decline = async () => {
@@ -644,9 +650,66 @@ export default function PackageRequestDetail() {
                   <p className="mt-1.5 text-[13px] text-gray-600">
                     {request.contract.number} · {fullMoney(request.contract.price)} —{" "}
                     <span className="font-semibold text-gray-900">
-                      {{ sent: "waiting for the customer", accepted: "accepted by the customer", rejected: "declined by the customer", cancelled: "cancelled by the office" }[request.contract.status]}
+                      {{ pending_contractor: "waiting for your confirmation", sent: "waiting for the customer", accepted: "accepted by the customer", rejected: "declined by the customer", cancelled: "cancelled by the office" }[request.contract.status]}
                     </span>
                   </p>
+
+                  {request.contract.status === "pending_contractor" && request.contract.contractorConfirmation?.status === "pending" ? (
+                    <div className="mt-3 rounded-lg bg-amber-50 p-3">
+                      <p className="text-[13px] font-semibold text-amber-900">Can you do the work at this price?</p>
+                      <p className="mt-1 text-[12px] leading-relaxed text-amber-800">
+                        The customer sees this quotation only after you confirm. Your site visit fee is refunded once they accept.
+                      </p>
+                      <QuoteChanges changes={request.contract.changes} className="mt-2.5 bg-white" />
+                      <dl className="mt-2.5 space-y-2 text-[12px] text-gray-700">
+                        {request.contract.durationDays ? <div><dt className="inline font-semibold">Duration: </dt><dd className="inline">{request.contract.durationDays} days</dd></div> : null}
+                        {request.contract.advanceAmount > 0 ? <div><dt className="inline font-semibold">Advance: </dt><dd className="inline">{fullMoney(request.contract.advanceAmount)}</dd></div> : null}
+                        {request.contract.scope ? <div><dt className="font-semibold">Scope</dt><dd className="whitespace-pre-wrap">{request.contract.scope}</dd></div> : null}
+                        <QuoteScope inclusions={request.contract.inclusions} exclusions={request.contract.exclusions} />
+                        {request.contract.lineItems?.length ? (
+                          <div>
+                            <dt className="font-semibold">Items</dt>
+                            {request.contract.lineItems.map((line, index) => (
+                              <dd key={index} className="flex justify-between gap-3">
+                                <span>{line.description} · {line.quantity} {line.unit}</span>
+                                <span className="shrink-0 tabular-nums">{fullMoney(line.amount)}</span>
+                              </dd>
+                            ))}
+                          </div>
+                        ) : null}
+                        {request.contract.stages?.length ? (
+                          <div>
+                            <dt className="font-semibold">Payment stages</dt>
+                            {request.contract.stages.map((s, index) => (
+                              <dd key={index} className="flex justify-between gap-3">
+                                <span>{s.name} ({s.percentage}%)</span>
+                                <span className="shrink-0 tabular-nums">{fullMoney(s.amount)}</span>
+                              </dd>
+                            ))}
+                          </div>
+                        ) : null}
+                        {request.contract.terms ? <div><dt className="font-semibold">Terms</dt><dd className="whitespace-pre-wrap">{request.contract.terms}</dd></div> : null}
+                      </dl>
+                      <div className="mt-2.5 flex gap-2">
+                        <button
+                          type="button"
+                          onClick={confirmTheContract}
+                          disabled={Boolean(busy)}
+                          className="flex-1 rounded-lg bg-emerald-600 py-2.5 text-[13px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          {busy === "contract-confirm" ? "…" : "Confirm"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={declineTheContract}
+                          disabled={Boolean(busy)}
+                          className="rounded-lg border border-amber-300 px-4 py-2.5 text-[13px] font-semibold text-amber-800 hover:bg-amber-100"
+                        >
+                          Send back
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
 
                   {request.contract.status === "accepted" && request.contract.contractorConfirmation?.status === "pending" ? (
                     <div className="mt-3 rounded-lg bg-emerald-50 p-3">
@@ -685,7 +748,7 @@ export default function PackageRequestDetail() {
 
                   {request.contract.contractorConfirmation?.status === "declined" ? (
                     <p className="mt-2 text-[12px] text-gray-500">
-                      You told the customer you can't take this on
+                      {request.contract.status === "pending_contractor" ? "You sent this back to the office" : "You told the customer you can't take this on"}
                       {request.contract.contractorConfirmation?.declineNote ? `: ${request.contract.contractorConfirmation.declineNote}` : "."}
                     </p>
                   ) : null}

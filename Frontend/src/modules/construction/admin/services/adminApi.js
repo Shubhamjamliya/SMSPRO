@@ -177,8 +177,8 @@ const constructionAdminApi = {
   downloadQuotationPdf: async (id) =>
     (await axiosInstance.get(`${BASE}/package-requests/${id}/quotation.pdf`, { responseType: 'blob' })).data,
   /** The rate card for one kind of project plus the admin's defaults (GST, stages, terms…). */
-  getQuotationConfig: async (segment = '') => {
-    const data = unwrap(await axiosInstance.get(`${BASE}/quotation/config`, { params: { segment } }));
+  getQuotationConfig: async (segment = '', requestId = '') => {
+    const data = unwrap(await axiosInstance.get(`${BASE}/quotation/config`, { params: { segment, requestId } }));
     return { items: data?.items || [], defaults: data?.defaults || {} };
   },
 

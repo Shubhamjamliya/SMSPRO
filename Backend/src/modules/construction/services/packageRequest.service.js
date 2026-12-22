@@ -403,7 +403,7 @@ const quotationFilter = (kind) => {
   if (kind === 'awaiting') {
     return { 'visit.stage': 'report_submitted', 'contract.status': { $in: ['none', null] } };
   }
-  if (['sent', 'accepted', 'rejected', 'cancelled'].includes(kind)) return { 'contract.status': kind };
+  if (['pending_contractor', 'sent', 'accepted', 'rejected', 'cancelled'].includes(kind)) return { 'contract.status': kind };
   return {};
 };
 

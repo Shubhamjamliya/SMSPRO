@@ -8,6 +8,8 @@ import { dateTime, fullMoney, shortDate } from "../../shared/format";
 import { AmcQuoteBreakdown, AmcVisitSchedule } from "../components/AmcQuoteView";
 import AdvancePayCard from "../components/AdvancePayCard";
 import { saveBlob } from "../../shared/downloadFile";
+import QuoteChanges from "../../shared/QuoteChanges";
+import QuoteScope from "../../shared/QuoteScope";
 
 const COST_SECTIONS = [
   ["material", "Materials required"],
@@ -90,7 +92,13 @@ export default function SiteQuotationDetail() {
     }
   };
 
-  const accept = () => run("accept", () => flavor.api.acceptSiteVisitContract(id), "Accepted — waiting for the contractor to confirm");
+  const accept = () => run(
+    "accept",
+    () => flavor.api.acceptSiteVisitContract(id),
+    request?.contract?.contractorConfirmation?.status === "accepted"
+      ? "Accepted — your project is ready"
+      : "Accepted — waiting for the contractor to confirm",
+  );
   const decline = async () => {
     const ok = await run("decline", () => flavor.api.declineSiteVisitContract(id, declineNote.trim()), "Quotation declined");
     if (ok) {
@@ -172,6 +180,8 @@ export default function SiteQuotationDetail() {
           </p>
         </div>
 
+        <QuoteChanges changes={contract.changes} />
+
         {amc ? <AmcQuoteBreakdown quote={amc.quote} /> : null}
         {amc ? <AmcVisitSchedule visits={amc.visits} planned={amc.planned} /> : null}
 
@@ -249,6 +259,8 @@ export default function SiteQuotationDetail() {
             <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-slate-700">{contract.scope}</p>
           </Block>
         ) : null}
+
+        <QuoteScope inclusions={contract.inclusions} exclusions={contract.exclusions} className="rounded-xl border border-slate-200 bg-white p-4" />
 
         <Block title="Terms">
           <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-slate-700">{contract.terms}</p>

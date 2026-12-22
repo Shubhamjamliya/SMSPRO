@@ -9,6 +9,8 @@ import constructionAdminApi from "../services/adminApi";
 import { dateTime, fullMoney } from "../../shared/format";
 import { CN_ADMIN_SELECT_CLASS } from "../utils/adminTheme";
 import { saveBlob } from "../../shared/downloadFile";
+import QuoteChanges from "../../shared/QuoteChanges";
+import QuoteScope from "../../shared/QuoteScope";
 
 export const COST_TYPE_SECTIONS = [
   ["material", "Materials required"],
@@ -39,6 +41,8 @@ const contractDefaults = (row, terms) => ({
   durationDays: String(row.contract?.durationDays || row.visit?.report?.estimatedDurationDays || ""),
   scope: row.contract?.scope || row.visit?.report?.recommendedScope || "",
   terms: row.contract?.terms || terms || DEFAULT_TERMS,
+  inclusions: (row.contract?.inclusions || []).join("\n"),
+  exclusions: (row.contract?.exclusions || []).join("\n"),
   validDays: "",
 });
 
@@ -148,6 +152,7 @@ export function SiteVisitSection({ request }) {
 }
 
 const CONTRACT_STATE = {
+  pending_contractor: { label: "Waiting for contractor", tone: "warning" },
   sent: { label: "Awaiting customer", tone: "warning" },
   accepted: { label: "Accepted", tone: "success" },
   rejected: { label: "Declined", tone: "danger" },
@@ -259,13 +264,21 @@ export function QuotationDetails({ request }) {
         {c.advanceAmount > 0 && !itemised ? <DetailRow label="Balance, paid in stages">{fullMoney(balance)}</DetailRow> : null}
         {c.durationDays ? <DetailRow label="Duration">{c.durationDays} days</DetailRow> : null}
         {request.visitingFee > 0 ? <DetailRow label="Visiting fee paid">{fullMoney(request.visitingFee)}</DetailRow> : null}
-        <DetailRow label="Sent">{c.sentAt ? dateTime(c.sentAt) : "—"}</DetailRow>
-        <DetailRow label="Valid until">{c.validUntil ? dateTime(c.validUntil) : "—"}</DetailRow>
+        <DetailRow label="Sent">{c.sentAt && c.status !== "pending_contractor" ? dateTime(c.sentAt) : "—"}</DetailRow>
+        <DetailRow label="Valid until">{c.validUntil && c.status !== "pending_contractor" ? dateTime(c.validUntil) : "—"}</DetailRow>
         {c.respondedAt ? (
           <DetailRow label={c.status === "accepted" ? "Accepted on" : "Declined on"}>{dateTime(c.respondedAt)}</DetailRow>
         ) : null}
       </div>
 
+      {c.changesFromPrevious ? <QuoteChanges changes={c.changesFromPrevious} className="m-3" /> : null}
+      {c.status === "pending_contractor" ? (
+        <div className="border-t border-gray-100 bg-amber-50/60 px-3 py-2.5 text-xs text-amber-800">
+          {c.contractorConfirmation?.status === "declined"
+            ? `The contractor sent this back${c.contractorConfirmation.declineNote ? `: ${c.contractorConfirmation.declineNote}` : "."} Revise it and send it again.`
+            : "The customer will see this once the contractor confirms."}
+        </div>
+      ) : null}
       {c.status === "rejected" && c.responseNote ? (
         <div className="border-t border-gray-100 bg-red-50/60 px-3 py-2.5 text-xs text-red-800">
           Customer's reason: {c.responseNote}
@@ -283,6 +296,7 @@ export function QuotationDetails({ request }) {
           <p className="mt-1 whitespace-pre-wrap text-gray-900">{c.scope}</p>
         </div>
       ) : null}
+      <QuoteScope inclusions={c.inclusions} exclusions={c.exclusions} className="border-t border-gray-100 px-3 py-2.5" />
       <div className="border-t border-gray-100 px-3 py-2.5">
         <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Terms</p>
         <p className="mt-1 whitespace-pre-wrap text-gray-900">{c.terms}</p>
@@ -511,7 +525,7 @@ export function ContractPanel({ request, onChanged, api = constructionAdminApi }
     if (!ready || !showForm || config || !api.getQuotationConfig) return;
     let live = true;
     api
-      .getQuotationConfig(segment)
+      .getQuotationConfig(segment, selected._id)
       .then((cfg) => {
         if (!live) return;
         const d = cfg.defaults || {};
@@ -527,7 +541,14 @@ export function ContractPanel({ request, onChanged, api = constructionAdminApi }
                 stages: (d.stages || []).map((st) => ({ name: st.name, percentage: String(st.percentage), description: st.description || "", isAdvance: Boolean(st.isAdvance) })),
               },
         );
-        setContractForm((f) => ({ ...f, terms: selected.contract?.terms || d.defaultTerms || f.terms }));
+        // A first quotation starts from the plan's features and the usual exclusions; a revision keeps its own.
+        const fresh = !hasQuotation(selected);
+        setContractForm((f) => ({
+          ...f,
+          terms: selected.contract?.terms || d.defaultTerms || f.terms,
+          inclusions: fresh ? (d.inclusions || []).join("\n") : f.inclusions,
+          exclusions: fresh ? (d.defaultExclusions || []).join("\n") : f.exclusions,
+        }));
         if (existing && !selected.contract?.lineItems?.length) setMode("lump_sum");
       })
       .catch(() => {
@@ -583,10 +604,15 @@ export function ContractPanel({ request, onChanged, api = constructionAdminApi }
       };
     }
 
+    if (segment !== "amc") {
+      body.inclusions = contractForm.inclusions.split("\n").map((s) => s.trim()).filter(Boolean);
+      body.exclusions = contractForm.exclusions.split("\n").map((s) => s.trim()).filter(Boolean);
+    }
+
     setContractBusy(true);
     try {
       await api.sendPackageContract(selected._id, body);
-      toast.success("Quotation sent to the customer");
+      toast.success(segment === "amc" ? "Quotation sent to the customer" : "Quotation sent to the contractor to confirm");
       setEditing(false);
       await onChanged?.();
     } catch (error) {
@@ -627,7 +653,7 @@ export function ContractPanel({ request, onChanged, api = constructionAdminApi }
               ? "Sending again replaces the quotation above with a revised one and restarts its validity. The earlier one is kept in its history."
               : useItemised
                 ? "Price the job from the rate card. The total and the payment stages are worked out for you."
-                : "Review the site visit report, set the price and terms, and send it to the customer to accept."}
+                : `Review the site visit report, set the price and terms, and send it ${segment === "amc" ? "to the customer to accept" : "to the contractor to confirm"}.`}
           </p>
 
           {useItemised ? (
@@ -653,13 +679,23 @@ export function ContractPanel({ request, onChanged, api = constructionAdminApi }
             <span className="mb-1.5 block text-sm font-medium text-gray-700">Scope of work</span>
             <Textarea rows={3} value={contractForm.scope} onChange={(e) => setContractForm((f) => ({ ...f, scope: e.target.value }))} />
           </label>
+          {segment !== "amc" ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[["inclusions", "Included (one per line)"], ["exclusions", "Not included (one per line)"]].map(([key, label]) => (
+                <label key={key} className="block text-sm">
+                  <span className="mb-1.5 block text-sm font-medium text-gray-700">{label}</span>
+                  <Textarea rows={5} value={contractForm[key]} onChange={(e) => setContractForm((f) => ({ ...f, [key]: e.target.value }))} />
+                </label>
+              ))}
+            </div>
+          ) : null}
           <label className="block text-sm">
             <span className="mb-1.5 block text-sm font-medium text-gray-700">Terms</span>
             <Textarea rows={6} value={contractForm.terms} onChange={(e) => setContractForm((f) => ({ ...f, terms: e.target.value }))} />
           </label>
           <div className="flex gap-2">
             <Button size="sm" isLoading={contractBusy} onClick={sendContract}>
-              {existing ? "Send revised quotation" : "Send quotation to customer"}
+              {existing ? "Send revised quotation" : segment === "amc" ? "Send quotation to customer" : "Send quotation to contractor"}
             </Button>
             {existing ? (
               <Button size="sm" variant="outline" onClick={() => setEditing(false)} disabled={contractBusy}>

@@ -73,7 +73,8 @@ export const OFFER_DECLINE_REASONS = ['too_far', 'no_capacity', 'not_my_type', '
  */
 export const VISIT_STAGES = ['assigned', 'on_the_way', 'arrived', 'report_submitted'];
 
-export const CONTRACT_STATUSES = ['none', 'sent', 'accepted', 'rejected', 'cancelled'];
+/** `pending_contractor`: priced by the office, not yet agreed by the contractor. The customer never sees it. */
+export const CONTRACT_STATUSES = ['none', 'pending_contractor', 'sent', 'accepted', 'rejected', 'cancelled'];
 
 export const SITE_ACCESS_LEVELS = ['easy', 'moderate', 'difficult'];
 
@@ -169,6 +170,13 @@ const quoteRevisionSchema = new mongoose.Schema(
     stages: { type: [quoteStageSchema], default: [] },
     scope: { type: String, default: '' },
     terms: { type: String, default: '' },
+    advanceAmount: { type: Number, default: null },
+    durationDays: { type: Number, default: null },
+    discountPercent: { type: Number, default: null },
+    contingencyPercent: { type: Number, default: null },
+    gstPercent: { type: Number, default: null },
+    inclusions: { type: [String], default: [] },
+    exclusions: { type: [String], default: [] },
   },
   { _id: false },
 );
@@ -208,6 +216,11 @@ const contractSchema = new mongoose.Schema(
     stages: { type: [quoteStageSchema], default: [] },
     /** Earlier revisions, oldest first. */
     history: { type: [quoteRevisionSchema], default: [] },
+    /** What the price covers and what it does not, one item per entry. */
+    inclusions: { type: [String], default: [] },
+    exclusions: { type: [String], default: [] },
+    /** How this differs from the last revision the customer saw — see `utils/quoteChanges.js`. */
+    changesFromPrevious: { type: mongoose.Schema.Types.Mixed, default: null },
     advanceAmount: { type: Number, default: 0, min: 0 },
     durationDays: { type: Number, default: null, min: 0 },
     scope: { type: String, default: '', trim: true, maxlength: 3000 },
@@ -398,6 +411,11 @@ const packageRequestSchema = new mongoose.Schema(
       state: { type: String, enum: DISPATCH_STATES, default: 'not_sent' },
       /** How many times the request has been offered to a fresh batch of contractors. */
       rounds: { type: Number, default: 0 },
+      /** Which automatic batch is out. The last one looks beyond the normal radius. */
+      wave: { type: Number, default: 1 },
+      /** When the customer was told we are still looking; the assignment deadline runs from here. */
+      customerWaitNotifiedAt: { type: Date, default: null },
+      slaBreachedAt: { type: Date, default: null },
       lastDispatchedAt: { type: Date, default: null },
     },
     assignedBy: { type: String, enum: [...ASSIGNED_BY, ''], default: '' },
@@ -442,6 +460,11 @@ const packageRequestSchema = new mongoose.Schema(
       index: true,
     },
     assignedAt: { type: Date, default: null },
+    /** When the office was alerted that a step on this request ran past its deadline. */
+    sla: {
+      visitAlertedAt: { type: Date, default: null },
+      quoteAlertedAt: { type: Date, default: null },
+    },
 
     /** Set once the contractor confirms the contract — see `project.service.js#createProjectFromPackageContract`. */
     projectId: {

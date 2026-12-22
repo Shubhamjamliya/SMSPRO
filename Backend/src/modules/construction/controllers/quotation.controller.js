@@ -53,7 +53,8 @@ export const deleteQuoteItemController = wrap(async (req, res) => {
 
 export const getQuotationConfigController = wrap(async (req, res) => {
   const segment = typeof req.query.segment === 'string' ? req.query.segment : '';
-  const config = await quotation.getQuotationConfig(segment);
+  const requestId = typeof req.query.requestId === 'string' ? req.query.requestId : '';
+  const config = await quotation.getQuotationConfig(segment, requestId);
   return sendResponse(res, 200, 'Quotation builder', config);
 });
 

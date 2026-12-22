@@ -163,6 +163,7 @@ import {
   listMyProjectsController,
   getMyProjectController,
   getMyProjectMoneyController,
+  getMyProjectWeeklyController,
   getMyProjectLedgerController,
   fundProjectController,
   createProjectFundOrderController,
@@ -966,6 +967,7 @@ router.get('/projects', ...customerLiveAuth, listMyProjectsController);
 router.get('/projects/pending-approvals', ...customerLiveAuth, listPendingApprovalsController);
 router.get('/projects/:id', ...customerLiveAuth, getMyProjectController);
 router.get('/projects/:id/money', ...customerLiveAuth, getMyProjectMoneyController);
+router.get('/projects/:id/weekly', ...customerLiveAuth, getMyProjectWeeklyController);
 router.get('/projects/:id/ledger', ...customerLiveAuth, getMyProjectLedgerController);
 router.post('/projects/:id/fund', ...customerLiveAuth, fundProjectController);
 router.post('/projects/:id/fund/order', ...customerLiveAuth, createProjectFundOrderController);

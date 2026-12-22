@@ -110,8 +110,9 @@ const contractorApi = {
   saveVisitReport: async (id, report, submit = false) =>
     unwrap(await axiosInstance.put(`${BASE}/package-requests/${id}/report`, { report, submit }))?.request,
   /** The customer accepted the contract — confirm to start work. Refunds the site visit fee. */
-  confirmPackageContract: async (id) =>
-    unwrap(await axiosInstance.post(`${BASE}/package-requests/${id}/contract/confirm`))?.request,
+  /** `revision` guards against confirming a quotation the office has since changed. */
+  confirmPackageContract: async (id, revision) =>
+    unwrap(await axiosInstance.post(`${BASE}/package-requests/${id}/contract/confirm`, { revision }))?.request,
   declinePackageContract: async (id, note = '') =>
     unwrap(await axiosInstance.post(`${BASE}/package-requests/${id}/contract/decline`, { note }))?.request,
 

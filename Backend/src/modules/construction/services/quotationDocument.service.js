@@ -65,6 +65,13 @@ export const renderQuotationPdf = (request, contractor) => new Promise((resolve,
     doc.font('Helvetica').fontSize(9.5).fillColor('#222').text(c.scope, L, doc.y, { width: W });
   }
 
+  [['Included in the price', c.inclusions], ['Not included', c.exclusions]].forEach(([title, items]) => {
+    if (!items?.length) return;
+    heading(title);
+    doc.font('Helvetica').fontSize(9.5).fillColor('#222')
+      .text(items.map((item) => `• ${item}`).join('\n'), L, doc.y, { width: W });
+  });
+
   // ---- itemised lines, grouped by what they pay for
   const lines = c.lineItems || [];
   const colX = { desc: L, qty: L + 270, unit: L + 325, rate: L + 370, amt: L + 445 };
@@ -127,7 +134,9 @@ export const quotationPdfFor = async (requestId, { customerId = null } = {}) => 
   if (customerId) filter.customerId = customerId;
   const request = await PackageRequest.findOne(filter).lean();
   if (!request) throw new ValidationError('Request not found');
-  if (!request.contract?.status || request.contract.status === 'none') {
+  // A customer cannot download a quotation the contractor has not yet agreed to.
+  const hidden = customerId ? ['none', 'pending_contractor'] : ['none'];
+  if (!request.contract?.status || hidden.includes(request.contract.status)) {
     throw new ValidationError('No quotation has been sent for this request yet');
   }
   const contractor = request.assignedContractorId

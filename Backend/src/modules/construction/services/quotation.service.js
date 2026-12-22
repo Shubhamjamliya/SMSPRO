@@ -1,3 +1,7 @@
+import mongoose from 'mongoose';
+import { PackageRequest } from '../models/packageRequest.model.js';
+import { ConstructionPackage } from '../models/constructionPackage.model.js';
+import { ConstructionBudgetService } from '../models/constructionBudgetService.model.js';
 import { ValidationError } from '../../../core/auth/errors.js';
 import { recordAudit } from '../../../core/audit/audit.service.js';
 import { extractPerformer } from '../../../core/utils/performer.js';
@@ -266,9 +270,20 @@ export const deleteQuoteItem = async (id, reqUser = null) => {
   return { id: String(id) };
 };
 
+/** What the booked plan advertises, offered as the quotation's starting "included" list. */
+const packageFeatures = async (requestId) => {
+  if (!mongoose.isValidObjectId(requestId)) return [];
+  const request = await PackageRequest.findById(requestId).select('package.sourceModel package.packageId').lean();
+  const Model = { ConstructionPackage, ConstructionBudgetService }[request?.package?.sourceModel];
+  if (!Model) return [];
+  const plan = await Model.findById(request.package.packageId).select('features').lean();
+  return plan?.features || [];
+};
+
 /** Everything the quotation builder needs to open: the rate card for this kind of project, and the admin's defaults. */
-export const getQuotationConfig = async (segment = '') => {
+export const getQuotationConfig = async (segment = '', requestId = '') => {
   const q = await getQuotationSettings();
+  const inclusions = await packageFeatures(requestId);
   const items = await listQuoteItems({ status: 'active', segment: segment || undefined });
   return {
     items,
@@ -279,6 +294,8 @@ export const getQuotationConfig = async (segment = '') => {
       defaultValidDays: q.defaultValidDays,
       enforceRateBands: q.enforceRateBands,
       defaultTerms: q.defaultTerms,
+      defaultExclusions: q.defaultExclusions || [],
+      inclusions,
       stages: stageTemplateFor(q, segment),
     },
   };

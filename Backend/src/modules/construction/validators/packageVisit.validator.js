@@ -118,6 +118,13 @@ const stageSchema = z.object({
  * (`price`): one number, for small jobs. Either way the totals the customer is bound by
  * are worked out server-side, never taken from the body.
  */
+/** "Included" / "Not included" lines; blank ones are dropped. */
+const scopeList = z.array(z.string().trim().max(200, 'Keep each included or not-included line under 200 characters'))
+  .max(40, 'At most 40 lines')
+  .optional()
+  .default([])
+  .transform((list) => list.filter(Boolean));
+
 export const validateContractDto = (body = {}) => {
   const data = parse(
     z.object({
@@ -133,6 +140,8 @@ export const validateContractDto = (body = {}) => {
       advanceAmount: optionalNumber(MONEY_MAX, 'Advance').optional().default(0),
       durationDays: optionalNumber(3650, 'Duration').optional().default(null),
       scope: text(3000),
+      inclusions: scopeList,
+      exclusions: scopeList,
       terms: z.string({ required_error: 'Add the terms of the contract' }).trim().min(10, 'Add the terms of the contract').max(5000),
       validDays: z.coerce.number().int().min(1).max(90).optional(),
     }),

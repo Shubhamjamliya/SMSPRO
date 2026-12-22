@@ -26,6 +26,7 @@ const PAGE_SIZE = 20;
 const TABS = [
   { value: "all", label: "All" },
   { value: "awaiting", label: "To quote" },
+  { value: "pending_contractor", label: "With contractor" },
   { value: "sent", label: "Sent" },
   { value: "accepted", label: "Accepted" },
   { value: "rejected", label: "Declined" },
@@ -33,6 +34,7 @@ const TABS = [
 
 const STATE = {
   awaiting: { label: "To quote", tone: "warning" },
+  pending_contractor: { label: "With contractor", tone: "warning" },
   sent: { label: "Awaiting customer", tone: "info" },
   accepted: { label: "Accepted", tone: "success" },
   rejected: { label: "Declined", tone: "danger" },
@@ -209,7 +211,7 @@ export default function PackageQuotations({ segment = "residential", api = const
       />
 
       <div className="flex gap-2 overflow-x-auto pb-1">
-        {TABS.map((t) => (
+        {TABS.filter((t) => segment !== "amc" || t.value !== "pending_contractor").map((t) => (
           <button
             key={t.value}
             type="button"
