@@ -378,6 +378,7 @@ export const getDashboard = async ({ days = 30 } = {}) => {
           agreed: { $sum: '$agreedValue' },
           funded: { $sum: '$fundedAmount' },
           released: { $sum: '$releasedAmount' },
+          commission: { $sum: '$commission.collectedAmount' },
           refunded: { $sum: '$refundedAmount' },
         },
       },
@@ -412,12 +413,18 @@ export const getDashboard = async ({ days = 30 } = {}) => {
     ]),
   ]);
 
-  const m = money[0] || { agreed: 0, funded: 0, released: 0, refunded: 0 };
+  const m = money[0] || { agreed: 0, funded: 0, released: 0, refunded: 0, commission: 0 };
   const projects = countBy(projectStatus);
   const contractors = countBy(contractorCounts);
   const suspendedCount = await ContractorProfile.countDocuments({
     status: 'approved', isActive: false, ...alive,
   });
+  // "Approved" includes suspended contractors (suspension is a flag, not a status), so what can
+  // actually take work is approved AND not suspended; "online" is the ones who are also available.
+  const [activeCount, onlineCount] = await Promise.all([
+    ContractorProfile.countDocuments({ status: 'approved', isActive: { $ne: false }, ...alive }),
+    ContractorProfile.countDocuments({ status: 'approved', isActive: { $ne: false }, isOnline: { $ne: false }, ...alive }),
+  ]);
 
   // Fill in contractor names for the leaderboard.
   const contractorIds = topContractors.map((t) => t._id).filter(Boolean);
@@ -444,6 +451,8 @@ export const getDashboard = async ({ days = 30 } = {}) => {
       totalFunded: round2(m.funded),
       totalReleased: round2(m.released),
       totalRefunded: round2(m.refunded),
+      /** What the platform has kept from contractors so far: the platform's actual revenue. */
+      commissionEarned: round2(m.commission),
       /** What the platform is holding right now. The number ops watches. */
       currentlyHeld: round2(m.funded - m.released - m.refunded),
     },
@@ -459,6 +468,10 @@ export const getDashboard = async ({ days = 30 } = {}) => {
       onboarding: contractors.onboarding || 0,
       rejected: contractors.rejected || 0,
       suspended: suspendedCount,
+      // Approved and not suspended: the ones who can receive bookings.
+      active: activeCount,
+      // Of those, the ones whose availability switch is on.
+      online: onlineCount,
     },
 
     /** Residential and commercial site visits, from booking to an accepted quotation. */
