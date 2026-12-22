@@ -23,6 +23,7 @@ const PackageRequests = React.lazy(() => import("../pages/PackageRequests"));
 const AllBookings = React.lazy(() => import("../pages/AllBookings"));
 const BookingDetail = React.lazy(() => import("../pages/BookingDetail"));
 const PackageQuotations = React.lazy(() => import("../pages/PackageQuotations"));
+const PackageQuotationDetail = React.lazy(() => import("../pages/PackageQuotationDetail"));
 const BudgetServices = React.lazy(() => import("../pages/BudgetServices"));
 const QuotationSetup = React.lazy(() => import("../pages/QuotationSetup"));
 const Materials = React.lazy(() => import("../pages/Materials"));
@@ -76,6 +77,18 @@ function ConstructionAdminRoutesInner() {
       <Route
         path="end-to-end/commercial/quotations"
         element={<PackageQuotations key="commercial" segment="commercial" />}
+      />
+      <Route
+        path="end-to-end/residential/quotations/:id"
+        element={<PackageQuotationDetail key="residential" segment="residential" />}
+      />
+      <Route
+        path="end-to-end/commercial/quotations/:id"
+        element={<PackageQuotationDetail key="commercial" segment="commercial" />}
+      />
+      <Route
+        path="budget-friendly/quotations/:id"
+        element={<PackageQuotationDetail key="budget" segment="budget_service" />}
       />
       <Route path="projects" element={<Projects />} />
       <Route path="projects/:id" element={<ProjectDetail />} />
