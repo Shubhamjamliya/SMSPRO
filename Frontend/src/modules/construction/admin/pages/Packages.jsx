@@ -26,6 +26,7 @@ import {
   CN_DIALOG_CONTENT_CLASS,
 } from "../utils/adminTheme";
 
+import SelectBox from "../components/SelectBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 const SEGMENTS = {
@@ -462,7 +463,7 @@ export default function Packages({ segment }) {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">Colour</span>
-                <select
+                <SelectBox
                   className={CN_ADMIN_SELECT_CLASS}
                   value={form.theme}
                   onChange={(e) => setField("theme", e.target.value)}
@@ -473,11 +474,11 @@ export default function Packages({ segment }) {
                       {option.label}
                     </option>
                   ))}
-                </select>
+                </SelectBox>
               </label>
               <label className="block text-sm">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">Icon</span>
-                <select
+                <SelectBox
                   className={CN_ADMIN_SELECT_CLASS}
                   value={form.icon}
                   onChange={(e) => setField("icon", e.target.value)}
@@ -488,7 +489,7 @@ export default function Packages({ segment }) {
                       {label}
                     </option>
                   ))}
-                </select>
+                </SelectBox>
               </label>
             </div>
 
@@ -536,7 +537,7 @@ export default function Packages({ segment }) {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">Status</span>
-                <select
+                <SelectBox
                   className={CN_ADMIN_SELECT_CLASS}
                   value={form.status}
                   onChange={(e) => setField("status", e.target.value)}
@@ -544,7 +545,7 @@ export default function Packages({ segment }) {
                 >
                   <option value="active">Active — shown in the app</option>
                   <option value="inactive">Inactive — hidden</option>
-                </select>
+                </SelectBox>
               </label>
               <Input
                 label="Display order"

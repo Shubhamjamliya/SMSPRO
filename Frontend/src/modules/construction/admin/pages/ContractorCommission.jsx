@@ -10,6 +10,7 @@ import constructionAdminApi from "../services/adminApi";
 import { CN_ADMIN_PAGE_CLASS, CN_ADMIN_SELECT_CLASS, CN_DIALOG_CONTENT_CLASS } from "../utils/adminTheme";
 import { fullMoney } from "../../shared/format";
 
+import SelectBox from "../components/SelectBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 const MODELS = [
@@ -68,13 +69,13 @@ function RuleRow({ title, subtitle, rule, saved, onChange }) {
         {subtitle ? <p className="text-xs text-gray-500">{subtitle}</p> : null}
       </div>
 
-      <select
+      <SelectBox
         className={CN_ADMIN_SELECT_CLASS}
         value={rule.model}
         onChange={(e) => onChange({ ...rule, model: e.target.value })}
       >
         {MODELS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select>
+      </SelectBox>
 
       {rule.model === "none" ? (
         <p className="pt-2 text-sm text-gray-400">—</p>

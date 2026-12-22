@@ -20,6 +20,7 @@ import {
   CN_DIALOG_CONTENT_CLASS,
 } from "../utils/adminTheme";
 
+import SelectBox from "../components/SelectBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 /** Offered as suggestions on the link field; any in-app path or https:// address works. */
@@ -395,7 +396,7 @@ export default function Banners() {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">Status</span>
-                <select
+                <SelectBox
                   className={CN_ADMIN_SELECT_CLASS}
                   value={form.status}
                   onChange={(e) => setField("status", e.target.value)}
@@ -403,7 +404,7 @@ export default function Banners() {
                 >
                   <option value="active">Active — shown while inside its dates</option>
                   <option value="inactive">Inactive — hidden</option>
-                </select>
+                </SelectBox>
               </label>
               <Input
                 label="Display order"

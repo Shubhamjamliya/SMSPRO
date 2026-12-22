@@ -22,6 +22,7 @@ import {
   CN_DIALOG_CONTENT_CLASS,
 } from "../utils/adminTheme";
 
+import SelectBox from "../components/SelectBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 const PAGE_SIZE = 20;
@@ -55,6 +56,22 @@ const OFFER_TONE = {
 };
 
 const OFFICE_STATUSES = STATUSES.filter((s) => s.value !== "awaiting_payment");
+
+/** What each status means and its colour, shown in the status dropdown. */
+const STATUS_DOT = {
+  new: "bg-amber-500",
+  contacted: "bg-sky-500",
+  quoted: "bg-indigo-500",
+  won: "bg-emerald-500",
+  lost: "bg-red-500",
+};
+const STATUS_HINT = {
+  new: "Paid and waiting for the office",
+  contacted: "The customer has been called",
+  quoted: "A price has been sent",
+  won: "The customer accepted",
+  lost: "Closed without a project",
+};
 
 const statusMeta = (value) => STATUSES.find((s) => s.value === value) || STATUSES[1];
 
@@ -778,18 +795,18 @@ export default function PackageRequests({ segment = "residential", api = constru
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-sm">
                   <span className="mb-1.5 block text-sm font-medium text-gray-700">Status</span>
-                  <select
+                  <SelectBox
                     className={CN_ADMIN_SELECT_CLASS}
                     value={nextStatus}
                     onChange={(e) => setNextStatus(e.target.value)}
                     disabled={saving || isUnpaid}
                   >
                     {OFFICE_STATUSES.map((s) => (
-                      <option key={s.value} value={s.value}>
+                      <option key={s.value} value={s.value} dot={STATUS_DOT[s.value]} hint={STATUS_HINT[s.value]}>
                         {s.label}
                       </option>
                     ))}
-                  </select>
+                  </SelectBox>
                 </label>
               </div>
 

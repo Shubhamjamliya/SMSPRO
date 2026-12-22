@@ -7,6 +7,7 @@ import {
   DISPUTE_STATUS_LABEL, DISPUTE_STATUS_TONE, DISPUTE_OUTCOME_LABEL,
 } from "../../shared/DisputePanel";
 
+import SelectBox from "../components/SelectBox";
 /**
  * BRD Q15 — the support queue.
  *
@@ -83,13 +84,13 @@ export default function AdminDisputes() {
       )}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <select
+        <SelectBox
           value={status}
           onChange={(e) => { setStatus(e.target.value); setPage(1); }}
           className={`w-auto ${CN_ADMIN_SELECT_CLASS}`}
         >
           {FILTERS.map(([v, l]) => <option key={v || "all"} value={v}>{l}</option>)}
-        </select>
+        </SelectBox>
       </div>
 
       {error && (

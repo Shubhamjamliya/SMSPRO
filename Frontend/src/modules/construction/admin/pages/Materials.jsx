@@ -22,6 +22,7 @@ import {
   CN_DIALOG_CONTENT_CLASS,
 } from "../utils/adminTheme";
 
+import SelectBox from "../components/SelectBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 /** Offered as suggestions only — anything can be typed, and categories already in use are added. */
@@ -376,7 +377,7 @@ export default function Materials() {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <select
+        <SelectBox
           className={`${CN_ADMIN_SELECT_CLASS} sm:w-56`}
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
@@ -387,7 +388,7 @@ export default function Materials() {
               {name}
             </option>
           ))}
-        </select>
+        </SelectBox>
       </div>
 
       <AdminTable
@@ -530,7 +531,7 @@ export default function Materials() {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">Availability</span>
-                <select
+                <SelectBox
                   className={CN_ADMIN_SELECT_CLASS}
                   value={form.inStock ? "yes" : "no"}
                   onChange={(e) => setField("inStock", e.target.value === "yes")}
@@ -538,11 +539,11 @@ export default function Materials() {
                 >
                   <option value="yes">In stock</option>
                   <option value="no">Out of stock — visible, cannot be requested</option>
-                </select>
+                </SelectBox>
               </label>
               <label className="block text-sm">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">Status</span>
-                <select
+                <SelectBox
                   className={CN_ADMIN_SELECT_CLASS}
                   value={form.status}
                   onChange={(e) => setField("status", e.target.value)}
@@ -550,7 +551,7 @@ export default function Materials() {
                 >
                   <option value="active">Active — shown in the app</option>
                   <option value="inactive">Inactive — hidden</option>
-                </select>
+                </SelectBox>
               </label>
             </div>
 

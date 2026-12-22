@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import constructionAdminApi from "../services/adminApi";
 import { CN_ADMIN_PAGE_CLASS, CN_ADMIN_SELECT_CLASS } from "../utils/adminTheme";
 
+import SelectBox from "../components/SelectBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 /** Explains what a setting decides, so an admin is not guessing at consequences. */
@@ -139,7 +140,7 @@ export default function Settings() {
             label="Who approves a completed stage"
             hint="Customer-only lets a difficult customer withhold a contractor's payment indefinitely. The escalation option keeps the customer in control but stops the abuse."
           >
-            <select
+            <SelectBox
               className={CN_ADMIN_SELECT_CLASS}
               value={st.stageApprovalMode || "customer_or_supervisor"}
               onChange={(e) => setIn("stages", "stageApprovalMode", e.target.value)}
@@ -147,7 +148,7 @@ export default function Settings() {
               <option value="customer_only">Customer only</option>
               <option value="customer_or_supervisor">Customer, escalating to your supervisor</option>
               <option value="supervisor_required">Your supervisor must approve</option>
-            </select>
+            </SelectBox>
           </Field>
 
           <Input

@@ -4,6 +4,7 @@ import constructionAdminApi from "../services/adminApi";
 import { CN_ADMIN_PAGE_CLASS, CN_ADMIN_SELECT_CLASS } from "../utils/adminTheme";
 import { fullMoney } from "../../shared/format";
 
+import SelectBox from "../components/SelectBox";
 /**
  * BRD A9 — reports.
  *
@@ -90,7 +91,7 @@ export default function Reports() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {tab === "periods" ? (
-            <select
+            <SelectBox
               value={segment}
               onChange={(e) => setSegment(e.target.value)}
               className={`w-auto ${CN_ADMIN_SELECT_CLASS}`}
@@ -100,9 +101,9 @@ export default function Reports() {
               <option value="commercial">Commercial</option>
               <option value="budget_service">Budget friendly</option>
               <option value="amc">AMC</option>
-            </select>
+            </SelectBox>
           ) : null}
-          <select
+          <SelectBox
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
             className={`w-auto ${CN_ADMIN_SELECT_CLASS}`}
@@ -111,7 +112,7 @@ export default function Reports() {
             <option value={90}>Last 90 days</option>
             <option value={180}>Last 6 months</option>
             <option value={365}>Last year</option>
-          </select>
+          </SelectBox>
           <button
             type="button"
             onClick={downloadCsv}

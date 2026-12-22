@@ -5,6 +5,7 @@ import constructionAdminApi from "../services/adminApi";
 import { CN_ADMIN_PAGE_CLASS } from "../utils/adminTheme";
 import { fullMoney, shortDate, dateTime } from "../../shared/format";
 
+import SelectBox from "../components/SelectBox";
 /**
  * BRD A7 — payment control.
  *
@@ -406,13 +407,13 @@ export default function PaymentControl({ section = "contractor" }) {
                   </p>
                 )}
                 <label className="mt-4 block text-xs font-medium text-gray-600">How did you pay?</label>
-                <select
+                <SelectBox
                   value={form.method}
                   onChange={(e) => setForm((f) => ({ ...f, method: e.target.value }))}
                   className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                 >
                   {PAYOUT_METHODS.map((m) => <option key={m}>{m}</option>)}
-                </select>
+                </SelectBox>
                 <label className="mt-3 block text-xs font-medium text-gray-600">Transaction / UTR reference</label>
                 <input
                   value={form.reference}

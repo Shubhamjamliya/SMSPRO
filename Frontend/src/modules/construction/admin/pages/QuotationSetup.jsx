@@ -21,6 +21,7 @@ import {
   CN_DIALOG_CONTENT_CLASS,
 } from "../utils/adminTheme";
 
+import SelectBox from "../components/SelectBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 const SEGMENTS = [
@@ -324,14 +325,14 @@ function RateCard() {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <Input className="pl-9" placeholder="Search items, groups…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <select className={`${CN_ADMIN_SELECT_CLASS} sm:w-56`} value={groupFilter} onChange={(e) => setGroupFilter(e.target.value)}>
+        <SelectBox className={`${CN_ADMIN_SELECT_CLASS} sm:w-56`} value={groupFilter} onChange={(e) => setGroupFilter(e.target.value)}>
           <option value="">All groups</option>
           {usedGroups.map((g) => (
             <option key={g} value={g}>
               {g}
             </option>
           ))}
-        </select>
+        </SelectBox>
         <Button onClick={openCreate}>
           <Plus className="mr-1.5 h-4 w-4" /> Add item
         </Button>
@@ -381,11 +382,11 @@ function RateCard() {
                 />
                 <label className="block text-sm">
                   <span className="mb-1.5 block text-sm font-medium text-gray-700">What the rate pays for</span>
-                  <select className={CN_ADMIN_SELECT_CLASS} value={form.costType} onChange={(e) => setField("costType", e.target.value)} disabled={saving}>
+                  <SelectBox className={CN_ADMIN_SELECT_CLASS} value={form.costType} onChange={(e) => setField("costType", e.target.value)} disabled={saving}>
                     {COST_TYPES.map((c) => (
                       <option key={c.value} value={c.value}>{c.label}</option>
                     ))}
-                  </select>
+                  </SelectBox>
                   <Hint>Material and "work with materials included" items are offered to contractors when they list site materials. Labour and other items are not.</Hint>
                 </label>
                 <Input

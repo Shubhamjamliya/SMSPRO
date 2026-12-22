@@ -20,6 +20,7 @@ import {
   CN_DIALOG_CONTENT_CLASS,
 } from "../utils/adminTheme";
 
+import SelectBox from "../components/SelectBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 const EMPTY = { name: "", icon: "", description: "", status: "active", displayOrder: 0 };
@@ -307,7 +308,7 @@ export default function Categories() {
             <div className="grid grid-cols-2 gap-3">
               <label className="block text-sm">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">Status</span>
-                <select
+                <SelectBox
                   className={CN_ADMIN_SELECT_CLASS}
                   value={form.status}
                   onChange={(e) => setField("status", e.target.value)}
@@ -315,7 +316,7 @@ export default function Categories() {
                 >
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
-                </select>
+                </SelectBox>
               </label>
               <Input
                 label="Display order"

@@ -9,6 +9,7 @@ import FormActions from "@/shared/components/admin/FormActions";
 import { fieldOpsApi } from "../../services/fieldOpsApi";
 import IconPicker from "@/modules/amc/admin/components/IconPicker";
 
+import SelectBox from "../../components/SelectBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 function CategoryPicker({ label, hint, options, selected, onToggle, accent }) {
@@ -175,10 +176,10 @@ export default function ProfessionForm({ moduleKey = "construction" }) {
             />
           </FormField>
           <FormField label="Status">
-            <select className={formInputClass} value={form.status} onChange={(e) => set("status", e.target.value)}>
+            <SelectBox className={formInputClass} value={form.status} onChange={(e) => set("status", e.target.value)}>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
-            </select>
+            </SelectBox>
           </FormField>
         </div>
         <FormField label="Description">

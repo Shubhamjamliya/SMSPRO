@@ -12,6 +12,7 @@ import { saveBlob } from "../../shared/downloadFile";
 import QuoteChanges from "../../shared/QuoteChanges";
 import QuoteScope from "../../shared/QuoteScope";
 
+import SelectBox from "./SelectBox";
 export const COST_TYPE_SECTIONS = [
   ["material", "Materials required"],
   ["composite", "Work items (materials and labour included)"],
@@ -399,11 +400,11 @@ function ItemisedBuilder({ config, state, setState, report }) {
                 </div>
               </div>
               <div className="mt-2 grid gap-2 sm:grid-cols-[200px_1fr]">
-                <select className={CN_ADMIN_SELECT_CLASS} value={line.costType || "composite"} onChange={(e) => setLine(i, { costType: e.target.value })}>
+                <SelectBox className={CN_ADMIN_SELECT_CLASS} value={line.costType || "composite"} onChange={(e) => setLine(i, { costType: e.target.value })}>
                   {COST_TYPE_SECTIONS.map(([value, label]) => (
                     <option key={value} value={value}>{label}</option>
                   ))}
-                </select>
+                </SelectBox>
                 <Input value={line.specification || ""} onChange={(e) => setLine(i, { specification: e.target.value })} placeholder="Specification (grade, brand…) — optional" />
               </div>
               {line.group || warn ? (
@@ -423,7 +424,7 @@ function ItemisedBuilder({ config, state, setState, report }) {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <select
+        <SelectBox
           className={`${CN_ADMIN_SELECT_CLASS} sm:w-72`}
           value=""
           onChange={(e) => addFromCard(e.target.value)}
@@ -438,7 +439,7 @@ function ItemisedBuilder({ config, state, setState, report }) {
               ))}
             </optgroup>
           ))}
-        </select>
+        </SelectBox>
         <Button size="sm" variant="outline" onClick={() => setState((s) => ({ ...s, lines: [...s.lines, { ...EMPTY_LINE }] }))}>
           <Plus className="mr-1.5 h-3.5 w-3.5" /> Custom line
         </Button>

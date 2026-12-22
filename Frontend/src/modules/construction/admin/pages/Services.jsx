@@ -29,6 +29,7 @@ import {
   CN_DIALOG_CONTENT_CLASS,
 } from "../utils/adminTheme";
 
+import SelectBox from "../components/SelectBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 const UNITS = [
@@ -446,7 +447,7 @@ export default function Services() {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <select
+        <SelectBox
           className={`${CN_ADMIN_SELECT_CLASS} sm:w-56`}
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
@@ -457,7 +458,7 @@ export default function Services() {
               {category.name}
             </option>
           ))}
-        </select>
+        </SelectBox>
       </div>
 
       <AdminTable
@@ -494,7 +495,7 @@ export default function Services() {
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">
                   Category<span className="ml-0.5 text-red-500">*</span>
                 </span>
-                <select
+                <SelectBox
                   className={CN_ADMIN_SELECT_CLASS}
                   value={form.categoryId}
                   onChange={(e) => setField("categoryId", e.target.value)}
@@ -505,7 +506,7 @@ export default function Services() {
                       {category.name}
                     </option>
                   ))}
-                </select>
+                </SelectBox>
               </label>
               <Input
                 label={
@@ -563,7 +564,7 @@ export default function Services() {
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">
                   Default quote unit
                 </span>
-                <select
+                <SelectBox
                   className={CN_ADMIN_SELECT_CLASS}
                   value={form.defaultUnit}
                   onChange={(e) => setField("defaultUnit", e.target.value)}
@@ -574,11 +575,11 @@ export default function Services() {
                       {unit.label}
                     </option>
                   ))}
-                </select>
+                </SelectBox>
               </label>
               <label className="block text-sm">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">Status</span>
-                <select
+                <SelectBox
                   className={CN_ADMIN_SELECT_CLASS}
                   value={form.status}
                   onChange={(e) => setField("status", e.target.value)}
@@ -586,7 +587,7 @@ export default function Services() {
                 >
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
-                </select>
+                </SelectBox>
               </label>
               <Input
                 label="Display order"

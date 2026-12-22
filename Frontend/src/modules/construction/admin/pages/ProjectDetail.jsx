@@ -13,6 +13,7 @@ import {
   STAGE_STATUS_TONE,
 } from "../../shared/format";
 
+import SelectBox from "../components/SelectBox";
 /**
  * BRD A6, A7 — the project a support operator has been called about.
  *
@@ -529,7 +530,7 @@ function ReassignDialog({ project, busy, onClose, onConfirm }) {
         {contractors === null ? (
           <div className="mt-1 h-10 animate-pulse rounded-lg bg-gray-100" />
         ) : (
-          <select
+          <SelectBox
             id="new-contractor"
             value={contractorId}
             onChange={(e) => setContractorId(e.target.value)}
@@ -542,7 +543,7 @@ function ReassignDialog({ project, busy, onClose, onConfirm }) {
                 {c.contractorCode ? ` (${c.contractorCode})` : ""}
               </option>
             ))}
-          </select>
+          </SelectBox>
         )}
 
         <label className="mt-3 block text-xs font-medium text-gray-700" htmlFor="reassign-reason">

@@ -22,6 +22,7 @@ import {
   CN_DIALOG_CONTENT_CLASS,
 } from "../utils/adminTheme";
 
+import SelectBox from "../components/SelectBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 const EMPTY = {
@@ -397,7 +398,7 @@ export default function BudgetServices() {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">Status</span>
-                <select
+                <SelectBox
                   className={CN_ADMIN_SELECT_CLASS}
                   value={form.status}
                   onChange={(e) => setField("status", e.target.value)}
@@ -405,7 +406,7 @@ export default function BudgetServices() {
                 >
                   <option value="active">Active — shown in the app</option>
                   <option value="inactive">Inactive — hidden</option>
-                </select>
+                </SelectBox>
               </label>
               <Input
                 label="Display order"

@@ -7,6 +7,7 @@ import {
 import constructionAdminApi from "../services/adminApi";
 import { fullMoney, shortDate, shortMoney } from "../../shared/format";
 
+import SelectBox from "../components/SelectBox";
 /**
  * BRD A1 — the construction dashboard.
  *
@@ -166,7 +167,7 @@ export default function AdminDashboard() {
           </p>
         </div>
         <div className="flex items-center gap-1.5">
-          <select
+          <SelectBox
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
             style={{ minHeight: 0 }}
@@ -176,7 +177,7 @@ export default function AdminDashboard() {
             <option value={7}>Last 7 days</option>
             <option value={30}>Last 30 days</option>
             <option value={90}>Last 90 days</option>
-          </select>
+          </SelectBox>
           <button
             type="button"
             onClick={load}
