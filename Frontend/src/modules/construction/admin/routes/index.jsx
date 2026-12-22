@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Loader from "@/modules/Food/components/Loader";
 
 const Categories = React.lazy(() => import("../pages/Categories"));
+const Brands = React.lazy(() => import("../pages/Brands"));
 const Services = React.lazy(() => import("../pages/Services"));
 const Settings = React.lazy(() => import("../pages/Settings"));
 const Contractors = React.lazy(() => import("../pages/Contractors"));
@@ -138,6 +139,7 @@ function ConstructionAdminRoutesInner() {
         element={<Navigate to="/admin/construction/budget-friendly/requests" replace />}
       />
       <Route path="materials" element={<Materials />} />
+      <Route path="brands" element={<Brands />} />
       <Route path="material-requests" element={<MaterialRequests />} />
       {/* Field operations. `new` before `:id` so it is never read as an id. */}
       <Route path="zones" element={<Zones moduleKey="construction" />} />

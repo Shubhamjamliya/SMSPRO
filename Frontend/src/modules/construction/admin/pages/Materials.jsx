@@ -24,6 +24,8 @@ import {
 
 import SelectBox from "../components/SelectBox";
 import ComboBox from "../components/ComboBox";
+import BrandDialog from "../components/BrandDialog";
+import BrandLogo from "../components/BrandLogo";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 /** Offered as suggestions only — anything can be typed, and categories already in use are added. */
@@ -54,7 +56,7 @@ const SUGGESTED_UNITS = [
 
 const EMPTY = {
   name: "",
-  brand: "",
+  brandId: "",
   category: "",
   description: "",
   image: "",
@@ -100,13 +102,21 @@ export default function Materials() {
   const [deleting, setDeleting] = useState(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [togglingId, setTogglingId] = useState(null);
+  const [brands, setBrands] = useState([]);
+  const [brandFilter, setBrandFilter] = useState("");
+  const [brandDialog, setBrandDialog] = useState(false);
 
   const load = async () => {
     setLoading(true);
     try {
-      const { materials, categories } = await constructionAdminApi.getMaterials();
+      const [{ materials, categories }, brandRows] = await Promise.all([
+        constructionAdminApi.getMaterials(),
+        // Brands are extra: the page still works if they cannot be loaded.
+        constructionAdminApi.getBrands().catch(() => []),
+      ]);
       setRows(materials);
       setUsedCategories(categories);
+      setBrands(brandRows);
     } catch (error) {
       toast.error(errorMessage(error, "Could not load materials"));
     } finally {
@@ -132,10 +142,15 @@ export default function Materials() {
       if (categoryFilter && row.category?.toLowerCase() !== categoryFilter.toLowerCase()) {
         return false;
       }
+      if (brandFilter && String(row.brandId || "") !== brandFilter) return false;
       if (!q) return true;
       return [row.name, row.brand, row.category].some((v) => v?.toLowerCase().includes(q));
     });
-  }, [rows, search, categoryFilter]);
+  }, [rows, search, categoryFilter, brandFilter]);
+
+  const brandById = useMemo(() => new Map(brands.map((b) => [String(b._id), b])), [brands]);
+  // Active brands can be picked; the one a material already has stays selectable even if it was switched off.
+  const pickableBrands = (currentId) => brands.filter((b) => b.status === "active" || String(b._id) === String(currentId || ""));
 
   const setField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -153,7 +168,7 @@ export default function Materials() {
     setEditing(row);
     setForm({
       name: row.name || "",
-      brand: row.brand || "",
+      brandId: row.brandId ? String(row.brandId) : "",
       category: row.category || "",
       description: row.description || "",
       image: row.image || "",
@@ -190,7 +205,7 @@ export default function Materials() {
     try {
       const payload = {
         name: form.name.trim(),
-        brand: form.brand.trim(),
+        brandId: form.brandId || null,
         category: form.category.trim(),
         description: form.description.trim(),
         image: form.image || "",
@@ -277,8 +292,11 @@ export default function Materials() {
           <MaterialThumb row={row} />
           <div className="min-w-0">
             <p className="truncate font-semibold text-gray-900">{row.name}</p>
-            <p className="truncate text-xs text-gray-500">
-              {[row.brand, row.category].filter(Boolean).join(" · ")}
+            <p className="flex items-center gap-1.5 truncate text-xs text-gray-500">
+              {row.brandId && brandById.get(String(row.brandId))?.logo ? (
+                <BrandLogo brand={brandById.get(String(row.brandId))} size="h-4 w-4" />
+              ) : null}
+              <span className="truncate">{[row.brand, row.category].filter(Boolean).join(" · ")}</span>
             </p>
           </div>
         </div>
@@ -390,6 +408,18 @@ export default function Materials() {
             </option>
           ))}
         </SelectBox>
+        <SelectBox
+          className={`${CN_ADMIN_SELECT_CLASS} sm:w-48`}
+          value={brandFilter}
+          onChange={(e) => setBrandFilter(e.target.value)}
+        >
+          <option value="">All brands</option>
+          {brands.filter((b) => b.materialCount > 0).map((b) => (
+            <option key={b._id} value={String(b._id)}>
+              {b.name}
+            </option>
+          ))}
+        </SelectBox>
       </div>
 
       <AdminTable
@@ -430,13 +460,23 @@ export default function Materials() {
                 onChange={(e) => setField("name", e.target.value)}
                 disabled={saving}
               />
-              <Input
-                label="Brand"
-                placeholder="e.g. UltraTech"
-                value={form.brand}
-                onChange={(e) => setField("brand", e.target.value)}
-                disabled={saving}
-              />
+              <div className="space-y-1">
+                <label className="block text-sm font-medium text-gray-700">Brand</label>
+                <SelectBox
+                  className={CN_ADMIN_SELECT_CLASS}
+                  value={form.brandId}
+                  onChange={(e) => (e.target.value === "__new__" ? setBrandDialog(true) : setField("brandId", e.target.value))}
+                  disabled={saving}
+                >
+                  <option value="">No brand</option>
+                  {pickableBrands(form.brandId).map((b) => (
+                    <option key={b._id} value={String(b._id)} hint={b.status === "inactive" ? "Switched off" : undefined}>
+                      {b.name}
+                    </option>
+                  ))}
+                  <option value="__new__">+ New brand…</option>
+                </SelectBox>
+              </div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -572,6 +612,17 @@ export default function Materials() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <BrandDialog
+        open={brandDialog}
+        onClose={() => setBrandDialog(false)}
+        onSaved={(saved) => {
+          setBrandDialog(false);
+          // The new brand is added to the list and chosen for this material straight away.
+          setBrands((prev) => [...prev, { ...saved, materialCount: 0 }]);
+          setField("brandId", String(saved._id));
+        }}
+      />
 
       <Dialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
         <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-md`}>

@@ -167,6 +167,14 @@ const constructionAdminApi = {
     unwrap(await axiosInstance.patch(`${BASE}/materials/${id}`, body))?.material,
   deleteMaterial: async (id) => unwrap(await axiosInstance.delete(`${BASE}/materials/${id}`)),
 
+  // ---------- Brands of materials ----------
+  /** `{ status: 'active' }` for the ones that can be picked. Each row carries how many materials use it. */
+  getBrands: async (params = {}) =>
+    unwrap(await axiosInstance.get(`${BASE}/brands`, { params }))?.brands || [],
+  createBrand: async (body) => unwrap(await axiosInstance.post(`${BASE}/brands`, body))?.brand,
+  updateBrand: async (id, body) => unwrap(await axiosInstance.patch(`${BASE}/brands/${id}`, body))?.brand,
+  deleteBrand: async (id) => unwrap(await axiosInstance.delete(`${BASE}/brands/${id}`)),
+
   // ---------- Quotation rate card and builder ----------
   getQuoteItems: async (params = {}) => {
     const data = unwrap(await axiosInstance.get(`${BASE}/quotation/items`, { params }));
