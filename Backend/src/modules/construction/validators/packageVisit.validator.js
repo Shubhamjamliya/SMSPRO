@@ -60,6 +60,7 @@ const materialSchema = z.object({
     z.coerce.number({ invalid_type_error: 'Enter a quantity' }).gt(0, 'Quantity must be more than zero').max(1000000, 'Quantity is too large').nullable(),
   ),
   notes: text(300),
+  floor: text(40),
 });
 
 const reportSchema = z.object({

@@ -8,8 +8,9 @@ import { Check, Plus, Search, X } from "lucide-react";
  * forward taps to the first input inside it.
  *
  *   options    [{ id, name, group, specification, unit }]
- *   pickedIds  rate card ids already on the report, shown as "Added"
- *   onPick     (option) => void   adds a row; the sheet stays open so several can be added
+ *   pickedIds  rate card ids already on the report (one entry per row), shown as "Added ×N"
+ *   onPick     (option) => void   adds a row; the sheet stays open so several can be added.
+ *              The same item can be added again, for another floor.
  *   onCustom   () => void         adds an empty row to type by hand
  */
 export default function MaterialPicker({ options, pickedIds, onPick, onCustom }) {
@@ -75,7 +76,7 @@ export default function MaterialPicker({ options, pickedIds, onPick, onCustom })
                         <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-gray-400">{group}</p>
                         <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200">
                           {items.map((o) => {
-                            const added = pickedIds.includes(o.id);
+                            const added = pickedIds.filter((id) => id === o.id).length;
                             return (
                               <li key={o.id}>
                                 <button
@@ -91,13 +92,14 @@ export default function MaterialPicker({ options, pickedIds, onPick, onCustom })
                                       </span>
                                     ) : null}
                                   </span>
-                                  {added ? (
-                                    <span className="flex shrink-0 items-center gap-1 text-[12px] font-semibold text-emerald-600">
-                                      <Check className="h-4 w-4" /> Added
-                                    </span>
-                                  ) : (
-                                    <Plus className="h-5 w-5 shrink-0 text-orange-600" />
-                                  )}
+                                  <span className="flex shrink-0 items-center gap-2">
+                                    {added ? (
+                                      <span className="flex items-center gap-1 text-[12px] font-semibold text-emerald-600">
+                                        <Check className="h-4 w-4" /> {added > 1 ? `Added ×${added}` : "Added"}
+                                      </span>
+                                    ) : null}
+                                    <Plus className="h-5 w-5 text-orange-600" />
+                                  </span>
                                 </button>
                               </li>
                             );

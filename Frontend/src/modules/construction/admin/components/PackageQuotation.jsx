@@ -135,7 +135,7 @@ export function SiteVisitSection({ request }) {
                           <p className="mb-1 text-xs text-gray-500">Materials listed by the contractor (no prices)</p>
                           <ul className="list-disc pl-4 text-gray-900">
                             {selected.visit.report.materials.map((m, i) => (
-                              <li key={i}>{m.description} — {m.quantity} {m.unit}{m.notes ? ` (${m.notes})` : ""}</li>
+                              <li key={i}>{m.description} — {m.quantity} {m.unit}{m.floor ? ` · ${m.floor}` : ""}{m.notes ? ` (${m.notes})` : ""}</li>
                             ))}
                           </ul>
                         </div>
@@ -552,10 +552,10 @@ export function ContractPanel({ request, onChanged, api = constructionAdminApi }
                     itemId: card ? String(card._id) : null,
                     group: card?.group || "",
                     costType: card?.costType || "material",
-                    specification: m.notes || card?.specification || "",
+                    specification: [m.notes || card?.specification, m.floor].filter(Boolean).join(" · ").slice(0, 200),
                     description: m.description,
                     unit: m.unit || card?.unit || "",
-                    quantity: String(m.quantity),
+                    quantity: m.quantity ? String(m.quantity) : "",
                     rate: card ? String(card.rate) : "",
                   };
                 }),

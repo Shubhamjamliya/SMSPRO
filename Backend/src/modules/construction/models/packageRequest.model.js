@@ -96,6 +96,8 @@ const siteMaterialSchema = new mongoose.Schema(
     /** Empty while the report is a draft; a submitted report has one on every line. */
     quantity: { type: Number, default: null, min: 0 },
     notes: { type: String, default: '', trim: true, maxlength: 300 },
+    /** Which floor it is for: "Ground floor", "1st floor"... Empty = the whole building. */
+    floor: { type: String, default: '', trim: true, maxlength: 40 },
   },
   { _id: false },
 );
