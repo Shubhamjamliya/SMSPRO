@@ -93,7 +93,8 @@ const siteMaterialSchema = new mongoose.Schema(
     itemId: { type: mongoose.Schema.Types.ObjectId, default: null },
     description: { type: String, required: true, trim: true, maxlength: 200 },
     unit: { type: String, default: '', trim: true, maxlength: 40 },
-    quantity: { type: Number, required: true, min: 0 },
+    /** Empty while the report is a draft; a submitted report has one on every line. */
+    quantity: { type: Number, default: null, min: 0 },
     notes: { type: String, default: '', trim: true, maxlength: 300 },
   },
   { _id: false },

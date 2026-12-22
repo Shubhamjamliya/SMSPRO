@@ -54,7 +54,11 @@ const materialSchema = z.object({
   itemId: z.string().trim().regex(/^[a-f\d]{24}$/i, 'Invalid material').nullish().transform((v) => v || null),
   description: z.string({ required_error: 'Every material needs a name' }).trim().min(1, 'Every material needs a name').max(200),
   unit: text(40),
-  quantity: z.coerce.number({ invalid_type_error: 'Enter a quantity' }).gt(0, 'Quantity must be more than zero').max(1000000, 'Quantity is too large'),
+  // A draft may leave it blank; sending the report requires it (checked below).
+  quantity: z.preprocess(
+    (v) => (v === '' || v === null || v === undefined ? null : v),
+    z.coerce.number({ invalid_type_error: 'Enter a quantity' }).gt(0, 'Quantity must be more than zero').max(1000000, 'Quantity is too large').nullable(),
+  ),
   notes: text(300),
 });
 
@@ -93,6 +97,7 @@ export const validateVisitReportDto = (body = {}) => {
       throw new ValidationError('Enter the plot or built-up area');
     }
     if (!report.photos.length) throw new ValidationError('Add at least one site photo');
+    if (report.materials.some((m) => !m.quantity)) throw new ValidationError('Enter a quantity for every material');
   }
   return { submit, report };
 };
