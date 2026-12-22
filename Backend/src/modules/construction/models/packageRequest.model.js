@@ -86,6 +86,19 @@ const pointSchema = new mongoose.Schema(
   { _id: false },
 );
 
+/** One thing the contractor saw the job needs (a door, a window...). Quantity only: the office sets the price. */
+const siteMaterialSchema = new mongoose.Schema(
+  {
+    /** The rate card item it was picked from; null for a custom entry the contractor typed. */
+    itemId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    description: { type: String, required: true, trim: true, maxlength: 200 },
+    unit: { type: String, default: '', trim: true, maxlength: 40 },
+    quantity: { type: Number, required: true, min: 0 },
+    notes: { type: String, default: '', trim: true, maxlength: 300 },
+  },
+  { _id: false },
+);
+
 /** What the contractor records on site. Everything the office needs to price the job. */
 const visitReportSchema = new mongoose.Schema(
   {
@@ -103,6 +116,7 @@ const visitReportSchema = new mongoose.Schema(
     observations: { type: String, default: '', trim: true, maxlength: 3000 },
     notesForOffice: { type: String, default: '', trim: true, maxlength: 1000 },
     photos: { type: [String], default: [] },
+    materials: { type: [siteMaterialSchema], default: [] },
     savedAt: { type: Date, default: null },
     submittedAt: { type: Date, default: null },
   },

@@ -148,6 +148,12 @@ export const getContractorPackageRequestController = wrap(async (req, res) => {
   return sendResponse(res, 200, 'Site visit request', { request });
 });
 
+export const getContractorMaterialOptionsController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'request id');
+  const items = await visits.getContractorMaterialOptions(req.user.userId, id);
+  return sendResponse(res, 200, 'Materials', { items });
+});
+
 export const getContractorRequestRouteController = wrap(async (req, res) => {
   const id = validateObjectId(req.params.id, 'request id');
   const route = await visits.getContractorRequestRoute(req.user.userId, id, req.query);

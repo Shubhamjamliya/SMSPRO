@@ -10,7 +10,7 @@ import { ContractorProfile } from '../models/contractorProfile.model.js';
 import { PackageRequest, MAX_OTP_ATTEMPTS } from '../models/packageRequest.model.js';
 import { ConstructionProject } from '../models/constructionProject.model.js';
 import { notify, notifyAdmins } from './notify.service.js';
-import { buildItemisedQuotation, getQuotationSettings } from './quotation.service.js';
+import { buildItemisedQuotation, getQuotationSettings, listQuoteItems } from './quotation.service.js';
 import {
   adminRequestsLink,
   customerVisitLink,
@@ -149,6 +149,25 @@ export const getContractorRequestDetail = async (contractorId, requestId) => {
   if (!request || !mine) throw new ValidationError('This request is not available to you');
   const { amount: prospectiveFee } = await getAcceptanceFeeConfig();
   return contractorDetailView(request, contractorId, prospectiveFee);
+};
+
+/**
+ * The rate card items a contractor may pick from when listing site materials. Whatever the admin
+ * keeps active on the rate card for this kind of project shows up here. The rate is never sent:
+ * the contractor names what is needed, the office prices it.
+ */
+export const getContractorMaterialOptions = async (contractorId, requestId) => {
+  const request = await PackageRequest.findById(requestId).select('offers package.segment').lean();
+  const mine = request?.offers?.find((o) => String(o.contractorId) === String(contractorId));
+  if (!request || !mine) throw new ValidationError('This request is not available to you');
+  const items = await listQuoteItems({ status: 'active', segment: request.package?.segment || undefined });
+  return items.map((i) => ({
+    id: String(i._id),
+    name: i.name,
+    group: i.group,
+    specification: i.specification || '',
+    unit: i.unit || '',
+  }));
 };
 
 /**
@@ -448,6 +467,7 @@ const publicReport = (r) => ({
   estimatedDurationDays: r.estimatedDurationDays ?? null,
   observations: r.observations || '',
   photos: r.photos || [],
+  materials: r.materials || [],
   submittedAt: r.submittedAt || null,
 });
 

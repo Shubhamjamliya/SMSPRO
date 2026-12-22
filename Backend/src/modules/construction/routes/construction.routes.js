@@ -42,6 +42,7 @@ import {
   assignPackageRequestController,
   refundPackageRequestController,
   getContractorPackageRequestController,
+  getContractorMaterialOptionsController,
   getContractorRequestRouteController,
   listContractorAssignedVisitsController,
   listContractorNotificationsController,
@@ -357,6 +358,7 @@ router.post('/contractor/video-calls/:callId/decline', ...contractorAuth, declin
 router.post('/contractor/video-calls/:callId/end', ...contractorAuth, contractorEndVideoCallController);
 router.get('/contractor/package-visits', ...contractorAuth, listContractorAssignedVisitsController);
 router.get('/contractor/package-requests/:id', ...contractorAuth, getContractorPackageRequestController);
+router.get('/contractor/package-requests/:id/materials', ...contractorAuth, getContractorMaterialOptionsController);
 router.get('/contractor/package-requests/:id/route', ...contractorAuth, getContractorRequestRouteController);
 router.post('/contractor/package-requests/:id/start-journey', ...contractorAuth, startJourneyController);
 router.post('/contractor/package-requests/:id/verify-otp', ...contractorAuth, confirmArrivalController);

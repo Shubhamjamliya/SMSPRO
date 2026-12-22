@@ -49,6 +49,15 @@ const optionalBool = z.preprocess(
 
 const text = (max) => z.string().max(max).optional().transform((v) => (v || '').trim());
 
+/** Materials the contractor lists from the site. No price: the office sets it when quoting. */
+const materialSchema = z.object({
+  itemId: z.string().trim().regex(/^[a-f\d]{24}$/i, 'Invalid material').nullish().transform((v) => v || null),
+  description: z.string({ required_error: 'Every material needs a name' }).trim().min(1, 'Every material needs a name').max(200),
+  unit: text(40),
+  quantity: z.coerce.number({ invalid_type_error: 'Enter a quantity' }).gt(0, 'Quantity must be more than zero').max(1000000, 'Quantity is too large'),
+  notes: text(300),
+});
+
 const reportSchema = z.object({
   plotAreaSqft: optionalNumber(1000000, 'Plot area').optional().default(null),
   builtUpAreaSqft: optionalNumber(1000000, 'Built-up area').optional().default(null),
@@ -63,6 +72,7 @@ const reportSchema = z.object({
   observations: text(3000),
   notesForOffice: text(1000),
   photos: z.array(z.string().trim().min(1).max(1000)).max(20, 'Up to 20 photos').optional().default([]),
+  materials: z.array(materialSchema).max(100, 'Up to 100 materials').optional().default([]),
 });
 
 /**
