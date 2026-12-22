@@ -17,7 +17,10 @@ import { actionPerformerSchema } from '../../../core/models/actionPerformer.sche
 const constructionMaterialSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 160 },
+    /** The brand's name, kept as text so everything that reads a material keeps working. Follows `brandId`. */
     brand: { type: String, default: '', trim: true, maxlength: 80 },
+    /** The brand record this material belongs to (name and logo live there). */
+    brandId: { type: mongoose.Schema.Types.ObjectId, ref: 'ConstructionBrand', default: null, index: true },
 
     /**
      * Free text on purpose (Cement, Steel, Tiles…). Admin picks the groupings and a

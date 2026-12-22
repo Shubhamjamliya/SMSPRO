@@ -166,6 +166,9 @@ import {
 } from '../middleware/contractorGuard.middleware.js';
 import { authRateLimiter } from '../../../middleware/rateLimit.js';
 import {
+  listBrandsController, createBrandController, updateBrandController, deleteBrandController,
+} from '../controllers/brand.controller.js';
+import {
   listMyProjectsController,
   getMyProjectController,
   getMyProjectMoneyController,
@@ -781,6 +784,35 @@ router.delete(
   requireModuleEnabled,
   deleteMaterialController,
 );
+// Brands of materials: a name and a logo, picked on a material. Same catalogue permission.
+router.get(
+  '/admin/brands',
+  ...adminAuth,
+  checkPermission('construction::settings', 'view'),
+  listBrandsController,
+);
+router.post(
+  '/admin/brands',
+  ...adminAuth,
+  checkPermission('construction::settings', 'create'),
+  requireModuleEnabled,
+  createBrandController,
+);
+router.patch(
+  '/admin/brands/:id',
+  ...adminAuth,
+  checkPermission('construction::settings', 'edit'),
+  requireModuleEnabled,
+  updateBrandController,
+);
+router.delete(
+  '/admin/brands/:id',
+  ...adminAuth,
+  checkPermission('construction::settings', 'delete'),
+  requireModuleEnabled,
+  deleteBrandController,
+);
+
 router.get(
   '/admin/material-requests',
   ...adminAuth,
