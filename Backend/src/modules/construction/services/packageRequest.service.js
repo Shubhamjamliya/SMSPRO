@@ -1,4 +1,4 @@
-import { ValidationError } from '../../../core/auth/errors.js';
+import { NotFoundError, ValidationError } from '../../../core/auth/errors.js';
 import { recordAudit } from '../../../core/audit/audit.service.js';
 import { extractPerformer } from '../../../core/utils/performer.js';
 import { buildPaginationOptions, buildPaginatedResult } from '../../../utils/helpers.js';
@@ -407,6 +407,22 @@ const quotationFilter = (kind) => {
   return {};
 };
 
+const toAdminRow = (doc) => {
+  const offers = doc.offers || [];
+  const count = (status) => offers.filter((o) => o.status === status).length;
+  return {
+    ...doc,
+    // Requests made before payments existed have no payment block at all.
+    payment: { ...doc.payment, status: doc.payment?.status || 'not_required' },
+    offerSummary: {
+      total: offers.length,
+      offered: count('offered'),
+      declined: count('declined'),
+      expired: count('expired'),
+    },
+  };
+};
+
 export const listPackageRequests = async (query = {}) => {
   const { page, limit, skip } = buildPaginationOptions(query);
   const filter = {};
@@ -431,22 +447,18 @@ export const listPackageRequests = async (query = {}) => {
     PackageRequest.countDocuments(filter),
   ]);
 
-  const rows = docs.map((doc) => {
-    const offers = doc.offers || [];
-    const count = (status) => offers.filter((o) => o.status === status).length;
-    return {
-      ...doc,
-      // Requests made before payments existed have no payment block at all.
-      payment: { ...doc.payment, status: doc.payment?.status || 'not_required' },
-      offerSummary: {
-        total: offers.length,
-        offered: count('offered'),
-        declined: count('declined'),
-        expired: count('expired'),
-      },
-    };
-  });
-  return buildPaginatedResult({ docs: rows, total, page, limit });
+  return buildPaginatedResult({ docs: docs.map(toAdminRow), total, page, limit });
+};
+
+/** One request as the office sees it: the same shape in the list and on its own page. */
+export const getPackageRequestForAdmin = async (id) => {
+  const doc = await PackageRequest
+    .findById(id)
+    .populate('assignedContractorId', 'businessName ownerName phone contractorCode')
+    .populate('offers.contractorId', 'businessName phone')
+    .lean();
+  if (!doc) throw new NotFoundError('Request not found');
+  return toAdminRow(doc);
 };
 
 /** Quotation tab counts: how many are still to write, sent, accepted, declined. */
