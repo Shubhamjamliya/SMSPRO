@@ -43,6 +43,8 @@ import {
   refundPackageRequestController,
   getContractorPackageRequestController,
   getContractorMaterialOptionsController,
+  getAdminPackageRequestController,
+  getPackageRequestTimelineController,
   getContractorRequestRouteController,
   listContractorAssignedVisitsController,
   listContractorNotificationsController,
@@ -145,6 +147,9 @@ import {
 import {
   listContractorsController,
   getContractorController,
+  revealContractorFieldController,
+  getContractorWalletController,
+  adjustContractorWalletController,
   getContractorStatsController,
   approveContractorController,
   setContractorLocationController,
@@ -229,7 +234,7 @@ import {
 } from '../controllers/transparency.controller.js';
 
 import {
-  dashboardController, paymentControlController,
+  dashboardController, sidebarCountsController, paymentControlController,
   periodReportController,
   contractorReportController, delayReportController,
   activityLogController, projectActivityController,
@@ -547,6 +552,18 @@ router.get(
   ...adminAuth,
   checkPermission('construction::settings', 'view'),
   listPackageRequestsController,
+);
+router.get(
+  '/admin/package-requests/:id',
+  ...adminAuth,
+  checkPermission('construction::settings', 'view'),
+  getAdminPackageRequestController,
+);
+router.get(
+  '/admin/package-requests/:id/timeline',
+  ...adminAuth,
+  checkPermission('construction::settings', 'view'),
+  getPackageRequestTimelineController,
 );
 router.patch(
   '/admin/package-requests/:id/status',
@@ -900,6 +917,26 @@ router.get(
   checkPermission('construction::contractors', 'view'),
   getContractorController,
 );
+// The full PAN, Aadhaar or account number on request: a POST because asking has a side effect (it is recorded).
+router.post(
+  '/admin/contractors/:id/reveal',
+  ...adminAuth,
+  checkPermission('construction::contractors', 'view'),
+  revealContractorFieldController,
+);
+// A contractor's wallet: the balance and latest entries, and a correction by the office (reason required, recorded).
+router.get(
+  '/admin/contractors/:id/wallet',
+  ...adminAuth,
+  checkPermission('construction::payments', 'view'),
+  getContractorWalletController,
+);
+router.post(
+  '/admin/contractors/:id/wallet/adjust',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  adjustContractorWalletController,
+);
 router.patch(
   '/admin/contractors/:id/location',
   ...adminAuth,
@@ -1243,6 +1280,10 @@ router.post(
 // PHASE 7 - the office team: dashboard (A1), payment control (A7),
 // reports (A9), activity record (A10)
 // ============================================================================
+
+// The numbers beside the sidebar entries. Counts only, no records, so any signed-in admin may read
+// them; each entry is hidden anyway for an admin who cannot open that screen.
+router.get('/admin/sidebar-counts', ...adminAuth, sidebarCountsController);
 
 // ---------- A1 - the screen ops keeps open all day ----------
 router.get(

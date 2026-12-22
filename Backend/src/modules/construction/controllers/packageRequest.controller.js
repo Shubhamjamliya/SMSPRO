@@ -12,6 +12,7 @@ import {
   validateAssignDto,
 } from '../validators/packageRequest.validator.js';
 import * as visits from '../services/packageVisit.service.js';
+import { getRequestTimeline } from '../services/requestTimeline.service.js';
 import { listInbox, markInboxRead, dismissAllInbox } from '../services/notify.service.js';
 import {
   validateStartJourneyDto,
@@ -298,6 +299,18 @@ export const listPackageRequestsController = wrap(async (req, res) => {
     packageRequests.packageRequestCounts(req.query.segment),
   ]);
   return sendResponse(res, 200, 'Package requests', { ...result, counts });
+});
+
+export const getAdminPackageRequestController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'request id');
+  const request = await packageRequests.getPackageRequestForAdmin(id);
+  return sendResponse(res, 200, 'Package request', { request });
+});
+
+export const getPackageRequestTimelineController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'request id');
+  const timeline = await getRequestTimeline(id);
+  return sendResponse(res, 200, 'Request timeline', timeline);
 });
 
 export const updatePackageRequestStatusController = wrap(async (req, res) => {
