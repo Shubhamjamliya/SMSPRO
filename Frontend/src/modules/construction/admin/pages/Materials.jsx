@@ -23,6 +23,7 @@ import {
 } from "../utils/adminTheme";
 
 import SelectBox from "../components/SelectBox";
+import ComboBox from "../components/ComboBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 /** Offered as suggestions only — anything can be typed, and categories already in use are added. */
@@ -439,37 +440,27 @@ export default function Materials() {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Input
+              <ComboBox
                 label={
                   <>
                     Category<span className="ml-0.5 text-red-500">*</span>
                   </>
                 }
-                list="material-categories"
                 placeholder="Pick one or type a new one"
                 value={form.category}
+                options={categoryOptions}
                 error={errors.category}
-                onChange={(e) => setField("category", e.target.value)}
+                onChange={(value) => setField("category", value)}
                 disabled={saving}
               />
-              <datalist id="material-categories">
-                {categoryOptions.map((name) => (
-                  <option key={name} value={name} />
-                ))}
-              </datalist>
-              <Input
+              <ComboBox
                 label="Sold as"
-                list="material-units"
                 placeholder="e.g. per bag (50 kg)"
                 value={form.unit}
-                onChange={(e) => setField("unit", e.target.value)}
+                options={SUGGESTED_UNITS}
+                onChange={(value) => setField("unit", value)}
                 disabled={saving}
               />
-              <datalist id="material-units">
-                {SUGGESTED_UNITS.map((unit) => (
-                  <option key={unit} value={unit} />
-                ))}
-              </datalist>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
