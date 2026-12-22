@@ -92,6 +92,7 @@ import {
 } from "@common/utils/businessSettings";
 import { normalizeEnabledModules } from "@common/utils/enabledModules";
 import { adminAPI } from "@food/api";
+import constructionAdminApi from "@/modules/construction/admin/services/adminApi";
 import { getCurrentUser } from "@food/utils/auth";
 import { useAuth } from "@core/context/AuthContext";
 import {
@@ -186,6 +187,36 @@ const iconMap = {
   Banknote,
 };
 
+/** Which sidebar entry shows which count from /construction/admin/sidebar-counts. */
+const CONSTRUCTION_BADGE_PATHS = {
+  "/admin/construction/end-to-end/residential/requests": "residential.requests",
+  "/admin/construction/end-to-end/residential/quotations": "residential.quotations",
+  "/admin/construction/end-to-end/commercial/requests": "commercial.requests",
+  "/admin/construction/end-to-end/commercial/quotations": "commercial.quotations",
+  "/admin/construction/budget-friendly/requests": "budget.requests",
+  "/admin/construction/budget-friendly/quotations": "budget.quotations",
+  "/admin/construction/material-requests": "materials.requests",
+  "/admin/construction/disputes": "disputes",
+  "/admin/construction/contractors": "contractorApprovals",
+  "/admin/construction/payments/contractor": "payoutsDue",
+};
+
+/**
+ * A quiet "how many there are" count beside an entry (as opposed to the red badge, which means "this
+ * needs you"). Contractors: how many can take work now, with the rest in the tooltip.
+ */
+const CONSTRUCTION_INFO_PATHS = {
+  "/admin/construction/contractors": (counts) =>
+    counts.contractorsActive === undefined
+      ? null
+      : {
+        value: counts.contractorsActive,
+        title: `${counts.contractorsActive} active contractor${counts.contractorsActive === 1 ? "" : "s"}${
+          counts.contractorsSuspended ? ` · ${counts.contractorsSuspended} suspended` : ""
+        }${counts.contractorApprovals ? ` · ${counts.contractorApprovals} awaiting review` : ""}`,
+      },
+};
+
 export default function AdminSidebar({
   isOpen = false,
   onClose,
@@ -195,6 +226,8 @@ export default function AdminSidebar({
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [badges, setBadges] = useState({});
+  // Construction: what is waiting on the office, by sidebar entry (see CONSTRUCTION_BADGE_PATHS).
+  const [constructionCounts, setConstructionCounts] = useState({});
   const [enabledModules, setEnabledModules] = useState(() =>
     normalizeEnabledModules(getCachedSettings()?.modules),
   );
@@ -218,6 +251,10 @@ export default function AdminSidebar({
   const getBadgeCount = (label = "", path = "") => {
     const l = label.toLowerCase();
     const p = path?.toLowerCase() || "";
+
+    // Construction entries are matched by their exact path.
+    const constructionKey = CONSTRUCTION_BADGE_PATHS[path];
+    if (constructionKey) return constructionCounts[constructionKey] || 0;
 
     if (l.includes("menu approval") || l.includes("food approval"))
       return badges.foodApprovals;
@@ -387,6 +424,27 @@ export default function AdminSidebar({
   const isTaxiAdmin = location.pathname.startsWith("/admin/taxi");
   const isServiceProviderAdmin = location.pathname.startsWith("/admin/home-service");
   const isConstructionAdmin = location.pathname.startsWith("/admin/construction");
+
+  // The construction counts refresh every minute, and straight away when the tab is looked at again.
+  useEffect(() => {
+    if (!isConstructionAdmin) return undefined;
+    let live = true;
+    const fetchCounts = () => {
+      if (document.visibilityState === "hidden") return;
+      constructionAdminApi
+        .getSidebarCounts()
+        .then((counts) => live && setConstructionCounts(counts || {}))
+        .catch(() => {});
+    };
+    fetchCounts();
+    const timer = setInterval(fetchCounts, 60000);
+    document.addEventListener("visibilitychange", fetchCounts);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", fetchCounts);
+    };
+  }, [isConstructionAdmin]);
   const isSecurityAdmin = location.pathname.startsWith("/admin/security");
   const isAmcAdmin = location.pathname.startsWith("/admin/amc");
 
@@ -863,6 +921,17 @@ export default function AdminSidebar({
               >
                 {item.label}
               </span>
+              {(() => {
+                const info = isConstructionAdmin ? CONSTRUCTION_INFO_PATHS[item.path]?.(constructionCounts) : null;
+                return info ? (
+                  <span
+                    title={info.title}
+                    className="ml-1.5 shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-center text-[10px] font-bold leading-none text-emerald-400 min-w-[18px]"
+                  >
+                    {info.value}
+                  </span>
+                ) : null;
+              })()}
               {badgeCount > 0 && (
                 <span className="ml-1.5 shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-center text-[10px] font-bold leading-none text-white min-w-[18px]">
                   {badgeCount > 99 ? "99+" : badgeCount}
@@ -882,10 +951,14 @@ export default function AdminSidebar({
       const sectionKey = item.label.toLowerCase().replace(/\s+/g, "");
       const isExpanded = expandedSections[sectionKey] || false;
       const allSubPaths = (item.subItems || []).map((si) => si.path);
+      const childBadgeTotal = (item.subItems || []).reduce(
+        (sum, si) => sum + (getBadgeCount(si.label || "", si.path) || 0),
+        0,
+      );
       const hasActiveChild = (item.subItems || []).some((si) =>
         isActive(si.path, allSubPaths),
       );
-      const badgeCount = getBadgeCount(item.label, item.path);
+      const badgeCount = getBadgeCount(item.label, item.path) || (isConstructionAdmin ? childBadgeTotal : 0);
 
       if (isCollapsed) {
         return (

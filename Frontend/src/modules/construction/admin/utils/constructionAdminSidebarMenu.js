@@ -22,6 +22,20 @@ export const constructionAdminSidebarMenu = [
   },
   {
     type: "section",
+    title: "Contractors",
+    permissionKey: "contractors",
+    items: [
+      {
+        type: "link",
+        label: "Contractors",
+        icon: "UserCheck",
+        path: "/admin/construction/contractors",
+        permissionKey: "list",
+      },
+    ],
+  },
+  {
+    type: "section",
     title: "End to End Services",
     permissionKey: "settings",
     items: [
@@ -195,20 +209,6 @@ export const constructionAdminSidebarMenu = [
         label: "Activity Record",
         icon: "History",
         path: "/admin/construction/activity",
-        permissionKey: "list",
-      },
-    ],
-  },
-  {
-    type: "section",
-    title: "Contractors",
-    permissionKey: "contractors",
-    items: [
-      {
-        type: "link",
-        label: "Approval Queue",
-        icon: "UserCheck",
-        path: "/admin/construction/contractors",
         permissionKey: "list",
       },
     ],
