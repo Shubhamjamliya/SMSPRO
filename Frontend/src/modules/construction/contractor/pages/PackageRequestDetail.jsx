@@ -9,6 +9,7 @@ import { dateTime, fullMoney } from "../../shared/format";
 import { PhotoPicker } from "../../shared/FilePicker";
 import ContractorShell from "../components/ContractorShell";
 import AmcQuoteForm from "../components/AmcQuoteForm";
+import MaterialPicker from "../components/MaterialPicker";
 import RouteCard from "../components/RouteCard";
 import QuoteChanges from "../../shared/QuoteChanges";
 import QuoteScope from "../../shared/QuoteScope";
@@ -42,6 +43,7 @@ const EMPTY_REPORT = {
   observations: "",
   notesForOffice: "",
   photos: [],
+  materials: [],
 };
 
 /** The server's report back into form state: numbers as strings, blanks as empty. */
@@ -150,6 +152,7 @@ export default function PackageRequestDetail() {
   const navigate = useNavigate();
   const [request, setRequest] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [materialOptions, setMaterialOptions] = useState([]);
   const [busy, setBusy] = useState("");
   const [otp, setOtp] = useState("");
   const [form, setForm] = useState({ ...EMPTY_REPORT });
@@ -171,6 +174,11 @@ export default function PackageRequestDetail() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // The admin's rate card, names only. Empty on any failure: the contractor can still type items.
+  useEffect(() => {
+    contractorApi.getMaterialOptions(id).then(setMaterialOptions).catch(() => setMaterialOptions([]));
+  }, [id]);
 
   useEffect(() => {
     const refresh = () => {
@@ -263,6 +271,8 @@ export default function PackageRequestDetail() {
     ...form,
     plotAreaSqft: form.plotAreaSqft,
     photos: form.photos,
+    // Half-typed empty rows are dropped rather than failing the save.
+    materials: form.materials.filter((m) => m.description.trim()),
   });
 
   const saveDraft = () => run("draft", async () => {
@@ -597,6 +607,50 @@ export default function PackageRequestDetail() {
                   <input inputMode="numeric" className={inputClass} disabled={locked} value={form.estimatedDurationDays}
                     onChange={(e) => setField("estimatedDurationDays", e.target.value)} />
                 </Field>
+                {!isAmc ? (
+                  <Field label="Materials needed" hint="Doors, windows, tiles and so on, with how many. Do not add prices; the office sets those.">
+                    <div className="space-y-2">
+                      {form.materials.map((m, i) => {
+                        const setRow = (patch) => setField("materials", form.materials.map((row, j) => (j === i ? { ...row, ...patch } : row)));
+                        return (
+                          <div key={i} className="rounded-lg border border-gray-200 p-2">
+                            <input className={inputClass} placeholder="e.g. Main door, 3x7 ft teak" disabled={locked}
+                              value={m.description} onChange={(e) => setRow({ description: e.target.value })} />
+                            <div className="mt-2 flex gap-2">
+                              <input className={inputClass} inputMode="decimal" placeholder="Qty" disabled={locked}
+                                value={m.quantity} onChange={(e) => setRow({ quantity: e.target.value })} />
+                              <input className={inputClass} placeholder="Unit (nos, sqft)" disabled={locked}
+                                value={m.unit} onChange={(e) => setRow({ unit: e.target.value })} />
+                              {!locked ? (
+                                <button type="button" className="rounded-lg border border-gray-300 px-3 text-[13px] font-semibold text-red-600"
+                                  onClick={() => setField("materials", form.materials.filter((_, j) => j !== i))}>
+                                  Remove
+                                </button>
+                              ) : null}
+                            </div>
+                            <input className={`${inputClass} mt-2`} placeholder="Notes (optional), e.g. teak, polished finish" maxLength={300} disabled={locked}
+                              value={m.notes || ""} onChange={(e) => setRow({ notes: e.target.value })} />
+                          </div>
+                        );
+                      })}
+                      {!locked ? (
+                        <MaterialPicker
+                          options={materialOptions}
+                          pickedIds={form.materials.map((m) => m.itemId).filter(Boolean)}
+                          onPick={(item) => {
+                            formDirtyRef.current = true;
+                            setForm((f) => (
+                              f.materials.some((m) => m.itemId === item.id)
+                                ? f
+                                : { ...f, materials: [...f.materials, { itemId: item.id, description: item.name, quantity: "1", unit: item.unit || "nos", notes: item.specification || "" }] }
+                            ));
+                          }}
+                          onCustom={() => setField("materials", [...form.materials, { itemId: null, description: "", quantity: "1", unit: "nos", notes: "" }])}
+                        />
+                      ) : null}
+                    </div>
+                  </Field>
+                ) : null}
                 <Field label="Other observations">
                   <textarea rows={2} className={inputClass} disabled={locked} value={form.observations}
                     onChange={(e) => setField("observations", e.target.value)} />

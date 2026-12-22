@@ -99,6 +99,7 @@ const contractorApi = {
   listPackageVisits: async () => unwrap(await axiosInstance.get(`${BASE}/package-visits`))?.visits || [],
 
   // The booking page: one request, and the site visit that follows.
+  getMaterialOptions: async (id) => unwrap(await axiosInstance.get(`${BASE}/package-requests/${id}/materials`))?.items || [],
   getPackageRequest: async (id) => unwrap(await axiosInstance.get(`${BASE}/package-requests/${id}`))?.request,
   /** "Start journey" — tells the customer the contractor is on the way and gives them the OTP. */
   startJourney: async (id, location) =>

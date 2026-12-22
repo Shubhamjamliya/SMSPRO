@@ -130,6 +130,16 @@ export function SiteVisitSection({ request }) {
                           </div>
                         ) : null
                       )}
+                      {selected.visit.report.materials?.length ? (
+                        <div>
+                          <p className="mb-1 text-xs text-gray-500">Materials listed by the contractor (no prices)</p>
+                          <ul className="list-disc pl-4 text-gray-900">
+                            {selected.visit.report.materials.map((m, i) => (
+                              <li key={i}>{m.description} — {m.quantity} {m.unit}{m.notes ? ` (${m.notes})` : ""}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
                       {selected.visit.report.photos?.length ? (
                         <div>
                           <p className="mb-1 text-xs text-gray-500">Photos ({selected.visit.report.photos.length})</p>
@@ -534,7 +544,21 @@ export function ContractPanel({ request, onChanged, api = constructionAdminApi }
           selected.contract?.lineItems?.length
             ? stateFromContract(selected.contract)
             : {
-                lines: [],
+                // The contractor's site materials arrive as lines: priced from the rate card when picked from it, blank when typed.
+                lines: (selected.visit?.report?.materials || []).map((m) => {
+                  // Picked from the rate card: carry its group, type and current rate (the admin can change it).
+                  const card = m.itemId ? (cfg.items || []).find((i) => String(i._id) === String(m.itemId)) : null;
+                  return {
+                    itemId: card ? String(card._id) : null,
+                    group: card?.group || "",
+                    costType: card?.costType || "material",
+                    specification: m.notes || card?.specification || "",
+                    description: m.description,
+                    unit: m.unit || card?.unit || "",
+                    quantity: String(m.quantity),
+                    rate: card ? String(card.rate) : "",
+                  };
+                }),
                 discountPercent: "0",
                 contingencyPercent: String(d.contingencyPercent ?? 0),
                 gstPercent: String(d.gstPercent ?? 0),
