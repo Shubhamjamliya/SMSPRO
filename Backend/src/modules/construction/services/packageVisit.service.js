@@ -477,7 +477,14 @@ const publicReport = (r) => ({
   estimatedDurationDays: r.estimatedDurationDays ?? null,
   observations: r.observations || '',
   photos: r.photos || [],
-  materials: r.materials || [],
+  // What was listed, never the rate card id behind it.
+  materials: (r.materials || []).map((m) => ({
+    description: m.description,
+    unit: m.unit || '',
+    quantity: m.quantity,
+    notes: m.notes || '',
+    floor: m.floor || '',
+  })),
   submittedAt: r.submittedAt || null,
 });
 

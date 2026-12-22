@@ -290,6 +290,28 @@ export default function SiteQuotationDetail() {
                 </div>
               ) : null
             )}
+            {report.materials?.length ? (
+              <div className="mt-3">
+                <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-slate-400">Materials the contractor listed</p>
+                {[...new Set(report.materials.map((m) => m.floor || ""))]
+                  .sort((a, b) => (a === "" ? 1 : b === "" ? -1 : 0))
+                  .map((floor) => (
+                    <div key={floor || "whole"} className="mb-2 overflow-hidden rounded-lg border border-slate-200 text-sm">
+                      <p className="bg-slate-50 px-3 py-1.5 text-[12px] font-bold text-slate-600">{floor || "Whole building"}</p>
+                      {report.materials.filter((m) => (m.floor || "") === floor).map((m, i) => (
+                        <div key={i} className="flex items-start justify-between gap-3 border-t border-slate-100 px-3 py-2">
+                          <span className="min-w-0">
+                            <span className="block text-[13px] font-semibold text-slate-800">{m.description}</span>
+                            {m.notes ? <span className="block text-[12px] text-slate-500">{m.notes}</span> : null}
+                          </span>
+                          <span className="shrink-0 text-[13px] font-semibold text-slate-700">{m.quantity} {m.unit}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                <p className="text-[11px] text-slate-400">Prices are in your quotation above.</p>
+              </div>
+            ) : null}
             {report.photos?.length ? (
               <div className="mt-3">
                 <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-slate-400">Site photos</p>
