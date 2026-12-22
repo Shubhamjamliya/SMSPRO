@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  ArrowRight, ArrowUpRight, Building2, Briefcase, CheckCircle2, ClipboardList, FileSignature,
-  HardHat, Package, PiggyBank, RefreshCw, Receipt, ShieldCheck, UserPlus,
+  ArrowRight, ArrowUpRight, Briefcase, CheckCircle2, ClipboardList,
+  HardHat, Package, PiggyBank, RefreshCw, ShieldCheck, Users, Wallet,
 } from "lucide-react";
 import constructionAdminApi from "../services/adminApi";
 import { fullMoney, shortDate, shortMoney } from "../../shared/format";
@@ -13,13 +13,13 @@ import { fullMoney, shortDate, shortMoney } from "../../shared/format";
  * "The whole picture at a glance… the screen your operations team will keep open all day."
  *
  * So it is a WORK QUEUE first and a report second. Top to bottom:
- *   1. Headline cards   — the six numbers that say how the site visit business is doing.
- *   2. Needs attention  — what will become a phone call if nobody touches it today.
- *   3. Bookings trend   — how many paid site visits came in, day by day.
- *   4. The funnel       — for Residential and Commercial separately, how far bookings get:
- *                         booked → contractor → report → quotation → accepted.
- *   5. Everything else  — budget and material requests, projects, contractors,
- *                         money held in escrow, stages due, top contractors.
+ *   1. Four numbers     — bookings, quotations won, money held, commission earned.
+ *   2. Needs attention  — ONE list, most urgent first: what will become a phone call if nobody
+ *                         touches it today. Items that differ only by project type are merged.
+ *   3. Bookings trend   — paid site visits per day, beside a short list of the other pipelines.
+ *   4. Everything else  — money, contractors, stages due, top contractors.
+ *
+ * The booking-to-quotation funnel is a report, not a to-do: it lives on the Reports page.
  *
  * When there is nothing to do the queue says so plainly rather than showing a grid of zeroes.
  */
@@ -48,7 +48,60 @@ const COMPACT_PAGE_CLASS =
   "just-order-theme-scope mx-auto max-w-7xl space-y-5 px-1 py-1 pb-8 sm:px-2 overflow-x-hidden";
 
 const num = (v) => Number(v) || 0;
+
+const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3 };
+
+/**
+ * The attention list as one row per thing to do. The server sends "Residential visits need a
+ * contractor" and "Commercial visits need a contractor" separately; the person doing the work
+ * wants one line that says "2 visits need a contractor (1 residential · 1 commercial)".
+ */
+const MERGE = {
+  needs_contractor: { label: "Visits need a contractor", detail: "Paid for, nobody has taken them", link: "requests" },
+  to_quote: { label: "Site reports to quote", detail: "The contractor has visited. The customer is waiting for a price", link: "quotations" },
+};
+
+const buildQueue = (attention) => {
+  const merged = new Map();
+  const rest = [];
+  for (const item of attention) {
+    const match = /^(residential|commercial)_(needs_contractor|to_quote)$/.exec(item.key);
+    if (!match) { rest.push(item); continue; }
+    const [, segment, kind] = match;
+    const group = merged.get(kind) || { key: kind, count: 0, severity: item.severity, parts: [], best: null };
+    group.count += item.count;
+    group.parts.push(`${item.count} ${segment}`);
+    if (!group.best || item.count > group.best.count) group.best = { count: item.count, segment };
+    merged.set(kind, group);
+  }
+  for (const [kind, g] of merged) {
+    const info = MERGE[kind];
+    rest.push({
+      key: kind,
+      label: info.label,
+      count: g.count,
+      severity: g.severity,
+      detail: `${info.detail} · ${g.parts.join(" · ")}`,
+      // Open the list that has the most waiting.
+      link: `/admin/construction/end-to-end/${g.best.segment}/${info.link}`,
+    });
+  }
+  return rest
+    .filter((item) => item.count > 0)
+    .sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 9) - (SEVERITY_ORDER[b.severity] ?? 9) || b.count - a.count);
+};
 const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
+
+/** "3 online · 1 suspended · 2 awaiting review": only the parts that are not zero. */
+const contractorCaption = (c) => {
+  if (!c) return "";
+  const parts = [
+    `${num(c.online)} online`,
+    num(c.suspended) ? `${num(c.suspended)} suspended` : "",
+    num(c.pendingApproval) ? `${num(c.pendingApproval)} awaiting review` : "",
+  ].filter(Boolean);
+  return parts.join(" · ");
+};
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -83,8 +136,7 @@ export default function AdminDashboard() {
 
   const packages = data?.packages;
   const totals = packages?.totals;
-  const segments = packages?.segments;
-  const attention = data?.attention || [];
+  const attention = useMemo(() => buildQueue(data?.attention || []), [data]);
 
   if (loading && !data) {
     return (
@@ -144,32 +196,14 @@ export default function AdminDashboard() {
         </p>
       ) : null}
 
-      {/* -------------------------------------------------- headline cards */}
+      {/* -------------------------------------------------- the four numbers */}
       <section aria-label="Headline figures">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-5">
           <StatCard
             tone="orange" icon={ClipboardList} label="Site visits booked"
             value={num(totals?.inPeriod)}
             caption={`${num(totals?.booked)} all time · last ${data?.periodDays ?? days} days`}
             onClick={() => navigate("/admin/construction/end-to-end/residential/requests")}
-          />
-          <StatCard
-            tone="amber" icon={UserPlus} label="Need a contractor"
-            value={num(totals?.needsContractor)}
-            caption={num(totals?.needsContractor) ? "Paid — waiting for your team" : "Every visit has someone"}
-            onClick={() => navigate("/admin/construction/end-to-end/commercial/requests")}
-          />
-          <StatCard
-            tone="violet" icon={FileSignature} label="Reports to quote"
-            value={num(totals?.toQuote)}
-            caption={num(totals?.toQuote) ? "Customer waiting for a price" : "Nothing waiting"}
-            onClick={() => navigate("/admin/construction/end-to-end/residential/quotations")}
-          />
-          <StatCard
-            tone="blue" icon={Receipt} label="Quotations out"
-            value={num(totals?.quotesSent)}
-            caption={`${shortMoney(num(totals?.quotesSentValue))} awaiting customers`}
-            onClick={() => navigate("/admin/construction/end-to-end/residential/quotations")}
           />
           <StatCard
             tone="emerald" icon={CheckCircle2} label="Quotations accepted"
@@ -182,6 +216,18 @@ export default function AdminDashboard() {
             value={shortMoney(num(data?.money?.currentlyHeld))}
             caption="Customer funds, not yet released"
             onClick={() => navigate("/admin/construction/payments")}
+          />
+          <StatCard
+            tone="violet" icon={Users} label="Contractors"
+            value={`${num(data?.contractors?.active)} active`}
+            caption={contractorCaption(data?.contractors)}
+            onClick={() => navigate("/admin/construction/contractors")}
+          />
+          <StatCard
+            tone="blue" icon={Wallet} label="Commission earned"
+            value={shortMoney(num(data?.money?.commissionEarned))}
+            caption="What the platform has kept so far"
+            onClick={() => navigate("/admin/construction/reports")}
           />
         </div>
       </section>
@@ -198,7 +244,7 @@ export default function AdminDashboard() {
             </p>
           </div>
         ) : (
-          <ul className={`grid gap-2 ${attention.length <= 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3"}`}>
+          <ul className="space-y-2">
             {attention.map((item) => {
               const tone = SEVERITY[item.severity] || SEVERITY.low;
               return (
@@ -206,26 +252,23 @@ export default function AdminDashboard() {
                   <button
                     type="button"
                     onClick={() => navigate(item.link)}
-                    title={item.detail}
-                    className={`group flex h-full min-h-0 w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition hover:-translate-y-0.5 hover:shadow-sm ${tone.ring}`}
+                    className={`group flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition hover:shadow-sm ${tone.ring}`}
                   >
-                    <span className={`h-2 w-2 shrink-0 rounded-full ${tone.dot}`} />
-                    <span className={`shrink-0 text-lg font-extrabold leading-none tabular-nums ${tone.count}`}>{item.count}</span>
+                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${tone.dot}`} />
+                    <span className={`w-9 shrink-0 text-2xl font-extrabold leading-none tabular-nums ${tone.count}`}>{item.count}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5">
-                        <span className="truncate text-[12px] font-semibold text-gray-900">{item.label}</span>
-                        <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide ${tone.badge}`}>
-                          {tone.tag}
-                        </span>
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="text-[13.5px] font-semibold text-gray-900">{item.label}</span>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${tone.badge}`}>{tone.tag}</span>
                       </span>
-                      <span className="mt-0.5 flex items-center gap-2 text-[11px] leading-tight text-gray-600">
-                        <span className="truncate">{item.detail}</span>
-                        {item.amount > 0 ? (
-                          <span className="shrink-0 font-semibold text-rose-700">{fullMoney(item.amount)}</span>
-                        ) : null}
+                      <span className="mt-0.5 block text-[12px] leading-snug text-gray-600">
+                        {item.detail}
+                        {item.amount > 0 ? <span className="ml-2 font-semibold text-rose-700">{fullMoney(item.amount)}</span> : null}
                       </span>
                     </span>
-                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-gray-400 transition group-hover:translate-x-0.5 group-hover:text-gray-600" />
+                    <span className="hidden shrink-0 items-center gap-1 text-[12px] font-semibold text-gray-500 group-hover:text-gray-800 sm:flex">
+                      Open <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+                    </span>
                   </button>
                 </li>
               );
@@ -237,14 +280,14 @@ export default function AdminDashboard() {
       {/* ---------------------------------------- trend & other pipelines */}
       <section className="grid gap-3 lg:grid-cols-12">
         <div className="flex flex-col lg:col-span-8">
-          <SectionTitle title="Site visit bookings" note={`Paid bookings per day · last ${data?.periodDays ?? days} days`} />
+          <SectionTitle title="Site visit bookings" note={`Paid bookings per day, last ${data?.periodDays ?? days} days`} stacked />
           <div className="flex-1 rounded-xl border border-gray-200 bg-white p-3">
             <BookingsChart trend={packages?.trend || []} />
           </div>
         </div>
 
         <div className="flex flex-col lg:col-span-4">
-          <SectionTitle title="Other requests and pipeline" />
+          <SectionTitle title="Pipeline" note="Other work waiting in the system" stacked />
           <div className="grid flex-1 gap-2 sm:grid-cols-3 lg:grid-cols-1">
             <MiniStat
               icon={Package} label="Budget Friendly requests"
@@ -268,45 +311,22 @@ export default function AdminDashboard() {
         </div>
       </section>
 
-      {/* ------------------------------------------------------------ funnels */}
-      <section>
-        <SectionTitle title="From booking to accepted quotation" note="How far each segment's bookings get" />
-        <div className="grid gap-3 lg:grid-cols-2">
-          {["residential", "commercial"].map((key) => (
-            <SegmentFunnel
-              key={key}
-              segment={key}
-              figures={segments?.[key]}
-              onRequests={() => navigate(`/admin/construction/end-to-end/${key}/requests`)}
-              onQuotations={() => navigate(`/admin/construction/end-to-end/${key}/quotations`)}
-            />
-          ))}
-        </div>
-      </section>
+      <p className="-mt-1 text-[12px] text-gray-500">
+        How far bookings get, from booked to accepted quotation, is on the{" "}
+        <button type="button" onClick={() => navigate("/admin/construction/reports")} className="font-semibold text-[#FF6A00] hover:underline">
+          Reports page
+        </button>.
+      </p>
 
       {/* ---------------------------------------------- money & contractors */}
-      <section className="grid gap-4 lg:grid-cols-2">
+      <section>
         <div className="flex flex-col">
           <SectionTitle title="Money" note="Held funds are customers' money, not platform revenue" />
-          <div className="grid flex-1 grid-cols-2 gap-px overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
+          <div className="grid flex-1 grid-cols-2 gap-px overflow-hidden rounded-xl border border-gray-200 bg-gray-100 sm:grid-cols-4">
             <Stat label="Held right now" value={fullMoney(data?.money?.currentlyHeld)} tone="text-blue-700" note="Customer funds in escrow" />
             <Stat label="Released to date" value={fullMoney(data?.money?.totalReleased)} tone="text-emerald-700" />
             <Stat label="Returned to customers" value={fullMoney(data?.money?.totalRefunded)} />
             <Stat label="Visiting fees collected" value={fullMoney(totals?.feesCollected)} tone="text-[#FF6A00]" note="From site visit bookings" />
-          </div>
-        </div>
-        <div className="flex flex-col">
-          <SectionTitle title="Contractors" />
-          <div className="grid flex-1 grid-cols-2 gap-px overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
-            <Stat label="Approved" value={data?.contractors?.approved ?? 0} tone="text-emerald-700" />
-            <Stat
-              label="Awaiting verification"
-              value={data?.contractors?.pendingApproval ?? 0}
-              tone={data?.contractors?.pendingApproval > 0 ? "text-amber-700" : "text-gray-900"}
-              note={data?.contractors?.pendingApproval > 0 ? "They cannot receive work yet" : undefined}
-            />
-            <Stat label="Suspended" value={data?.contractors?.suspended ?? 0} tone="text-rose-700" />
-            <Stat label="Rejected" value={data?.contractors?.rejected ?? 0} />
           </div>
         </div>
       </section>
@@ -387,9 +407,9 @@ export default function AdminDashboard() {
 
 /* ================================================================ pieces */
 
-function SectionTitle({ title, note, count }) {
+function SectionTitle({ title, note, count, stacked }) {
   return (
-    <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+    <div className={`mb-2 flex gap-x-2 gap-y-0.5 ${stacked ? "flex-col" : "flex-wrap items-baseline justify-between"}`}>
       <h2 className="flex items-center gap-2 text-[13.5px] font-bold tracking-tight text-gray-900">
         {title}
         {count ? (
@@ -580,91 +600,6 @@ function BookingsChart({ trend }) {
           ))}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-/** One segment's journey: how many bookings reach each step, as bars of a single hue. */
-function SegmentFunnel({ segment, figures, onRequests, onQuotations }) {
-  const f = figures || {};
-  const isCommercial = segment === "commercial";
-  const quoted = num(f.quotesSent) + num(f.accepted) + num(f.declined);
-  const steps = [
-    { label: "Booked & paid", value: num(f.booked) },
-    { label: "Contractor assigned", value: num(f.assigned) },
-    { label: "Site report received", value: num(f.reportsIn) },
-    { label: "Quotation sent", value: quoted },
-    { label: "Quotation accepted", value: num(f.accepted) },
-  ];
-  const top = Math.max(1, steps[0].value);
-
-  return (
-    <div className="flex flex-col rounded-xl border border-gray-200 bg-white p-3.5">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${isCommercial ? "bg-slate-100 text-slate-700" : "bg-orange-50 text-[#FF6A00]"}`}>
-            {isCommercial ? <Briefcase className="h-3.5 w-3.5" /> : <Building2 className="h-3.5 w-3.5" />}
-          </span>
-          <div className="min-w-0">
-            <h3 className="text-[13px] font-bold leading-tight text-gray-900">{isCommercial ? "Commercial" : "Residential"}</h3>
-            <p className="truncate text-[11px] leading-tight text-gray-500">
-              {isCommercial ? "Your team assigns every contractor" : "Broadcast to nearby contractors"}
-            </p>
-          </div>
-        </div>
-        <div className="shrink-0 text-right">
-          <p className="text-[15px] font-extrabold leading-tight tabular-nums text-gray-900">{shortMoney(num(f.acceptedValue))}</p>
-          <p className="text-[10px] font-medium leading-tight text-gray-500">accepted value</p>
-        </div>
-      </div>
-
-      <ul className="mt-3 space-y-2">
-        {steps.map((s, i) => (
-          <li key={s.label} className="grid grid-cols-[124px_1fr_auto] items-center gap-2.5 text-[11.5px]">
-            <span className="truncate font-medium text-gray-600" title={s.label}>{s.label}</span>
-            <div className="h-1.5 overflow-hidden rounded-full bg-gray-100">
-              <div
-                className="h-full rounded-full transition-all"
-                style={{
-                  width: `${s.value > 0 ? Math.max(3, (s.value / top) * 100) : 0}%`,
-                  backgroundColor: isCommercial ? "#475569" : BRAND,
-                }}
-              />
-            </div>
-            <span className="min-w-[46px] text-right tabular-nums text-gray-400">
-              <span className="font-semibold text-gray-900">{s.value}</span>
-              {i > 0 && steps[0].value > 0 ? <span className="text-[10px]"> · {pct(s.value, steps[0].value)}%</span> : null}
-            </span>
-          </li>
-        ))}
-      </ul>
-
-      <div className="mt-3 grid grid-cols-3 gap-2 border-t border-gray-100 pt-2.5">
-        <Chip label="Need contractor" value={num(f.needsContractor)} alert={num(f.needsContractor) > 0} />
-        <Chip label="Visit in progress" value={num(f.inProgress)} />
-        <Chip label="To quote" value={num(f.toQuote)} alert={num(f.toQuote) > 0} />
-      </div>
-
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-gray-100 pt-2.5">
-        <button type="button" onClick={onRequests} className="h-7 min-h-0 rounded-lg border border-gray-200 px-2.5 text-[11px] font-semibold text-gray-700 hover:bg-gray-50">
-          View requests
-        </button>
-        <button type="button" onClick={onQuotations} className="h-7 min-h-0 rounded-lg border border-gray-200 px-2.5 text-[11px] font-semibold text-gray-700 hover:bg-gray-50">
-          View quotations
-        </button>
-        <span className="ml-auto text-[11px] font-medium text-gray-400">
-          Fees collected {shortMoney(num(f.feesCollected))}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function Chip({ label, value, alert }) {
-  return (
-    <div className={`flex items-baseline justify-between gap-1 rounded-lg border px-2.5 py-1.5 ${alert ? "border-amber-200 bg-amber-50/50" : "border-gray-100 bg-gray-50/60"}`} title={label}>
-      <span className="truncate text-[10.5px] font-medium text-gray-600">{label}</span>
-      <span className={`shrink-0 text-[12.5px] font-bold tabular-nums ${alert ? "text-amber-700" : "text-gray-900"}`}>{value}</span>
     </div>
   );
 }
