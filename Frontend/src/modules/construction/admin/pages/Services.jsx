@@ -478,14 +478,17 @@ export default function Services() {
       />
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-2xl`}>
+        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-2xl lg:max-w-6xl lg:!max-h-[min(90dvh,820px)]`}>
           <DialogHeader className="shrink-0 border-b border-gray-100 px-4 py-3.5 pr-12 text-left sm:px-5">
             <DialogTitle className="text-base">
               {editing ? "Edit service" : "Add service"}
             </DialogTitle>
           </DialogHeader>
 
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 lg:flex lg:overflow-hidden">
+            {/* Two columns on a wide screen, each with its own scroll: what the service is on the left, what it covers and how it is quoted on the right. */}
+            <div className="grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:gap-x-6">
+            <div className="space-y-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">
@@ -517,7 +520,6 @@ export default function Services() {
                 disabled={saving}
               />
             </div>
-
             <label className="block text-sm">
               <span className="mb-1.5 block text-sm font-medium text-gray-700">Description</span>
               <Textarea
@@ -528,7 +530,6 @@ export default function Services() {
                 disabled={saving}
               />
             </label>
-
             <div className="grid gap-3 sm:grid-cols-3">
               <Input
                 label="Typical duration"
@@ -557,25 +558,6 @@ export default function Services() {
                 disabled={saving}
               />
             </div>
-
-            <ChipListEditor
-              label="What this typically covers"
-              helperText="Shown before the customer enquires. Setting expectations early is the cheapest way to avoid a scope argument later."
-              placeholder="e.g. Excavation and foundation"
-              values={form.covers}
-              onChange={(next) => setField("covers", next)}
-              disabled={saving}
-            />
-
-            <ChipListEditor
-              label="What it does not cover"
-              helperText="Nearly every construction dispute begins with something the customer assumed was included."
-              placeholder="e.g. Furniture and fittings"
-              values={form.excludes}
-              onChange={(next) => setField("excludes", next)}
-              disabled={saving}
-            />
-
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="block text-sm">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">
@@ -615,22 +597,6 @@ export default function Services() {
                 disabled={saving}
               />
             </div>
-
-            <ChipListEditor
-              label="Default quote sections"
-              helperText="Sections a contractor's quote for this service starts with."
-              placeholder="e.g. Civil work"
-              values={form.defaultQuoteSections}
-              onChange={(next) => setField("defaultQuoteSections", next)}
-              disabled={saving}
-            />
-
-            <StagePlanEditor
-              stages={form.defaultStages}
-              onChange={(next) => setField("defaultStages", next)}
-              disabled={saving}
-            />
-
             <MediaUploadField
               label="Cover image"
               helperText="Optional — shown on the service card"
@@ -640,6 +606,39 @@ export default function Services() {
               accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
               disabled={saving}
             />
+            </div>
+            <div className="space-y-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
+            <ChipListEditor
+              label="What this typically covers"
+              helperText="Shown before the customer enquires. Setting expectations early is the cheapest way to avoid a scope argument later."
+              placeholder="e.g. Excavation and foundation"
+              values={form.covers}
+              onChange={(next) => setField("covers", next)}
+              disabled={saving}
+            />
+            <ChipListEditor
+              label="What it does not cover"
+              helperText="Nearly every construction dispute begins with something the customer assumed was included."
+              placeholder="e.g. Furniture and fittings"
+              values={form.excludes}
+              onChange={(next) => setField("excludes", next)}
+              disabled={saving}
+            />
+            <ChipListEditor
+              label="Default quote sections"
+              helperText="Sections a contractor's quote for this service starts with."
+              placeholder="e.g. Civil work"
+              values={form.defaultQuoteSections}
+              onChange={(next) => setField("defaultQuoteSections", next)}
+              disabled={saving}
+            />
+            <StagePlanEditor
+              stages={form.defaultStages}
+              onChange={(next) => setField("defaultStages", next)}
+              disabled={saving}
+            />
+            </div>
+            </div>
           </div>
 
           <DialogFooter className="shrink-0 gap-2 border-t border-gray-100 px-4 py-3 sm:px-5">

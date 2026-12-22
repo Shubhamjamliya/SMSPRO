@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import constructionAdminApi from "../services/adminApi";
 import { SiteVisitSection, VISIT_STAGE_TEXT } from "../components/PackageQuotation";
+import RequestTimeline from "../components/RequestTimeline";
 import { dateTime, fullMoney } from "../../shared/format";
 import {
   CN_ADMIN_PAGE_CLASS,
@@ -517,13 +518,13 @@ export default function PackageRequests({ segment = "residential", api = constru
       />
 
       <Dialog open={Boolean(selected)} onOpenChange={(open) => !open && setSelected(null)}>
-        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-2xl`}>
+        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-2xl lg:max-w-6xl lg:!max-h-[min(90dvh,820px)]`}>
           <DialogHeader className="shrink-0 border-b border-gray-100 px-4 py-3.5 pr-12 text-left sm:px-5">
             <DialogTitle className="text-base">Request {selected ? shortRef(selected) : ""}</DialogTitle>
           </DialogHeader>
 
           {selected ? (
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 lg:flex lg:flex-col lg:overflow-hidden">
               {selected.videoSupport?.escalatedAt ? (
                 <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">
                   <p className="flex items-center gap-1.5 font-semibold">
@@ -547,7 +548,10 @@ export default function PackageRequests({ segment = "residential", api = constru
                 </div>
               ) : null}
 
-              <div className="grid gap-3 text-sm sm:grid-cols-2">
+              {/* Two columns on a wide screen, each scrolling on its own: who and what on the left, the work on the right. */}
+              <div className="grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:gap-x-6">
+              <div className="space-y-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
+              <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-1">
                 <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-3">
                   <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Customer</p>
                   <p className="mt-1 font-semibold text-gray-900">{selected.contact?.name}</p>
@@ -672,6 +676,8 @@ export default function PackageRequests({ segment = "residential", api = constru
                 ) : null}
               </div>
 
+              </div>
+              <div className="space-y-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
               {/* Contractor */}
               {!isUnpaid ? (
                 <div className="overflow-hidden rounded-xl border border-gray-200 text-sm">
@@ -760,6 +766,8 @@ export default function PackageRequests({ segment = "residential", api = constru
 
               <SiteVisitSection request={selected} />
 
+              <RequestTimeline requestId={selected._id} refreshKey={selected.contract?.revision || 0} />
+
               {selected.notes ? (
                 <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-sm">
                   <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">Customer's note</p>
@@ -795,6 +803,8 @@ export default function PackageRequests({ segment = "residential", api = constru
                   disabled={saving}
                 />
               </label>
+              </div>
+              </div>
             </div>
           ) : null}
 

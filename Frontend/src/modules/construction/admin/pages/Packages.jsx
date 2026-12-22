@@ -381,14 +381,17 @@ export default function Packages({ segment }) {
       />
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-2xl`}>
+        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-2xl lg:max-w-5xl lg:!max-h-[min(90dvh,820px)]`}>
           <DialogHeader className="shrink-0 border-b border-gray-100 px-4 py-3.5 pr-12 text-left sm:px-5">
             <DialogTitle className="text-base">
               {editing ? "Edit package" : `Add ${config.noun} package`}
             </DialogTitle>
           </DialogHeader>
 
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 lg:flex lg:overflow-hidden">
+            {/* Two columns on a wide screen, each scrolling on its own; one column on a phone. */}
+            <div className="grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:gap-x-6">
+            <div className="space-y-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
                 label={
@@ -489,6 +492,8 @@ export default function Packages({ segment }) {
               </label>
             </div>
 
+            </div>
+            <div className="space-y-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
             {isResidential ? (
               <>
                 <ChipListEditor
@@ -549,6 +554,8 @@ export default function Packages({ segment }) {
                 onChange={(e) => setField("displayOrder", e.target.value)}
                 disabled={saving}
               />
+            </div>
+            </div>
             </div>
           </div>
 

@@ -13,6 +13,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import constructionAdminApi from "../services/adminApi";
+import ComboBox from "../components/ComboBox";
 import { fullMoney } from "../../shared/format";
 import {
   CN_ADMIN_PAGE_CLASS,
@@ -353,152 +354,147 @@ function RateCard() {
       />
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-2xl`}>
+        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-2xl lg:max-w-5xl lg:!max-h-[min(90dvh,820px)]`}>
           <DialogHeader className="shrink-0 border-b border-gray-100 px-4 py-3.5 pr-12 text-left sm:px-5">
             <DialogTitle className="text-base">{editing ? "Edit rate card item" : "Add rate card item"}</DialogTitle>
           </DialogHeader>
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Input
-                label="Item name *"
-                placeholder="e.g. RCC slab (M25)"
-                value={form.name}
-                error={errors.name}
-                onChange={(e) => setField("name", e.target.value)}
-                disabled={saving}
-              />
-              <Input
-                label="Group *"
-                list="quote-groups"
-                placeholder="Pick one or type a new one"
-                value={form.group}
-                error={errors.group}
-                onChange={(e) => setField("group", e.target.value)}
-                disabled={saving}
-              />
-              <datalist id="quote-groups">
-                {groupOptions.map((g) => (
-                  <option key={g} value={g} />
-                ))}
-              </datalist>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-sm">
-                <span className="mb-1.5 block text-sm font-medium text-gray-700">What the rate pays for</span>
-                <select className={CN_ADMIN_SELECT_CLASS} value={form.costType} onChange={(e) => setField("costType", e.target.value)} disabled={saving}>
-                  {COST_TYPES.map((c) => (
-                    <option key={c.value} value={c.value}>{c.label}</option>
-                  ))}
-                </select>
-                <Hint>Material lines are listed to the customer as "materials required".</Hint>
-              </label>
-              <Input
-                label="Specification"
-                placeholder="e.g. OPC 53 grade, 50 kg bag"
-                value={form.specification}
-                onChange={(e) => setField("specification", e.target.value)}
-                disabled={saving}
-              />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Input
-                label="Rate (₹) *"
-                type="number"
-                min={0}
-                step="0.01"
-                value={form.rate}
-                error={errors.rate}
-                onChange={(e) => setField("rate", e.target.value)}
-                disabled={saving}
-              />
-              <Input
-                label="Per"
-                list="quote-units"
-                value={form.unit}
-                onChange={(e) => setField("unit", e.target.value)}
-                disabled={saving}
-              />
-              <datalist id="quote-units">
-                {SUGGESTED_UNITS.map((u) => (
-                  <option key={u} value={u} />
-                ))}
-              </datalist>
-              <Input
-                label="Display order"
-                type="number"
-                min={0}
-                value={form.displayOrder}
-                onChange={(e) => setField("displayOrder", e.target.value)}
-                disabled={saving}
-              />
-            </div>
-            <div>
-              <div className="grid gap-3 sm:grid-cols-2">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 lg:flex lg:overflow-hidden">
+            {/* Two columns on a wide screen, each scrolling on its own: what the item is on the left, what it costs and where it applies on the right. */}
+            <div className="grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:gap-x-6">
+              <div className="space-y-4 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
                 <Input
-                  label="Lowest allowed rate (₹)"
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  placeholder="No limit"
-                  value={form.minRate}
-                  error={errors.minRate}
-                  onChange={(e) => setField("minRate", e.target.value)}
+                  label="Item name *"
+                  placeholder="e.g. RCC slab (M25)"
+                  value={form.name}
+                  error={errors.name}
+                  onChange={(e) => setField("name", e.target.value)}
                   disabled={saving}
                 />
-                <Input
-                  label="Highest allowed rate (₹)"
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  placeholder="No limit"
-                  value={form.maxRate}
-                  onChange={(e) => setField("maxRate", e.target.value)}
+                <ComboBox
+                  label="Group *"
+                  placeholder="Pick one or type a new one"
+                  value={form.group}
+                  options={groupOptions}
+                  error={errors.group}
+                  onChange={(value) => setField("group", value)}
                   disabled={saving}
                 />
+                <label className="block text-sm">
+                  <span className="mb-1.5 block text-sm font-medium text-gray-700">What the rate pays for</span>
+                  <select className={CN_ADMIN_SELECT_CLASS} value={form.costType} onChange={(e) => setField("costType", e.target.value)} disabled={saving}>
+                    {COST_TYPES.map((c) => (
+                      <option key={c.value} value={c.value}>{c.label}</option>
+                    ))}
+                  </select>
+                  <Hint>Material and "work with materials included" items are offered to contractors when they list site materials. Labour and other items are not.</Hint>
+                </label>
+                <Input
+                  label="Specification"
+                  placeholder="e.g. OPC 53 grade, 50 kg bag"
+                  value={form.specification}
+                  onChange={(e) => setField("specification", e.target.value)}
+                  disabled={saving}
+                />
+                <label className="block text-sm">
+                  <span className="mb-1.5 block text-sm font-medium text-gray-700">Description</span>
+                  <Textarea rows={2} value={form.description} onChange={(e) => setField("description", e.target.value)} disabled={saving} />
+                </label>
               </div>
-              <Hint>
-                A quotation line priced outside this range is flagged when the office builds the quote. Switch on
-                "Refuse out-of-range rates" under Defaults to block it instead.
-              </Hint>
-            </div>
-            <div>
-              <span className="mb-1.5 block text-sm font-medium text-gray-700">Offered for</span>
-              <div className="flex flex-wrap gap-2">
-                {SEGMENTS.map((s) => {
-                  const on = form.segments.includes(s.value);
-                  return (
-                    <button
-                      key={s.value}
-                      type="button"
-                      onClick={() => toggleSegment(s.value)}
+
+              <div className="space-y-4 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Input
+                    label="Rate (₹) *"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={form.rate}
+                    error={errors.rate}
+                    onChange={(e) => setField("rate", e.target.value)}
+                    disabled={saving}
+                  />
+                  <ComboBox
+                    label="Per"
+                    placeholder="sq.ft"
+                    value={form.unit}
+                    options={SUGGESTED_UNITS}
+                    onChange={(value) => setField("unit", value)}
+                    disabled={saving}
+                  />
+                  <Input
+                    label="Display order"
+                    type="number"
+                    min={0}
+                    value={form.displayOrder}
+                    onChange={(e) => setField("displayOrder", e.target.value)}
+                    disabled={saving}
+                  />
+                </div>
+                <div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Input
+                      label="Lowest allowed rate (₹)"
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      placeholder="No limit"
+                      value={form.minRate}
+                      error={errors.minRate}
+                      onChange={(e) => setField("minRate", e.target.value)}
                       disabled={saving}
-                      className={
-                        "rounded-full border px-3 py-1 text-xs font-semibold transition-colors " +
-                        (on
-                          ? "border-[#FF6A00] bg-[#FF6A00]/10 text-[#FF6A00]"
-                          : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50")
-                      }
-                    >
-                      {s.label}
-                    </button>
-                  );
-                })}
+                    />
+                    <Input
+                      label="Highest allowed rate (₹)"
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      placeholder="No limit"
+                      value={form.maxRate}
+                      onChange={(e) => setField("maxRate", e.target.value)}
+                      disabled={saving}
+                    />
+                  </div>
+                  <Hint>
+                    A quotation line priced outside this range is flagged when the office builds the quote. Switch on
+                    "Refuse out-of-range rates" under Defaults to block it instead.
+                  </Hint>
+                </div>
+                <div>
+                  <span className="mb-1.5 block text-sm font-medium text-gray-700">Offered for</span>
+                  <div className="flex flex-wrap gap-2">
+                    {SEGMENTS.map((s) => {
+                      const on = form.segments.includes(s.value);
+                      return (
+                        <button
+                          key={s.value}
+                          type="button"
+                          onClick={() => toggleSegment(s.value)}
+                          disabled={saving}
+                          className={
+                            "rounded-full border px-3 py-1 text-xs font-semibold transition-colors " +
+                            (on
+                              ? "border-[#FF6A00] bg-[#FF6A00]/10 text-[#FF6A00]"
+                              : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50")
+                          }
+                        >
+                          {s.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <Hint>Leave all unselected to offer this item for every project type.</Hint>
+                </div>
+                <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={form.status === "active"}
+                    onChange={(e) => setField("status", e.target.checked ? "active" : "inactive")}
+                    className="h-4 w-4 rounded border-gray-300 text-[#FF6A00]"
+                  />
+                  Active (available in the quotation builder)
+                </label>
               </div>
-              <Hint>Leave all unselected to offer this item for every project type.</Hint>
             </div>
-            <label className="block text-sm">
-              <span className="mb-1.5 block text-sm font-medium text-gray-700">Description</span>
-              <Textarea rows={2} value={form.description} onChange={(e) => setField("description", e.target.value)} disabled={saving} />
-            </label>
-            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-gray-700">
-              <input
-                type="checkbox"
-                checked={form.status === "active"}
-                onChange={(e) => setField("status", e.target.checked ? "active" : "inactive")}
-                className="h-4 w-4 rounded border-gray-300 text-[#FF6A00]"
-              />
-              Active (available in the quotation builder)
-            </label>
           </div>
           <DialogFooter className="shrink-0 gap-2 border-t border-gray-100 px-4 py-3 sm:px-5">
             <Button variant="outline" onClick={() => setModalOpen(false)} disabled={saving}>
