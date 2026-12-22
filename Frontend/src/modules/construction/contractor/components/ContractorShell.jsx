@@ -36,8 +36,11 @@ const TABS = [
  * five tabs a contractor jumps straight to. Omit it and the hamburger stays.
  *
  * `wide` lets a page use the room on a desktop screen; phones look the same either way.
+ *
+ * `bottomBar` replaces the tab bar with the page's own actions (a long form's Save and Send),
+ * so a contractor mid-form is not one tap from leaving it.
  */
-export default function ContractorShell({ title, subtitle, children, action, onBack, wide }) {
+export default function ContractorShell({ title, subtitle, children, action, onBack, wide, bottomBar }) {
   const navigate = useNavigate();
   const location = useLocation();
   const contractor = getContractorUser();
@@ -90,6 +93,11 @@ export default function ContractorShell({ title, subtitle, children, action, onB
 
       <div className={`mx-auto px-4 py-5 ${width}`}>{children}</div>
 
+      {bottomBar ? (
+        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-gray-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="mx-auto max-w-lg">{bottomBar}</div>
+        </div>
+      ) : (
       <nav
         className="fixed inset-x-0 bottom-0 border-t border-gray-200 bg-white"
         aria-label="Contractor sections"
@@ -122,6 +130,7 @@ export default function ContractorShell({ title, subtitle, children, action, onB
           })}
         </div>
       </nav>
+      )}
     </div>
   );
 }

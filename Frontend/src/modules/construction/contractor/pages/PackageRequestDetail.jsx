@@ -202,6 +202,12 @@ export default function PackageRequestDetail() {
   const [loading, setLoading] = useState(true);
   const [materialOptions, setMaterialOptions] = useState([]);
   const [showQtyErrors, setShowQtyErrors] = useState(false);
+  const [showRoute, setShowRoute] = useState(false);
+  // Once the route has been opened after arrival it stays loaded, only hidden, so showing it again is instant.
+  const [routeOpened, setRouteOpened] = useState(false);
+  const reportRef = useRef(null);
+  const [leavePrompt, setLeavePrompt] = useState(false);
+  const lastStageRef = useRef(null);
   const [busy, setBusy] = useState("");
   const [otp, setOtp] = useState("");
   const [form, setForm] = useState({ ...EMPTY_REPORT });
@@ -256,6 +262,32 @@ export default function PackageRequestDetail() {
       setBusy("");
     }
   };
+
+  // Once the OTP is confirmed the report is what comes next: bring it into view.
+  const currentStage = request?.visit?.stage;
+  // The standard report is being filled in: the page's own Save and Send replace the tab bar.
+  const editingReport = Boolean(request) && request.package?.segment !== "amc" && currentStage === "arrived";
+
+  // Closing or reloading the tab mid-edit asks first (the browser shows its own wording).
+  useEffect(() => {
+    if (!editingReport) return undefined;
+    const warn = (event) => {
+      if (!formDirtyRef.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [editingReport]);
+  useEffect(() => {
+    const was = lastStageRef.current;
+    lastStageRef.current = currentStage;
+    if (was === "on_the_way" && currentStage === "arrived") {
+      const timer = setTimeout(() => reportRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 250);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [currentStage]);
 
   const setField = (key, value) => {
     formDirtyRef.current = true;
@@ -332,6 +364,20 @@ export default function PackageRequestDetail() {
     return next;
   }, "Draft saved");
 
+  // Leaving the report with edits that were never saved asks what to do with them.
+  const leaveReport = () => {
+    if (editingReport && formDirtyRef.current) setLeavePrompt(true);
+    else navigate("/contractor/package-requests");
+  };
+
+  const saveAndLeave = async () => {
+    const saved = await saveDraft();
+    if (saved) {
+      setLeavePrompt(false);
+      navigate("/contractor/package-requests");
+    }
+  };
+
   const sendReport = async () => {
     if (form.materials.some((m) => m.description.trim() && !(Number(m.quantity) > 0))) {
       setShowQtyErrors(true);
@@ -385,10 +431,35 @@ export default function PackageRequestDetail() {
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(exact?.address || address)}`;
 
   return (
-    <ContractorShell title="Site visit" subtitle={request.reference}>
+    <ContractorShell
+      title="Site visit"
+      subtitle={request.reference}
+      onBack={editingReport ? leaveReport : undefined}
+      bottomBar={editingReport ? (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={saveDraft}
+            disabled={Boolean(busy)}
+            className="flex-1 rounded-xl border border-gray-300 py-3 text-[14px] font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          >
+            {busy === "draft" ? "Saving…" : "Save draft"}
+          </button>
+          <button
+            type="button"
+            onClick={sendReport}
+            disabled={Boolean(busy)}
+            className="flex flex-[1.4] items-center justify-center gap-1.5 rounded-xl bg-orange-500 py-3 text-[14px] font-semibold text-white hover:bg-orange-600 disabled:bg-gray-200 disabled:text-gray-400"
+          >
+            <ClipboardCheck className="h-4 w-4" />
+            {busy === "submit" ? "Sending…" : "Send to office"}
+          </button>
+        </div>
+      ) : undefined}
+    >
       <button
         type="button"
-        onClick={() => navigate("/contractor/package-requests")}
+        onClick={leaveReport}
         className="-mt-1 mb-3 inline-flex items-center gap-1 text-[13px] font-semibold text-gray-500 hover:text-gray-800"
       >
         <ArrowLeft className="h-4 w-4" /> All requests
@@ -472,7 +543,38 @@ export default function PackageRequestDetail() {
         ) : null}
       </div>
 
-      {!request.cancelled && (mine || request.canRespond) ? <RouteCard key={`${id}-${mine}`} requestId={id} /> : null}
+      {!request.cancelled && (mine || request.canRespond) ? (() => {
+        // Once the contractor is on site the route is no longer needed: a one-line summary
+        // replaces it. The route is only built when asked for, then kept and hidden, not rebuilt.
+        const onSite = stage === "arrived" || locked;
+        const collapsed = onSite && !showRoute;
+        return (
+          <>
+            {collapsed ? (
+              <div className="mt-4 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+                <span className="flex items-center gap-2 text-[13px] font-semibold text-emerald-800">
+                  <CheckCircle2 className="h-4 w-4" />
+                  Arrived{request.visit?.arrivedAt ? ` · ${dateTime(request.visit.arrivedAt)}` : ""}
+                </span>
+                <button type="button" className="text-[12px] font-semibold text-emerald-700 underline"
+                  onClick={() => { setRouteOpened(true); setShowRoute(true); }}>
+                  Show route
+                </button>
+              </div>
+            ) : null}
+            {!onSite || routeOpened ? (
+              <div className={collapsed ? "hidden" : ""}>
+                <RouteCard key={`${id}-${mine}`} requestId={id} visible={!collapsed} />
+                {onSite ? (
+                  <button type="button" className="mt-2 text-[12px] font-semibold text-gray-500 underline" onClick={() => setShowRoute(false)}>
+                    Hide route
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </>
+        );
+      })() : null}
 
       {/* Cancelled: nothing left to do. Not theirs yet: accept or pass */}
       {request.cancelled ? (
@@ -581,6 +683,7 @@ export default function PackageRequestDetail() {
             </div>
           ) : null}
 
+          <div ref={reportRef} className="scroll-mt-20">
           {/* Stage 3 (AMC) — at the site: room-wise measurements, priced later by the office */}
           {isAmc && (stage === "arrived" || locked) ? (
             <AmcQuoteForm requestId={id} locked={locked} report={request.visit?.report} onSent={load} />
@@ -720,29 +823,9 @@ export default function PackageRequestDetail() {
                 />
               </div>
 
-              {!locked ? (
-                <div className="mt-5 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={saveDraft}
-                    disabled={Boolean(busy)}
-                    className="flex-1 rounded-xl border border-gray-300 py-3 text-[14px] font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                  >
-                    {busy === "draft" ? "Saving…" : "Save draft"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={sendReport}
-                    disabled={Boolean(busy)}
-                    className="flex flex-[1.4] items-center justify-center gap-1.5 rounded-xl bg-orange-500 py-3 text-[14px] font-semibold text-white hover:bg-orange-600 disabled:bg-gray-200 disabled:text-gray-400"
-                  >
-                    <ClipboardCheck className="h-4 w-4" />
-                    {busy === "submit" ? "Sending…" : "Send to office"}
-                  </button>
-                </div>
-              ) : null}
             </div>
           ) : null}
+          </div>
 
           {/* After the report: where the contract stands */}
           {locked ? (
@@ -867,6 +950,30 @@ export default function PackageRequestDetail() {
           ) : null}
         </>
       )}
+
+      {leavePrompt ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center" onClick={() => setLeavePrompt(false)}>
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-[16px] font-bold text-gray-900">Save your report before leaving?</h3>
+            <p className="mt-1 text-[13px] text-gray-500">You have changes that are not saved yet. A draft keeps everything you entered.</p>
+            <div className="mt-4 space-y-2">
+              <button type="button" disabled={Boolean(busy)} onClick={saveAndLeave}
+                className="w-full rounded-xl bg-orange-500 py-3 text-[14px] font-semibold text-white disabled:opacity-60">
+                {busy === "draft" ? "Saving…" : "Save draft and leave"}
+              </button>
+              <button type="button" disabled={Boolean(busy)}
+                onClick={() => { formDirtyRef.current = false; setLeavePrompt(false); navigate("/contractor/package-requests"); }}
+                className="w-full rounded-xl border border-gray-300 py-3 text-[14px] font-semibold text-red-600">
+                Leave without saving
+              </button>
+              <button type="button" onClick={() => setLeavePrompt(false)}
+                className="w-full py-2 text-[13px] font-semibold text-gray-500">
+                Keep editing
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </ContractorShell>
   );
 }
