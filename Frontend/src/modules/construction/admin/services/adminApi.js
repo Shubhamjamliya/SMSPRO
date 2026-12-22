@@ -105,6 +105,10 @@ const constructionAdminApi = {
       counts: data?.counts || {},
     };
   },
+  getPackageRequest: async (id) =>
+    unwrap(await axiosInstance.get(`${BASE}/package-requests/${id}`))?.request,
+  getPackageRequestTimeline: async (id) =>
+    unwrap(await axiosInstance.get(`${BASE}/package-requests/${id}/timeline`)),
   updatePackageRequestStatus: async (id, body) =>
     unwrap(await axiosInstance.patch(`${BASE}/package-requests/${id}/status`, body))?.request,
   /** Offer a paid request to the next batch of contractors — for when nobody took it. */
@@ -212,6 +216,14 @@ const constructionAdminApi = {
     const data = unwrap(response);
     return { rows: data?.data || [], meta: data?.meta || { total: 0, page: 1, totalPages: 1 } };
   },
+  /** The full PAN, Aadhaar or account number. Every call is recorded against the admin who made it. */
+  revealContractorField: async (id, field) =>
+    unwrap(await axiosInstance.post(`${BASE}/contractors/${id}/reveal`, { field })),
+  /** A contractor's wallet balance and latest entries. */
+  getContractorWallet: async (id) => unwrap(await axiosInstance.get(`${BASE}/contractors/${id}/wallet`)),
+  /** Credit or debit a contractor's wallet by hand. `body`: { direction: 'credit' | 'debit', amount, reason }. Recorded. */
+  adjustContractorWallet: async (id, body) =>
+    unwrap(await axiosInstance.post(`${BASE}/contractors/${id}/wallet/adjust`, body)),
   getContractor: async (id) => {
     const response = await axiosInstance.get(`${BASE}/contractors/${id}`);
     return unwrap(response);
@@ -310,6 +322,7 @@ const constructionAdminApi = {
     unwrap(await axiosInstance.post(`${BASE}/scores/recalculate`)),
 
   // ---------- A1 — the operations dashboard ----------
+  getSidebarCounts: async () => unwrap(await axiosInstance.get(`${BASE}/sidebar-counts`))?.counts || {},
   getDashboard: async (params = {}) =>
     unwrap(await axiosInstance.get(`${BASE}/dashboard`, { params })),
 
