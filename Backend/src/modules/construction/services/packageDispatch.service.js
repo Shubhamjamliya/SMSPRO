@@ -52,6 +52,78 @@ const alertOffice = (request, title, message) => notifyAdmins({
   metadata: { packageRequestId: String(request._id), segment: request.package?.segment || '' },
 }).catch(() => {});
 
+const assignSlaHours = async () => Number((await getSettings()).matching?.assignSlaHours) || 4;
+
+/**
+ * The customer has paid and nobody has taken the visit yet: say so, instead of leaving
+ * them wondering. Once per request. Not for commercial, where the office assigns from the start.
+ */
+const tellCustomerWaiting = async (request) => {
+  if (isCommercial(request) || request.package?.segment === 'amc' || !request.customerId) return;
+  try {
+    const first = await PackageRequest.updateOne(
+      { _id: request._id, assignedContractorId: null, 'dispatch.customerWaitNotifiedAt': null },
+      { $set: { 'dispatch.customerWaitNotifiedAt': new Date() } },
+    );
+    if (!first.modifiedCount) return;
+    const hours = await assignSlaHours();
+    await notify({
+      ownerType: 'USER',
+      ownerId: String(request.customerId),
+      source: 'NEW_LEAD',
+      title: 'We are finding your contractor',
+      message: `We are finding the right contractor for your ${request.package?.name || 'booking'}`
+        + ` and will confirm within ${hours} hour${hours === 1 ? '' : 's'}.`,
+      link: customerVisitLink(request),
+      metadata: { packageRequestId: String(request._id) },
+    });
+  } catch (error) {
+    logger.warn(`[construction] waiting notice failed for ${request._id}: ${error.message}`);
+  }
+};
+
+/**
+ * Sweep: requests still without a contractor past the promised time. The office is
+ * paged again and the customer told it is being handled personally. Once per request.
+ */
+export const escalateUnassignedRequests = async () => {
+  const hours = await assignSlaHours();
+  const overdue = await PackageRequest.find({
+    ...alive,
+    assignedContractorId: null,
+    status: { $nin: ['awaiting_payment', 'lost', 'won'] },
+    'dispatch.state': { $in: ['awaiting_admin', 'unassigned', 'no_contractors'] },
+    'dispatch.customerWaitNotifiedAt': { $ne: null, $lt: new Date(Date.now() - hours * 3600000) },
+    'dispatch.slaBreachedAt': null,
+  }).select('customerId package site payment').lean();
+
+  let escalated = 0;
+  for (const request of overdue) {
+    const claim = await PackageRequest.updateOne(
+      { _id: request._id, assignedContractorId: null, 'dispatch.slaBreachedAt': null },
+      { $set: { 'dispatch.slaBreachedAt': new Date() } },
+    );
+    if (!claim.modifiedCount) continue;
+    escalated += 1;
+    alertOffice(
+      request,
+      'Overdue: site visit still has no contractor',
+      `${request.package?.name || 'Package'} in ${request.site?.city} (${shortRef(request._id)}) has waited more than ${hours} hours. The customer was promised a contractor by now.`,
+    );
+    await notify({
+      ownerType: 'USER',
+      ownerId: String(request.customerId),
+      source: 'NEW_LEAD',
+      title: 'We are still arranging your visit',
+      message: 'Our team is assigning a contractor personally.'
+        + (request.payment?.status === 'paid' ? ' If you would rather not wait, contact us for a refund of the visiting fee.' : ''),
+      link: customerVisitLink(request),
+      metadata: { packageRequestId: String(request._id) },
+    }).catch(() => {});
+  }
+  return { escalated };
+};
+
 /** Array filters and positional updates are not always cast by Mongoose, so ids are made real ObjectIds up front. */
 const oid = (value) => new mongoose.Types.ObjectId(String(value));
 
@@ -144,9 +216,11 @@ const bestPlaceMatch = (listedAreas, wanted) => {
  * `isActive` is only excluded when it is explicitly false, the same rule the
  * contractor login guard uses: an older profile with no value at all is not suspended.
  */
-const matchByRadius = async (pin, { categoryId = null, categoryModule = '', workType = null } = {}) => {
+const matchByRadius = async (pin, {
+  categoryId = null, categoryModule = '', workType = null, radiusMultiplier = 1,
+} = {}) => {
   const settings = await getSettings();
-  const radiusKm = Number(settings.matching?.dispatchRadiusKm) || 10;
+  const radiusKm = (Number(settings.matching?.dispatchRadiusKm) || 10) * radiusMultiplier;
 
   const filter = {
     ...alive,
@@ -209,13 +283,14 @@ const matchByRadius = async (pin, { categoryId = null, categoryModule = '', work
   return matches.sort((a, b) => a.distanceKm - b.distanceKm || b.score - a.score);
 };
 
-export const matchNearbyContractors = async (request) => {
+export const matchNearbyContractors = async (request, { radiusMultiplier = 1 } = {}) => {
   const pin = pinOfRequest(request);
   if (pin) {
     return matchByRadius(pin, {
       categoryId: request?.package?.categoryId || null,
       categoryModule: request?.package?.categoryModule || '',
       workType: workTypeOf(request),
+      radiusMultiplier,
     });
   }
 
@@ -305,9 +380,9 @@ export const listNearbyContractorsForCustomer = async ({ city, area, limit = 10 
 };
 
 /** Contractors covering the place who have NOT already been offered this request, best first. */
-export const rankNearbyContractors = async (request, { excludeIds = [] } = {}) => {
+export const rankNearbyContractors = async (request, { excludeIds = [], radiusMultiplier = 1 } = {}) => {
   const skip = new Set(excludeIds.map(String));
-  return (await matchNearbyContractors(request)).filter((m) => !skip.has(String(m.contractor._id)));
+  return (await matchNearbyContractors(request, { radiusMultiplier })).filter((m) => !skip.has(String(m.contractor._id)));
 };
 
 // ---------- Sending ----------
@@ -386,10 +461,28 @@ export const dispatchRequest = async (requestId) => {
           : `${request.package?.name || 'Package'} in ${request.site?.city} (${shortRef(requestId)}) — every contractor asked has declined or not answered. Assign one.`,
       );
     }
+    if (['unassigned', 'no_contractors'].includes(state)) await tellCustomerWaiting(request);
     return { sent: 0, candidates: 0, coverage, state, reason };
   }
 
   const chosen = ranked.slice(0, batchSize);
+  const updated = await sendOffers(request, chosen);
+  if (!updated) return { sent: 0, candidates: ranked.length, coverage, state: 'accepted' };
+
+  await audit('package_request.dispatched', {
+    entityId: requestId,
+    after: { sent: chosen.length, round: updated.dispatch?.rounds, candidates: ranked.length, coverage },
+  });
+  logger.info(`[construction] package request ${requestId}: offered to ${chosen.length} of ${ranked.length} contractor(s)`);
+  return { sent: chosen.length, candidates: ranked.length, coverage, state: 'sent' };
+};
+
+/**
+ * Put `chosen` on the request as fresh offers and ring them. Returns the updated request,
+ * or null when `guard` no longer matches (someone accepted, or another sweep got there first).
+ */
+const sendOffers = async (request, chosen, { guard = {}, set = {} } = {}) => {
+  const requestId = request._id;
   const now = new Date();
   const expiresAt = new Date(now.getTime() + OFFER_SECONDS * 1000);
   sweepWhenOffersLapse();
@@ -397,7 +490,7 @@ export const dispatchRequest = async (requestId) => {
   // Conditional on nobody having accepted meanwhile, so a slow re-send can never
   // push new offers onto a request that has just been taken.
   const updated = await PackageRequest.findOneAndUpdate(
-    { _id: requestId, assignedContractorId: null },
+    { _id: requestId, assignedContractorId: null, ...guard },
     {
       $push: {
         offers: {
@@ -410,12 +503,12 @@ export const dispatchRequest = async (requestId) => {
           })),
         },
       },
-      $set: { 'dispatch.state': 'sent', 'dispatch.lastDispatchedAt': now },
+      $set: { 'dispatch.state': 'sent', 'dispatch.lastDispatchedAt': now, ...set },
       $inc: { 'dispatch.rounds': 1 },
     },
     { new: true },
   ).lean();
-  if (!updated) return { sent: 0, candidates: ranked.length, coverage, state: 'accepted' };
+  if (!updated) return null;
 
   // Tell them straight away. Best effort: a failed push must never undo an offer
   // that was legitimately made.
@@ -431,13 +524,61 @@ export const dispatchRequest = async (requestId) => {
       metadata: { packageRequestId: String(requestId) },
     }).catch(() => {});
   }
+  return updated;
+};
 
-  await audit('package_request.dispatched', {
-    entityId: requestId,
-    after: { sent: chosen.length, round: updated.dispatch?.rounds, candidates: ranked.length, coverage },
+/**
+ * Nobody in the last batch took it: offer the next best contractors before troubling the
+ * office. The final wave also looks further out. Returns true when new offers went out.
+ *
+ * Never for commercial or AMC requests, or once the office has chosen a contractor.
+ */
+const dispatchNextWave = async (request) => {
+  if (isCommercial(request) || request.package?.segment === 'amc') return false;
+  if ((request.offers || []).some((o) => o.byOffice)) return false;
+
+  const settings = await getSettings();
+  const maxWaves = Number(settings.matching?.maxDispatchWaves) || 3;
+  const wave = Number(request.dispatch?.wave) || 1;
+  if (wave >= maxWaves) return false;
+
+  const excludeIds = (request.offers || []).map((o) => o.contractorId);
+  const multiplier = Number(settings.matching?.lastWaveRadiusMultiplier) || 1.5;
+  let nextWave = wave + 1;
+  let ranked = nextWave < maxWaves ? await rankNearbyContractors(request, { excludeIds }) : [];
+  if (!ranked.length) {
+    // The last wave, or nobody new inside the normal radius: widen the search and make it final.
+    nextWave = maxWaves;
+    ranked = await rankNearbyContractors(request, { excludeIds, radiusMultiplier: multiplier });
+  }
+  if (!ranked.length) return false;
+
+  const chosen = ranked.slice(0, Number(settings.matching?.shortlistSize) || 5);
+  const updated = await sendOffers(request, chosen, {
+    // Requests made before waves existed have no `dispatch.wave`; they are on wave 1.
+    guard: { 'dispatch.wave': wave === 1 ? { $in: [1, null] } : wave, 'offers.status': { $ne: 'offered' } },
+    set: { 'dispatch.wave': nextWave },
   });
-  logger.info(`[construction] package request ${requestId}: offered to ${chosen.length} of ${ranked.length} contractor(s)`);
-  return { sent: chosen.length, candidates: ranked.length, coverage, state: 'sent' };
+  // The guard failed: another sweep sent this wave, or the request was just taken. Either way
+  // there is nothing left for the office to do.
+  if (!updated) return true;
+
+  await audit('package_request.next_wave', {
+    entityId: request._id,
+    after: { wave: nextWave, sent: chosen.length },
+  });
+  logger.info(`[construction] package request ${request._id}: wave ${nextWave} offered to ${chosen.length} contractor(s)`);
+  return true;
+};
+
+/** Every offer is answered or lapsed: try the next wave, else hand it to the office. */
+const moveOn = async (request, what) => {
+  try {
+    if (await dispatchNextWave(request)) return;
+  } catch (error) {
+    logger.warn(`[construction] next dispatch wave failed for ${request._id}: ${error.message}`);
+  }
+  await backToOffice(request, what);
 };
 
 /**
@@ -739,6 +880,7 @@ const backToOffice = async (request, what) => {
     'Assign a contractor to this site visit',
     `${chosen ? 'The contractor you chose' : 'No contractor'} for ${request.package?.name || 'the package'} in ${request.site?.city} (${shortRef(request._id)}) ${chosen ? what : 'accepted it'}.`,
   );
+  await tellCustomerWaiting(request);
 };
 
 /** Turn a request down. If that was the last open offer, it goes to the office. */
@@ -765,7 +907,7 @@ export const declineOffer = async (contractorIdRaw, requestId, { reason = 'other
   if (!updated) throw new ValidationError('This request is no longer open to you');
 
   const stillOpen = (updated.offers || []).some((o) => o.status === 'offered');
-  if (!stillOpen) await backToOffice(updated, 'rejected it');
+  if (!stillOpen) await moveOn(updated, 'rejected it');
   return { id: String(requestId) };
 };
 
@@ -790,9 +932,9 @@ export const expireStalePackageOffers = async () => {
     );
     expired += result.modifiedCount ? 1 : 0;
 
-    const after = await PackageRequest.findById(_id).select('offers package site').lean();
+    const after = await PackageRequest.findById(_id).lean();
     const stillOpen = (after?.offers || []).some((o) => o.status === 'offered');
-    if (!stillOpen) await backToOffice(after, 'did not answer');
+    if (after && !stillOpen) await moveOn(after, 'did not answer');
   }
   return { expired };
 };

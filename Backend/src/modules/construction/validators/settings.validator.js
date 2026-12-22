@@ -18,6 +18,9 @@ const matchingSchema = z.object({
   shortlistSize: z.coerce.number().int().min(1).max(20).optional(),
   leadResponseHours: z.coerce.number().int().min(1).max(336).optional(),
   dispatchRadiusKm: z.coerce.number().min(1).max(500).optional(),
+  maxDispatchWaves: z.coerce.number().int().min(1).max(10).optional(),
+  lastWaveRadiusMultiplier: z.coerce.number().min(1).max(5).optional(),
+  assignSlaHours: z.coerce.number().int().min(1).max(168).optional(),
 });
 
 const amcSchema = z.object({
@@ -63,6 +66,7 @@ const quotationSchema = z.object({
   defaultValidDays: z.coerce.number().int().min(1).max(90).optional(),
   enforceRateBands: z.boolean().optional(),
   defaultTerms: z.string().max(5000).optional(),
+  defaultExclusions: z.array(z.string().max(200)).max(40).optional(),
   stageTemplates: z.array(stageTemplateSchema).max(8).optional(),
 });
 
@@ -73,6 +77,12 @@ const settingsSchema = z.object({
   amc: amcSchema.optional(),
   commission: commissionSchema.optional(),
   money: moneySchema.optional(),
+  notifications: z.object({ weeklyDigestEnabled: z.boolean().optional() }).optional(),
+  slas: z.object({
+    visitWithinHours: z.coerce.number().int().min(1).max(720).optional(),
+    quoteWithinHours: z.coerce.number().int().min(1).max(720).optional(),
+    payoutWithinHours: z.coerce.number().int().min(1).max(720).optional(),
+  }).optional(),
   documentTypes: z.array(z.string().max(120)).max(40).optional(),
 });
 
@@ -104,6 +114,9 @@ export const validateUpdateSettingsDto = (body = {}) => {
         throw new ValidationError(`The ${template.segment} stage plan adds up to ${Math.round(total * 100) / 100}%, it must be 100%`);
       }
     }
+  }
+  if (data.quotation?.defaultExclusions) {
+    data.quotation.defaultExclusions = data.quotation.defaultExclusions.map((s) => s.trim()).filter(Boolean);
   }
   if (data.quotation?.defaultTerms !== undefined) data.quotation.defaultTerms = data.quotation.defaultTerms.trim();
 

@@ -119,6 +119,8 @@ const projectStageSchema = new mongoose.Schema(
 
     /** BRD C18 — set once a delay alert has gone out, so it is not repeated. */
     delayAlertedAt: { type: Date, default: null },
+    /** When the office was alerted that the contractor payout is overdue. */
+    payoutOverdueAlertedAt: { type: Date, default: null },
 
     isRetention: { type: Boolean, default: false },
   },

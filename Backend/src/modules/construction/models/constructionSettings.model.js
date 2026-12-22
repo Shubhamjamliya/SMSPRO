@@ -46,6 +46,18 @@ const constructionSettingsSchema = new mongoose.Schema(
     },
 
     // ---------- Site visit dispatch (BRD W6, W7) ----------
+    notifications: {
+      /** A Monday summary to every customer with work under way. */
+      weeklyDigestEnabled: { type: Boolean, default: true },
+    },
+
+    /** How long each step may wait before it is flagged overdue. */
+    slas: {
+      visitWithinHours: { type: Number, default: 48, min: 1, max: 720 },
+      quoteWithinHours: { type: Number, default: 48, min: 1, max: 720 },
+      payoutWithinHours: { type: Number, default: 24, min: 1, max: 720 },
+    },
+
     matching: {
       /** How many nearby contractors a paid site visit request is offered to at once. */
       shortlistSize: { type: Number, default: 5, min: 1, max: 20 },
@@ -53,6 +65,12 @@ const constructionSettingsSchema = new mongoose.Schema(
       leadResponseHours: { type: Number, default: 24, min: 1, max: 336 },
       /** A request goes to approved contractors whose base location is within this many km of the customer's pin. */
       dispatchRadiusKm: { type: Number, default: 10, min: 1, max: 500 },
+      /** How many batches are offered automatically before the request goes to the office. 1 = one batch only. */
+      maxDispatchWaves: { type: Number, default: 3, min: 1, max: 10 },
+      /** The last batch searches this many times the radius above (a contractor's own travel limit still applies). */
+      lastWaveRadiusMultiplier: { type: Number, default: 1.5, min: 1, max: 5 },
+      /** Hours the office has to place a request nobody accepted before it is flagged overdue. */
+      assignSlaHours: { type: Number, default: 4, min: 1, max: 168 },
     },
 
     // ---------- AMC quotation defaults ----------
@@ -193,6 +211,15 @@ const constructionSettingsSchema = new mongoose.Schema(
       defaultValidDays: { type: Number, default: 7, min: 1, max: 90 },
       /** Refuse (rather than just flag) a line priced outside its rate-card min/max. */
       enforceRateBands: { type: Boolean, default: false },
+      /** "Not included" lines every new quotation starts with. */
+      defaultExclusions: {
+        type: [String],
+        default: [
+          'Government approvals, permits and fees',
+          'Water and electricity used on site',
+          'Anything not listed under the included items or scope of work',
+        ],
+      },
       defaultTerms: {
         type: String,
         default:

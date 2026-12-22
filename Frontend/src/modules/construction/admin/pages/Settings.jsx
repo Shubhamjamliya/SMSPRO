@@ -115,6 +115,8 @@ export default function Settings() {
   const st = settings.stages || {};
   const mt = settings.matching || {};
   const mn = settings.money || {};
+  const sl = settings.slas || {};
+  const nt = settings.notifications || {};
 
   return (
     <div className={CN_ADMIN_PAGE_CLASS}>
@@ -198,7 +200,86 @@ export default function Settings() {
             onChange={(e) => setIn("matching", "dispatchRadiusKm", e.target.value)}
             hint="A booking goes to approved contractors whose base location is within this distance of the customer. Applies to Construction and AMC."
           />
+          <Input
+            label="Automatic offer rounds"
+            type="number"
+            min={1}
+            max={10}
+            value={mt.maxDispatchWaves ?? 3}
+            onChange={(e) => setIn("matching", "maxDispatchWaves", e.target.value)}
+            hint="If nobody accepts, the next contractors are asked before the request comes to you. 1 = ask only once. Not used for Commercial or AMC."
+          />
+          <Input
+            label="Last round radius (times normal)"
+            type="number"
+            min={1}
+            max={5}
+            step={0.1}
+            value={mt.lastWaveRadiusMultiplier ?? 1.5}
+            onChange={(e) => setIn("matching", "lastWaveRadiusMultiplier", e.target.value)}
+            hint="The final round searches further out. A contractor's own travel limit still applies."
+          />
+          <Input
+            label="Assign within (hours)"
+            type="number"
+            min={1}
+            max={168}
+            value={mt.assignSlaHours ?? 4}
+            onChange={(e) => setIn("matching", "assignSlaHours", e.target.value)}
+            hint="When nobody accepts, the customer is told we will confirm within this time. After it, you are alerted again."
+          />
         </div>
+      </SectionCard>
+
+      {/* ---------- Deadlines ---------- */}
+      <SectionCard
+        title="Deadlines"
+        subtitle="Anything past these is shown on the dashboard and you are alerted."
+        action={<SaveButton section="slas" label="Deadlines" />}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label="Site visit report due within (hours)"
+            type="number"
+            min={1}
+            max={720}
+            value={sl.visitWithinHours ?? 48}
+            onChange={(e) => setIn("slas", "visitWithinHours", e.target.value)}
+          />
+          <Input
+            label="Quotation due within (hours)"
+            type="number"
+            min={1}
+            max={720}
+            value={sl.quoteWithinHours ?? 48}
+            onChange={(e) => setIn("slas", "quoteWithinHours", e.target.value)}
+          />
+          <Input
+            label="Contractor payout due within (hours)"
+            type="number"
+            min={1}
+            max={720}
+            value={sl.payoutWithinHours ?? 24}
+            onChange={(e) => setIn("slas", "payoutWithinHours", e.target.value)}
+          />
+        </div>
+      </SectionCard>
+
+      {/* ---------- Customer updates ---------- */}
+      <SectionCard
+        title="Customer updates"
+        subtitle="Sent every Monday at 9 am to customers whose project is under way."
+        action={<SaveButton section="notifications" label="Customer updates" />}
+      >
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-gray-700">
+          <input
+            type="checkbox"
+            checked={nt.weeklyDigestEnabled !== false}
+            onChange={(e) => setIn("notifications", "weeklyDigestEnabled", e.target.checked)}
+            className="h-4 w-4 rounded border-gray-300 text-[#FF6A00]"
+          />
+          Send the weekly progress summary
+        </label>
       </SectionCard>
 
       {/* ---------- Money ---------- */}
