@@ -78,6 +78,14 @@ const settingsSchema = z.object({
   commission: commissionSchema.optional(),
   money: moneySchema.optional(),
   notifications: z.object({ weeklyDigestEnabled: z.boolean().optional() }).optional(),
+  siteReport: z.object({
+    siteConditionOptions: z.array(z.string().max(60)).max(20).optional(),
+    // Blank lines typed in the admin box are dropped before they can fail the number check.
+    durationOptions: z.preprocess(
+      (v) => (Array.isArray(v) ? v.filter((x) => String(x).trim() !== '') : v),
+      z.array(z.coerce.number().int().min(1).max(3650)).max(12).optional(),
+    ),
+  }).optional(),
   slas: z.object({
     visitWithinHours: z.coerce.number().int().min(1).max(720).optional(),
     quoteWithinHours: z.coerce.number().int().min(1).max(720).optional(),
@@ -99,6 +107,10 @@ export const validateUpdateSettingsDto = (body = {}) => {
     throw new ValidationError(`${where}${issue.message}`);
   }
   const data = result.data;
+
+  if (data.siteReport?.siteConditionOptions) {
+    data.siteReport.siteConditionOptions = trimList(data.siteReport.siteConditionOptions, 20);
+  }
 
   if (data.documentTypes !== undefined) {
     data.documentTypes = trimList(data.documentTypes, 40);

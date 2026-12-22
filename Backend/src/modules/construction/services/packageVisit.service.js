@@ -10,6 +10,7 @@ import { ContractorProfile } from '../models/contractorProfile.model.js';
 import { PackageRequest, MAX_OTP_ATTEMPTS } from '../models/packageRequest.model.js';
 import { ConstructionProject } from '../models/constructionProject.model.js';
 import { notify, notifyAdmins } from './notify.service.js';
+import { getSettings } from './settings.service.js';
 import { buildItemisedQuotation, getQuotationSettings, listQuoteItems } from './quotation.service.js';
 import {
   adminRequestsLink,
@@ -148,7 +149,15 @@ export const getContractorRequestDetail = async (contractorId, requestId) => {
   const mine = request?.offers?.find((o) => String(o.contractorId) === String(contractorId));
   if (!request || !mine) throw new ValidationError('This request is not available to you');
   const { amount: prospectiveFee } = await getAcceptanceFeeConfig();
-  return contractorDetailView(request, contractorId, prospectiveFee);
+  const settings = await getSettings();
+  return {
+    ...contractorDetailView(request, contractorId, prospectiveFee),
+    // The admin-set quick-pick choices for the report form.
+    reportOptions: {
+      siteConditions: settings.siteReport?.siteConditionOptions || [],
+      durations: settings.siteReport?.durationOptions || [],
+    },
+  };
 };
 
 /**

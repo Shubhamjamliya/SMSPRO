@@ -47,9 +47,14 @@ const EMPTY_REPORT = {
 };
 
 /** The server's report back into form state: numbers as strings, blanks as empty. */
-const toForm = (report) => {
-  if (!report) return { ...EMPTY_REPORT };
+const toForm = (report, site) => {
   const next = { ...EMPTY_REPORT };
+  // A report nobody has saved yet starts from what the customer entered when booking.
+  if (!report?.savedAt) {
+    if (site?.totalBuiltUpArea > 0) next.builtUpAreaSqft = String(site.totalBuiltUpArea);
+    if (site?.floors > 0) next.floorsPlanned = String(site.floors);
+  }
+  if (!report) return next;
   Object.keys(EMPTY_REPORT).forEach((key) => {
     const value = report[key];
     if (value === null || value === undefined) return;
@@ -68,6 +73,49 @@ const readLocation = () =>
       { enableHighAccuracy: true, timeout: 6000, maximumAge: 30000 },
     );
   });
+
+const FLOOR_CHOICES = [
+  { value: "1", label: "Ground only" },
+  { value: "2", label: "G+1" },
+  { value: "3", label: "G+2" },
+  { value: "4", label: "G+3" },
+];
+
+/** 7 -> "1 week", 30 -> "1 month", 10 -> "10 days". */
+const durationLabel = (days) => {
+  if (days % 30 === 0) return `${days / 30} month${days === 30 ? "" : "s"}`;
+  if (days % 7 === 0) return `${days / 7} week${days === 7 ? "" : "s"}`;
+  return `${days} days`;
+};
+
+/** Add the chip's words to the text, or take them out again if they are already there. */
+const toggleChip = (text, chip) => {
+  const has = text.toLowerCase().includes(chip.toLowerCase());
+  if (!has) return text.trim() ? `${text.trim().replace(/[,;]$/, "")}, ${chip}` : chip;
+  const pattern = new RegExp(`(,\\s*)?${chip.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(,\\s*)?`, "i");
+  return text.replace(pattern, (_, before, after) => (before && after ? ", " : "")).trim();
+};
+
+function Chips({ options, isOn, onTap, disabled }) {
+  if (!options?.length) return null;
+  return (
+    <div className="mb-2 flex flex-wrap gap-1.5">
+      {options.map((o) => (
+        <button
+          key={o.key}
+          type="button"
+          disabled={disabled}
+          onClick={() => onTap(o)}
+          className={`rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition-colors ${
+            isOn(o) ? "border-orange-500 bg-orange-50 text-orange-700" : "border-gray-300 text-gray-600"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 const inputClass =
   "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-[14px] outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 disabled:bg-gray-50";
@@ -164,7 +212,7 @@ export default function PackageRequestDetail() {
     try {
       const next = await contractorApi.getPackageRequest(id);
       setRequest(next);
-      setForm((current) => (formDirtyRef.current ? current : toForm(next?.visit?.report)));
+      setForm((current) => (formDirtyRef.current ? current : toForm(next?.visit?.report, next?.site)));
     } catch (error) {
       toast.error(errorMessage(error, "Could not load this request"));
     } finally {
@@ -570,15 +618,35 @@ export default function PackageRequestDetail() {
                       onChange={(e) => setField("builtUpAreaSqft", e.target.value)} />
                   </Field>
                 </div>
-                <Field label={isAmc ? "Floors in the property" : "Floors planned"}>
-                  <input inputMode="numeric" className={inputClass} disabled={locked} value={form.floorsPlanned}
-                    onChange={(e) => setField("floorsPlanned", e.target.value)} />
+                <Field
+                  label={isAmc ? "Floors in the property" : "Floors planned"}
+                  hint={!request.visit?.report?.savedAt && form.builtUpAreaSqft === String(request.site?.totalBuiltUpArea || "")
+                    ? "Filled in from the customer's booking. Correct it if the site is different." : undefined}
+                >
+                  <Chips
+                    disabled={locked}
+                    options={[...FLOOR_CHOICES.map((c) => ({ key: c.value, label: c.label, value: c.value })), { key: "other", label: "Other", value: "other" }]}
+                    isOn={(o) => (o.value === "other" ? form.floorsPlanned !== "" && !FLOOR_CHOICES.some((c) => c.value === form.floorsPlanned) : form.floorsPlanned === o.value)}
+                    onTap={(o) => setField("floorsPlanned", o.value === "other" ? "5" : o.value)}
+                  />
+                  {form.floorsPlanned !== "" && !FLOOR_CHOICES.some((c) => c.value === form.floorsPlanned) ? (
+                    <input inputMode="numeric" className={inputClass} disabled={locked} value={form.floorsPlanned}
+                      onChange={(e) => setField("floorsPlanned", e.target.value)} />
+                  ) : null}
                 </Field>
                 <Field label="Measurements" required hint={isAmc ? "Wall and floor areas that need work, pipe runs, anything you measured." : "Length × width of each area, boundaries, anything you measured."}>
                   <textarea rows={3} className={inputClass} disabled={locked} value={form.measurements}
                     onChange={(e) => setField("measurements", e.target.value)} />
                 </Field>
                 <Field label={isAmc ? "Property condition" : "Site condition"} required hint={isAmc ? "For each covered service: pipes and taps, seepage or leakage, plaster cracks, paint condition…" : "Levelled or sloping, existing structure, soil, drainage…"}>
+                  {!isAmc ? (
+                    <Chips
+                      disabled={locked}
+                      options={(request.reportOptions?.siteConditions || []).map((c) => ({ key: c, label: c }))}
+                      isOn={(o) => form.siteCondition.toLowerCase().includes(o.label.toLowerCase())}
+                      onTap={(o) => setField("siteCondition", toggleChip(form.siteCondition, o.label))}
+                    />
+                  ) : null}
                   <textarea rows={3} className={inputClass} disabled={locked} value={form.siteCondition}
                     onChange={(e) => setField("siteCondition", e.target.value)} />
                 </Field>
@@ -612,6 +680,12 @@ export default function PackageRequestDetail() {
                     onChange={(e) => setField("recommendedScope", e.target.value)} />
                 </Field>
                 <Field label={isAmc ? "Days to complete the repairs" : "Estimated duration (days)"}>
+                  <Chips
+                    disabled={locked}
+                    options={(request.reportOptions?.durations || []).map((d) => ({ key: String(d), label: durationLabel(d), value: String(d) }))}
+                    isOn={(o) => form.estimatedDurationDays === o.value}
+                    onTap={(o) => setField("estimatedDurationDays", o.value)}
+                  />
                   <input inputMode="numeric" className={inputClass} disabled={locked} value={form.estimatedDurationDays}
                     onChange={(e) => setField("estimatedDurationDays", e.target.value)} />
                 </Field>

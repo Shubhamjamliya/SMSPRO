@@ -4,6 +4,7 @@ import { Info, Save } from "lucide-react";
 import { PageHeader, SectionCard } from "@/shared/components/admin";
 import Button from "@/shared/components/ui/Button";
 import Input from "@/shared/components/ui/Input";
+import { Textarea } from "@/components/ui/textarea";
 import constructionAdminApi from "../services/adminApi";
 import { CN_ADMIN_PAGE_CLASS, CN_ADMIN_SELECT_CLASS } from "../utils/adminTheme";
 
@@ -117,6 +118,7 @@ export default function Settings() {
   const mn = settings.money || {};
   const sl = settings.slas || {};
   const nt = settings.notifications || {};
+  const sr = settings.siteReport || {};
 
   return (
     <div className={CN_ADMIN_PAGE_CLASS}>
@@ -262,6 +264,33 @@ export default function Settings() {
             value={sl.payoutWithinHours ?? 24}
             onChange={(e) => setIn("slas", "payoutWithinHours", e.target.value)}
           />
+        </div>
+      </SectionCard>
+
+      {/* ---------- Site visit report ---------- */}
+      <SectionCard
+        title="Site visit report choices"
+        subtitle="The tap-to-pick options on the contractor's report. They can still type their own."
+        action={<SaveButton section="siteReport" label="Site visit report choices" />}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block text-sm">
+            <span className="mb-1.5 block text-sm font-medium text-gray-700">Site condition choices (one per line)</span>
+            <Textarea
+              rows={6}
+              value={(sr.siteConditionOptions || []).join("\n")}
+              onChange={(e) => setIn("siteReport", "siteConditionOptions", e.target.value.split("\n"))}
+            />
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1.5 block text-sm font-medium text-gray-700">Duration choices in days (one per line)</span>
+            <Textarea
+              rows={6}
+              value={(sr.durationOptions || []).join("\n")}
+              onChange={(e) => setIn("siteReport", "durationOptions", e.target.value.split("\n"))}
+            />
+            <span className="mt-1 block text-xs text-gray-500">For example 7 shows as "1 week" and 30 as "1 month".</span>
+          </label>
         </div>
       </SectionCard>
 

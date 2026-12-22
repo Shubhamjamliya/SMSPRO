@@ -51,6 +51,16 @@ const constructionSettingsSchema = new mongoose.Schema(
       weeklyDigestEnabled: { type: Boolean, default: true },
     },
 
+    /** The tap-to-pick choices on the contractor's site visit report. Contractors may still type their own. */
+    siteReport: {
+      siteConditionOptions: {
+        type: [String],
+        default: ['Levelled', 'Sloping', 'Existing structure', 'Rocky soil', 'Waterlogged', 'Trees to clear'],
+      },
+      /** Days. Shown as "1 week", "1 month"... */
+      durationOptions: { type: [Number], default: [7, 14, 30, 60, 90, 180] },
+    },
+
     /** How long each step may wait before it is flagged overdue. */
     slas: {
       visitWithinHours: { type: Number, default: 48, min: 1, max: 720 },
