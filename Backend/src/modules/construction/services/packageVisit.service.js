@@ -152,8 +152,8 @@ export const getContractorRequestDetail = async (contractorId, requestId) => {
 };
 
 /**
- * The rate card items a contractor may pick from when listing site materials. Whatever the admin
- * keeps active on the rate card for this kind of project shows up here. The rate is never sent:
+ * The rate card items a contractor may pick from when listing site materials: whatever the admin
+ * keeps active on the rate card for this kind of project, as material or composite items. The rate is never sent:
  * the contractor names what is needed, the office prices it.
  */
 export const getContractorMaterialOptions = async (contractorId, requestId) => {
@@ -161,7 +161,8 @@ export const getContractorMaterialOptions = async (contractorId, requestId) => {
   const mine = request?.offers?.find((o) => String(o.contractorId) === String(contractorId));
   if (!request || !mine) throw new ValidationError('This request is not available to you');
   const items = await listQuoteItems({ status: 'active', segment: request.package?.segment || undefined });
-  return items.map((i) => ({
+  // Labour and "other" lines are the office's to add when quoting; a site visit lists materials.
+  return items.filter((i) => ['material', 'composite'].includes(i.costType)).map((i) => ({
     id: String(i._id),
     name: i.name,
     group: i.group,
