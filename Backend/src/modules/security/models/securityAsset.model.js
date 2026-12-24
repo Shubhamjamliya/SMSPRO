@@ -35,6 +35,12 @@ const securityAssetSchema = new mongoose.Schema(
      */
     trustedPhone: { type: String, trim: true, default: '' },
 
+    /** Where the address was pinned on the map (registration or edit). Null when typed without the map. */
+    location: {
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
+    },
+
     vehicle: {
       kind: { type: String, enum: ['car', 'bike', 'scooter', 'other'], default: undefined },
       plateNo: { type: String, trim: true, uppercase: true, default: undefined },

@@ -82,6 +82,9 @@ const serializeAsset = (asset, tag) => ({
     fatherName: asset.contact?.fatherName || '',
     motherName: asset.contact?.motherName || '',
   },
+  // Owner-only fields: this serializer never feeds the public scan page.
+  trustedPhone: asset.type === 'self' ? asset.trustedPhone || '' : undefined,
+  location: asset.location?.lat != null && asset.location?.lng != null ? { lat: asset.location.lat, lng: asset.location.lng } : null,
   lost: { on: Boolean(asset.lost?.on), message: asset.lost?.message || '', reward: asset.lost?.reward || '', since: asset.lost?.since || null },
   medical: ['person', 'self'].includes(asset.type)
     ? {
@@ -113,11 +116,12 @@ const loadOwnedAsset = async (ownerId, assetId) => {
  * A printed QR (`tagId`) becomes their personal QR and retires any earlier one;
  * an app request gets a freshly issued QR. Either way it is approved already.
  */
-export const createSelfAsset = async (ownerId, { name, phone, address, trustedPhone }, { tagId = null } = {}) => {
+export const createSelfAsset = async (ownerId, { name, phone, address, trustedPhone, location }, { tagId = null } = {}) => {
   const contact = { name, phone, address, fatherName: '', motherName: '' };
   const label = String(name || '').trim().split(/\s+/)[0].slice(0, 40) || 'My QR';
   // A request without a trusted number (from the app) keeps the one already saved.
   const trusted = trustedPhone ? { trustedPhone } : {};
+  if (location?.lat != null && location?.lng != null) trusted.location = { lat: location.lat, lng: location.lng };
   let asset = await SecurityAsset.findOne({ ownerId, type: 'self' }).lean();
   if (asset) {
     asset = await SecurityAsset.findByIdAndUpdate(asset._id, { $set: { status: 'active', label, contact, ...trusted } }, { new: true }).lean();
@@ -305,6 +309,14 @@ export const updateAsset = async (ownerId, assetId, data, reqUser) => {
       if ((k === 'fatherName' || k === 'motherName') && asset.type !== 'person') return;
       $set[`contact.${k}`] = v;
     });
+  }
+  if (data.trustedPhone !== undefined && asset.type === 'self') {
+    const own = data.contact?.phone ?? asset.contact?.phone;
+    if (data.trustedPhone && data.trustedPhone === own) throw new ValidationError('The trusted person needs a different number from yours');
+    $set.trustedPhone = data.trustedPhone;
+  }
+  if (data.location !== undefined && asset.type !== 'vehicle') {
+    $set.location = data.location ? { lat: data.location.lat, lng: data.location.lng } : { lat: null, lng: null };
   }
   if (data.medical && ['person', 'self'].includes(asset.type)) {
     Object.entries(data.medical).forEach(([k, v]) => { $set[`medical.${k}`] = v; });

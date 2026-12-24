@@ -164,7 +164,7 @@ export const myLatestRequest = async (userId) => {
 const activate = async (reg, userId) => {
   const asset = await createSelfAsset(
     userId,
-    { name: reg.name, phone: reg.phone, address: reg.address, trustedPhone: reg.trustedPhone },
+    { name: reg.name, phone: reg.phone, address: reg.address, trustedPhone: reg.trustedPhone, location: reg.location },
     { tagId: reg.tagId },
   );
   if (reg.email && reg.passwordHash) {

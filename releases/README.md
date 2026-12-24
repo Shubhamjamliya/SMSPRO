@@ -1,5 +1,41 @@
 # Releases
 
+## SMSPRO user app 1.0.2 (Android, test build 2)
+
+| | |
+|---|---|
+| File | `SMSPRO-user-v1.0.2-test2.apk` (83 MB, arm64-v8a + armeabi-v7a only) |
+| Package | `com.smspro.user`, version 1.0.2 (code 3); same debug key as test build 1, so it installs over it |
+| Built | 24 Dec 2026, local Gradle `assembleRelease` on Windows, from uncommitted work on `main` |
+| Server | `https://smsproventure.tech` |
+| SHA-256 (file) | `c70dbfbe21a92df305eb73a5362b2b3f1d37d25e9f85d52d16d6788aeb68d624` |
+| Signing key SHA-1 | `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25` (Android debug keystore) |
+
+Changes since test build 1:
+- QR Security edit sheet: the address has a Google Map (search, drag the pin, current location), and the personal QR has an "Emergency number (trusted person)" field. Saving them needs the matching backend change (`trustedPhone` and `location` on asset update) on the server.
+- SOS gesture is now "press a volume button 5 times quickly" (holding both buttons is Android's accessibility shortcut and never reached the app). The "SOS protection is on" notification has a Send SOS button. SOS can be turned on with only a trusted number. Turn SOS off and on again after installing.
+- Hub bar is Services / Account; every service's bar starts with a Services tab back to the hub.
+- The floating service switcher can be dragged anywhere and remembers its spot.
+
+Not tested on a phone yet. For testing only; same signing caveats as test build 1 below.
+
+## SMSPRO user app 1.0.2 (Android, test build)
+
+| | |
+|---|---|
+| File | `SMSPRO-user-v1.0.2-test.apk` (83 MB, arm64-v8a + armeabi-v7a only, so it runs on phones but not on x86 emulators) |
+| Package | `com.smspro.user`, version 1.0.2 (code 3), the same version as the EAS 1.0.2 build below |
+| Built | 24 Dec 2026, local Gradle `assembleRelease` on Windows, from uncommitted work on `main` |
+| Server | `https://smsproventure.tech` |
+| SHA-256 (file) | `6578cc2ce1c5d3fc9237d17014f57308773af84f2a52e3054bf63acd0d77e1b9` |
+| Signing key SHA-1 | `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25` (Android debug keystore) |
+
+Changes since the EAS 1.0.2 build: a redesigned home screen (cream icon badge, title and tagline on each service card, a "View All" link, and a Home / Services / Account bottom bar), a new All Services page, and card photos the admin can change in Module Management. Those photos need the matching backend change (`moduleImages` in global settings) on the server; until it is deployed, the app shows its built-in photos. Also includes the QR Security anti-theft and radar work from the same working tree.
+
+Not tested on a phone yet. For testing only. It is signed with the debug keystore, not the EAS key, so it won't install over the EAS 1.0.2 build (uninstall that first), and it can't go to the Play Store. Google Maps and Firebase only know the EAS SHA-1 for `com.smspro.user`, so maps may stay blank unless the debug SHA-1 above is registered too.
+
+Rebuild: same steps as the delivery app test builds below, in `mobile-user/`: `npx expo prebuild --platform android --clean`, set `cmake.dir` to SDK CMake 3.31.6 in `android/local.properties`, then `android\gradlew.bat assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a`. For a build to hand out, raise `version` and `versionCode` in `app.config.js` and use `eas build --platform android --profile production` instead.
+
 ## SMSPRO Partner app 1.0.1 (Android)
 
 | | |

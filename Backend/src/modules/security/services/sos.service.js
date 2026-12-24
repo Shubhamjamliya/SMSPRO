@@ -212,7 +212,8 @@ export const triggerSos = async (userId, { lat, lng, accuracy, trigger = 'button
 
   announce(sos.toObject(), trusted?.phone).catch((error) => logger.error(`[security] sos fan-out failed: ${error.message}`));
   recordAudit({ module: 'security', entityType: 'SecuritySos', entityId: sos._id, action: 'trigger', meta: { trigger, recipients: recipients.length }, reqUser });
-  return { ...serialize(sos.toObject(), null, userId), created: true };
+  // The trusted number gets an SMS/WhatsApp even when it has no account (so isn't in `recipients`).
+  return { ...serialize(sos.toObject(), null, userId), created: true, trustedNotified: Boolean(trusted?.phone) };
 };
 
 /** Live points while the SOS is open. `active: false` tells the phone to stop. */

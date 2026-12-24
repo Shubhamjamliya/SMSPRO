@@ -188,7 +188,7 @@ export default function ModuleSelectionScreen() {
       </div>
 
       <HubBottomNav
-        active="home"
+        active="services"
         isAuthenticated={isAuthenticated}
         onHome={() => window.scrollTo({ top: 0, behavior: "smooth" })}
       />

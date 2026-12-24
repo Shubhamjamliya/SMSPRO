@@ -266,6 +266,8 @@ Not run on the live server: they would place real orders, take money or notify r
 - Construction: a block the web shows twice is shown once.
 - AMC: broken images show the service icon.
 - QR Security: driver locations are sent in batches over HTTP and kept on the phone when offline.
+- The floating service switcher can be dragged anywhere; it snaps to the nearer side and remembers the spot (`shell:switcher-offset`). On the web it stays bottom-right.
+- Every service's bottom bar starts with a "Services" tab back to the hub (the web service layouts don't have one).
 
 ## Web changes ported after the first release
 

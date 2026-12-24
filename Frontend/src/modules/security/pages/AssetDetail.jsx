@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -17,6 +17,7 @@ import {
   Trash2,
   IdCard,
   MessageSquare,
+  Siren,
 } from "lucide-react";
 import { securityApi, errorMessage } from "../services/api";
 import { useSecurity } from "../context/SecurityContext";
@@ -48,6 +49,9 @@ import {
   timeAgo,
 } from "../components/ui";
 
+// The map only loads when the edit sheet opens.
+const SiteLocationPicker = lazy(() => import("@/modules/construction/shared/SiteLocationPicker"));
+
 const PREFS = [
   { key: "push", label: "App notification", sub: "Instant, free", icon: Bell },
   { key: "whatsapp", label: "WhatsApp", sub: "For important & urgent alerts", icon: MessageCircle },
@@ -62,7 +66,7 @@ export default function AssetDetail() {
   const [error, setError] = useState("");
   const [sheet, setSheet] = useState(""); // download | edit | rotate | archive
   const [busy, setBusy] = useState(false);
-  const [edit, setEdit] = useState({ label: "", photoUrl: "", plateNo: "", contact: {}, medical: {} });
+  const [edit, setEdit] = useState({ label: "", photoUrl: "", plateNo: "", contact: {}, medical: {}, trustedPhone: "", location: null });
   const [lostForm, setLostForm] = useState({ message: "", reward: "" });
 
   const load = useCallback(async () => {
@@ -138,6 +142,9 @@ export default function AssetDetail() {
     if (!edit.label.trim()) return toast.error("The name can't be empty");
     const c = edit.contact;
     if (c.phone && !/^[6-9]\d{9}$/.test(c.phone)) return toast.error("Enter a valid 10-digit mobile number");
+    const self = asset.type === "self";
+    if (self && edit.trustedPhone && !/^[6-9]\d{9}$/.test(edit.trustedPhone)) return toast.error("Enter your trusted person's 10-digit mobile number");
+    if (self && edit.trustedPhone && edit.trustedPhone === c.phone) return toast.error("Enter a different number from yours for the trusted person");
     setBusy(true);
     try {
       const body = { label: edit.label.trim(), photoUrl: edit.photoUrl, contact: {} };
@@ -145,6 +152,8 @@ export default function AssetDetail() {
         if (c[k] !== undefined) body.contact[k] = String(c[k]).trim();
       });
       if (["person", "self"].includes(asset.type)) body.medical = edit.medical;
+      if (self && edit.trustedPhone) body.trustedPhone = edit.trustedPhone;
+      if (asset.type !== "vehicle" && edit.location) body.location = edit.location;
       if (asset.type === "vehicle" && edit.plateNo.trim()) body.vehicle = { plateNo: edit.plateNo.replace(/[\s-]/g, "").toUpperCase() };
       const updated = await securityApi.updateAsset(id, body);
       setAsset((a) => ({ ...a, ...updated, tag: a.tag }));
@@ -193,6 +202,8 @@ export default function AssetDetail() {
       plateNo: asset.vehicle?.plateNo || "",
       contact: { name: c.name || "", phone: c.phone || "", address: c.address || "", fatherName: c.fatherName || "", motherName: c.motherName || "" },
       medical: { bloodGroup: "", allergies: "", conditions: "", medications: "", ...(asset.medical || {}) },
+      trustedPhone: asset.trustedPhone || "",
+      location: asset.location || null,
     });
     setSheet("edit");
   };
@@ -537,8 +548,33 @@ export default function AssetDetail() {
             <TextInput value={edit.contact.phone || ""} inputMode="numeric" maxLength={10} onChange={setContact("phone")} />
           </Field>
           {asset.type !== "vehicle" ? (
-            <Field label="Address">
-              <TextInput value={edit.contact.address || ""} maxLength={300} onChange={setContact("address")} />
+            <Field label="Address" as="div">
+              <p className="mb-2 text-[12px] leading-snug" style={{ color: T.inkSoft }}>
+                Search or drag the pin to the exact place, then add the house no. below.
+              </p>
+              <Suspense fallback={<div className="h-64 w-full animate-pulse rounded-2xl bg-gray-100" />}>
+                <SiteLocationPicker
+                  value={{ address: edit.contact.address || "", lat: edit.location?.lat ?? null, lng: edit.location?.lng ?? null }}
+                  onPick={({ address, lat, lng }) =>
+                    setEdit((x) => ({ ...x, location: { lat, lng }, contact: { ...x.contact, address: address || x.contact.address } }))
+                  }
+                />
+              </Suspense>
+              <TextInput className="mt-2" value={edit.contact.address || ""} maxLength={300} placeholder="House no., street, area, city" onChange={setContact("address")} />
+            </Field>
+          ) : null}
+          {isSelf ? (
+            <Field label="Emergency number (trusted person)">
+              <p className="mb-1.5 flex items-start gap-1.5 text-[12px] leading-snug" style={{ color: T.inkSoft }}>
+                <Siren size={13} className="mt-0.5 shrink-0 text-red-600" /> Your SOS alert goes to this number by SMS, with your live location. Use a parent, spouse or friend.
+              </p>
+              <TextInput
+                value={edit.trustedPhone}
+                inputMode="numeric"
+                maxLength={10}
+                placeholder="10-digit mobile number"
+                onChange={(e) => setEdit((x) => ({ ...x, trustedPhone: e.target.value.replace(/\D/g, "").slice(0, 10) }))}
+              />
             </Field>
           ) : null}
           {["person", "self"].includes(asset.type) ? (

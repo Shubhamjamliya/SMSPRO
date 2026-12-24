@@ -91,7 +91,7 @@ export const securityApi = {
   setFamilySharing: async (id, on) => unwrap(await api.patch(`/security/family/requests/${id}/sharing`, { on })),
   sendFamilyLocation: async (points) => unwrap(await api.post("/security/family/location", { points })),
 
-  // SOS (hold both volume buttons, or the in-app button)
+  // SOS (press a volume button 5 times, or the in-app button)
   sosMe: async () => unwrap(await api.get("/security/sos/me")),
   sosArm: async () => unwrap(await api.post("/security/sos/arm")),
   sosDisarm: async () => unwrap(await api.post("/security/sos/disarm")),

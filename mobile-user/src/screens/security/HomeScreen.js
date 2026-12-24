@@ -73,7 +73,7 @@ export default function SecurityHomeScreen() {
       <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
         <IncomingSosBanner />
       </View>
-      <Strip icon={Siren} bg="#FEF2F2" fg="#7F1D1D" dot="#DC2626" title="SOS" text="Hold both volume buttons for 3 seconds to alert your family with your live location." onPress={() => router.push("/security/sos")} />
+      <Strip icon={Siren} bg="#FEF2F2" fg="#7F1D1D" dot="#DC2626" title="SOS" text="Press a volume button 5 times quickly to alert your family with your live location." onPress={() => router.push("/security/sos")} />
 
       <Section title="Protect something" style={{ marginTop: 24 }}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>

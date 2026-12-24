@@ -1,9 +1,10 @@
 // Web modules/security/pages/AssetDetail.jsx
 import { router, useLocalSearchParams } from "expo-router";
-import { Bell, ChevronDown, CirclePause, Download, ExternalLink, HeartPulse, IdCard, MessageCircle, MessageSquare, Pencil, Play, RefreshCw, ScanLine, Smartphone, Trash2, TriangleAlert } from "lucide-react-native";
+import { Bell, ChevronDown, Siren, CirclePause, Download, ExternalLink, HeartPulse, IdCard, MessageCircle, MessageSquare, Pencil, Play, RefreshCw, ScanLine, Smartphone, Trash2, TriangleAlert } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { cleanPlate, isMobile, securityApi, tagUnderReview, timeAgo } from "../../api/security";
+import SiteLocation from "../../components/construction/SiteLocation";
 import { openUrl } from "../../components/construction/follow";
 import { useAction, useLoad } from "../../components/kit";
 import AntiTheftSection from "../../components/security/AntiTheft";
@@ -34,7 +35,7 @@ export default function TagDetailScreen() {
     if (alertTick) reloadRef.current();
   }, [alertTick, reloadRef]);
   const [sheet, setSheet] = useState(""); // download | edit | rotate | archive
-  const [edit, setEdit] = useState({ label: "", photoUrl: "", plateNo: "", contact: {}, medical: {} });
+  const [edit, setEdit] = useState({ label: "", photoUrl: "", plateNo: "", contact: {}, medical: {}, trustedPhone: "", location: null });
   const [lostForm, setLostForm] = useState({ message: "", reward: "" });
   const [busy, run] = useAction();
 
@@ -98,9 +99,19 @@ export default function TagDetailScreen() {
       toast.error("Enter a valid 10-digit mobile number");
       return;
     }
+    if (isSelf && edit.trustedPhone && !isMobile(edit.trustedPhone)) {
+      toast.error("Enter your trusted person's 10-digit mobile number");
+      return;
+    }
+    if (isSelf && edit.trustedPhone && edit.trustedPhone === edit.contact.phone) {
+      toast.error("Enter a different number from yours for the trusted person");
+      return;
+    }
     run(async () => {
       const body = { label: edit.label.trim(), photoUrl: edit.photoUrl, contact: Object.fromEntries(Object.entries(edit.contact).map(([k, v]) => [k, v.trim()])) };
       if (hasMedical) body.medical = edit.medical;
+      if (isSelf && edit.trustedPhone) body.trustedPhone = edit.trustedPhone;
+      if (kind !== "vehicle" && edit.location) body.location = edit.location;
       if (kind === "vehicle" && edit.plateNo.trim()) body.vehicle = { plateNo: cleanPlate(edit.plateNo) };
       const updated = await securityApi.updateAsset(id, body);
       setAsset((a) => ({ ...a, ...updated, tag: a.tag }));
@@ -116,6 +127,8 @@ export default function TagDetailScreen() {
       plateNo: asset.vehicle?.plateNo || "",
       contact: pick(contact, ["name", "phone", "address", "fatherName", "motherName"]),
       medical: pick(medical, ["bloodGroup", "allergies", "conditions", "medications"]),
+      trustedPhone: asset.trustedPhone || "",
+      location: asset.location || null,
     });
     setSheet("edit");
   };
@@ -287,7 +300,22 @@ export default function TagDetailScreen() {
           <Field label="Mobile number for the Call button">
             <Input value={edit.contact.phone} keyboardType="number-pad" maxLength={10} accessibilityLabel="Mobile number for the Call button" onChangeText={(v) => putIn("contact", "phone")(v.replace(/\D/g, "").slice(0, 10))} />
           </Field>
-          {kind === "vehicle" ? null : <Field label="Address"><Input value={edit.contact.address} maxLength={300} accessibilityLabel="Address" onChangeText={putIn("contact", "address")} /></Field>}
+          {kind === "vehicle" ? null : (
+            <Field label="Address" hint="Search or drag the pin to the exact place, then add the house no. above.">
+              <View style={{ gap: 8 }}>
+                <Input value={edit.contact.address} maxLength={300} placeholder="House no., street, area, city" accessibilityLabel="Address" onChangeText={putIn("contact", "address")} />
+                <SiteLocation
+                  value={{ address: edit.contact.address, lat: edit.location?.lat ?? null, lng: edit.location?.lng ?? null }}
+                  onPick={({ address, lat, lng }) => setEdit((x) => ({ ...x, location: { lat, lng }, contact: { ...x.contact, address: address || x.contact.address } }))}
+                />
+              </View>
+            </Field>
+          )}
+          {isSelf ? (
+            <Field label="Emergency number (trusted person)" icon={Siren} hint="Your SOS alert goes to this number by SMS, with your live location. Use a parent, spouse or friend.">
+              <Input value={edit.trustedPhone} keyboardType="number-pad" maxLength={10} placeholder="10-digit mobile number" accessibilityLabel="Trusted person's mobile number" onChangeText={(v) => setEdit((x) => ({ ...x, trustedPhone: v.replace(/\D/g, "").slice(0, 10) }))} />
+            </Field>
+          ) : null}
           {hasMedical ? (
             <View style={{ gap: 12, borderRadius: 18, padding: 14, backgroundColor: "#FEF2F2" }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>

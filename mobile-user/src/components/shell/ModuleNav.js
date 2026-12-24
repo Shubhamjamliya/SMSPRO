@@ -39,7 +39,11 @@ import { useServicesCartCount } from "./servicesCartCount";
 const within = (base) => (p) => p === base || p.startsWith(`${base}/`);
 const only = (path) => (p) => p === path;
 
+// First tab of every service's bar: back to the hub's service list.
+const HUB_TAB = { label: "Services", Icon: LayoutGrid, to: "/", match: () => false, hub: true };
+
 const projectTabs = (home, visits, quotes, projects, source, visitsLabel) => [
+  HUB_TAB,
   { label: "Home", Icon: Home, to: home, match: only(home), fill: true },
   { label: visitsLabel, Icon: ClipboardList, to: visits, match: within(visits) },
   { label: "My Quotes", Icon: FileText, to: quotes, match: within(quotes) },
@@ -52,6 +56,7 @@ const BARS = {
     style: "pill",
     theme: "food",
     items: [
+      HUB_TAB,
       { label: "Delivery", Icon: Truck, to: "/food", match: only("/food"), fill: true },
       { label: "Dining", Icon: UtensilsCrossed, to: "/food/dining", match: only("/food/dining") },
       { label: "Under 250", Icon: Tag, to: "/food/under-250", match: only("/food/under-250"), fill: true },
@@ -62,6 +67,7 @@ const BARS = {
     style: "pill",
     theme: "quickCommerce",
     items: [
+      HUB_TAB,
       { label: "Home", Icon: Home, to: "/quick", match: (p) => /^\/quick(?!\/(categories|orders|sellers|store))(\/|$)/.test(p), fill: true },
       { label: "Category", Icon: LayoutGrid, to: "/quick/categories", match: within("/quick/categories") },
       { label: "Sellers", Icon: Store, to: "/quick/sellers", match: (p) => within("/quick/sellers")(p) || p.startsWith("/quick/store/") },
@@ -73,6 +79,7 @@ const BARS = {
     style: "pill",
     theme: "porter",
     items: [
+      HUB_TAB,
       { label: "Home", Icon: Home, to: "/porter", match: only("/porter"), fill: true },
       { label: "Shipments", Icon: Package, to: "/porter/shipments", match: within("/porter/shipments") },
       { label: "Account", Icon: User, to: "/profile?from=porter", match: only("/profile"), fill: true },
@@ -82,6 +89,7 @@ const BARS = {
     style: "pill",
     theme: "taxi",
     items: [
+      HUB_TAB,
       { label: "Home", Icon: Home, to: "/taxi", match: only("/taxi"), fill: true },
       { label: "Rides", Icon: Car, to: "/taxi/rides", match: within("/taxi/rides"), fill: true },
       { label: "Support", Icon: LifeBuoy, to: "/taxi/support", match: within("/taxi/support") },
@@ -100,6 +108,7 @@ const BARS = {
   services: {
     style: "services",
     items: [
+      HUB_TAB,
       { label: "Home", Icon: Home, to: "/services", match: (p) => p === "/services" || p === "/services/notifications" },
       { label: "Bookings", Icon: Calendar, to: "/services/bookings", match: only("/services/bookings") },
       { label: "My cart", Icon: ShoppingCart, to: "/services/cart", match: only("/services/cart"), cart: true },
@@ -109,6 +118,7 @@ const BARS = {
   security: {
     style: "card",
     items: [
+      HUB_TAB,
       { label: "Home", Icon: Home, to: "/security", match: only("/security") },
       { label: "My tags", Icon: QrCode, to: "/security/tags", match: within("/security/tags") },
       { label: "Alerts", Icon: Bell, to: "/security/alerts", match: within("/security/alerts"), badge: true },
@@ -118,8 +128,7 @@ const BARS = {
   hub: {
     style: "card",
     items: [
-      { label: "Home", Icon: Home, to: "/", match: only("/"), fill: true },
-      { label: "Services", Icon: LayoutGrid, to: "/all-services", match: only("/all-services") },
+      { label: "Services", Icon: LayoutGrid, to: "/", match: (p) => p === "/" || p === "/all-services" },
       { label: "Account", Icon: User, to: "/profile", match: only("/profile"), fill: true },
     ],
   },
@@ -143,7 +152,15 @@ export function barForPath(pathname, from) {
   return PAGES.find(([, re]) => re.test(pathname))?.[0] || null;
 }
 
+/** The service's own home: its first tab that isn't the hub one. */
+const homeOf = (bar) => bar.items.find((i) => !i.hub).to;
+
 function open(to, { pathname, home, isAuthenticated }) {
+  if (to === "/" && home !== "/") {
+    // Services sit next to each other above the hub, so this unwinds to it.
+    router.dismissTo("/");
+    return;
+  }
   if (to.startsWith("/profile") && !isAuthenticated) {
     router.push({ pathname: "/login", params: { from: to } });
     return;
@@ -313,11 +330,11 @@ export default function ModuleNav() {
   const hidden = useSyncExternalStore(subscribeHiders, () => hiders.bar > 0);
   const noSwitcher = useSyncExternalStore(subscribeHiders, () => hiders.switcher > 0);
   const bar = BARS[barForPath(pathname, from)];
-  if (keyboardOpen || !bar || (hidden && pathname === bar.items[0].to)) return null;
+  if (keyboardOpen || !bar || (hidden && pathname === homeOf(bar))) return null;
   const Bar = RENDERERS[bar.style];
   return (
     <>
-      <Bar items={bar.items} theme={bar.theme} pathname={pathname} bottom={insets.bottom} onOpen={(to) => open(to, { pathname, home: bar.items[0].to, isAuthenticated })} />
+      <Bar items={bar.items} theme={bar.theme} pathname={pathname} bottom={insets.bottom} onOpen={(to) => open(to, { pathname, home: homeOf(bar), isAuthenticated })} />
       {SWITCHER_PATHS.has(pathname) && !noSwitcher ? <ServiceSwitcher bottom={insets.bottom + 80} /> : null}
     </>
   );
@@ -349,7 +366,7 @@ const styles = StyleSheet.create({
     padding: 8,
     boxShadow: "0px -4px 24px rgba(0,0,0,0.08)",
   },
-  cardItem: { minWidth: 64, alignItems: "center", gap: 4, paddingTop: 4 },
+  cardItem: { minWidth: 56, alignItems: "center", gap: 4, paddingTop: 4 },
   cardMark: { height: 3, width: 32, borderRadius: 2 },
   badge: {
     position: "absolute",

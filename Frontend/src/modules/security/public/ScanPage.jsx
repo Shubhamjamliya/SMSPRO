@@ -25,6 +25,15 @@ import {
   UserPlus,
   Users,
   WifiOff,
+  Ban,
+  ChevronRight,
+  Lightbulb,
+  MessageSquare,
+  PackageSearch,
+  Stethoscope,
+  Truck,
+  CarFront,
+  LifeBuoy,
 } from "lucide-react";
 import { publicApi, RADAR_TOKEN_KEY } from "../services/publicApi";
 import shuzoxLogo from "../assets/shuzox-logo.png";
@@ -54,6 +63,19 @@ const COPPER = "#C9814F";
 // Play Store link, once the app is published. Until then the button shows "Coming soon".
 const APP_URL = import.meta.env.VITE_SECURITY_APP_URL || "";
 
+// A line icon per scan reason, in place of the emoji the server sends. Custom reasons get the note icon.
+const REASON_ICONS = {
+  blocking: Ban,
+  lights_on: Lightbulb,
+  towing: Truck,
+  accident: CarFront,
+  found_person: LifeBuoy,
+  medical: Stethoscope,
+  found_item: PackageSearch,
+  other: MessageSquare,
+};
+const plain = (text) => String(text || "").replace(/\s+—\s+/g, ", ");
+
 const TYPE_ICONS = { vehicle: Car, person: Users, self: UserRound, item: Package, org: GraduationCap };
 
 const STRINGS = {
@@ -62,7 +84,7 @@ const STRINGS = {
     contactOwner: "Contact the owner",
     call: "Call",
     whatsHappening: "Send a message to the owner",
-    pick: "Pick one — the owner gets an instant alert.",
+    pick: "Choose one. The owner is alerted right away.",
     note: "Add a short note",
     noteOptional: "Add a short note (optional)",
     notePlaceholder: "e.g. Found it near gate no. 2, I'm waiting here",
@@ -178,7 +200,7 @@ const STRINGS = {
     contactOwner: "मालिक से संपर्क करें",
     call: "कॉल करें",
     whatsHappening: "मालिक को संदेश भेजें",
-    pick: "एक चुनें — मालिक को तुरंत सूचना मिलेगी।",
+    pick: "एक चुनें। मालिक को तुरंत सूचना मिलेगी।",
     note: "छोटा सा संदेश लिखें",
     noteOptional: "छोटा सा संदेश लिखें (वैकल्पिक)",
     notePlaceholder: "जैसे: गेट नंबर 2 के पास मिला, मैं यहीं इंतज़ार कर रहा हूँ",
@@ -302,20 +324,21 @@ function Frame({ children, brand, lang, setLang }) {
   return (
     <div className="min-h-screen w-full bg-[#F3EFE8]" style={{ fontFamily: "'Inter', system-ui, sans-serif", color: INK }}>
       <div className="mx-auto flex min-h-screen w-full max-w-[520px] flex-col bg-[#FBF8F3]">
-        <header className="flex items-center justify-between px-5 pb-2 pt-5">
+        <header className="flex items-center justify-between px-5 pb-3 pt-4" style={{ borderBottom: `1px solid ${LINE}` }}>
           <span className="flex items-center gap-2 text-[13px] font-bold">
-            <img src={shuzoxLogo} alt="" className="h-9 w-9 rounded-xl" />
+            <img src={shuzoxLogo} alt="" className="h-8 w-8 rounded-lg" />
             <span>
-              <span className="block text-[14px] font-extrabold tracking-[0.12em]" style={{ color: COPPER }}>SHUZOX</span>
-              <span className="block text-[10.5px] font-medium" style={{ color: SOFT }}>{brand || "QR Safety"}</span>
+              <span className="block text-[14px] font-bold leading-tight" style={{ color: COPPER }}>Shuzox</span>
+              <span className="block text-[11px] font-medium" style={{ color: SOFT }}>{brand || "QR Safety"}</span>
             </span>
           </span>
           <button
             type="button"
             onClick={() => setLang(lang === "en" ? "hi" : "en")}
-            className="rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold"
-            style={{ border: `1px solid ${LINE}` }}
+            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold"
+            style={{ color: SOFT }}
           >
+            <Globe size={14} />
             {lang === "en" ? "हिंदी" : "English"}
           </button>
         </header>
@@ -512,7 +535,7 @@ function MaskedCallSheet({ code, scanId, target, t, onClose }) {
 function CallButton({ tag, t, label, className = "", style }) {
   const [sheet, setSheet] = useState(false);
   if (!tag.canCall) return null;
-  const cls = `flex h-13.5 items-center justify-center gap-2 rounded-2xl text-[16px] font-extrabold transition active:scale-[0.99] ${className}`;
+  const cls = `flex h-12 items-center justify-center gap-2 rounded-[12px] text-[15.5px] font-semibold transition active:opacity-90 ${className}`;
   return tag.masked ? (
     <>
       <button type="button" onClick={() => setSheet(true)} className={`${cls} w-full`} style={style}>
@@ -1208,24 +1231,24 @@ export default function ScanPage() {
     <Frame brand={tag.brandName} lang={lang} setLang={setLang}>
       {tag.lost ? <LostBanner lost={tag.lost} t={t} /> : null}
       {/* What was scanned, and who to contact */}
-      <div className="mt-3 rounded-[24px] p-5 text-white shadow-[0_10px_28px_rgba(28,26,23,0.22)]" style={{ background: "linear-gradient(140deg,#24211D,#1C1A17 60%,#2E271C)" }}>
-        <div className="flex items-center gap-4">
+      <div className="mt-5 rounded-[14px] bg-white p-4" style={{ border: `1px solid ${LINE}` }}>
+        <div className="flex items-center gap-3.5">
           {tag.photoUrl ? (
-            <img src={tag.photoUrl} alt="" className="h-14 w-14 shrink-0 rounded-2xl object-cover" />
+            <img src={tag.photoUrl} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
           ) : (
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/10" style={{ color: "#E8C27A" }}>
-              <Icon size={28} />
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: "#F3EFE8", color: INK }}>
+              <Icon size={24} strokeWidth={1.75} />
             </span>
           )}
           <div className="min-w-0">
-            <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-white/55">
-              {t.youScanned} · {tag.typeTitle}
+            <p className="text-[12.5px] font-medium" style={{ color: SOFT }}>
+              {t.youScanned}: {tag.typeTitle}
             </p>
-            <p className="mt-0.5 truncate text-[24px] font-extrabold leading-tight" style={heading}>
+            <p className="truncate text-[22px] font-bold leading-tight" style={heading}>
               {tag.label}
             </p>
             {tag.org ? (
-              <p className="mt-1 flex items-center gap-1.5 truncate text-[13px] text-white/70">
+              <p className="mt-1 flex items-center gap-1.5 truncate text-[13px]" style={{ color: SOFT }}>
                 {tag.org.logoUrl ? <img src={tag.org.logoUrl} alt="" className="h-4 w-4 rounded object-cover" /> : null}
                 {tag.org.name}
               </p>
@@ -1234,10 +1257,10 @@ export default function ScanPage() {
         </div>
 
         {tag.details?.length ? (
-          <dl className="mt-4 divide-y divide-white/10 rounded-2xl bg-white/[0.07] px-4">
+          <dl className="mt-4" style={{ borderTop: `1px solid ${LINE}` }}>
             {tag.details.map((d) => (
-              <div key={d.label} className="flex items-start justify-between gap-4 py-2.5">
-                <dt className="shrink-0 text-[12.5px] text-white/55">{d.label}</dt>
+              <div key={d.label} className="flex items-start justify-between gap-4 py-2.5" style={{ borderBottom: `1px solid ${LINE}` }}>
+                <dt className="shrink-0 text-[13px]" style={{ color: SOFT }}>{d.label}</dt>
                 <dd className="text-right text-[14px] font-semibold leading-snug">{d.value}</dd>
               </div>
             ))}
@@ -1245,9 +1268,9 @@ export default function ScanPage() {
         ) : null}
 
         {tag.type === "org" ? (
-          <OrgCallButtons tag={tag} calls={tag.calls} t={t} first={{ className: "text-[#1C1A17]", style: { backgroundColor: "#E8C27A" } }} />
+          <OrgCallButtons tag={tag} calls={tag.calls} t={t} first={{ className: "text-white", style: { backgroundColor: INK } }} />
         ) : (
-          <CallButton tag={tag} t={t} label={`${t.call}${callName ? ` ${callName}` : ""}`} className="mt-4 text-[#1C1A17]" style={{ backgroundColor: "#E8C27A" }} />
+          <CallButton tag={tag} t={t} label={`${t.call}${callName ? ` ${callName}` : ""}`} className="mt-4 text-white" style={{ backgroundColor: INK }} />
         )}
       </div>
 
@@ -1255,16 +1278,14 @@ export default function ScanPage() {
         <button
           type="button"
           onClick={() => setEmergency(true)}
-          className="mt-3 flex w-full items-center gap-3 rounded-[20px] bg-red-50 p-4 text-left transition active:scale-[0.99]"
-          style={{ border: "1.5px solid #FCA5A5" }}
+          className="mt-3 flex w-full items-center gap-3 rounded-[14px] bg-[#B91C1C] px-4 py-3.5 text-left text-white transition active:opacity-90"
         >
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-600 text-white">
-            <Siren size={21} />
-          </span>
+          <Siren size={22} className="shrink-0" />
           <span className="min-w-0 flex-1">
-            <span className="block text-[15.5px] font-extrabold text-red-800">{isChild(tag) ? t.childAlone : t.medicalEmergency}</span>
-            <span className="block text-[12.5px] text-red-700">{t.emergencyHint}</span>
+            <span className="block text-[15.5px] font-semibold">{isChild(tag) ? t.childAlone : t.medicalEmergency}</span>
+            <span className="block text-[12.5px] text-white/80">{t.emergencyHint}</span>
           </span>
+          <ChevronRight size={20} className="shrink-0 text-white/80" />
         </button>
       ) : null}
 
@@ -1273,30 +1294,31 @@ export default function ScanPage() {
         {locationShared ? t.locationShared : t.locationNote}
       </p>
 
-      <p className="mt-5 text-[12px] font-semibold uppercase tracking-[0.12em]" style={{ color: SOFT }}>{t.emergencyNumbers}</p>
+      <p className="mt-6 text-[13px] font-semibold" style={{ color: SOFT }}>{t.emergencyNumbers}</p>
       <div className="mt-2 grid grid-cols-2 gap-2.5">
-        <a href="tel:112" className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-red-600 text-[14.5px] font-bold text-white">
-          <Phone size={17} /> {t.police112}
+        <a href="tel:112" className="flex h-11 items-center justify-center gap-2 rounded-[12px] bg-white text-[14.5px] font-semibold text-[#B91C1C]" style={{ border: `1px solid ${LINE}` }}>
+          <Phone size={16} /> {t.police112}
         </a>
-        <a href="tel:108" className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-red-900 text-[14.5px] font-bold text-white">
-          <Ambulance size={18} /> {t.ambulance108}
+        <a href="tel:108" className="flex h-11 items-center justify-center gap-2 rounded-[12px] bg-white text-[14.5px] font-semibold text-[#B91C1C]" style={{ border: `1px solid ${LINE}` }}>
+          <Ambulance size={17} /> {t.ambulance108}
         </a>
       </div>
 
       {/* Message the owner */}
       {reasons.length ? (
         <>
-          <h2 className="mt-6 text-[18px] font-extrabold" style={heading}>
+          <h2 className="mt-7 text-[17px] font-bold" style={heading}>
             {t.whatsHappening}
           </h2>
           <p className="text-[13px]" style={{ color: SOFT }}>
             {t.pick}
           </p>
 
-          <div className="mt-3 space-y-2" role="radiogroup">
-            {reasons.map((r) => {
+          <div className="mt-3 overflow-hidden rounded-[14px] bg-white" style={{ border: `1px solid ${LINE}` }} role="radiogroup">
+            {reasons.map((r, i) => {
               const on = r.key === reasonKey;
               const critical = r.severity === "critical";
+              const ReasonIcon = REASON_ICONS[r.key] || MessageSquare;
               return (
                 <button
                   key={r.key}
@@ -1304,15 +1326,21 @@ export default function ScanPage() {
                   role="radio"
                   aria-checked={on}
                   onClick={() => choose(r.key)}
-                  className="flex w-full items-center gap-3 rounded-[18px] bg-white px-4 py-3.5 text-left transition active:scale-[0.99]"
+                  className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition"
                   style={{
-                    border: `2px solid ${on ? (critical ? "#DC2626" : INK) : LINE}`,
-                    boxShadow: on ? "0 4px 14px rgba(28,26,23,0.10)" : "none",
+                    borderTop: i ? `1px solid ${LINE}` : "none",
+                    backgroundColor: on ? (critical ? "#FEF2F2" : "#F7F3EC") : "#fff",
                   }}
                 >
-                  <span className="w-8 shrink-0 text-center text-[24px] leading-none" aria-hidden="true">{r.emoji || "•"}</span>
+                  <span
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
+                    style={{ backgroundColor: critical ? "#FEE2E2" : "#F3EFE8", color: critical ? "#B91C1C" : INK }}
+                    aria-hidden="true"
+                  >
+                    <ReasonIcon size={18} strokeWidth={1.9} />
+                  </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-semibold leading-snug">{r.label}</span>
+                    <span className="block text-[15px] font-semibold leading-snug">{plain(r.label)}</span>
                     {r.hint ? (
                       <span className="block text-[12.5px]" style={{ color: critical ? "#B91C1C" : SOFT }}>
                         {r.hint}
@@ -1386,7 +1414,7 @@ export default function ScanPage() {
               type="button"
               onClick={send}
               disabled={!reason || sending}
-              className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-[16px] font-bold text-white transition active:scale-[0.99] disabled:opacity-40"
+              className="flex h-13 w-full items-center justify-center gap-2 rounded-[12px] text-[16px] font-semibold text-white transition active:opacity-90 disabled:opacity-40"
               style={{ backgroundColor: reason?.severity === "critical" ? "#B91C1C" : INK }}
             >
               {sending ? <Loader2 size={20} className="animate-spin" /> : null}
@@ -1400,8 +1428,8 @@ export default function ScanPage() {
         <button
           type="button"
           onClick={() => setOwnerLogin(true)}
-          className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[14px] font-semibold"
-          style={{ border: `1.5px dashed ${LINE}`, color: INK }}
+          className="mt-6 flex h-11 w-full items-center justify-center gap-2 text-[14px] font-semibold underline-offset-4 hover:underline"
+          style={{ color: SOFT }}
         >
           <Lock size={16} /> {t.ownerLogin}
         </button>

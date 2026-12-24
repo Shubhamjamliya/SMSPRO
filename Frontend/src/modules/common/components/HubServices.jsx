@@ -7,7 +7,6 @@ import {
   ConciergeBell,
   Fan,
   HardHat,
-  Home,
   LayoutGrid,
   QrCode,
   ShoppingCart,
@@ -141,12 +140,11 @@ export function ServiceCard({ item, index, onClick }) {
   );
 }
 
-/** Home / Services / Account, as in the mobile app's hub bar. */
+/** Services / Account, as in the mobile app's hub bar. Services is the hub home itself. */
 export function HubBottomNav({ active, onHome, isAuthenticated }) {
   const navigate = useNavigate();
   const items = [
-    { key: "home", label: "Home", icon: Home, fill: true, onClick: onHome || (() => navigate("/modules")) },
-    { key: "services", label: "Services", icon: LayoutGrid, onClick: () => navigate("/all-services") },
+    { key: "services", label: "Services", icon: LayoutGrid, onClick: onHome || (() => navigate("/modules")) },
     { key: "account", label: "Account", icon: User, fill: true, onClick: () => navigate(isAuthenticated ? "/profile" : "/user/auth/login") },
   ];
   return (

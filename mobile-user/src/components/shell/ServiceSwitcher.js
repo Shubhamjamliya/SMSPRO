@@ -1,5 +1,6 @@
 // Port of Frontend/src/modules/common/components/FloatingServiceSwitcher.jsx: the round button on each
-// service's home that opens the "Switch Service" panel.
+// service's home that opens the "Switch Service" panel. Unlike the web, it can be dragged anywhere
+// on the screen; it snaps to the nearer side and keeps that spot on every page and after a restart.
 import { LinearGradient } from "expo-linear-gradient";
 import { router, usePathname } from "expo-router";
 import {
@@ -16,10 +17,13 @@ import {
   X,
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Animated, Modal, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useEnabledModules } from "../../hooks/useEnabledModules";
+import useLatest from "../../hooks/useLatest";
+import { store } from "../../storage";
 import Text from "../ui/Text";
 
 export const SWITCHER_PATHS = new Set(["/food", "/quick", "/porter", "/taxi", "/services", "/construction", "/amc", "/security"]);
@@ -72,10 +76,80 @@ function Ping() {
   );
 }
 
+const FAB = 52;
+const EDGE = 16;
+const PANEL_GAP = 12;
+const OFFSET_KEY = "shell:switcher-offset";
+
+// Where the button was dragged to, as an offset from its usual bottom-right spot. Shared by every
+// page's switcher (each page mounts its own) and saved for the next launch.
+let offset = { x: 0, y: 0 };
+let loaded = false;
+
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+// Snap to the nearer side; keep the height, inside the screen.
+const fitIn = (p, b) => ({ x: p.x < b.minX / 2 ? b.minX : 0, y: clamp(p.y, b.minY, 0) });
+
+/** The drag: an animated offset, the settled one (to place the panel), and the touch handlers. */
+function useDrag(bottom) {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const bounds = { minX: -(width - FAB - 2 * EDGE), minY: -(height - bottom - FAB - insets.top - 8) };
+  const limits = useLatest(bounds);
+  const [pos] = useState(() => new Animated.ValueXY(offset));
+  const [at, setAt] = useState(offset);
+
+
+  useEffect(() => {
+    if (loaded) return;
+    loaded = true;
+    store.get(OFFSET_KEY).then((saved) => {
+      if (!saved || !Number.isFinite(saved.x) || !Number.isFinite(saved.y)) return;
+      offset = saved;
+      pos.setValue(saved);
+      setAt(saved);
+    });
+  }, [pos]);
+
+  const [responder] = useState(() => {
+    const settle = (_, g) => {
+      pos.flattenOffset();
+      const next = fitIn({ x: offset.x + g.dx, y: offset.y + g.dy }, limits.current);
+      offset = next;
+      setAt(next);
+      Animated.spring(pos, { toValue: next, friction: 7, useNativeDriver: false }).start();
+      store.set(OFFSET_KEY, next);
+    };
+    return PanResponder.create({
+      // Capture once the finger moves, so a tap still reaches the button.
+      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6,
+      onPanResponderGrant: () => {
+        pos.setOffset(offset);
+        pos.setValue({ x: 0, y: 0 });
+      },
+      onPanResponderMove: Animated.event([null, { dx: pos.x, dy: pos.y }], { useNativeDriver: false }),
+      onPanResponderRelease: settle,
+      onPanResponderTerminate: settle,
+    });
+  });
+
+  // Where the button sits on screen, for the panel; the saved spot may be off a smaller screen.
+  const shown = fitIn(at, bounds);
+  const left = width - EDGE - FAB + shown.x;
+  const fromBottom = bottom - shown.y;
+  return { pos, responder, left, fromBottom, width, height, top: insets.top };
+}
+
 export default function ServiceSwitcher({ bottom }) {
   const pathname = usePathname();
   const { modules } = useEnabledModules();
   const [open, setOpen] = useState(false);
+  const { pos, responder, left, fromBottom, width, height, top } = useDrag(bottom);
+  // The panel opens on the button's side, above it, or below it when the button is high up.
+  const onLeft = left + FAB / 2 < width / 2;
+  const below = fromBottom + FAB > height / 2;
+  const room = below ? fromBottom - PANEL_GAP - 24 : height - fromBottom - FAB - PANEL_GAP - top - 8;
+  const listMax = clamp(room - 170, 120, 320);
 
   const go = (path) => {
     setOpen(false);
@@ -93,13 +167,21 @@ export default function ServiceSwitcher({ bottom }) {
 
   return (
     <>
-      <View pointerEvents="box-none" style={[styles.anchor, { bottom }]}>
+      <Animated.View {...responder.panHandlers} style={[styles.anchor, { bottom, transform: pos.getTranslateTransform() }]}>
         <Ping />
         {fab}
-      </View>
+      </Animated.View>
       <Modal visible={open} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)} />
-        <View pointerEvents="box-none" style={[styles.anchor, { bottom }]}>
+        <View pointerEvents="box-none" style={[styles.placed, { left, bottom: fromBottom }]}>{fab}</View>
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.placed,
+            onLeft ? { left: EDGE } : { right: EDGE },
+            below ? { top: height - fromBottom + PANEL_GAP } : { bottom: fromBottom + FAB + PANEL_GAP },
+          ]}
+        >
           <View style={styles.panel}>
             <View style={styles.head}>
               <View style={styles.headIcon}>
@@ -113,7 +195,7 @@ export default function ServiceSwitcher({ bottom }) {
                 <X size={16} color="#62748e" />
               </Pressable>
             </View>
-            <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 8 }} showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ maxHeight: listMax }} contentContainerStyle={{ gap: 8 }} showsVerticalScrollIndicator={false}>
               {ITEMS.filter((m) => modules[m.moduleKey] !== false).map(({ Icon, ...item }) => {
                 const current = item.path === pathname;
                 return (
@@ -142,7 +224,6 @@ export default function ServiceSwitcher({ bottom }) {
               </Pressable>
             </View>
           </View>
-          {fab}
         </View>
       </Modal>
     </>
@@ -150,7 +231,8 @@ export default function ServiceSwitcher({ bottom }) {
 }
 
 const styles = StyleSheet.create({
-  anchor: { position: "absolute", right: 16, alignItems: "flex-end" },
+  anchor: { position: "absolute", right: EDGE, alignItems: "flex-end" },
+  placed: { position: "absolute" },
   fab: {
     width: 52,
     height: 52,
@@ -166,7 +248,6 @@ const styles = StyleSheet.create({
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(2,6,24,0.4)" },
   panel: {
     width: 310,
-    marginBottom: 12,
     padding: 16,
     borderRadius: 24,
     backgroundColor: "#fff",

@@ -1,4 +1,4 @@
-// QR Security SOS (app only, no web page): hold both volume buttons for 3 seconds, or press
+// QR Security SOS (app only, no web page): press a volume button 5 times quickly, or press
 // "Send SOS now", and every active family link (both directions) gets an alert with live
 // location until "I'm safe". The volume-button part is the native SosGuard service
 // (modules/sos-guard); without it (Expo Go) only the in-app button works.
@@ -93,6 +93,7 @@ export function SosScreen() {
   const [perms, checkPerms] = usePermissions();
   const [busy, setBusy] = useState("");
   const recipients = data?.recipients || [];
+  const trustedPhone = data?.trustedPhone || "";
   const active = data?.active || null;
   const nativeTracking = Boolean(active && guard.activeSosId === active.id);
   const on = guard.armed;
@@ -125,14 +126,14 @@ export function SosScreen() {
   const turnOn = () =>
     run("toggle", async () => {
       if (!SosGuard.available) throw new Error("Volume-button SOS needs the installed SMSPRO app (it does not run in Expo Go).");
-      if (!recipients.length) throw new Error("Add at least one family member first — they are who SOS alerts.");
+      if (!recipients.length && !trustedPhone) throw new Error("Add a family member or a trusted person's number first — they are who SOS alerts.");
       await Notifications.requestPermissionsAsync().catch(() => null);
       const fg = await Location.requestForegroundPermissionsAsync();
       if (fg.status !== "granted") throw new Error("SOS needs your location. Allow location for SMSPRO and try again.");
       const bg = await Location.requestBackgroundPermissionsAsync().catch(() => ({ status: "denied" }));
       const { key } = await securityApi.sosArm();
       SosGuard.arm(API_BASE_URL, key);
-      toast.success("SOS is on. Hold both volume buttons for 3 seconds to alert your family.");
+      toast.success("SOS is on. Press a volume button 5 times quickly to alert your family.");
       if (bg.status !== "granted") {
         Alert.alert(
           "Allow location all the time",
@@ -255,9 +256,9 @@ export function SosScreen() {
       <Section title="How it works">
         <Card>
           {[
-            "Hold Volume Up and Volume Down together for 3 seconds.",
+            "Press a volume button (up or down) 5 times quickly, or tap \"Send SOS\" on the \"SOS protection is on\" notification.",
             "Your phone vibrates and a 5-second countdown starts. Tap Cancel on the notification if it was a mistake.",
-            "Your family gets an alert with your location, and can follow you live until you tap \"I'm safe\".",
+            "Your family members get an app alert and can follow you live until you tap \"I'm safe\". Your trusted person gets an SMS with your location.",
           ].map((t, i) => (
             <Text key={t} style={[styles.body, i && { marginTop: 6 }]}>
               {i + 1}. {t}
@@ -309,8 +310,14 @@ export function SosScreen() {
         </Card>
       </Section>
 
-      {recipients.length ? (
+      {recipients.length || trustedPhone ? (
         <Section title="Who gets your SOS">
+          {trustedPhone ? (
+            <Card style={{ marginBottom: 8 }}>
+              <Text style={styles.title}>+91 {trustedPhone}</Text>
+              <Text style={styles.small}>Trusted person — gets an SMS with your location</Text>
+            </Card>
+          ) : null}
           {recipients.map((r) => (
             <Card key={r.userId} style={{ marginBottom: 8 }}>
               <Text style={styles.title}>{r.name}</Text>

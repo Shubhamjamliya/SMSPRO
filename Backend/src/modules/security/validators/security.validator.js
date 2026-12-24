@@ -270,6 +270,13 @@ export const validateUpdateAsset = (body) =>
       person: person.partial().optional(),
       item: item.partial().optional(),
       contact: contact.partial().optional(),
+      // Personal QR only: the trusted person an SOS also goes to.
+      trustedPhone: mobile.optional(),
+      // The address pin; null clears it.
+      location: z
+        .object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) })
+        .nullable()
+        .optional(),
     }),
     body,
   );
