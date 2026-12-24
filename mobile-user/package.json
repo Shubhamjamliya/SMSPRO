@@ -1,7 +1,7 @@
 {
   "name": "mobile-user",
   "version": "1.0.0",
-  "main": "expo-router/entry",
+  "main": "index.js",
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
     "@expo-google-fonts/manrope": "^0.4.3",
@@ -13,6 +13,7 @@
     "expo": "~58.1.4",
     "expo-asset": "~58.0.16",
     "expo-audio": "~58.0.9",
+    "expo-battery": "~58.0.4",
     "expo-build-properties": "~58.0.11",
     "expo-camera": "~58.0.15",
     "expo-clipboard": "~58.0.3",
@@ -36,6 +37,7 @@
     "expo-splash-screen": "~58.0.10",
     "expo-status-bar": "~58.0.3",
     "expo-system-ui": "~58.0.6",
+    "expo-task-manager": "~58.0.17",
     "expo-updates": "~58.0.24",
     "expo-video": "~58.0.11",
     "lucide-react-native": "^1.59.0",
@@ -54,7 +56,7 @@
     "socket.io-client": "^4.8.4"
   },
   "scripts": {
-    "start": "node init && expo start",
+    "start": "expo start",
     "android": "expo run:android",
     "lint": "expo lint"
   },

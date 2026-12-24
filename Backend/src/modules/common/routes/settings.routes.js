@@ -4,6 +4,7 @@ import { upload } from '../../../middleware/upload.js';
 import { authMiddleware } from '../../../core/auth/auth.middleware.js';
 import { requireRoles } from '../../../core/roles/role.middleware.js';
 import * as vehicleConfigurationController from '../controllers/vehicleConfiguration.controller.js';
+import { CUSTOMER_MODULE_KEYS, MODULE_IMAGE_FIELD_PREFIX } from '../utils/moduleSettings.js';
 
 const router = express.Router();
 
@@ -39,7 +40,8 @@ router.patch('/', authMiddleware, requireRoles('ADMIN'), upload.fields([
     { name: 'sellerFavicon', maxCount: 1 },
     { name: 'loginBanner', maxCount: 1 },
     { name: 'sellerLoginBanner', maxCount: 1 },
-    { name: 'restaurantLoginBanner', maxCount: 1 }
+    { name: 'restaurantLoginBanner', maxCount: 1 },
+    ...CUSTOMER_MODULE_KEYS.map((key) => ({ name: `${MODULE_IMAGE_FIELD_PREFIX}${key}`, maxCount: 1 }))
 ]), settingsController.updateGlobalSettings);
 
 // Per-app themes (Customization → App Theme). Read publicly via GET /public (appThemes).

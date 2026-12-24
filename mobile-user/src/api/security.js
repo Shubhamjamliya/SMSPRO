@@ -14,6 +14,9 @@ export const securityApi = {
   claimPreview: async (code) => unwrap(await api.get(`/security/claim/${encodeURIComponent(code)}`)),
   /** Personal QR request; an admin approves it. */
   requestSelf: async (body) => unwrap(await api.post("/security/self/request", body)),
+  /** Recovery login (email + password, no OTP) for the anti-theft Live Radar. */
+  getRecovery: async () => unwrap(await api.get("/security/recovery")),
+  setRecovery: async (body) => unwrap(await api.put("/security/recovery", body)),
 
   listAssets: async (type) => unwrap(await api.get("/security/assets", { params: type ? { type } : {} }))?.assets || [],
   createAsset: async (body) => unwrap(await api.post("/security/assets", body)),

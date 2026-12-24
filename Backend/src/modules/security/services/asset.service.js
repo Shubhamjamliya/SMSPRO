@@ -113,15 +113,17 @@ const loadOwnedAsset = async (ownerId, assetId) => {
  * A printed QR (`tagId`) becomes their personal QR and retires any earlier one;
  * an app request gets a freshly issued QR. Either way it is approved already.
  */
-export const createSelfAsset = async (ownerId, { name, phone, address }, { tagId = null } = {}) => {
+export const createSelfAsset = async (ownerId, { name, phone, address, trustedPhone }, { tagId = null } = {}) => {
   const contact = { name, phone, address, fatherName: '', motherName: '' };
   const label = String(name || '').trim().split(/\s+/)[0].slice(0, 40) || 'My QR';
+  // A request without a trusted number (from the app) keeps the one already saved.
+  const trusted = trustedPhone ? { trustedPhone } : {};
   let asset = await SecurityAsset.findOne({ ownerId, type: 'self' }).lean();
   if (asset) {
-    asset = await SecurityAsset.findByIdAndUpdate(asset._id, { $set: { status: 'active', label, contact } }, { new: true }).lean();
+    asset = await SecurityAsset.findByIdAndUpdate(asset._id, { $set: { status: 'active', label, contact, ...trusted } }, { new: true }).lean();
   } else {
     asset = (
-      await SecurityAsset.create({ ownerId, type: 'self', assetNo: await nextSequence('security_asset', 'QRS'), label, contact })
+      await SecurityAsset.create({ ownerId, type: 'self', assetNo: await nextSequence('security_asset', 'QRS'), label, contact, ...trusted })
     ).toObject();
   }
 

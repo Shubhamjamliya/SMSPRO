@@ -6,13 +6,18 @@ import { getIO, rooms } from '../../../config/socket.js';
 import { logger } from '../../../utils/logger.js';
 import { securityConfig } from '../security.config.js';
 import { SecurityFamilyLink } from '../models/securityFamilyLink.model.js';
+import { SecurityAsset } from '../models/securityAsset.model.js';
 import { SecuritySos, SecuritySosKey, SOS_TRAIL_MAX } from '../models/securitySos.model.js';
 import { getSettings } from './settings.service.js';
 import { notifyUser, sendSms, sendWhatsApp } from './notify.service.js';
+import { normalizePhone, phoneVariants } from '../utils/code.util.js';
 
 /**
  * SOS fan-out. Recipients are every active *family* link the user is part of,
- * in both directions: the people they added, and the people who added them.
+ * in both directions: the people they added, and the people who added them —
+ * plus the trusted number they gave when registering their personal QR. That
+ * number always gets the SMS/WhatsApp; if it has an account it is also a
+ * recipient, so it gets the push and can follow the live location.
  * The SOS is the user's own choice to share, so it does not depend on the
  * per-link "sharing" switch (that one governs everyday tracking).
  */
@@ -66,6 +71,15 @@ const familyLinks = async (userId) => {
   return [...byId.values()];
 };
 
+/** The trusted number saved on the user's personal QR, and its account if it has one. */
+const trustedContact = async (userId) => {
+  const self = await SecurityAsset.findOne({ ownerId: userId, type: 'self', status: 'active' }).select('trustedPhone').lean();
+  const phone = normalizePhone(self?.trustedPhone);
+  if (!phone) return null;
+  const account = await FoodUser.findOne({ phone: { $in: phoneVariants(phone) } }).select('_id').lean();
+  return { phone, userId: account && String(account._id) !== String(userId) ? String(account._id) : null };
+};
+
 // ---------- Device key (lets the background service call without a JWT) ----------
 
 export const armDevice = async (userId) => {
@@ -114,24 +128,27 @@ const serialize = (sos, person, viewerId) => {
 
 // ---------- Fan-out ----------
 
-const sendTexts = async (sos, person, recipients) => {
+const sendTexts = async (sos, person, recipients, trustedPhone = null) => {
   const settings = await getSettings();
   const link = mapsLink(sos.lastLocation) || 'open the SMSPRO app';
   const name = person?.name || 'A family member';
-  const phones = await FoodUser.find({ _id: { $in: recipients } }).select('phone').lean();
-  for (const r of phones) {
+  const users = await FoodUser.find({ _id: { $in: recipients } }).select('phone').lean();
+  // One text per number, even when the trusted person is also family.
+  const phones = new Set(users.map((u) => normalizePhone(u.phone) || u.phone).filter(Boolean));
+  if (trustedPhone) phones.add(trustedPhone);
+  for (const phone of phones) {
     if (settings.channels?.whatsapp !== false) {
-      const res = await sendWhatsApp(r.phone, [name, link], securityConfig.whatsapp.sosTemplate);
+      const res = await sendWhatsApp(phone, [name, link], securityConfig.whatsapp.sosTemplate);
       if (res.status === 'failed') logger.warn(`[security] sos whatsapp failed: ${res.reason}`);
     }
     if (settings.channels?.sms !== false) {
-      const res = await sendSms(r.phone, `SOS from ${name}: they need help. Location: ${link} - SMSPRO`, securityConfig.sms.sosTemplateId);
+      const res = await sendSms(phone, `SOS from ${name}: they need help. Location: ${link} - SMSPRO`, securityConfig.sms.sosTemplateId);
       if (res.status === 'failed') logger.warn(`[security] sos sms failed: ${res.reason}`);
     }
   }
 };
 
-const announce = async (sos) => {
+const announce = async (sos, trustedPhone = null) => {
   const person = await FoodUser.findById(sos.userId).select('name phone profileImage').lean();
   const name = firstName(person?.name) || 'A family member';
   await Promise.all(
@@ -147,7 +164,7 @@ const announce = async (sos) => {
       }).catch((error) => logger.warn(`[security] sos notify failed: ${error.message}`)),
     ),
   );
-  await sendTexts(sos, person, sos.recipientIds);
+  await sendTexts(sos, person, sos.recipientIds, trustedPhone);
 };
 
 // ---------- Owner actions ----------
@@ -173,7 +190,8 @@ export const triggerSos = async (userId, { lat, lng, accuracy, trigger = 'button
     return { ...serialize(updated, null, userId), created: false };
   }
 
-  const recipients = (await familyLinks(userId)).map((r) => r.userId);
+  const [family, trusted] = await Promise.all([familyLinks(userId), trustedContact(userId)]);
+  const recipients = [...new Set([...family.map((r) => r.userId), ...(trusted?.userId ? [trusted.userId] : [])])];
   let sos;
   try {
     sos = await SecuritySos.create({
@@ -192,7 +210,7 @@ export const triggerSos = async (userId, { lat, lng, accuracy, trigger = 'button
     throw error;
   }
 
-  announce(sos.toObject()).catch((error) => logger.error(`[security] sos fan-out failed: ${error.message}`));
+  announce(sos.toObject(), trusted?.phone).catch((error) => logger.error(`[security] sos fan-out failed: ${error.message}`));
   recordAudit({ module: 'security', entityType: 'SecuritySos', entityId: sos._id, action: 'trigger', meta: { trigger, recipients: recipients.length }, reqUser });
   return { ...serialize(sos.toObject(), null, userId), created: true };
 };
@@ -244,14 +262,16 @@ export const resolveSos = async (userId, sosId, reqUser = null) => {
 
 /** The SOS settings page: is this phone armed, who gets alerts, is an SOS open. */
 export const getMySos = async (userId) => {
-  const [key, recipients, active] = await Promise.all([
+  const [key, recipients, active, trusted] = await Promise.all([
     SecuritySosKey.exists({ userId }),
     familyLinks(userId),
     SecuritySos.findOne({ userId, status: 'active' }).lean(),
+    trustedContact(userId),
   ]);
   return {
     armedOnServer: Boolean(key),
     recipients,
+    trustedPhone: trusted?.phone || '',
     active: active ? serialize(active, null, userId) : null,
   };
 };

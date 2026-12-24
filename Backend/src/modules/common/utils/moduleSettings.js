@@ -7,6 +7,21 @@ export const MODULE_LABELS = {
   taxi: "Taxi",
 };
 
+/** Multipart field carrying a module's home-card image, e.g. `moduleImage_food`. */
+export const MODULE_IMAGE_FIELD_PREFIX = "moduleImage_";
+
+/** Keys mirror GlobalSettings `modules.*`; kept static so routes can build multer fields at load time. */
+export const CUSTOMER_MODULE_KEYS = [
+  "food",
+  "quickCommerce",
+  "porter",
+  "taxi",
+  "serviceProvider",
+  "construction",
+  "security",
+  "amc",
+];
+
 export function getAllowedModuleKeys(GlobalSettingsModel) {
   return Object.keys(GlobalSettingsModel.schema.paths)
     .filter((path) => path.startsWith("modules."))

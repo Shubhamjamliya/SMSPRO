@@ -145,7 +145,31 @@ export default function SecurityAdminRegistrations() {
                   <span className="inline-flex items-start gap-1.5">
                     <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" /> {r.address}
                   </span>
+                  {r.location ? (
+                    <a
+                      href={`https://maps.google.com/?q=${r.location.lat},${r.location.lng}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="ml-2 text-xs font-semibold text-blue-600 hover:underline"
+                    >
+                      View on map
+                    </a>
+                  ) : null}
                 </Row>
+                {r.trustedPhone ? (
+                  <Row label="Trusted person">
+                    <a href={`tel:+91${r.trustedPhone}`} className="inline-flex items-center gap-1.5 font-semibold text-gray-900 hover:underline">
+                      <Phone className="h-3.5 w-3.5" /> +91 {r.trustedPhone}
+                    </a>
+                    <span className="ml-2 text-xs text-gray-500">Gets their SOS</span>
+                  </Row>
+                ) : null}
+                {r.email ? (
+                  <Row label="Recovery email">
+                    <span className="font-semibold text-gray-900">{r.email}</span>
+                    <span className="ml-2 text-xs text-gray-500">Live Radar login (no OTP)</span>
+                  </Row>
+                ) : null}
                 <Row label="How">
                   {r.source === "scan" ? (
                     <span className="inline-flex items-center gap-1.5">

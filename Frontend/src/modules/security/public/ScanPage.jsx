@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -14,6 +14,8 @@ import {
   GraduationCap,
   Link2,
   Loader2,
+  Lock,
+  Ambulance,
   MapPin,
   Package,
   Phone,
@@ -24,8 +26,11 @@ import {
   Users,
   WifiOff,
 } from "lucide-react";
-import { publicApi } from "../services/publicApi";
+import { publicApi, RADAR_TOKEN_KEY } from "../services/publicApi";
 import shuzoxLogo from "../assets/shuzox-logo.png";
+
+// The map only loads when someone opens the register form, to keep this page light.
+const SiteLocationPicker = lazy(() => import("@/modules/construction/shared/SiteLocationPicker"));
 
 /**
  * What someone sees after scanning a sticker. No login, no app, no cookies.
@@ -95,6 +100,26 @@ const STRINGS = {
     mobile: "Mobile number",
     address: "Address",
     addressPh: "House no., street, area, city",
+    addressMapHint: "We use your current location. Drag the pin if it's not exact, then add your house no. below.",
+    trustedPhone: "Trusted person's mobile number",
+    trustedHint: "Someone close to you — a parent, spouse or friend. When you send an SOS in an emergency, they get it too, with your live location.",
+    trustedSame: "Enter a different number from yours for the trusted person",
+    recoveryTitle: "Recovery login",
+    recoveryText: "If your phone is ever stolen, scan this QR from any other phone and sign in with these to track it. No OTP is needed, because your SIM may be in the stolen phone.",
+    email: "Email",
+    password: "Password",
+    passwordHint: "At least 8 characters, with letters and a number",
+    // Emergency numbers + owner login
+    emergencyNumbers: "Emergency numbers",
+    police112: "Police 112",
+    ambulance108: "Ambulance 108",
+    ownerLogin: "Owner login / Track my device",
+    ownerLoginTitle: "Owner login",
+    ownerLoginText: "Is this your QR? Sign in to see where your phone is. No OTP — use the email and password you set when you registered.",
+    loginId: "Email",
+    loginPassword: "Password",
+    loginSubmit: "Open Live Radar",
+    loginLimit: "5 wrong tries lock the login for 15 minutes.",
     sendOtp: "Send OTP",
     otp: "Enter OTP",
     otpSentTo: "OTP sent to",
@@ -189,6 +214,25 @@ const STRINGS = {
     mobile: "मोबाइल नंबर",
     address: "पता",
     addressPh: "मकान नं., गली, इलाका, शहर",
+    addressMapHint: "हम आपकी मौजूदा लोकेशन लेते हैं। सही न हो तो पिन खिसकाएँ, फिर नीचे मकान नं. जोड़ें।",
+    trustedPhone: "भरोसेमंद व्यक्ति का मोबाइल नंबर",
+    trustedHint: "आपका कोई करीबी — माता-पिता, पति/पत्नी या दोस्त। इमरजेंसी में जब आप SOS भेजेंगे, तो उन्हें भी आपकी लाइव लोकेशन के साथ सूचना जाएगी।",
+    trustedSame: "भरोसेमंद व्यक्ति के लिए अपने से अलग नंबर डालें",
+    recoveryTitle: "रिकवरी लॉगिन",
+    recoveryText: "अगर कभी आपका फ़ोन चोरी हो जाए, तो किसी दूसरे फ़ोन से यह QR स्कैन करें और इनसे साइन इन करके उसे ट्रैक करें। OTP की ज़रूरत नहीं, क्योंकि आपकी SIM चोरी हुए फ़ोन में हो सकती है।",
+    email: "ईमेल",
+    password: "पासवर्ड",
+    passwordHint: "कम से कम 8 अक्षर, जिसमें अक्षर और एक नंबर हो",
+    emergencyNumbers: "इमरजेंसी नंबर",
+    police112: "पुलिस 112",
+    ambulance108: "एम्बुलेंस 108",
+    ownerLogin: "मालिक लॉगिन / मेरा फ़ोन ट्रैक करें",
+    ownerLoginTitle: "मालिक लॉगिन",
+    ownerLoginText: "क्या यह आपका QR है? अपना फ़ोन कहाँ है, यह देखने के लिए साइन इन करें। OTP नहीं — रजिस्टर करते समय रखा ईमेल और पासवर्ड डालें।",
+    loginId: "ईमेल",
+    loginPassword: "पासवर्ड",
+    loginSubmit: "लाइव रडार खोलें",
+    loginLimit: "5 बार गलत डालने पर लॉगिन 15 मिनट के लिए बंद हो जाएगा।",
     sendOtp: "OTP भेजें",
     otp: "OTP डालें",
     otpSentTo: "OTP भेजा गया",
@@ -618,15 +662,26 @@ function Emergency({ tag, t, onBack }) {
 
 const loginLink = (to) => `/user/auth/login?redirect=${encodeURIComponent(to)}`;
 
-/** Personal-QR request from a blank QR: name, mobile (OTP), address. */
+/** Personal-QR request from a blank QR: name, mobile (OTP), address (map pin), trusted person's number. */
 function RegisterForm({ code, t, onBack, onDone }) {
-  const [form, setForm] = useState({ name: "", phone: "", address: "" });
+  const [form, setForm] = useState({ name: "", phone: "", address: "", trustedPhone: "", email: "", password: "", lat: null, lng: null });
+  const pickerRef = useRef(null);
+  const locatedRef = useRef(false);
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const phone = form.phone.replace(/\D/g, "").slice(-10);
+  const trustedPhone = form.trustedPhone.replace(/\D/g, "").slice(-10);
+
+  const onPick = ({ address, lat, lng }) => setForm((f) => ({ ...f, lat, lng, address: address || f.address }));
+  // Once the map is up, start from where they are standing.
+  const onMapAvailability = (ok) => {
+    if (!ok || locatedRef.current) return;
+    locatedRef.current = true;
+    pickerRef.current?.locate();
+  };
 
   // Firebase phone OTP is loaded only if it is switched on, to keep this page light.
   const firebase = async () => {
@@ -639,6 +694,10 @@ function RegisterForm({ code, t, onBack, onDone }) {
     if (form.name.trim().length < 2) return setError(t.fullName);
     if (!/^[6-9]\d{9}$/.test(phone)) return setError(t.mobile);
     if (form.address.trim().length < 5) return setError(t.address);
+    if (!/^[6-9]\d{9}$/.test(trustedPhone)) return setError(t.trustedPhone);
+    if (trustedPhone === phone) return setError(t.trustedSame);
+    if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) return setError(t.email);
+    if (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/\d/.test(form.password)) return setError(t.passwordHint);
     setBusy(true);
     try {
       await publicApi.registerOtp(code, phone);
@@ -659,7 +718,16 @@ function RegisterForm({ code, t, onBack, onDone }) {
     try {
       const fb = await firebase();
       const proof = fb ? { firebaseToken: await fb.confirmPhoneOtp(phone, otp.trim()) } : { otp: otp.trim() };
-      await publicApi.register(code, { name: form.name.trim(), phone, address: form.address.trim(), ...proof });
+      await publicApi.register(code, {
+        name: form.name.trim(),
+        phone,
+        address: form.address.trim(),
+        trustedPhone,
+        email: form.email.trim(),
+        password: form.password,
+        ...(form.lat != null && form.lng != null ? { lat: form.lat, lng: form.lng } : {}),
+        ...proof,
+      });
       onDone();
     } catch (e) {
       setError(e.message);
@@ -697,8 +765,22 @@ function RegisterForm({ code, t, onBack, onDone }) {
             />
           </div>
         </label>
-        <label className="block text-[13px] font-semibold">
+        <div className="text-[13px] font-semibold">
           {t.address}
+          <p className="mt-0.5 text-[12px] font-normal leading-snug" style={{ color: SOFT }}>{t.addressMapHint}</p>
+          <div className="mt-2">
+            <Suspense fallback={<div className="h-64 w-full animate-pulse rounded-2xl bg-white" style={{ border: `1px solid ${LINE}` }} />}>
+              <SiteLocationPicker
+                ref={pickerRef}
+                value={{ address: form.address, lat: form.lat, lng: form.lng }}
+                onPick={onPick}
+                onAvailability={onMapAvailability}
+                disabled={otpSent}
+              />
+            </Suspense>
+          </div>
+        </div>
+        <label className="block text-[13px] font-semibold">
           <textarea
             className="mt-1.5 w-full resize-none rounded-2xl bg-white px-4 py-3 text-[15px] outline-none focus:ring-2"
             style={inputStyle}
@@ -708,8 +790,53 @@ function RegisterForm({ code, t, onBack, onDone }) {
             placeholder={t.addressPh}
             maxLength={300}
             disabled={otpSent}
+            aria-label={t.address}
           />
         </label>
+        <label className="block text-[13px] font-semibold">
+          {t.trustedPhone}
+          <p className="mt-0.5 flex items-start gap-1.5 text-[12px] font-normal leading-snug" style={{ color: SOFT }}>
+            <Siren size={13} className="mt-0.5 shrink-0 text-red-600" /> {t.trustedHint}
+          </p>
+          <div className="relative">
+            <span className="absolute left-4 top-1/2 mt-[3px] -translate-y-1/2 text-[15px]" style={{ color: SOFT }}>+91</span>
+            <input
+              className={`${inputCls} pl-12`}
+              style={inputStyle}
+              value={form.trustedPhone}
+              onChange={set("trustedPhone")}
+              inputMode="numeric"
+              maxLength={14}
+              autoComplete="off"
+              required
+              disabled={otpSent}
+            />
+          </div>
+        </label>
+        <div className="rounded-2xl bg-white p-4" style={{ border: `1px solid ${LINE}` }}>
+          <p className="flex items-center gap-1.5 text-[13.5px] font-bold">
+            <Lock size={14} /> {t.recoveryTitle}
+          </p>
+          <p className="mt-1 text-[12px] leading-snug" style={{ color: SOFT }}>{t.recoveryText}</p>
+          <label className="mt-3 block text-[13px] font-semibold">
+            {t.email}
+            <input className={inputCls} style={inputStyle} type="email" value={form.email} onChange={set("email")} maxLength={120} autoComplete="email" disabled={otpSent} />
+          </label>
+          <label className="mt-3 block text-[13px] font-semibold">
+            {t.password}
+            <input
+              className={inputCls}
+              style={inputStyle}
+              type="password"
+              value={form.password}
+              onChange={set("password")}
+              maxLength={72}
+              autoComplete="new-password"
+              disabled={otpSent}
+            />
+            <span className="mt-1 block text-[11.5px] font-normal" style={{ color: SOFT }}>{t.passwordHint}</span>
+          </label>
+        </div>
 
         {otpSent ? (
           <div className="rounded-2xl bg-white p-4" style={{ border: `1px solid ${LINE}` }}>
@@ -744,6 +871,64 @@ function RegisterForm({ code, t, onBack, onDone }) {
           {otpSent ? t.submit : t.sendOtp}
         </PrimaryBtn>
       </div>
+    </div>
+  );
+}
+
+/** "Is this your QR?" — the owner signs in without OTP and goes to the Live Radar. */
+function OwnerLoginSheet({ code, t, onClose }) {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError("");
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError(t.loginId);
+    if (!password) return setError(t.loginPassword);
+    setBusy(true);
+    try {
+      const res = await publicApi.ownerLogin(code, { email: email.trim(), password });
+      try {
+        sessionStorage.setItem(RADAR_TOKEN_KEY, res.token);
+      } catch {
+        /* private mode: the token still travels in the route state */
+      }
+      navigate("/radar", { state: { token: res.token } });
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
+      <form onSubmit={submit} className="w-full max-w-[520px] rounded-t-[28px] bg-[#FBF8F3] p-5 pb-8" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <h2 className="flex items-center gap-2 text-[19px] font-extrabold" style={heading}>
+            <Lock size={18} /> {t.ownerLoginTitle}
+          </h2>
+          <button type="button" onClick={onClose} aria-label={t.cancel} className="rounded-full p-1.5" style={{ color: SOFT }}>
+            <X size={20} />
+          </button>
+        </div>
+        <p className="mt-1 text-[13px] leading-relaxed" style={{ color: SOFT }}>{t.ownerLoginText}</p>
+        <label className="mt-4 block text-[13px] font-semibold">
+          {t.loginId}
+          <input className={inputCls} style={inputStyle} type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={120} autoComplete="username" autoCapitalize="none" />
+        </label>
+        <label className="mt-3 block text-[13px] font-semibold">
+          {t.loginPassword}
+          <input className={inputCls} style={inputStyle} type="password" value={password} onChange={(e) => setPassword(e.target.value)} maxLength={72} autoComplete="current-password" />
+        </label>
+        {error ? <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-[13px] text-red-800">{error}</p> : null}
+        <div className="mt-5">
+          <PrimaryBtn type="submit" loading={busy} disabled={busy}>{t.loginSubmit}</PrimaryBtn>
+        </div>
+        <p className="mt-2 text-center text-[11.5px]" style={{ color: SOFT }}>{t.loginLimit}</p>
+      </form>
     </div>
   );
 }
@@ -861,6 +1046,7 @@ export default function ScanPage() {
   const [website, setWebsite] = useState(""); // honeypot
   const [photo, setPhoto] = useState("");
   const [emergency, setEmergency] = useState(false);
+  const [ownerLogin, setOwnerLogin] = useState(false);
   const idem = useRef(newIdemKey());
 
   const pickPhoto = async (file) => {
@@ -1087,6 +1273,16 @@ export default function ScanPage() {
         {locationShared ? t.locationShared : t.locationNote}
       </p>
 
+      <p className="mt-5 text-[12px] font-semibold uppercase tracking-[0.12em]" style={{ color: SOFT }}>{t.emergencyNumbers}</p>
+      <div className="mt-2 grid grid-cols-2 gap-2.5">
+        <a href="tel:112" className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-red-600 text-[14.5px] font-bold text-white">
+          <Phone size={17} /> {t.police112}
+        </a>
+        <a href="tel:108" className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-red-900 text-[14.5px] font-bold text-white">
+          <Ambulance size={18} /> {t.ambulance108}
+        </a>
+      </div>
+
       {/* Message the owner */}
       {reasons.length ? (
         <>
@@ -1199,6 +1395,18 @@ export default function ScanPage() {
           </div>
         </>
       ) : null}
+
+      {tag.type !== "org" ? (
+        <button
+          type="button"
+          onClick={() => setOwnerLogin(true)}
+          className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[14px] font-semibold"
+          style={{ border: `1.5px dashed ${LINE}`, color: INK }}
+        >
+          <Lock size={16} /> {t.ownerLogin}
+        </button>
+      ) : null}
+      {ownerLogin ? <OwnerLoginSheet code={code} t={t} onClose={() => setOwnerLogin(false)} /> : null}
     </Frame>
   );
 }

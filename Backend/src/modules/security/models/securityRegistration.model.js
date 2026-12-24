@@ -23,6 +23,16 @@ const securityRegistrationSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     phone: { type: String, required: true, index: true }, // last 10 digits
     address: { type: String, required: true, trim: true },
+    // Where the address was pinned on the map (scan page). Null when typed without the map.
+    location: {
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
+    },
+    // A trusted person's number (last 10 digits). Their SOS also goes here. Required on the scan page.
+    trustedPhone: { type: String, default: '' },
+    // Owner Recovery Login (anti-theft radar), saved for the owner on approval.
+    email: { type: String, trim: true, lowercase: true, default: '' },
+    passwordHash: { type: String, default: '', select: false },
     status: { type: String, enum: REGISTRATION_STATUSES, default: 'pending', index: true },
     reviewNote: { type: String, default: '' },
     reviewedAt: { type: Date, default: null },

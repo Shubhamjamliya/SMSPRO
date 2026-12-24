@@ -9,7 +9,9 @@ import { ValidationError } from "../../../core/auth/errors.js";
 import {
   assertAtLeastOneModuleEnabled,
   cleanModulesForResponse,
+  CUSTOMER_MODULE_KEYS,
   getAllowedModuleKeys,
+  MODULE_IMAGE_FIELD_PREFIX,
   mergeModuleSettings,
   sanitizeIncomingModules,
 } from "../utils/moduleSettings.js";
@@ -367,6 +369,16 @@ export async function updateGlobalSettings(req, res, next) {
       settings.markModified("modules");
     }
 
+    // Back to the app's bundled card image for these modules.
+    if (Array.isArray(data.moduleImagesRemove) && data.moduleImagesRemove.length) {
+      const nextModuleImages = { ...(settings.moduleImages || {}) };
+      data.moduleImagesRemove
+        .filter((key) => CUSTOMER_MODULE_KEYS.includes(key))
+        .forEach((key) => delete nextModuleImages[key]);
+      settings.moduleImages = nextModuleImages;
+      settings.markModified("moduleImages");
+    }
+
     // Handle file uploads
     if (req.files) {
       const mediaUploadFields = [
@@ -387,6 +399,26 @@ export async function updateGlobalSettings(req, res, next) {
           folder: "business/banners/restaurant_login",
         },
       ];
+
+      const nextModuleImages = { ...(settings.moduleImages || {}) };
+      let moduleImagesChanged = false;
+      for (const key of CUSTOMER_MODULE_KEYS) {
+        const file = req.files[`${MODULE_IMAGE_FIELD_PREFIX}${key}`]?.[0];
+        if (!file) continue;
+        const result = await uploadImageBufferDetailed(
+          file.buffer,
+          "business/modules",
+        );
+        nextModuleImages[key] = {
+          url: result.secure_url,
+          publicId: result.public_id,
+        };
+        moduleImagesChanged = true;
+      }
+      if (moduleImagesChanged) {
+        settings.moduleImages = nextModuleImages;
+        settings.markModified("moduleImages");
+      }
 
       for (const field of mediaUploadFields) {
         if (req.files[field.name] && req.files[field.name][0]) {

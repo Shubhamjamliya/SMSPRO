@@ -13,16 +13,23 @@ import { Button, Field, Sheet, T, TextInput } from "./ui";
 export default function RegisterSelfCard({ request, onSent }) {
   const { user } = useAuth() || {};
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: user?.name || "", address: "" });
+  const [form, setForm] = useState({ name: user?.name || "", address: "", trustedPhone: "", email: user?.email || "", password: "" });
   const [busy, setBusy] = useState(false);
   const phone = String(user?.phone || "").replace(/\D/g, "").slice(-10);
+  const trustedPhone = form.trustedPhone.replace(/\D/g, "").slice(-10);
 
   const submit = async () => {
     if (form.name.trim().length < 2) return toast.error("Enter your full name");
     if (form.address.trim().length < 5) return toast.error("Enter your address");
+    if (!/^[6-9]\d{9}$/.test(trustedPhone)) return toast.error("Enter your trusted person's 10-digit mobile number");
+    if (trustedPhone === phone) return toast.error("Enter a different number from yours for the trusted person");
+    if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) return toast.error("Enter a valid email");
+    if (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/\d/.test(form.password)) {
+      return toast.error("Password: at least 8 characters, with letters and a number");
+    }
     setBusy(true);
     try {
-      await securityApi.requestSelf({ name: form.name.trim(), address: form.address.trim() });
+      await securityApi.requestSelf({ name: form.name.trim(), address: form.address.trim(), trustedPhone, email: form.email.trim(), password: form.password });
       toast.success("Your request has been sent to the admin");
       setOpen(false);
       onSent?.();
@@ -110,6 +117,36 @@ export default function RegisterSelfCard({ request, onSent }) {
               maxLength={300}
               placeholder="House no., street, area, city"
               onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
+            />
+          </Field>
+          <Field
+            label="Trusted person's mobile number"
+            hint="Someone close to you — a parent, spouse or friend. When you send an SOS in an emergency, they get it too, with your live location."
+          >
+            <TextInput
+              value={form.trustedPhone}
+              maxLength={14}
+              inputMode="numeric"
+              placeholder="+91"
+              onChange={(e) => setForm((f) => ({ ...f, trustedPhone: e.target.value }))}
+            />
+          </Field>
+          <Field label="Recovery email" hint="If your phone is ever stolen, scan your QR from any other phone and sign in with this email and password to track it. No OTP needed.">
+            <TextInput
+              type="email"
+              value={form.email}
+              maxLength={120}
+              autoComplete="email"
+              onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+            />
+          </Field>
+          <Field label="Recovery password" hint="At least 8 characters, with letters and a number.">
+            <TextInput
+              type="password"
+              value={form.password}
+              maxLength={72}
+              autoComplete="new-password"
+              onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
             />
           </Field>
         </div>

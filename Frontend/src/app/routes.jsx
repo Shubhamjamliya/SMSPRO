@@ -15,6 +15,7 @@ import { UserRole } from '@core/constants/roles'
 import SellerAuthPage from '../modules/seller/pages/Auth'
 import ModuleAccessGuard from '@/modules/common/components/ModuleAccessGuard'
 import ModuleSelectionScreen from '@/modules/common/pages/ModuleSelectionScreen'
+import AllServicesScreen from '@/modules/common/pages/AllServicesScreen'
 import VendorAppsScreen from '@/modules/common/pages/VendorAppsScreen'
 import GlobalProfileRedirect from '@/modules/common/components/GlobalProfileRedirect'
 import { useEnabledModules } from '@/modules/common/hooks/useEnabledModules'
@@ -75,6 +76,7 @@ const AmcGate = ({ children }) => (
 const SecurityApp = lazy(() => import('../modules/security/routes'))
 const SecurityScanPage = lazy(() => import('../modules/security/public/ScanPage'))
 const SecurityVerifyDriver = lazy(() => import('../modules/security/public/VerifyDriver'))
+const SecurityRadarPage = lazy(() => import('../modules/security/public/RadarPage'))
 
 // A QR scan path with an extra leading segment (a sticker printed while the base
 // URL was misconfigured). Only a real 12-character QR code opens the scan page;
@@ -261,6 +263,7 @@ const AppRoutes = () => {
         <Route path="/" element={<DefaultUserLanding />} />
         <Route path="/modules" element={<ModuleSelectionScreen />} />
         <Route path="/select-module" element={<ModuleSelectionScreen />} />
+        <Route path="/all-services" element={<AllServicesScreen />} />
         {/* Partner app picker: restaurant / seller / vendor / contractor logins; their logouts land here */}
         <Route path="/partners" element={<VendorAppsScreen />} />
         <Route path="/all/vendorapps" element={<Navigate to="/partners" replace />} />
@@ -306,6 +309,9 @@ const AppRoutes = () => {
         <Route path="/s/d/:token" element={<Suspense fallback={null}><SecurityVerifyDriver /></Suspense>} />
         <Route path="/s/:code" element={<Suspense fallback={null}><SecurityScanPage /></Suspense>} />
         <Route path="/scan/:code" element={<Suspense fallback={null}><SecurityScanPage /></Suspense>} />
+        {/* Anti-theft Live Radar: the owner after the recovery login, and the police's read-only link. */}
+        <Route path="/radar" element={<Suspense fallback={null}><SecurityRadarPage /></Suspense>} />
+        <Route path="/radar/share/:token" element={<Suspense fallback={null}><SecurityRadarPage /></Suspense>} />
         {/* Stickers printed while the base URL was misconfigured carry an extra
             segment (e.g. "/:5173/s/CODE"). Still land them on the scan page. */}
         <Route path="/:prefix/s/:code" element={<PrefixedScanRoute />} />

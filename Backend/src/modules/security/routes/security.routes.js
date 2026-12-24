@@ -46,10 +46,22 @@ router.post('/public/t/:code/emergency', securityPublicWriteLimiter, c.publicEme
 router.post('/public/emergency/:id/location', securityPublicReadLimiter, c.publicEmergencyLocation);
 router.get('/public/d/:token', securityPublicReadLimiter, c.publicVerifyPass);
 
+// Anti-theft radar: the owner signs in from someone else's phone (no OTP).
+// The write limiter (per IP) sits on top of the per-owner 5-tries / 15-min lock.
+router.post('/public/t/:code/owner-login', securityPublicWriteLimiter, c.publicOwnerLogin);
+router.get('/public/radar', securityPublicReadLimiter, c.radarGet);
+router.post('/public/radar/ping', securityPublicReadLimiter, c.radarPing);
+router.post('/public/radar/lost', securityPublicReadLimiter, c.radarLost);
+router.post('/public/radar/share', securityPublicReadLimiter, c.radarShare);
+router.get('/public/radar/shared/:token', securityPublicReadLimiter, c.radarShared);
+
 // ---------- Owner ----------
 router.get('/me', ...ownerLive, c.overview);
 router.get('/claim/:code', ...ownerLive, c.claimPreview);
 router.post('/self/request', ...ownerCreate, sensitiveActionRateLimiter, c.requestSelf);
+router.get('/recovery', ...ownerLive, c.recoveryGet);
+router.put('/recovery', ...ownerLive, sensitiveActionRateLimiter, c.recoverySet);
+router.post('/device/telemetry', ...ownerLive, realtimeRateLimiter, c.deviceTelemetry);
 router.get('/assets', ...ownerLive, c.listAssets);
 router.post('/assets', ...ownerCreate, c.createAsset);
 router.get('/assets/:id', ...ownerLive, c.getAsset);
@@ -109,6 +121,8 @@ router.post('/sos', ...ownerLive, c.sosTrigger);
 router.post('/sos/location', ...ownerLive, realtimeRateLimiter, c.sosLocations);
 // Device-key routes are declared before /sos/:id so "device" is never read as an id.
 router.post('/sos/device/trigger', securitySosDeviceLimiter, c.sosDeviceTrigger);
+// The background service answering a radar ping has no JWT, only the SOS device key.
+router.post('/device/telemetry/key', securitySosDeviceLimiter, c.deviceTelemetryByKey);
 router.post('/sos/device/location', securitySosDeviceLimiter, c.sosDeviceLocations);
 router.post('/sos/device/resolve', securitySosDeviceLimiter, c.sosDeviceResolve);
 router.get('/sos/:id', ...ownerLive, c.sosGet);

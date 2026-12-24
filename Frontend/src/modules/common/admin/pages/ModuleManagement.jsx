@@ -11,11 +11,15 @@ import {
   Wrench,
   HardHat,
   ShieldCheck,
+  Fan,
+  ImagePlus,
+  RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { adminAPI } from "@/services/api";
 import { setCachedSettings } from "@/modules/common/utils/businessSettings";
 import { normalizeEnabledModules } from "@/modules/common/utils/enabledModules";
+import { ALL_MODULE_DEFINITIONS } from "@/modules/common/components/HubServices";
 import { cn } from "@/lib/utils";
 
 const MODULE_CARDS = [
@@ -91,7 +95,25 @@ const MODULE_CARDS = [
     toggleActiveClass: "bg-stone-900",
     glowClass: "bg-amber-500",
   },
+  {
+    key: "amc",
+    title: "AMC",
+    description:
+      "Yearly home maintenance plans, served by the Construction contractor network.",
+    icon: Fan,
+    activeClass: "border-sky-200 bg-sky-50/60",
+    iconActiveClass: "bg-sky-500 text-white",
+    toggleActiveClass: "bg-sky-500",
+    glowClass: "bg-sky-500",
+  },
 ];
+
+// The app's own card photo, shown until the admin uploads one.
+const DEFAULT_CARD_IMAGES = Object.fromEntries(
+  ALL_MODULE_DEFINITIONS.map((m) => [m.moduleKey, m.image]),
+);
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 const ModuleCard = ({
   title,
@@ -104,6 +126,11 @@ const ModuleCard = ({
   iconActiveClass,
   toggleActiveClass,
   glowClass,
+  moduleKey,
+  customImage,
+  imageBusy,
+  onImageSelect,
+  onImageReset,
 }) => (
   <div
     className={cn(
@@ -150,6 +177,62 @@ const ModuleCard = ({
       </button>
     </div>
 
+    <div className="relative z-10 mt-4 flex items-center gap-3 border-t border-black/5 pt-4">
+      <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-gray-100 sm:h-[72px] sm:w-[72px]">
+        {customImage || DEFAULT_CARD_IMAGES[moduleKey] ? (
+          <img
+            src={customImage || DEFAULT_CARD_IMAGES[moduleKey]}
+            alt={`${title} home card`}
+            className="h-full w-full object-cover"
+          />
+        ) : null}
+        {imageBusy ? (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+            <Loader2 className="h-5 w-5 animate-spin text-white" />
+          </div>
+        ) : null}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold text-gray-700">Home card image</p>
+        <p className="text-[11px] text-gray-400">
+          {customImage ? "Custom image" : "Default image"} · JPG/PNG/WebP, up to 5 MB
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <label
+            className={cn(
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50",
+              imageBusy && "pointer-events-none opacity-60",
+            )}
+          >
+            <ImagePlus size={14} />
+            Change
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              disabled={imageBusy}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) onImageSelect(file);
+              }}
+            />
+          </label>
+          {customImage ? (
+            <button
+              type="button"
+              disabled={imageBusy}
+              onClick={onImageReset}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-500 hover:bg-gray-50 disabled:opacity-60"
+            >
+              <RotateCcw size={13} />
+              Reset
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </div>
+
     <div
       className={cn(
         "absolute -right-6 -bottom-6 h-24 w-24 rounded-full opacity-10 blur-3xl transition-colors",
@@ -163,6 +246,8 @@ const ModuleManagement = () => {
   const [loading, setLoading] = useState(true);
   const [savingKey, setSavingKey] = useState("");
   const [modules, setModules] = useState(normalizeEnabledModules());
+  const [moduleImages, setModuleImages] = useState({});
+  const [imageBusyKey, setImageBusyKey] = useState("");
 
   const fetchSettings = async () => {
     try {
@@ -172,6 +257,7 @@ const ModuleManagement = () => {
       if (settings?.modules) {
         setModules(normalizeEnabledModules(settings.modules));
       }
+      setModuleImages(settings?.moduleImages || {});
     } catch (err) {
       console.error("Fetch error:", err);
       toast.error("Failed to load module settings");
@@ -220,6 +306,34 @@ const ModuleManagement = () => {
     }
   };
 
+  // Upload (file) or reset (null) one module's home-card image.
+  const saveModuleImage = async (key, file) => {
+    if (file && !file.type.startsWith("image/")) {
+      toast.error("Please choose an image file");
+      return;
+    }
+    if (file && file.size > MAX_IMAGE_BYTES) {
+      toast.error("Image must be 5 MB or smaller");
+      return;
+    }
+    setImageBusyKey(key);
+    try {
+      const response = file
+        ? await adminAPI.updateBusinessSettings({}, { [`moduleImage_${key}`]: file })
+        : await adminAPI.updateBusinessSettings({ moduleImagesRemove: [key] });
+      const updatedSettings = response?.data?.data || response?.data;
+      if (!updatedSettings) throw new Error("No settings returned");
+      setModuleImages(updatedSettings.moduleImages || {});
+      setCachedSettings(updatedSettings);
+      const label = MODULE_CARDS.find((card) => card.key === key)?.title || "Module";
+      toast.success(file ? `${label} card image updated` : `${label} card image reset to default`);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Failed to update image");
+    } finally {
+      setImageBusyKey("");
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center px-4">
@@ -236,7 +350,7 @@ const ModuleManagement = () => {
             Module Management
           </h1>
           <p className="mt-1 text-xs font-medium text-gray-500 sm:text-sm">
-            Enable or disable customer-facing modules across the app
+            Enable or disable customer-facing modules and set their home-screen card images
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold tracking-widest text-gray-400 uppercase sm:text-[11px]">
@@ -270,6 +384,11 @@ const ModuleManagement = () => {
                   iconActiveClass={card.iconActiveClass}
                   toggleActiveClass={card.toggleActiveClass}
                   glowClass={card.glowClass}
+                  moduleKey={card.key}
+                  customImage={moduleImages?.[card.key]?.url || ""}
+                  imageBusy={imageBusyKey === card.key}
+                  onImageSelect={(file) => saveModuleImage(card.key, file)}
+                  onImageReset={() => saveModuleImage(card.key, null)}
                 />
               ))}
             </div>

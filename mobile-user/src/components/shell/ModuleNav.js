@@ -119,6 +119,7 @@ const BARS = {
     style: "card",
     items: [
       { label: "Home", Icon: Home, to: "/", match: only("/"), fill: true },
+      { label: "Services", Icon: LayoutGrid, to: "/all-services", match: only("/all-services") },
       { label: "Account", Icon: User, to: "/profile", match: only("/profile"), fill: true },
     ],
   },
@@ -126,7 +127,7 @@ const BARS = {
 
 // Pages that show a bar. Everything else (details, checkouts, forms) has none, as on the web.
 const PAGES = [
-  ["hub", /^\/$/],
+  ["hub", /^\/(all-services)?$/],
   ["food", /^\/food(\/(dining|under-250))?$/],
   ["quick", /^\/quick(?!\/(cart|checkout|search)$)(\/|$)/],
   ["porter", /^\/porter(\/shipments)?$/],

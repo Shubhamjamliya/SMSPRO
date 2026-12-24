@@ -37,6 +37,7 @@ import {
   registerForPushNotifications,
   subscribePushTokenRefresh,
 } from "../lib/push";
+import { startRadarBeacon } from "../lib/radarBeacon";
 import { HardwareBackBinding } from "../navigation/back";
 import { SosBinding } from "../screens/security/SosScreens";
 import { toNativePath } from "../navigation/links";
@@ -73,6 +74,8 @@ function PushBinding() {
     registerForPushNotifications();
     return subscribePushTokenRefresh();
   }, [isAuthenticated]);
+  // Anti-theft radar: where this phone last was, for the owner's Live Radar.
+  useEffect(() => (isAuthenticated ? startRadarBeacon() : undefined), [isAuthenticated]);
   return null;
 }
 

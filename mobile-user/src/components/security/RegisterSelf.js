@@ -15,16 +15,24 @@ export default function RegisterSelf({ request }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(user?.name || "");
   const [address, setAddress] = useState("");
+  const [trusted, setTrusted] = useState("");
+  const [email, setEmail] = useState(user?.email || "");
+  const [password, setPassword] = useState("");
   const [busy, run] = useAction();
   const phone = tenDigits(user?.phone);
+  const trustedPhone = tenDigits(trusted);
 
   const send = () => {
-    if (name.trim().length < 2 || address.trim().length < 5) {
-      toast.error(name.trim().length < 2 ? "Enter your full name" : "Enter your address");
-      return;
+    if (name.trim().length < 2) return toast.error("Enter your full name");
+    if (address.trim().length < 5) return toast.error("Enter your address");
+    if (!/^[6-9]\d{9}$/.test(trustedPhone)) return toast.error("Enter your trusted person's 10-digit mobile number");
+    if (trustedPhone === phone) return toast.error("Enter a different number from yours for the trusted person");
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return toast.error("Enter a valid email");
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      return toast.error("Password: at least 8 characters, with letters and a number");
     }
     run(async () => {
-      await securityApi.requestSelf({ name: name.trim(), address: address.trim() });
+      await securityApi.requestSelf({ name: name.trim(), address: address.trim(), trustedPhone, email: email.trim(), password });
       setOpen(false);
       refreshSecurity();
     }, { success: "Your request has been sent to the admin" });
@@ -70,6 +78,18 @@ export default function RegisterSelf({ request }) {
           <Field label="Full name"><Input value={name} onChangeText={setName} accessibilityLabel="Full name" autoComplete="name" maxLength={60} /></Field>
           <Field label="Mobile number" hint="Your account's number. The Call button rings this number."><Input value={phone ? `+91 ${phone}` : "Add a number to your profile first"} editable={false} accessibilityLabel="Mobile number" /></Field>
           <Field label="Address"><Input value={address} onChangeText={setAddress} placeholder="House no., street, area, city" accessibilityLabel="Address" maxLength={300} /></Field>
+          <Field
+            label="Trusted person's mobile number"
+            hint="Someone close to you — a parent, spouse or friend. When you send an SOS in an emergency, they get it too, with your live location."
+          >
+            <Input value={trusted} onChangeText={setTrusted} placeholder="+91" keyboardType="phone-pad" accessibilityLabel="Trusted person's mobile number" maxLength={14} />
+          </Field>
+          <Field label="Recovery email" hint="If your phone is ever stolen, scan your QR from any other phone and sign in with this email and password to track it. No OTP needed.">
+            <Input value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" accessibilityLabel="Recovery email" maxLength={120} />
+          </Field>
+          <Field label="Recovery password" hint="At least 8 characters, with letters and a number.">
+            <Input value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="new-password" accessibilityLabel="Recovery password" maxLength={72} />
+          </Field>
         </View>
       </Sheet>
     </>

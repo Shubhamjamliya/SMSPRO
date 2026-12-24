@@ -10,6 +10,7 @@ import * as settings from '../services/settings.service.js';
 import * as registrations from '../services/registration.service.js';
 import * as batches from '../services/batch.service.js';
 import * as orgs from '../services/org.service.js';
+import * as radar from '../services/radar.service.js';
 import { verifyAccessToken } from '../../../core/auth/token.util.js';
 import { isMaskingConfigured } from '../security.config.js';
 import { renderSticker } from '../services/sticker.service.js';
@@ -281,6 +282,46 @@ export const publicVerifyPass = wrap(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   sendResponse(res, 200, 'Verification', await drivers.verifyPass(req.params.token));
 });
+
+// ==================== Anti-theft radar ====================
+
+// The radar session travels in its own header, never as the app's Bearer token.
+const radarOwner = (req) => radar.readRadarToken(req.get('x-radar-token')).ownerId;
+const noStore = (res) => res.setHeader('Cache-Control', 'no-store');
+
+export const publicOwnerLogin = wrap(async (req, res) => {
+  noStore(res);
+  sendResponse(res, 200, 'Signed in', await radar.ownerLogin(req.params.code, v.validateOwnerLogin(req.body), req));
+});
+
+export const radarGet = wrap(async (req, res) => {
+  noStore(res);
+  sendResponse(res, 200, 'Radar', await radar.radarView(radarOwner(req)));
+});
+
+export const radarPing = wrap(async (req, res) =>
+  sendResponse(res, 200, 'Ping sent', await radar.pingDevice(radarOwner(req))));
+
+export const radarLost = wrap(async (req, res) =>
+  sendResponse(res, 200, 'Lost Mode updated', await radar.setLostMode(radarOwner(req), v.validateLostMode(req.body).on)));
+
+export const radarShare = wrap(async (req, res) =>
+  sendResponse(res, 201, 'Link created', await radar.createShareLink(radarOwner(req))));
+
+export const radarShared = wrap(async (req, res) => {
+  noStore(res);
+  const { ownerId } = radar.readRadarToken(req.params.token, ['security_radar_share']);
+  sendResponse(res, 200, 'Radar', await radar.radarView(ownerId, { readOnly: true }));
+});
+
+export const recoveryGet = wrap(async (req, res) => sendResponse(res, 200, 'Recovery login', await radar.getMyCredential(uid(req))));
+export const recoverySet = wrap(async (req, res) =>
+  sendResponse(res, 200, 'Recovery login saved', await radar.setMyCredential(uid(req), v.validateRecoveryCredential(req.body))));
+
+export const deviceTelemetry = wrap(async (req, res) =>
+  sendResponse(res, 200, 'OK', await radar.recordTelemetry(uid(req), v.validateTelemetry(req.body))));
+export const deviceTelemetryByKey = wrap(async (req, res) =>
+  sendResponse(res, 200, 'OK', await radar.recordTelemetry(await deviceUser(req), v.validateTelemetry(req.body))));
 
 // ==================== Admin ====================
 

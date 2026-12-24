@@ -195,7 +195,7 @@ const buildMessagePayload = (payload = {}, token) => {
     // This prevents FCM from auto-displaying while allowing app code to show a 'Local Notification'.
     const message = { token };
 
-    if (!payload.dataOnly) {
+    if (!payload.dataOnly && !payload.silent) {
         message.notification = notification;
         if (image) {
             message.notification.image = image;
@@ -209,6 +209,13 @@ const buildMessagePayload = (payload = {}, token) => {
     // FCM v1 rejects unknown fields (an `actions` key here failed every send with
     // INVALID_ARGUMENT), and a `click_action` no activity handles makes taps do nothing
     // in the native apps, so only documented AndroidNotification fields go here.
+    // A silent command (QR Security's "ping my phone") must wake the app without
+    // showing anything, so it carries neither android.notification nor webpush.
+    if (payload.silent) {
+        message.android = { priority: 'high', ttl: '120s' };
+        return message;
+    }
+
     message.android = {
         priority: 'high',
         notification: {

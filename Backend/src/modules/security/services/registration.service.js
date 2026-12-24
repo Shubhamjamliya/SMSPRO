@@ -9,6 +9,7 @@ import { normalizeTagCode, isWellFormedTagCode, formatTagCode, normalizePhone, p
 import { nextSequence } from './settings.service.js';
 import { createSelfAsset } from './asset.service.js';
 import { notifyUser } from './notify.service.js';
+import { assertEmailFree, hashPassword, saveCredential } from './radar.service.js';
 
 /**
  * Personal-QR requests. Every personal QR is approved by an admin first.
@@ -43,6 +44,9 @@ const serialize = (r) => ({
   name: r.name,
   phone: r.phone,
   address: r.address,
+  location: r.location?.lat != null && r.location?.lng != null ? { lat: r.location.lat, lng: r.location.lng } : null,
+  trustedPhone: r.trustedPhone || '',
+  email: r.email || '',
   status: r.status,
   reviewNote: r.reviewNote,
   createdAt: r.createdAt,
@@ -65,7 +69,7 @@ const reserveTag = async (rawCode) => {
 const releaseTag = (tagId) =>
   SecurityTag.updateOne({ _id: tagId, status: 'reserved' }, { $set: { status: 'unassigned', registrationId: null } });
 
-const createRequest = async ({ source, tag, userId, name, phone, address, req }) => {
+const createRequest = async ({ source, tag, userId, name, phone, address, trustedPhone = '', location = null, email = '', passwordHash = '', req }) => {
   try {
     const reg = await SecurityRegistration.create({
       regNo: await nextSequence('security_registration', 'REG'),
@@ -75,6 +79,10 @@ const createRequest = async ({ source, tag, userId, name, phone, address, req })
       name,
       phone,
       address,
+      trustedPhone,
+      location: location || { lat: null, lng: null },
+      email,
+      passwordHash,
       ip: req?.ip || '',
       userAgent: String(req?.get?.('user-agent') || '').slice(0, 400),
     });
@@ -101,15 +109,18 @@ export const sendScanOtp = async (rawCode, rawPhone) => {
 };
 
 /** Step 2: verify the OTP, hold the QR and queue the request for an admin. */
-export const registerFromScan = async (rawCode, { name, phone: rawPhone, address, otp, firebaseToken }, req) => {
+export const registerFromScan = async (rawCode, { name, phone: rawPhone, address, trustedPhone, email, password, lat, lng, otp, firebaseToken }, req) => {
   const phone = normalizePhone(rawPhone);
   if (!phone) throw new ValidationError('Enter a valid 10-digit mobile number');
   const check = await verifyOtp(phone, String(otp || ''), { firebaseToken });
   if (!check?.valid) throw new ValidationError(check?.reason === 'OTP expired' ? 'The OTP has expired. Please request a new one.' : 'The OTP is not correct.');
 
   const user = await assertCanRequest(phone, null);
+  await assertEmailFree(email, user?._id);
+  const passwordHash = await hashPassword(password);
   const tag = await reserveTag(rawCode);
-  const reg = await createRequest({ source: 'scan', tag, userId: user?._id, name, phone, address, req });
+  const location = lat != null && lng != null ? { lat, lng } : null;
+  const reg = await createRequest({ source: 'scan', tag, userId: user?._id, name, phone, address, trustedPhone, location, email, passwordHash, req });
   recordAudit({ module: 'security', entityType: 'SecurityRegistration', entityId: reg._id, action: 'create', after: { source: 'scan', code: tag.code, phone } });
   return { submitted: true, regNo: reg.regNo };
 };
@@ -117,13 +128,16 @@ export const registerFromScan = async (rawCode, { name, phone: rawPhone, address
 // ---------- From the app (signed in) ----------
 
 /** "Register yourself": the phone is the account's own, so no OTP. A scanned printed QR is optional. */
-export const requestFromApp = async (userId, { name, address, code }, req) => {
+export const requestFromApp = async (userId, { name, address, trustedPhone = '', email = '', password = '', code }, req) => {
   const user = await FoodUser.findById(userId).select('phone name').lean();
   const phone = normalizePhone(user?.phone);
   if (!phone) throw new ValidationError('Add a mobile number to your profile first.');
+  if (trustedPhone && trustedPhone === phone) throw new ValidationError('The trusted person needs a different number from yours');
   await assertCanRequest(phone, userId);
+  if (email) await assertEmailFree(email, userId);
+  const passwordHash = password ? await hashPassword(password) : '';
   const tag = code ? await reserveTag(code) : null;
-  const reg = await createRequest({ source: tag ? 'scan' : 'app', tag, userId, name, phone, address, req });
+  const reg = await createRequest({ source: tag ? 'scan' : 'app', tag, userId, name, phone, address, trustedPhone, email, passwordHash, req });
   recordAudit({ module: 'security', entityType: 'SecurityRegistration', entityId: reg._id, action: 'create', after: { source: reg.source, code: tag?.code }, reqUser: { userId } });
   return serialize(reg);
 };
@@ -138,7 +152,7 @@ export const syncForUser = async (userId) => {
   const phone = normalizePhone(user?.phone);
   if (!phone) return;
   await SecurityRegistration.updateMany({ phone, userId: null }, { $set: { userId } });
-  const waiting = await SecurityRegistration.findOne({ userId, status: 'approved', assetId: null }).sort({ reviewedAt: -1 });
+  const waiting = await SecurityRegistration.findOne({ userId, status: 'approved', assetId: null }).sort({ reviewedAt: -1 }).select('+passwordHash');
   if (waiting) await activate(waiting, userId);
 };
 
@@ -148,7 +162,16 @@ export const myLatestRequest = async (userId) => {
 };
 
 const activate = async (reg, userId) => {
-  const asset = await createSelfAsset(userId, { name: reg.name, phone: reg.phone, address: reg.address }, { tagId: reg.tagId });
+  const asset = await createSelfAsset(
+    userId,
+    { name: reg.name, phone: reg.phone, address: reg.address, trustedPhone: reg.trustedPhone },
+    { tagId: reg.tagId },
+  );
+  if (reg.email && reg.passwordHash) {
+    // An email taken since the request only skips the recovery login; the QR still goes live.
+    await saveCredential(userId, { email: reg.email, passwordHash: reg.passwordHash }).catch(() => {});
+    reg.passwordHash = '';
+  }
   reg.userId = userId;
   reg.assetId = asset._id;
   await reg.save();
@@ -202,7 +225,7 @@ export const adminList = async (q = {}) => {
 };
 
 export const adminReview = async (id, { decision, note }, reqUser) => {
-  const reg = await SecurityRegistration.findById(id);
+  const reg = await SecurityRegistration.findById(id).select('+passwordHash');
   if (!reg) throw new NotFoundError('Request not found');
   if (reg.status !== 'pending') throw new ValidationError(`This request is already ${reg.status}`);
 

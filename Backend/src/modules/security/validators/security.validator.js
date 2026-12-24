@@ -89,6 +89,13 @@ const mobile = z
   .pipe(z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number'));
 const personName = (msg) => cleanText(60).pipe(z.string().min(2, msg));
 const address = cleanText(300).pipe(z.string().min(5, 'Enter the address'));
+// Owner Recovery Login for the anti-theft radar (no OTP).
+const email = z.string().trim().toLowerCase().max(120).email('Enter a valid email');
+const password = z
+  .string()
+  .min(8, 'The password needs at least 8 characters')
+  .max(72, 'The password can be at most 72 characters')
+  .refine((p) => /[A-Za-z]/.test(p) && /\d/.test(p), 'Use letters and at least one number in the password');
 
 /** What the person who scans sees. Each kind of QR asks for what it will show. */
 const contact = z.object({
@@ -158,7 +165,15 @@ export const validateSelfRequest = (body) =>
     z.object({
       name: personName('Enter your full name'),
       address,
+      // Required in the app's form; optional here so older app builds can still send a request.
+      trustedPhone: mobile.optional(),
+      // Recovery login: both or neither (older app builds send neither).
+      email: email.optional(),
+      password: password.optional(),
       code: qrCode.optional(),
+    }).refine((b) => Boolean(b.email) === Boolean(b.password), {
+      message: 'Enter both the email and the password',
+      path: ['password'],
     }),
     body,
   );
@@ -167,12 +182,55 @@ export const validateSelfRequest = (body) =>
 export const validateScanOtp = (body) => parse(z.object({ phone: mobile }), body);
 export const validateScanRegister = (body) =>
   parse(
+    z
+      .object({
+        name: personName('Enter your full name'),
+        phone: mobile,
+        address,
+        // Someone they trust: an SOS also goes to this number.
+        trustedPhone: mobile,
+        email,
+        password,
+        // Where the address pin was dropped on the map; optional when the map could not load.
+        lat: z.coerce.number().min(-90).max(90).optional().nullable(),
+        lng: z.coerce.number().min(-180).max(180).optional().nullable(),
+        otp: z.string().trim().regex(/^\d{4,6}$/, 'Enter the OTP').optional(),
+        firebaseToken: z.string().max(4000).optional(),
+      })
+      .refine((b) => b.trustedPhone !== b.phone, {
+        message: 'The trusted person needs a different number from yours',
+        path: ['trustedPhone'],
+      }),
+    body,
+  );
+
+export const validateRecoveryCredential = (body) => parse(z.object({ email, password }), body);
+
+export const validateOwnerLogin = (body) =>
+  parse(
     z.object({
-      name: personName('Enter your full name'),
-      phone: mobile,
-      address,
-      otp: z.string().trim().regex(/^\d{4,6}$/, 'Enter the OTP').optional(),
-      firebaseToken: z.string().max(4000).optional(),
+      email: z.string().trim().toLowerCase().max(120).email('Enter your email'),
+      password: z.string().min(1, 'Enter your password').max(72),
+    }),
+    body,
+  );
+
+export const validateLostMode = (body) => parse(z.object({ on: z.boolean() }), body);
+
+export const validateTelemetry = (body) =>
+  parse(
+    z.object({
+      deviceId: z.string().trim().min(8).max(80),
+      platform: z.enum(['android', 'ios', 'web', 'unknown']).default('unknown'),
+      model: z.string().trim().max(80).optional(),
+      battery: z.coerce.number().min(0).max(100).optional().nullable(),
+      charging: z.boolean().optional().nullable(),
+      network: z.string().trim().max(20).optional(),
+      lat: z.coerce.number().min(-90).max(90).optional().nullable(),
+      lng: z.coerce.number().min(-180).max(180).optional().nullable(),
+      accuracy: z.coerce.number().min(0).max(100000).optional().nullable(),
+      source: z.enum(['gps', 'network', 'unknown']).optional(),
+      at: z.coerce.date().optional(),
     }),
     body,
   );

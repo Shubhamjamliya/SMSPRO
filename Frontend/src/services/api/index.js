@@ -1115,6 +1115,10 @@ export const adminAPI = {
         formData.append(field, files[field]);
       }
     });
+    // Home-card images per module (Module Management): moduleImage_<moduleKey>.
+    Object.keys(files)
+      .filter((field) => field.startsWith("moduleImage_") && files[field])
+      .forEach((field) => formData.append(field, files[field]));
 
     return apiClient.patch(API_ENDPOINTS.ADMIN.BUSINESS_SETTINGS, formData, {
       contextModule: "admin",

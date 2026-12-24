@@ -40,7 +40,19 @@ const publicFetch = async (path, options = {}) => {
   return body?.data;
 };
 
+/** The Live Radar session (owner recovery login). Kept for this tab only. */
+export const RADAR_TOKEN_KEY = "shuzox_radar_token";
+
+const radarFetch = (path, token, options = {}) =>
+  publicFetch(path, { ...options, headers: { "x-radar-token": token, ...(options.headers || {}) } });
+
 export const publicApi = {
+  ownerLogin: (code, body) => publicFetch(`/t/${encodeURIComponent(code)}/owner-login`, { method: "POST", body: JSON.stringify(body) }),
+  radar: (token) => radarFetch("/radar", token),
+  radarPing: (token) => radarFetch("/radar/ping", token, { method: "POST", body: "{}" }),
+  radarLost: (token, on) => radarFetch("/radar/lost", token, { method: "POST", body: JSON.stringify({ on }) }),
+  radarShare: (token) => radarFetch("/radar/share", token, { method: "POST", body: "{}" }),
+  radarShared: (shareToken) => publicFetch(`/radar/shared/${encodeURIComponent(shareToken)}`),
   getTag: (code) => publicFetch(`/t/${encodeURIComponent(code)}`),
   sendAlert: (code, body) => publicFetch(`/t/${encodeURIComponent(code)}/alerts`, { method: "POST", body: JSON.stringify(body) }),
   verifyPass: (token) => publicFetch(`/d/${encodeURIComponent(token)}`),

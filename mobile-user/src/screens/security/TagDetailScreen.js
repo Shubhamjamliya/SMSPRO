@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { cleanPlate, isMobile, securityApi, tagUnderReview, timeAgo } from "../../api/security";
 import { openUrl } from "../../components/construction/follow";
 import { useAction, useLoad } from "../../components/kit";
+import AntiTheftSection from "../../components/security/AntiTheft";
 import { AlertRow, AssetLine, PhotoPicker, StickerDownloads } from "../../components/security/parts";
 import { Bone, Button, Card, Chip, ChipRow, ConfirmSheet, DashedNote, ErrorState, Field, Input, QrImage, QrUnderReview, RoundButton, Row, Rows, SecPage, Section, Sheet, StatusPill, T, TYPE_META, Toggle, Tx, TypeIcon } from "../../components/security/ui";
 import { refreshSecurity, useSecurity } from "../../components/shell/securityStore";
@@ -195,6 +196,9 @@ export default function TagDetailScreen() {
           style={{ marginTop: 8 }}
         />
       </Section>
+
+      {/* Your own QR: recovery login and tracking for a stolen phone. */}
+      {isSelf ? <AntiTheftSection /> : null}
 
       {isSelf ? null : (
         <Section title="Lost mode" style={{ marginTop: 20 }}>

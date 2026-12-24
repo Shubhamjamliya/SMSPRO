@@ -5,19 +5,19 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { removeFcmToken, saveFcmToken } from "../api/push";
 import { KEYS, store } from "../storage";
+import { pushData, RADAR_PUSH_TYPES } from "./radarBeacon";
 
 let warned = false;
 let registrationInFlight = null;
 
-// Foreground pushes show as a normal system notification with sound.
+// Foreground pushes show as a normal system notification with sound — except the
+// anti-theft radar's silent commands, which must never show anything.
 export function configureNotificationHandler() {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
+    handleNotification: async (notification) => {
+      const silent = RADAR_PUSH_TYPES.includes(pushData(notification).type);
+      return { shouldShowBanner: !silent, shouldShowList: !silent, shouldPlaySound: !silent, shouldSetBadge: false };
+    },
   });
 }
 

@@ -147,6 +147,11 @@ const globalSettingsSchema = new mongoose.Schema(
       /** AMC (yearly home maintenance plans). Runs on the Construction contractor network. */
       amc: { type: Boolean, default: true },
     },
+    /**
+     * Home-screen card photo per customer module, set from Admin → Module Management.
+     * `{ [moduleKey]: { url, publicId } }` — a missing key means the app uses its bundled image.
+     */
+    moduleImages: { type: mongoose.Schema.Types.Mixed, default: {} },
     vehicleConfigurations: {
       type: [vehicleConfigurationSchema],
       default: [],
