@@ -1,3 +1,4 @@
+import { expireEnquiries } from '../services/supplierDispatch.service.js';
 import cron from 'node-cron';
 import {
     expireStalePackageOffers, remindExpiringPackageOffers, escalateUnassignedRequests,
@@ -50,6 +51,7 @@ export function startConstructionPipelineCron() {
             if (!(await isAnyModuleEnabled(['construction', 'amc']))) return;
             const { expired } = await expireStalePackageOffers();
             if (expired) logger.info(`[construction] ${expired} site visit(s) had offers lapse`);
+            await expireEnquiries();
         } catch (error) {
             logger.error(`[construction] offer sweep failed: ${error.message}`);
         }

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import SupplierShell from "../components/SupplierShell";
 import supplierApi, { errorMessage } from "../supplierApi";
 import { ORDER_STATUS } from "../../shared/supply";
-import { fullMoney, shortDate } from "../../shared/format";
+import { dateTime, fullMoney, shortDate } from "../../shared/format";
 
 const GROUPS = [
   ["Waiting for your answer", ["sent"]],
@@ -15,11 +15,12 @@ export const statusLabel = (status) => ({ sent: "New", confirmed: "Accepted", re
 
 export default function SupplierOrders() {
   const [orders, setOrders] = useState(null);
+  const [enquiries, setEnquiries] = useState([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const load = () => supplierApi.listOrders()
-      .then((rows) => { setOrders(rows); setError(""); })
+    const load = () => Promise.all([supplierApi.listOrders(), supplierApi.listEnquiries()])
+      .then(([rows, asked]) => { setOrders(rows); setEnquiries(asked.filter((e) => e.canAnswer)); setError(""); })
       .catch((e) => setError(errorMessage(e, "Could not load your orders")));
     load();
     const timer = setInterval(() => document.visibilityState === "visible" && load(), 45000);
@@ -30,7 +31,18 @@ export default function SupplierOrders() {
     <SupplierShell title="Orders">
       {error ? <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
       {!orders && !error ? <div className="h-32 animate-pulse rounded-2xl bg-gray-100" /> : null}
-      {orders && !orders.length ? <p className="rounded-xl bg-white px-4 py-10 text-center text-sm text-gray-600">No orders yet. You will be told here when our office sends one.</p> : null}
+      {orders && !orders.length && !enquiries.length ? <p className="rounded-xl bg-white px-4 py-10 text-center text-sm text-gray-600">No orders yet. You will be told here when our office sends one.</p> : null}
+      {enquiries.length ? (
+        <section className="space-y-2">
+          <h2 className="text-sm font-bold text-gray-900">Prices wanted ({enquiries.length})</h2>
+          {enquiries.map((e) => (
+            <Link key={e.id} to={`/material-supplier/enquiries/${e.id}`} className="block rounded-2xl border border-orange-200 bg-orange-50/50 p-4">
+              <p className="line-clamp-2 text-sm font-semibold text-gray-900">{e.items.map((i) => `${i.name} ${i.quantity} ${i.unit}`).join(", ")}</p>
+              <p className="mt-1 text-xs text-gray-600">{e.area}{e.distanceKm != null ? ` · ${e.distanceKm} km` : ""} · {{ asked: `answer by ${dateTime(e.expiresAt)}`, answered: "price sent", declined: "you said no", expired: "time passed, you can still answer" }[e.status]}</p>
+            </Link>
+          ))}
+        </section>
+      ) : null}
       {orders ? GROUPS.map(([title, statuses]) => {
         const rows = orders.filter((o) => statuses.includes(o.status));
         return rows.length ? (

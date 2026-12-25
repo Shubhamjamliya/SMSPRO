@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/dialog";
 import constructionAdminApi from "../services/adminApi";
 import SupplyPanel from "../components/SupplyPanel";
+import SourcingPanel from "../components/SourcingPanel";
+import BookingPayments from "../components/BookingPayments";
 import { dateTime, fullMoney } from "../../shared/format";
 import {
   CN_ADMIN_PAGE_CLASS,
@@ -65,6 +67,8 @@ export default function MaterialRequests() {
 
   const [quoteForm, setQuoteForm] = useState(EMPTY_QUOTE_FORM);
   const [sendingQuote, setSendingQuote] = useState(false);
+  // The suppliers picked for this booking and what they cost; null when there are no prices to pick from.
+  const [sourcing, setSourcing] = useState(null);
 
   const [trackingNote, setTrackingNote] = useState("");
   const [deliveryBusy, setDeliveryBusy] = useState("");
@@ -103,6 +107,7 @@ export default function MaterialRequests() {
     setSelected(row);
     setAdminNote(row.adminNote || "");
     setQuoteForm(EMPTY_QUOTE_FORM);
+    setSourcing(null);
     setTrackingNote(row.delivery?.trackingNote || "");
     setCancelOpen(false);
     setCancelReason("");
@@ -130,8 +135,12 @@ export default function MaterialRequests() {
   const itemsTotal = selected?.estimatedTotal || 0;
   const quoteGrandTotal = itemsTotal + (Number(quoteForm.transportCharge) || 0) + (Number(quoteForm.otherCharges) || 0);
 
+  const cost = sourcing?.plan.length ? sourcing.goods + sourcing.transport : 0;
+  const margin = Math.round((quoteGrandTotal - cost) * 100) / 100;
+
   const sendQuotation = async () => {
     if (!selected) return;
+    if (cost && sourcing.complete && margin < 0 && !window.confirm(`This quotation loses ${fullMoney(-margin)}. Send it anyway?`)) return;
     setSendingQuote(true);
     try {
       const request = await constructionAdminApi.sendMaterialQuotation(selected._id, {
@@ -140,6 +149,7 @@ export default function MaterialRequests() {
         otherChargesNote: quoteForm.otherChargesNote.trim(),
         notes: quoteForm.notes.trim(),
         validUntil: quoteForm.validUntil || undefined,
+        ...(sourcing ? { plan: sourcing.plan } : {}),
       });
       toast.success("Quotation sent to the customer");
       setSelected(request);
@@ -473,6 +483,10 @@ export default function MaterialRequests() {
 
               </div>
               <div className="space-y-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
+              {["new", "quoted", "rejected"].includes(selected.status) ? (
+                <SourcingPanel requestId={selected._id} onPlan={setSourcing} />
+              ) : null}
+
               {/* Send / revise a quotation — before the customer has accepted. */}
               {["new", "quoted", "rejected"].includes(selected.status) ? (
                 <div className="rounded-xl border border-gray-200 p-3">
@@ -527,6 +541,17 @@ export default function MaterialRequests() {
                     <span className="font-semibold text-gray-700">Grand total</span>
                     <span className="font-bold tabular-nums text-gray-900">{fullMoney(quoteGrandTotal)}</span>
                   </div>
+                  {cost ? (
+                    <div className="mt-2 space-y-1 rounded-lg border border-gray-200 px-3 py-2 text-xs text-gray-700">
+                      <p className="flex justify-between"><span>Chosen suppliers cost you</span><span className="tabular-nums">{fullMoney(cost)}</span></p>
+                      {sourcing.transport > 0 && Number(quoteForm.transportCharge) !== sourcing.transport ? (
+                        <button type="button" className="font-semibold text-[#FF6A00] hover:underline" onClick={() => setQuoteForm((f) => ({ ...f, transportCharge: String(sourcing.transport) }))}>
+                          Charge their transport of {fullMoney(sourcing.transport)}
+                        </button>
+                      ) : null}
+                      <p className={`flex justify-between font-semibold ${margin < 0 ? "text-red-600" : "text-emerald-700"}`}><span>{sourcing.complete ? "Your margin" : "Left for the items you arrange yourself, and your margin"}</span><span className="tabular-nums">{fullMoney(margin)}</span></p>
+                    </div>
+                  ) : null}
                   <Button className="mt-3 w-full" isLoading={sendingQuote} onClick={sendQuotation}>
                     Send quotation
                   </Button>
@@ -534,7 +559,10 @@ export default function MaterialRequests() {
               ) : null}
 
               {["accepted", "dispatched", "delivered"].includes(selected.status) ? (
-                <SupplyPanel sourceType="material-requests" sourceId={selected._id} />
+                <>
+                  <BookingPayments request={selected} onChanged={(next) => { setSelected(next); load(); }} />
+                  <SupplyPanel key={(selected.payments || []).length} sourceType="material-requests" sourceId={selected._id} />
+                </>
               ) : null}
 
               {/* Delivery — once the customer has accepted the quotation. */}

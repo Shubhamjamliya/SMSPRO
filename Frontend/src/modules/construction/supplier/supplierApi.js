@@ -12,6 +12,10 @@ const supplierApi = {
   register: async (body) => unwrap(await axiosInstance.post(`${BASE}/registration`, body))?.supplier,
   updateProfile: async (body) => unwrap(await axiosInstance.patch(`${BASE}/profile`, body))?.supplier,
 
+  listEnquiries: async () => unwrap(await axiosInstance.get(`${BASE}/enquiries`))?.enquiries || [],
+  getEnquiry: async (id) => unwrap(await axiosInstance.get(`${BASE}/enquiries/${id}`))?.enquiry,
+  replyEnquiry: async (id, body) => unwrap(await axiosInstance.post(`${BASE}/enquiries/${id}/reply`, body))?.enquiry,
+
   listOrders: async () => unwrap(await axiosInstance.get(`${BASE}/orders`))?.orders || [],
   getOrder: async (id) => unwrap(await axiosInstance.get(`${BASE}/orders/${id}`))?.order,
   accept: async (id) => unwrap(await axiosInstance.post(`${BASE}/orders/${id}/accept`))?.order,

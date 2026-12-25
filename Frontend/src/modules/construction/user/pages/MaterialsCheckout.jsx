@@ -172,6 +172,7 @@ export default function MaterialsCheckout() {
           landmark: customerInfo.landmark.trim(),
           state: customerInfo.state.trim(),
           pincode: customerInfo.pincode.trim(),
+          ...(hasPin ? { lat: customerInfo.lat, lng: customerInfo.lng } : {}),
         },
         notes: customerInfo.notes.trim(),
         items: cartLines.map(({ material, qty }) => ({ materialId: material._id, quantity: qty })),

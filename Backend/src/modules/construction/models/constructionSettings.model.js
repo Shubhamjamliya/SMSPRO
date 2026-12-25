@@ -321,6 +321,16 @@ const constructionSettingsSchema = new mongoose.Schema(
       },
       /** May a shop the office has not added register itself in the supplier app? The office still approves everyone. */
       selfRegistration: { type: Boolean, default: false },
+      /** Ask nearby suppliers for prices as soon as a customer books material? The office always quotes the customer. */
+      sendBookingsToSuppliers: { type: Boolean, default: false },
+      supplierSearchKm: { type: Number, default: 10, min: 1, max: 500 },
+      /** Suppliers asked for each item, per round. */
+      suppliersPerRound: { type: Number, default: 5, min: 1, max: 20 },
+      supplierRounds: { type: Number, default: 2, min: 1, max: 10 },
+      supplierReplyHours: { type: Number, default: 2, min: 1, max: 72 },
+      supplierReplySort: { type: String, enum: ['price', 'distance', 'date'], default: 'price' },
+      /** Money: what a customer pays on a booking before the chosen suppliers get their orders. 0 = nothing. */
+      bookingAdvancePercent: { type: Number, default: 0, min: 0, max: 100 },
       /** What a supplier must upload to register. */
       supplierDocuments: { type: [String], default: ['GST certificate'] },
       orderTerms: {

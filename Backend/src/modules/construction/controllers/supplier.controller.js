@@ -3,9 +3,11 @@ import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { ValidationError } from '../../../core/auth/errors.js';
 import * as suppliers from '../services/supplier.service.js';
 import * as orders from '../services/supplierOrder.service.js';
+import * as sourcing from '../services/supplierDispatch.service.js';
+import { addBookingPayment, voidBookingPayment } from '../services/material.service.js';
 import { orderPdfFor } from '../services/supplierOrderDocument.service.js';
 import {
-  validateCreateSupplierDto, validateUpdateSupplierDto, validateOrderDto, validateReceiptDto, validatePaymentDto, validateBillDto,
+  validateCreateSupplierDto, validateUpdateSupplierDto, validateOrderDto, validateReceiptDto, validatePaymentDto, validateBillDto, validateEnquiryReplyDto,
 } from '../validators/supplier.validator.js';
 import { validateObjectId, validateReasonDto } from '../validators/shared.validator.js';
 
@@ -93,3 +95,20 @@ export const contractorReceiveController = wrap(async (req, res) => (
   sendResponse(res, 200, 'Delivery confirmed', await orders.receiveByContractor(
     req.contractorId, validateObjectId(req.params.id, 'project id'), orderId(req), validateReceiptDto(req.body), req.user,
   ))));
+
+// ---------- Prices from suppliers, and money from the customer, on a material booking ----------
+
+const requestId = (req) => validateObjectId(req.params.id, 'request id');
+export const getSourcingController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Supplier prices', await sourcing.getSourcing(requestId(req)))));
+export const askSuppliersController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Suppliers asked', await sourcing.askMoreSuppliers(requestId(req)))));
+export const officeReplyController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Price saved', await sourcing.replyByOffice(validateObjectId(req.params.enquiryId, 'price request id'), validateEnquiryReplyDto(req.body)))));
+export const addBookingPaymentController = wrap(async (req, res) => (
+  sendResponse(res, 201, 'Payment recorded', { request: await addBookingPayment(requestId(req), validatePaymentDto(req.body), req.user) })));
+export const voidBookingPaymentController = wrap(async (req, res) => {
+  const reason = validateReasonDto(req.body, { required: true, label: 'reason' });
+  const paymentId = validateObjectId(req.params.paymentId, 'payment id');
+  return sendResponse(res, 200, 'Payment struck out', { request: await voidBookingPayment(requestId(req), paymentId, reason, req.user) });
+});

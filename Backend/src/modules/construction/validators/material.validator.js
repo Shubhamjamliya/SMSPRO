@@ -104,6 +104,8 @@ const requestSchema = z.object({
     landmark: z.string().max(200).optional(),
     state: z.string().max(80).optional(),
     pincode: z.string().max(12).optional(),
+    lat: z.number().min(-90).max(90).nullish(),
+    lng: z.number().min(-180).max(180).nullish(),
   }),
   notes: z.string().max(1000).optional(),
   items: z.array(z.object({
@@ -138,6 +140,8 @@ export const validateMaterialRequestDto = (body = {}) => {
       landmark: d.delivery.landmark?.trim() || '',
       state: d.delivery.state?.trim() || '',
       pincode: d.delivery.pincode?.trim() || '',
+      // Half a pin is no pin.
+      ...(d.delivery.lat != null && d.delivery.lng != null ? { lat: d.delivery.lat, lng: d.delivery.lng } : {}),
     },
     notes: d.notes?.trim() || '',
     items: [...merged].map(([materialId, quantity]) => ({ materialId, quantity })),
@@ -158,11 +162,14 @@ export const validateSendQuotationDto = (body = {}) => {
     otherChargesNote: z.string().max(200).optional(),
     notes: z.string().max(1000).optional(),
     validUntil: z.coerce.date({ invalid_type_error: 'Invalid date' }).optional(),
+    /** Which supplier gets each item, from the prices they gave. */
+    plan: z.array(z.object({ line: z.coerce.number().int().min(0), supplierId: objectId })).max(200).optional(),
   });
   const result = schema.safeParse(body);
   if (!result.success) throw new ValidationError(firstIssue(result));
   const d = result.data;
   return {
+    ...(d.plan ? { plan: d.plan } : {}),
     transportCharge: d.transportCharge ?? 0,
     otherCharges: d.otherCharges ?? 0,
     otherChargesNote: d.otherChargesNote?.trim() || '',

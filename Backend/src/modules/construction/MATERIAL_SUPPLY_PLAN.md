@@ -2,9 +2,11 @@
 
 Written 2026-12-25 against branch `construction`, commit `b90e1f4`. 
 
-**Status (2026-12-25):** Phase 1 (`b860f8b`) and Phase 2 (`b99a5e9`) are committed. Phase 3 (Task 8, the supplier app) is committed; it also carries a fix for Phase 1, where the quotation builder never offered the supplier choice. Phase 4 is not started.
+**Status (2026-12-25):** all four phases are built. Phases 1–3 are `b860f8b`, `b99a5e9` and `a0617c4`; Phase 4 (Tasks 9–12) is the commit after them.
 
-Checks, all on a throwaway local database: `verify-construction-material-supply.js`, `verify-construction-supplier-orders.js`, `verify-construction-supplier-app.js` (real HTTP) and the existing booking-flow script. The main admin, contractor, customer and supplier screens were clicked through in a browser. Not tried in a browser: uploads, the map, push notifications and self-registration.
+Checks, all on a throwaway local database: `verify-construction-material-supply.js`, `-supplier-orders.js`, `-supplier-app.js` (real HTTP), `-supplier-bookings.js` and the existing booking-flow script. The main admin, contractor, customer and supplier screens were clicked through in a browser. Not tried in a browser: uploads, the map, push notifications and supplier self-registration.
+
+On a customer's booking, supplier prices include GST, because the booking's own prices are all-in. On a project, amounts are compared before GST.
 
 D4 was built as a choice: when a project is cancelled, the office enters how much to keep for delivered material, up to what the customer was charged for it.
 

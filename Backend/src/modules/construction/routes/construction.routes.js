@@ -138,6 +138,11 @@ import {
   addSupplierPaymentController,
   voidSupplierPaymentController,
   addSupplierBillController,
+  getSourcingController,
+  askSuppliersController,
+  officeReplyController,
+  addBookingPaymentController,
+  voidBookingPaymentController,
   cancellationMaterialController,
   contractorMaterialsController,
   contractorReceiveController,
@@ -157,6 +162,9 @@ import {
   supplierDispatchOrderController,
   supplierAddBillController,
   supplierOrderPdfOwnController,
+  supplierListEnquiriesController,
+  supplierGetEnquiryController,
+  supplierReplyEnquiryController,
   supplierInboxController,
   supplierInboxReadController,
   supplierInboxClearController,
@@ -923,6 +931,41 @@ router.post(
   requireModuleEnabled,
   createSupplierOrderController,
 );
+// Suppliers' prices for a customer's booking, and the customer's payments.
+router.get(
+  '/admin/material-requests/:id/sourcing',
+  ...adminAuth,
+  checkPermission('construction::payments', 'view'),
+  getSourcingController,
+);
+router.post(
+  '/admin/material-requests/:id/sourcing/ask',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  requireModuleEnabled,
+  askSuppliersController,
+);
+router.post(
+  '/admin/supplier-enquiries/:enquiryId/reply',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  requireModuleEnabled,
+  officeReplyController,
+);
+router.post(
+  '/admin/material-requests/:id/payments',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  requireModuleEnabled,
+  addBookingPaymentController,
+);
+router.post(
+  '/admin/material-requests/:id/payments/:paymentId/void',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  requireModuleEnabled,
+  voidBookingPaymentController,
+);
 // Whoever may cancel a project must see what cancelling it settles.
 router.get(
   '/admin/projects/:id/cancellation-material',
@@ -1104,6 +1147,9 @@ router.get('/material-supplier/notifications', ...supplierAny, supplierInboxCont
 router.post('/material-supplier/notifications/read', ...supplierAny, supplierInboxReadController);
 router.delete('/material-supplier/notifications', ...supplierAny, supplierInboxClearController);
 router.patch('/material-supplier/profile', ...supplierAuth, supplierProfileController);
+router.get('/material-supplier/enquiries', ...supplierAuth, supplierListEnquiriesController);
+router.get('/material-supplier/enquiries/:enquiryId', ...supplierAuth, supplierGetEnquiryController);
+router.post('/material-supplier/enquiries/:enquiryId/reply', ...supplierAuth, supplierReplyEnquiryController);
 router.get('/material-supplier/orders', ...supplierAuth, supplierListOrdersController);
 router.get('/material-supplier/orders/:orderId', ...supplierAuth, supplierGetOrderController);
 router.get('/material-supplier/orders/:orderId/order.pdf', ...supplierAuth, supplierOrderPdfOwnController);

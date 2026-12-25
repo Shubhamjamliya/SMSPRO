@@ -8,6 +8,7 @@ const Register = React.lazy(() => import("./pages/Register"));
 const Status = React.lazy(() => import("./pages/Status"));
 const Orders = React.lazy(() => import("./pages/Orders"));
 const OrderDetail = React.lazy(() => import("./pages/OrderDetail"));
+const Enquiry = React.lazy(() => import("./pages/Enquiry"));
 const Payments = React.lazy(() => import("./pages/Payments"));
 const Profile = React.lazy(() => import("./pages/Profile"));
 
@@ -30,6 +31,7 @@ export default function MaterialSupplierRoutes() {
         <Route path="status" element={<Only when={["pending", "rejected"]}><Status /></Only>} />
         <Route path="orders" element={working(<Orders />)} />
         <Route path="orders/:id" element={working(<OrderDetail />)} />
+        <Route path="enquiries/:id" element={working(<Enquiry />)} />
         <Route path="payments" element={working(<Payments />)} />
         <Route path="profile" element={working(<Profile />)} />
         <Route path="*" element={<Navigate to={SUPPLIER_LOGIN_PATH} replace />} />

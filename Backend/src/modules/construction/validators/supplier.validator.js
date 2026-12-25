@@ -126,3 +126,15 @@ export const validateSupplierSelfDto = (body, { full = false } = {}) => {
 };
 
 export const validateBillDto = (body) => parse(z.object({ url: fileUrl }), body).url;
+
+/** A supplier's price for a booking, or "I don't have it" for each item. */
+export const validateEnquiryReplyDto = (body) => parse(z.object({
+  items: z.array(z.object({
+    line: z.coerce.number().int().min(0),
+    available: z.boolean(),
+    rate: optionalNumber(MONEY_MAX),
+  })).min(1, 'Answer for each item').max(200),
+  transportCharge: optionalNumber(MONEY_MAX),
+  deliveryDate: day,
+  note: text(500).optional().default(''),
+}), body);

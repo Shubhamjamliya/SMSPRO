@@ -10,11 +10,12 @@ import { ConstructionProject } from '../models/constructionProject.model.js';
 import { PackageRequest } from '../models/packageRequest.model.js';
 import { MaterialRequest } from '../models/materialRequest.model.js';
 import { ContractorProfile } from '../models/contractorProfile.model.js';
+import { logger } from '../../../utils/logger.js';
 import { getSettings } from './settings.service.js';
 import { notify, notifyAdmins } from './notify.service.js';
 import { distanceKm, pinOfRequest } from '../utils/location.js';
 import {
-  lineProgress, netCost, orderTotals, paymentState, round2, round3,
+  bookingMoney, lineProgress, netCost, orderTotals, paymentState, round2, round3,
 } from '../utils/supplierOrderMath.js';
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
@@ -76,11 +77,12 @@ const loadSource = async (sourceType, sourceId) => {
     id: String(request._id),
     label: `#${String(request._id).slice(-6).toUpperCase()}`,
     project: null,
+    booking: request,
     open: ['accepted', 'dispatched'].includes(request.status),
     gstPercent: 0,
     address: [d.address, d.landmark, d.city, d.state, d.pincode].filter(Boolean).join(', '),
     area: d.city || '',
-    pin: null,
+    pin: Number.isFinite(d.lat) && Number.isFinite(d.lng) ? { lat: d.lat, lng: d.lng } : null,
     siteContact: [request.contact?.name, request.contact?.phone].filter(Boolean).join(', '),
     lines: (request.items || []).map((i, line) => ({
       line,
@@ -104,11 +106,19 @@ const ordersOf = (source, session = null) => SupplierOrder
 
 // ---------- Money the office watches ----------
 
-/** Charged, bought and earned on a job. All before GST, which is collected and paid on, never earned. */
+/**
+ * What an order costs the company, on the same footing as what the customer pays. A project is
+ * compared before GST, which is collected and paid on, never earned. A booking's prices are all-in
+ * and show no GST, so there the supplier's GST counts as cost.
+ */
+const costOf = (source, order) => (source.booking ? paymentState(order).payable : netCost(order));
+
+/** Charged, bought and earned on a job. */
 const profitOf = (source, orders, lines) => {
   const live = orders.filter((o) => !DEAD_ORDER_STATUSES.includes(o.status));
-  const charged = round2(source.lines.reduce((s, l) => s + l.sell, 0));
-  const bought = round2(live.reduce((s, o) => s + netCost(o), 0));
+  const extras = source.booking ? (source.booking.quotation?.transportCharge || 0) + (source.booking.quotation?.otherCharges || 0) : 0;
+  const charged = round2(source.lines.reduce((s, l) => s + l.sell, 0) + extras);
+  const bought = round2(live.reduce((s, o) => s + costOf(source, o), 0));
   const commission = round2(source.project?.commission?.collectedAmount || 0);
   return {
     charged,
@@ -134,13 +144,21 @@ const warningsFor = (source, orders, settings) => {
       warnings.push(`The customer has paid ${inr(paidIn)} towards company material so far, and the orders need ${inr(needed)}. You would be paying the difference yourself.`);
     }
   }
+  if (source.booking) {
+    const { paid } = bookingMoney(source.booking);
+    const needed = round2((live.reduce((s, o) => s + paymentState(o).payable, 0) * (supply.fundedWarningPercent ?? 100)) / 100);
+    if (needed > paid) {
+      warnings.push(`The customer has paid ${inr(paid)} so far, and the orders need ${inr(needed)}. You would be paying the difference yourself.`);
+    }
+  }
   const minimum = supply.minMarginPercent ?? 0;
   for (const order of live) {
     const sell = order.items.reduce((s, i) => {
       const line = source.lines.find((l) => l.line === i.line);
       return s + (line && line.quantity > 0 ? (line.sell / line.quantity) * i.quantity : 0);
     }, 0);
-    const cost = order.subtotal + (order.transportCharge || 0);
+    // Transport on a booking is charged to the customer separately, so only the goods are compared.
+    const cost = source.booking ? order.subtotal * (1 + (order.gstPercent || 0) / 100) : order.subtotal + (order.transportCharge || 0);
     const percent = sell > 0 ? Math.round(((sell - cost) / sell) * 1000) / 10 : 0;
     if (percent < minimum) {
       warnings.push(percent < 0
@@ -265,6 +283,7 @@ const writeDraft = async ({ sourceType, sourceId, orderId = null, data, reqUser 
         sourceType,
         sourceId,
         sourceLabel: source.label,
+        auto: data.auto === true,
         createdBy: performer,
         statusHistory: [{ status: 'draft', by: performer }],
       }], { session });
@@ -408,7 +427,42 @@ export const markDispatched = async (orderId, { note = '' } = {}, reqUser = null
     note, set: { dispatchNote: note }, reqUser, refusal: 'Only a sent or confirmed order can be dispatched',
   });
   await tellContractor(order, 'Material is on the way', `${order.number} for ${order.sourceLabel} has left the supplier${note ? `: ${note}` : '.'}`);
+  await syncBooking(order);
   return forOffice(order);
+};
+
+/**
+ * Keep a customer's booking in step with its orders: on the way once the first one leaves, delivered
+ * once everything has arrived. Best effort: the order itself is already saved.
+ */
+const syncBooking = async (order) => {
+  if (order.sourceType !== 'material_request') return;
+  try {
+    const materials = await import('./material.service.js');
+    const request = await MaterialRequest.findById(order.sourceId).select('status').lean();
+    if (request?.status === 'accepted') {
+      await materials.dispatchMaterialRequest(order.sourceId, { trackingNote: order.dispatchNote || '' });
+    }
+    if (order.status !== 'delivered') return;
+    const source = await loadSource('material_request', order.sourceId);
+    if (source.booking.status === 'dispatched' && lineProgress(source.lines, await ordersOf(source)).every((l) => l.received >= l.quantity)) {
+      await materials.deliverMaterialRequest(order.sourceId, { trackingNote: '' });
+    }
+  } catch (error) {
+    logger.warn(`[construction] booking ${order.sourceLabel} not updated from ${order.number}: ${error.message}`);
+  }
+};
+
+/** A supplier said no: a booking's order moves on to the next best price by itself. */
+const passOn = async (order) => {
+  if (!order.auto || order.sourceType !== 'material_request') return;
+  try {
+    const { offerToNext } = await import('./supplierDispatch.service.js');
+    await offerToNext(order);
+  } catch (error) {
+    logger.error(`[construction] ${order.number} was declined and could not be passed on: ${error.message}`);
+    tellOffice(order, 'Order this again', `${order.number} for ${order.sourceLabel} was declined and could not be passed on. Please order it from someone else.`);
+  }
 };
 
 /** Stopped before delivery: `rejected` when the supplier said no, `cancelled` when the office stopped it. */
@@ -421,6 +475,7 @@ export const stopOrder = async (orderId, status, reason, reqUser = null) => {
   // A supplier who declined does not need telling; one the office cancelled does.
   if (wasPlaced && status === 'cancelled') tellSupplier(order, 'Order cancelled', `${order.number} is cancelled. Please do not send it. ${reason}`);
   if (wasPlaced) await tellContractor(order, 'A material order was stopped', `${order.number} for ${order.sourceLabel} will not be delivered. The office will arrange it again.`);
+  if (status === 'rejected') await passOn(order);
   return forOffice(order);
 };
 
@@ -472,6 +527,7 @@ const receive = async (order, data, { byRole, reqUser }) => {
       metadata: { projectId: String(saved.sourceId), supplierOrderId: String(saved._id) },
     }).catch(() => {});
   }
+  await syncBooking(saved);
   return saved;
 };
 
@@ -658,7 +714,8 @@ export const acceptAsSupplier = async (supplier, orderId) => {
 export const rejectAsSupplier = async (supplier, orderId, reason) => {
   await ownOrder(supplier.id, orderId);
   const order = await move(orderId, ['sent'], 'rejected', { note: reason, reqUser: performerOf(supplier), refusal: 'This order is no longer waiting for your answer' });
-  tellOffice(order, 'Supplier declined an order', `${supplier.name} declined ${order.number} for ${order.sourceLabel}: ${reason}. Order it from someone else.`);
+  tellOffice(order, 'Supplier declined an order', `${supplier.name} declined ${order.number} for ${order.sourceLabel}: ${reason}.${order.auto ? '' : ' Order it from someone else.'}`);
+  await passOn(order);
   return forSupplier(order);
 };
 
@@ -699,11 +756,15 @@ export const cancellationMaterial = async (projectId) => {
   };
 };
 
-/** Drafts were never placed, so they simply go when the project does. */
-export const dropDrafts = (projectId, performer) => SupplierOrder.updateMany(
-  { sourceType: 'project', sourceId: projectId, status: 'draft' },
+/** Orders still with a supplier: a booking cannot be cancelled underneath them. */
+export const openOrderNumbers = async (sourceType, sourceId) => (await SupplierOrder
+  .find({ sourceType, sourceId, status: { $in: OPEN_ORDER_STATUSES } }).select('number').lean()).map((x) => x.number);
+
+/** Drafts were never placed, so they simply go when the job does. */
+export const dropDrafts = (sourceId, performer, sourceType = 'project') => SupplierOrder.updateMany(
+  { sourceType, sourceId, status: 'draft' },
   {
     $set: { status: 'cancelled', updatedBy: performer },
-    $push: { statusHistory: { status: 'cancelled', note: 'Project cancelled', at: new Date(), by: performer } },
+    $push: { statusHistory: { status: 'cancelled', note: 'Job cancelled', at: new Date(), by: performer } },
   },
 );

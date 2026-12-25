@@ -5,7 +5,8 @@ import * as account from '../services/supplierAuth.service.js';
 import * as orders from '../services/supplierOrder.service.js';
 import { orderPdfFor } from '../services/supplierOrderDocument.service.js';
 import { dismissAllInbox, listInbox, markInboxRead } from '../services/notify.service.js';
-import { validateSupplierSelfDto, validateBillDto } from '../validators/supplier.validator.js';
+import { getOwnEnquiry, listOwnEnquiries, replyAsSupplier } from '../services/supplierDispatch.service.js';
+import { validateSupplierSelfDto, validateBillDto, validateEnquiryReplyDto } from '../validators/supplier.validator.js';
 import { validateObjectId, validateReasonDto } from '../validators/shared.validator.js';
 
 /** The Material Supplier app. Every order query is limited to `req.supplier`, set by the guard. */
@@ -70,3 +71,11 @@ export const supplierInboxReadController = wrap(async (req, res) => {
 });
 export const supplierInboxClearController = wrap(async (req, res) => (
   sendResponse(res, 200, 'Notifications cleared', await dismissAllInbox(req.supplier.id, 'MATERIAL_SUPPLIER'))));
+
+const enquiryId = (req) => validateObjectId(req.params.enquiryId, 'price request id');
+export const supplierListEnquiriesController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Price requests', { enquiries: await listOwnEnquiries(req.supplier.id) })));
+export const supplierGetEnquiryController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Price request', { enquiry: await getOwnEnquiry(req.supplier.id, enquiryId(req)) })));
+export const supplierReplyEnquiryController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Answer sent', { enquiry: await replyAsSupplier(req.supplier.id, enquiryId(req), validateEnquiryReplyDto(req.body)) })));

@@ -76,6 +76,8 @@ const supplierOrderSchema = new mongoose.Schema(
     /** Why more was ordered than the job still needed. Empty when it was not. */
     overOrderReason: { type: String, default: '', trim: true, maxlength: 300 },
 
+    /** Made from a supplier's own price on a booking: it goes out by itself, and moves on if they decline. */
+    auto: { type: Boolean, default: false },
     /** Area and city only: all a supplier sees in their app until they accept. */
     deliveryArea: { type: String, default: '', trim: true, maxlength: 200 },
     deliveryAddress: { type: String, default: '', trim: true, maxlength: 600 },

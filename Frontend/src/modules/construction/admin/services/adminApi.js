@@ -234,6 +234,13 @@ const constructionAdminApi = {
     unwrap(await axiosInstance.patch(`${BASE}/material-requests/${id}/note`, { adminNote }))?.request,
   sendMaterialQuotation: async (id, body) =>
     unwrap(await axiosInstance.post(`${BASE}/material-requests/${id}/quotation`, body))?.request,
+  /** Suppliers' prices for a booking, best first for each item. */
+  getSourcing: async (id) => unwrap(await axiosInstance.get(`${BASE}/material-requests/${id}/sourcing`)),
+  askSuppliers: async (id) => unwrap(await axiosInstance.post(`${BASE}/material-requests/${id}/sourcing/ask`)),
+  replyForSupplier: async (enquiryId, body) => unwrap(await axiosInstance.post(`${BASE}/supplier-enquiries/${enquiryId}/reply`, body)),
+  addBookingPayment: async (id, body) => unwrap(await axiosInstance.post(`${BASE}/material-requests/${id}/payments`, body))?.request,
+  voidBookingPayment: async (id, paymentId, reason) =>
+    unwrap(await axiosInstance.post(`${BASE}/material-requests/${id}/payments/${paymentId}/void`, { reason }))?.request,
   dispatchMaterialRequest: async (id, trackingNote = '') =>
     unwrap(await axiosInstance.post(`${BASE}/material-requests/${id}/dispatch`, { trackingNote }))?.request,
   deliverMaterialRequest: async (id, trackingNote = '') =>

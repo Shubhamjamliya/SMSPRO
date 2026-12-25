@@ -254,7 +254,8 @@ try {
     await MaterialRequest.updateOne({ _id: id }, { status: 'accepted' });
     assert.equal((await orders.listSupplierChoices('material_request', id))[0].sells, 1);
     await orders.createOrder('material_request', id, order(near, [item(0, 100, 390)]));
-    assert.equal((await orders.getSupplyBoard('material_request', id)).profit.margin, 3000);
+    // The customer's 42000 is all-in, so the supplier's GST counts as cost: 39000 + 18% = 46020.
+    assert.equal((await orders.getSupplyBoard('material_request', id)).profit.margin, -4020);
   });
 
   await check('a supplier with unfinished orders cannot be deleted; a switched-off one cannot be ordered from', async () => {

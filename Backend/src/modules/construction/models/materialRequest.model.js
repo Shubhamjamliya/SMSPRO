@@ -66,6 +66,8 @@ const quotationSchema = new mongoose.Schema(
     otherCharges: { type: Number, default: 0, min: 0 },
     otherChargesNote: { type: String, default: '', trim: true, maxlength: 200 },
     grandTotal: { type: Number, default: 0, min: 0 },
+    /** Share the customer pays before suppliers are told to deliver. Copied from the settings when sent. */
+    advancePercent: { type: Number, default: 0, min: 0, max: 100 },
     notes: { type: String, default: '', trim: true, maxlength: 1000 },
     validUntil: { type: Date, default: null },
     sentAt: { type: Date, default: null },
@@ -93,6 +95,9 @@ const materialRequestSchema = new mongoose.Schema(
       landmark: { type: String, default: '', trim: true, maxlength: 200 },
       state: { type: String, default: '', trim: true, maxlength: 80 },
       pincode: { type: String, default: '', trim: true, maxlength: 12 },
+      /** The spot the customer pinned. Null on bookings made before it was kept, or without a map. */
+      lat: { type: Number, default: null, min: -90, max: 90 },
+      lng: { type: Number, default: null, min: -180, max: 180 },
       /** Set once the office marks the delivery under way / complete. */
       dispatchedAt: { type: Date, default: null },
       deliveredAt: { type: Date, default: null },
@@ -113,6 +118,31 @@ const materialRequestSchema = new mongoose.Schema(
     },
     quotation: { type: quotationSchema, default: () => ({}) },
 
+    /** Money the office received for this booking, recorded by hand. A wrong entry is struck out, never removed. */
+    payments: {
+      type: [new mongoose.Schema({
+        amount: { type: Number, required: true, min: 0 },
+        paidAt: { type: Date, required: true },
+        method: { type: String, default: '', trim: true, maxlength: 40 },
+        reference: { type: String, default: '', trim: true, maxlength: 120 },
+        by: { type: actionPerformerSchema, default: null },
+        voidedAt: { type: Date, default: null },
+        voidReason: { type: String, default: '', trim: true, maxlength: 300 },
+      })],
+      default: [],
+    },
+    /** Asking suppliers for prices (supplierDispatch.service.js). Internal: never returned to the customer. */
+    sourcing: {
+      state: { type: String, enum: ['off', 'asking', 'ready', 'none'], default: 'off' },
+      round: { type: Number, default: 0 },
+      plan: {
+        type: [new mongoose.Schema({
+          line: { type: Number, required: true },
+          supplierId: { type: mongoose.Schema.Types.ObjectId, ref: 'MaterialSupplier', required: true },
+        }, { _id: false })],
+        default: [],
+      },
+    },
     /** Bumped by every supplier order written for this booking, so two at once collide. */
     supplyVersion: { type: Number, default: 0 },
     /** Internal only — never returned to the customer. */

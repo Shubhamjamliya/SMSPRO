@@ -5,6 +5,9 @@ import { buildPaginationOptions, buildPaginatedResult } from '../../../utils/hel
 import { ConstructionMaterial } from '../models/constructionMaterial.model.js';
 import { MaterialRequest, MATERIAL_REQUEST_STATUSES } from '../models/materialRequest.model.js';
 import { notify, notifyAdmins } from './notify.service.js';
+import { logger } from '../../../utils/logger.js';
+import { getSettings } from './settings.service.js';
+import { bookingMoney } from '../utils/supplierOrderMath.js';
 import { resolveMaterialBrand, attachBrandForCustomer } from './brand.service.js';
 
 const CONSTRUCTION_MODULE = 'construction';
@@ -17,9 +20,14 @@ const shortRef = (id) => `#${String(id).slice(-6).toUpperCase()}`;
 const customerLink = (id) => `/construction/material-requests/${id}`;
 const adminLink = '/admin/construction/material-requests';
 
-/** adminNote is internal — never part of what the customer sees. Adds `quotation.expired` so the app never has to guess a server clock. */
+/** adminNote and everything about suppliers is internal — never part of what the customer sees. Adds `quotation.expired` so the app never has to guess a server clock. */
 const toCustomerView = (doc) => {
-  const { adminNote, ...rest } = doc;
+  const { adminNote, sourcing, supplyVersion, updatedBy, payments, ...rest } = doc;
+  if (['accepted', 'dispatched', 'delivered'].includes(rest.status)) {
+    rest.money = bookingMoney(doc);
+    rest.payments = (payments || []).filter((p) => !p.voidedAt)
+      .map((p) => ({ amount: p.amount, paidAt: p.paidAt, method: p.method, reference: p.reference }));
+  }
   const quotation = rest.quotation;
   if (quotation) {
     rest.quotation = {
@@ -206,6 +214,11 @@ export const createMaterialRequest = async (customerId, data) => {
     metadata: { materialRequestId: String(request._id) },
   }).catch(() => {});
 
+  // The booking is safe already: asking suppliers must neither slow it down nor undo it.
+  import('./supplierDispatch.service.js')
+    .then(({ startSourcing }) => startSourcing(request._id))
+    .catch((error) => logger.error(`[construction] suppliers not asked for ${shortRef(request._id)}: ${error.message}`));
+
   return toCustomerView(request.toObject());
 };
 
@@ -273,6 +286,10 @@ export const sendMaterialQuotation = async (id, data, reqUser = null) => {
   const now = new Date();
   const grandTotal = round2(request.estimatedTotal + data.transportCharge + data.otherCharges);
   const performer = extractPerformer(reqUser);
+  const { checkPlan } = await import('./supplierDispatch.service.js');
+  // Re-sending without saying who supplies keeps the earlier choice.
+  const plan = data.plan ? await checkPlan(id, data.plan) : request.sourcing?.plan || [];
+  const { materialSupply } = await getSettings();
 
   const updated = await MaterialRequest.findOneAndUpdate(
     { _id: id, status: { $in: ['new', 'quoted', 'rejected'] } },
@@ -285,6 +302,7 @@ export const sendMaterialQuotation = async (id, data, reqUser = null) => {
           otherCharges: data.otherCharges,
           otherChargesNote: data.otherChargesNote,
           grandTotal,
+          advancePercent: materialSupply?.bookingAdvancePercent || 0,
           notes: data.notes,
           validUntil: data.validUntil,
           sentAt: now,
@@ -292,6 +310,7 @@ export const sendMaterialQuotation = async (id, data, reqUser = null) => {
           responseNote: '',
         },
         status: 'quoted',
+        'sourcing.plan': plan,
         updatedBy: performer,
       },
     },
@@ -368,6 +387,18 @@ const respondToQuotation = async (customerId, id, accept, { note = '' } = {}) =>
     after: { note },
     performedBy: { userId: customerId, role: 'USER', actionAt: now },
   });
+  if (accept) {
+    // Already accepted, so a failure here is the office's to fix, not the customer's to see.
+    try {
+      const { placeChosenOrders } = await import('./supplierDispatch.service.js');
+      await placeChosenOrders(id);
+    } catch (error) {
+      logger.error(`[construction] orders not placed for ${shortRef(id)}: ${error.message}`);
+      notifyAdmins({
+        source: 'NEW_LEAD', title: 'Supplier orders were not placed', message: `${shortRef(id)} was accepted. Please order the material yourself.`, link: adminLink, metadata: { materialRequestId: String(id) },
+      }).catch(() => {});
+    }
+  }
   return toCustomerView(updated);
 };
 
@@ -445,12 +476,24 @@ export const cancelMaterialRequest = async (id, { reason }, reqUser = null) => {
     throw new ValidationError(`This request is already ${request.status}`);
   }
 
+  const { openOrderNumbers, dropDrafts } = await import('./supplierOrder.service.js');
+  const open = await openOrderNumbers('material_request', id);
+  if (open.length) throw new ValidationError(`Cancel or receive these supplier orders first: ${open.join(', ')}`);
+
   const before = { status: request.status };
   const performer = extractPerformer(reqUser);
+  const { paid } = bookingMoney(request);
   request.status = 'cancelled';
   request.adminNote = [request.adminNote, `Cancelled: ${reason}`].filter(Boolean).join('\n');
   request.updatedBy = performer;
   await request.save();
+  await dropDrafts(id, performer, 'material_request');
+  import('./supplierDispatch.service.js').then(({ closeEnquiries }) => closeEnquiries(id)).catch(() => {});
+  if (paid > 0) {
+    notifyAdmins({
+      source: 'NEW_LEAD', title: 'Refund due', message: `${shortRef(id)} was cancelled. The customer had paid ₹${paid.toLocaleString('en-IN')}: settle what goes back to them.`, link: adminLink, metadata: { materialRequestId: String(id) },
+    }).catch(() => {});
+  }
 
   notify({
     ownerType: 'USER',
@@ -469,4 +512,61 @@ export const cancelMaterialRequest = async (id, { reason }, reqUser = null) => {
     performedBy: performer,
   });
   return request.toObject();
+};
+
+// ---------- Requests (admin: money received, recorded by hand) ----------
+
+export const addBookingPayment = async (id, data, reqUser = null) => {
+  const request = await MaterialRequest.findById(id).lean();
+  if (!request) throw new ValidationError('Request not found');
+  if (!['accepted', 'dispatched', 'delivered'].includes(request.status)) {
+    throw new ValidationError('A payment can be recorded once the customer has accepted the quotation');
+  }
+  const { due } = bookingMoney(request);
+  if (data.amount > due) throw new ValidationError(`Only ₹${due.toLocaleString('en-IN')} is still to be paid`);
+  const performer = extractPerformer(reqUser);
+  // Matched on the payments already read, so two people recording at once cannot count the same money twice.
+  const updated = await MaterialRequest.findOneAndUpdate(
+    {
+      _id: id,
+      status: request.status,
+      updatedAt: request.updatedAt,
+      ...(request.payments?.length ? { payments: { $size: request.payments.length } } : { 'payments.0': { $exists: false } }),
+    },
+    { $push: { payments: { ...data, by: performer } } },
+    { new: true },
+  ).lean();
+  if (!updated) throw new ValidationError('This request has just changed. Reload and try again.');
+  await audit('material_request', 'material_request.payment_recorded', {
+    entityId: id, after: { amount: data.amount, method: data.method, reference: data.reference }, performedBy: performer,
+  });
+  notify({
+    ownerType: 'USER',
+    ownerId: String(updated.customerId),
+    source: 'MATERIAL_DELIVERY',
+    title: 'Payment received',
+    message: `We have received ₹${data.amount.toLocaleString('en-IN')} for ${shortRef(id)}.`,
+    link: customerLink(id),
+    metadata: { materialRequestId: String(id) },
+  }).catch(() => {});
+  // The money is on record whatever happens next.
+  try {
+    const { releaseWaitingOrders } = await import('./supplierDispatch.service.js');
+    await releaseWaitingOrders(id);
+  } catch (error) {
+    logger.error(`[construction] waiting orders not sent for ${shortRef(id)}: ${error.message}`);
+  }
+  return MaterialRequest.findById(id).lean();
+};
+
+export const voidBookingPayment = async (id, paymentId, reason, reqUser = null) => {
+  const performer = extractPerformer(reqUser);
+  const updated = await MaterialRequest.findOneAndUpdate(
+    { _id: id, payments: { $elemMatch: { _id: paymentId, voidedAt: null } } },
+    { $set: { 'payments.$.voidedAt': new Date(), 'payments.$.voidReason': reason } },
+    { new: true },
+  ).lean();
+  if (!updated) throw new ValidationError('That payment was not found, or is already struck out');
+  await audit('material_request', 'material_request.payment_voided', { entityId: id, after: { paymentId: String(paymentId), reason }, performedBy: performer });
+  return updated;
 };

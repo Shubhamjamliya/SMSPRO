@@ -105,7 +105,7 @@ export default function MaterialSupplySettings() {
     });
 
   const saveMoney = () => {
-    const keys = ["discountBearer", "contractorSeesCompanyPrices", "commissionOnCompanyMaterial", "fundedWarningPercent", "minMarginPercent"];
+    const keys = ["discountBearer", "contractorSeesCompanyPrices", "commissionOnCompanyMaterial", "fundedWarningPercent", "minMarginPercent", "bookingAdvancePercent"];
     return save("money", keys, () =>
       constructionAdminApi.updateMaterialSupplyMoney({
         discountBearer: supply.discountBearer || "shared",
@@ -113,6 +113,7 @@ export default function MaterialSupplySettings() {
         commissionOnCompanyMaterial: supply.commissionOnCompanyMaterial === true,
         fundedWarningPercent: supply.fundedWarningPercent ?? 100,
         minMarginPercent: supply.minMarginPercent ?? 0,
+        bookingAdvancePercent: supply.bookingAdvancePercent ?? 0,
       }));
   };
 
@@ -211,6 +212,10 @@ export default function MaterialSupplySettings() {
                   <Input label="Warn below this margin (%)" type="number" min={0} max={100} value={supply.minMarginPercent ?? 0} onChange={(e) => set({ minMarginPercent: e.target.value })} />
                   <Hint>0 = warn only when an order loses money.</Hint>
                 </div>
+                <div>
+                  <Input label="Advance on a customer's material booking (%)" type="number" min={0} max={100} value={supply.bookingAdvancePercent ?? 0} onChange={(e) => set({ bookingAdvancePercent: e.target.value })} />
+                  <Hint>Suppliers get their orders once this is paid. 0 = as soon as the customer accepts.</Hint>
+                </div>
               </div>
             </div>
           </SectionCard>
@@ -242,6 +247,34 @@ export default function MaterialSupplySettings() {
                   hint="The office can always record a delivery without a photo."
                 />
               </div>
+            </div>
+          </SectionCard>
+
+          <SectionCard
+            title="Customers' material bookings"
+            subtitle="Ask nearby suppliers for a price when a customer books material. You always choose the supplier and send the quotation."
+            action={saveButton("bookings", () => saveSection("bookings", ["sendBookingsToSuppliers", "supplierSearchKm", "suppliersPerRound", "supplierRounds", "supplierReplyHours", "supplierReplySort"]))}
+          >
+            <Check
+              label="Ask suppliers automatically"
+              checked={supply.sendBookingsToSuppliers}
+              onChange={(v) => set({ sendBookingsToSuppliers: v })}
+              hint="Off: you can still ask them with a button on each request."
+            />
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Input label="Search within (km)" type="number" min={1} max={500} value={supply.supplierSearchKm ?? 10} onChange={(e) => set({ supplierSearchKm: e.target.value })} />
+              <Input label="Suppliers asked for each item, per round" type="number" min={1} max={20} value={supply.suppliersPerRound ?? 5} onChange={(e) => set({ suppliersPerRound: e.target.value })} />
+              <Input label="Rounds before it comes to you" type="number" min={1} max={10} value={supply.supplierRounds ?? 2} onChange={(e) => set({ supplierRounds: e.target.value })} />
+              <Input label="Hours to answer" type="number" min={1} max={72} value={supply.supplierReplyHours ?? 2} onChange={(e) => set({ supplierReplyHours: e.target.value })} />
+              <label className="block text-sm font-medium text-gray-700">
+                <span className="mb-1.5 block">Show first</span>
+                <SelectBox className={CN_ADMIN_SELECT_CLASS} value={supply.supplierReplySort || "price"} onChange={(e) => set({ supplierReplySort: e.target.value })}>
+                  <option value="price">Lowest price</option>
+                  <option value="distance">Nearest supplier</option>
+                  <option value="date">Earliest delivery</option>
+                </SelectBox>
+                <Hint>Also decides who is next when a supplier declines an order.</Hint>
+              </label>
             </div>
           </SectionCard>
 

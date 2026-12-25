@@ -51,6 +51,8 @@ function OrderForm({ board, order, sourceType, sourceId, onClose, onSaved }) {
   const over = chosen.some((r) => Number(r.quantity) > r.left);
   const net = round2(chosen.reduce((s, r) => s + round2((Number(r.quantity) || 0) * (Number(r.buyRate) || 0)), 0) + (Number(form.transportCharge) || 0));
   const total = round2(net * (1 + (Number(form.gstPercent) || 0) / 100));
+  // A booking's prices are all-in, so there the supplier's GST counts as cost.
+  const cost = sourceType === "projects" ? net : total;
   const sell = round2(chosen.reduce((s, r) => {
     const l = board.lines.find((x) => x.line === r.line);
     return s + (l.quantity > 0 ? (l.sell / l.quantity) * (Number(r.quantity) || 0) : 0);
@@ -96,7 +98,7 @@ function OrderForm({ board, order, sourceType, sourceId, onClose, onSaved }) {
               <input type="checkbox" checked={r.on} onChange={(e) => setRow(i, { on: e.target.checked })} className="mt-0.5 h-4 w-4" />
               <span>
                 <span className="font-medium text-gray-900">{l.name}</span>
-                <span className="block text-xs text-gray-500">{r.left} {l.unit} left to order · customer pays {fullMoney(l.quantity > 0 ? round2(l.sell / l.quantity) : 0)} each before GST</span>
+                <span className="block text-xs text-gray-500">{r.left} {l.unit} left to order · customer pays {fullMoney(l.quantity > 0 ? round2(l.sell / l.quantity) : 0)} each{sourceType === "projects" ? " before GST" : ""}</span>
               </span>
             </label>
             <Input label="Quantity" inputMode="decimal" disabled={!r.on} value={r.quantity} onChange={(e) => setRow(i, { quantity: e.target.value })} />
@@ -113,7 +115,7 @@ function OrderForm({ board, order, sourceType, sourceId, onClose, onSaved }) {
       <Input label="Note to the supplier" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
       <p className="text-sm text-gray-700">
         Order total <b className="tabular-nums">{fullMoney(total)}</b>
-        {priced ? <span className={sell - net < 0 ? "font-semibold text-red-600" : "text-emerald-700"}> · margin {fullMoney(round2(sell - net))} before GST</span> : null}
+        {priced ? <span className={sell - cost < 0 ? "font-semibold text-red-600" : "text-emerald-700"}> · margin {fullMoney(round2(sell - cost))}{sourceType === "projects" ? " before GST" : ""}</span> : null}
       </p>
       <div className="flex gap-2">
         <Button size="sm" variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
@@ -336,7 +338,7 @@ export default function SupplyPanel({ sourceType, sourceId }) {
       ))}
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[30rem] text-sm">
+        <table className="w-full min-w-[25rem] text-sm">
           <thead className="text-left text-xs text-gray-500">
             <tr><th className="py-1 font-medium">Item</th><th className="py-1 text-right font-medium">Needed</th><th className="py-1 text-right font-medium">Ordered</th><th className="py-1 text-right font-medium">Arrived</th><th className="py-1 text-right font-medium">Left to order</th></tr>
           </thead>
@@ -377,7 +379,7 @@ export default function SupplyPanel({ sourceType, sourceId }) {
           <dt className="text-xs text-gray-500">{profit.complete ? "Profit" : "Profit (not final)"}</dt>
           <dd className={`font-semibold tabular-nums ${profit.profit < 0 ? "text-red-600" : "text-emerald-700"}`}>{fullMoney(profit.profit)}</dd>
         </div>
-        <p className="col-span-full text-xs text-gray-500">All before GST.{profit.complete ? "" : " Some material is still to be ordered, so the profit will go down."}</p>
+        <p className="col-span-full text-xs text-gray-500">{sourceType === "projects" ? "All before GST." : "All amounts include GST and transport."}{profit.complete ? "" : " Some material is still to be ordered, so the profit will go down."}</p>
       </dl>
     </section>
   );

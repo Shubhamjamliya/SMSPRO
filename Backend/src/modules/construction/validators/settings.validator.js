@@ -82,6 +82,12 @@ const materialSupplySchema = z.object({
   deliveryPhotoRequired: z.boolean().optional(),
   deliveryIssueReasons: z.array(z.string().max(120)).max(20).optional(),
   selfRegistration: z.boolean().optional(),
+  sendBookingsToSuppliers: z.boolean().optional(),
+  supplierSearchKm: z.coerce.number().min(1).max(500).optional(),
+  suppliersPerRound: z.coerce.number().int().min(1).max(20).optional(),
+  supplierRounds: z.coerce.number().int().min(1).max(10).optional(),
+  supplierReplyHours: z.coerce.number().min(1).max(72).optional(),
+  supplierReplySort: z.enum(['price', 'distance', 'date']).optional(),
   supplierDocuments: z.array(z.string().max(120)).max(10).optional(),
   orderTerms: z.string().trim().max(3000).optional(),
   orderMessage: z.string().trim().min(1, 'The order message cannot be empty').max(2000).optional(),
@@ -99,6 +105,7 @@ const materialSupplyMoneySchema = z.object({
   commissionOnCompanyMaterial: z.boolean().optional(),
   fundedWarningPercent: z.coerce.number().min(0).max(100).optional(),
   minMarginPercent: z.coerce.number().min(0).max(100).optional(),
+  bookingAdvancePercent: z.coerce.number().min(0).max(100).optional(),
 });
 
 const settingsSchema = z.object({

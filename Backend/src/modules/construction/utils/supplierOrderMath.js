@@ -63,3 +63,14 @@ export const paymentState = (order) => {
     state: paid <= 0 ? 'unpaid' : paid + 0.005 >= payable ? 'paid' : 'part_paid',
   };
 };
+
+/**
+ * What the customer owes on a material booking. `advanceDue` is what must still come in before
+ * orders go to suppliers; the percentage was copied onto the quotation when it was sent.
+ */
+export const bookingMoney = (request) => {
+  const total = round2(request.quotation?.grandTotal);
+  const paid = round2((request.payments || []).filter((p) => !p.voidedAt).reduce((s, p) => s + p.amount, 0));
+  const advance = round2((total * (request.quotation?.advancePercent || 0)) / 100);
+  return { total, paid, due: Math.max(0, round2(total - paid)), advance, advanceDue: Math.max(0, round2(advance - paid)) };
+};

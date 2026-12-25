@@ -181,6 +181,21 @@ export default function MaterialRequestDetail() {
           </Block>
         ) : null}
 
+        {request.money?.total > 0 ? (
+          <Block title="Payment">
+            <div className="overflow-hidden rounded-lg border border-slate-200 text-sm">
+              {(request.payments || []).map((p, i) => (
+                <Row key={i} label={`${shortDate(p.paidAt)}${p.method ? ` · ${p.method}` : ""}`}>{fullMoney(p.amount)}</Row>
+              ))}
+              <Row label="Paid">{fullMoney(request.money.paid)}</Row>
+              <Row label="Still to pay" strong>{fullMoney(request.money.due)}</Row>
+            </div>
+            {request.money.advanceDue > 0 ? (
+              <p className="mt-2 text-[13px] font-bold text-amber-800">Please pay {fullMoney(request.money.advanceDue)} in advance so we can start your delivery. Our team will contact you about how to pay.</p>
+            ) : request.money.due > 0 ? <p className="mt-2 text-[12px] text-slate-500">Our team will contact you about how to pay.</p> : null}
+          </Block>
+        ) : null}
+
         <Block title="Deliver to">
           <p className="flex items-start gap-1.5 text-sm text-slate-700">
             <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
