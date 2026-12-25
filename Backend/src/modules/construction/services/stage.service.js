@@ -1,3 +1,4 @@
+import { healReleasedTotal } from './releasedTotal.service.js';
 import {
   companyMaterialOf, contractorAmountOf, projectForContractor, projectForCustomer, stageForContractor, stageForCustomer,
 } from '../utils/supplySplit.js';
@@ -96,12 +97,9 @@ export const submitStage = async (contractorId, stageId, { progressPercent, note
 
   // The stage's own money must actually be sitting there, or approving it would
   // promise a payment the project cannot make.
-  const paidStages = await ProjectStage.find({ projectId: stage.projectId, status: 'payment_released' }).select('amount releasedAmount').lean();
-  const actualReleased = round2(paidStages.reduce((sum, s) => sum + (Number(s.releasedAmount) || Number(s.amount) || 0), 0));
-  if (project.releasedAmount !== actualReleased) {
-    project.releasedAmount = actualReleased;
-    await ConstructionProject.updateOne({ _id: project._id }, { $set: { releasedAmount: actualReleased } });
-  }
+  const paidStages = await ProjectStage.find({ projectId: stage.projectId, status: 'payment_released' })
+    .select('status amount releasedAmount releaseReference').lean();
+  await healReleasedTotal(project, paidStages);
 
   const held = round2(project.fundedAmount - project.releasedAmount - project.refundedAmount);
   if (held < stage.amount) {
@@ -248,12 +246,9 @@ export const approveStage = async (stageId, {
 
   const performer = extractPerformer(reqUser);
 
-  const paidStages = await ProjectStage.find({ projectId: stage.projectId, status: 'payment_released' }).select('amount releasedAmount').lean();
-  const actualReleased = round2(paidStages.reduce((sum, s) => sum + (Number(s.releasedAmount) || Number(s.amount) || 0), 0));
-  if (project.releasedAmount !== actualReleased) {
-    project.releasedAmount = actualReleased;
-    await ConstructionProject.updateOne({ _id: project._id }, { $set: { releasedAmount: actualReleased } });
-  }
+  const paidStages = await ProjectStage.find({ projectId: stage.projectId, status: 'payment_released' })
+    .select('status amount releasedAmount releaseReference').lean();
+  await healReleasedTotal(project, paidStages);
 
   const heldBefore = round2(project.fundedAmount - project.releasedAmount - project.refundedAmount);
   if (heldBefore < stage.amount) {

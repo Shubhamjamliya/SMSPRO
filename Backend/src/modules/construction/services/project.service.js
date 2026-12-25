@@ -1,3 +1,4 @@
+import { healReleasedTotal } from './releasedTotal.service.js';
 import {
   splitStageAmounts, paidToContractorOf, projectForContractor, projectForCustomer, stageForContractor, stageForCustomer,
 } from '../utils/supplySplit.js';
@@ -598,18 +599,7 @@ const decorateProject = async (project) => {
     byStage.get(key).push(s);
   }
 
-  // Self-heal/reconcile releasedAmount to match actually released stages
-  const releasedSum = stages.reduce(
-    (sum, s) => sum + (s.status === 'payment_released' ? (Number(s.releasedAmount) || Number(s.amount) || 0) : 0),
-    0,
-  );
-  // Material kept on cancellation left the holding without belonging to a stage.
-  const correctReleased = round2(releasedSum + (project.materialKeptOnCancel || 0));
-  // AMC payouts are not stage releases, so the stage total says nothing about what has been released.
-  if (project.segment !== 'amc' && project.releasedAmount !== correctReleased) {
-    project.releasedAmount = correctReleased;
-    await ConstructionProject.updateOne({ _id: project._id }, { $set: { releasedAmount: correctReleased } });
-  }
+  await healReleasedTotal(project, stages);
 
   const held = round2(project.fundedAmount - project.releasedAmount - project.refundedAmount);
   const pendingCash = await getPendingCashTotal(project._id);

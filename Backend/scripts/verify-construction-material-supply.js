@@ -321,6 +321,61 @@ try {
     assert.ok(!('contractorFrozenAmount' in theirs.dispute));
   });
 
+  // Opening a project recalculates its released total. It must never change a total that is right.
+  const plainProject = async () => {
+    const id = await newRequest();
+    await visit.sendContract(id, quoteBody([line('material', 600000), line('labour', 400000)]));
+    const projectId = await agree(id);
+    await fundAll(projectId);
+    return projectId;
+  };
+  const totals = async (projectId) => {
+    const p = await ConstructionProject.findById(projectId).lean();
+    return [p.releasedAmount, p.refundedAmount];
+  };
+  const openEverywhere = async (projectId) => {
+    await projects.getProjectForCustomer(uid, projectId);
+    await projects.getProjectForContractor(cid, projectId);
+    await projects.getProjectAdmin(projectId);
+  };
+  await check('opening a closed project keeps the retention counted as released', async () => {
+    const projectId = await plainProject();
+    await runStage(projectId, 0);
+    await runStage(projectId, 1);
+    await openEverywhere(projectId);
+    assert.deepEqual(await totals(projectId), [950000, 0]);
+    await handover.confirmHandover(uid, projectId, { rating: 5, review: 'ok' });
+    await handover.releaseRetention(projectId, { force: true });
+    await openEverywhere(projectId);
+    assert.deepEqual(await totals(projectId), [1000000, 0]);
+    assert.equal((await projects.reconcileProjectMoney(projectId)).inSync, true);
+  });
+  await check('opening a project with a refunded stage changes nothing, and the next stage can still be paid', async () => {
+    const projectId = await plainProject();
+    const [stage] = await ProjectStage.find({ projectId }).sort({ sequence: 1 }).lean();
+    const raised = await disputes.raiseDispute(projectId, {
+      stageId: stage._id, reason: 'work_quality', description: 'The plaster is cracking in several rooms already.',
+    }, { customerId: uid });
+    await disputes.resolveDispute(raised._id, { outcome: 'refunded_to_customer', resolutionNote: note });
+    await openEverywhere(projectId);
+    assert.deepEqual(await totals(projectId), [0, 300000]);
+    const next = await runStage(projectId, 1); // was refused before: too little seemed to be held
+    assert.equal(next.paid, 595000);
+    await openEverywhere(projectId);
+    assert.deepEqual(await totals(projectId), [665000, 300000]);
+    assert.equal((await projects.reconcileProjectMoney(projectId)).inSync, true);
+  });
+  await check('an interrupted payout is still put right, and old stages with no recorded amount count in full', async () => {
+    const projectId = await plainProject();
+    await runStage(projectId, 0);
+    await ConstructionProject.updateOne({ _id: projectId }, { $set: { releasedAmount: 0 } });
+    await openEverywhere(projectId);
+    assert.deepEqual(await totals(projectId), [285000, 0]);
+    await ProjectStage.updateOne({ projectId, sequence: 1 }, { $set: { releasedAmount: 0 } });
+    await openEverywhere(projectId);
+    assert.deepEqual(await totals(projectId), [300000, 0]);
+  });
+
   await check('contractor changed mid-project: the new one gets the same part', async () => {
     const id = await newRequest();
     await visit.sendContract(id, quoteBody(MIXED));
