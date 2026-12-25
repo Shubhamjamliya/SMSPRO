@@ -59,6 +59,7 @@ export default function AdminDisputeDetail() {
 
   const [outcome, setOutcome] = useState("");
   const [toContractor, setToContractor] = useState("");
+  const [toCompany, setToCompany] = useState("");
   const [resolutionNote, setResolutionNote] = useState("");
   const [confirming, setConfirming] = useState(false);
 
@@ -98,12 +99,17 @@ export default function AdminDisputeDetail() {
   const frozen = Number(dispute.frozenAmount) || 0;
   const isLive = ["open", "under_review"].includes(dispute.status);
 
+  // On a job with company material, part of the frozen money is the company's, never the contractor's.
+  const mixed = dispute.contractorFrozenAmount != null;
+  const contractorMost = mixed ? Number(dispute.contractorFrozenAmount) : frozen;
+  const companyMost = Math.round((frozen - contractorMost) * 100) / 100;
   const contractorShare = outcome === "split" ? Number(toContractor) || 0 : 0;
+  const companyShare = outcome === "split" && mixed ? Number(toCompany) || 0 : 0;
   const customerShare = outcome === "split"
-    ? Math.round((frozen - contractorShare) * 100) / 100
+    ? Math.round((frozen - contractorShare - companyShare) * 100) / 100
     : 0;
   const splitValid = outcome !== "split"
-    || (contractorShare >= 0 && contractorShare <= frozen);
+    || (contractorShare >= 0 && contractorShare <= contractorMost && companyShare >= 0 && companyShare <= companyMost);
   const canResolve = outcome && resolutionNote.trim().length >= 10 && splitValid
     && (outcome === "dismissed" || frozen > 0);
 
@@ -252,7 +258,7 @@ export default function AdminDisputeDetail() {
               <p className="mt-3 border-t border-gray-100 pt-3 text-xs text-gray-600">
                 Stage {stage.sequence}: <span className="font-medium">{stage.name}</span>
                 <br />
-                worth {fullMoney(stage.amount)} · currently {stage.status.replace(/_/g, " ")}
+                worth {fullMoney(stage.amount)}{mixed ? ` (contractor ${fullMoney(contractorMost)}, company material ${fullMoney(companyMost)})` : ""} · currently {stage.status.replace(/_/g, " ")}
               </p>
             )}
             {!stage && (
@@ -267,6 +273,7 @@ export default function AdminDisputeDetail() {
               <h2 className="text-sm font-semibold text-emerald-900">Resolved</h2>
               <p className="mt-1 text-xs text-emerald-800">
                 {fullMoney(dispute.amountToContractor)} to the contractor ·{" "}
+                {Number(dispute.amountToCompany) > 0 ? `${fullMoney(dispute.amountToCompany)} for company material · ` : ""}
                 {fullMoney(dispute.amountToCustomer)} returned
               </p>
               <p className="mt-2 text-xs leading-relaxed text-emerald-800">
@@ -328,16 +335,35 @@ export default function AdminDisputeDetail() {
                     inputMode="decimal"
                     value={toContractor}
                     onChange={(e) => setToContractor(e.target.value)}
-                    max={frozen}
+                    max={contractorMost}
                     min={0}
                     className="mt-1 w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500"
                   />
+                  {mixed ? (
+                    <>
+                      <label className="mt-2 block text-[11px] font-bold text-amber-900" htmlFor="split-company">
+                        Kept for company material
+                      </label>
+                      <input
+                        id="split-company"
+                        type="number"
+                        inputMode="decimal"
+                        value={toCompany}
+                        onChange={(e) => setToCompany(e.target.value)}
+                        max={companyMost}
+                        min={0}
+                        className="mt-1 w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500"
+                      />
+                    </>
+                  ) : null}
                   <p className="mt-2 text-[11px] font-semibold text-amber-900">
                     Customer gets back {fullMoney(customerShare)}
                   </p>
                   {!splitValid && (
                     <p className="mt-1 text-[11px] font-semibold text-rose-700">
-                      Must be between ₹0 and {fullMoney(frozen)}.
+                      {mixed
+                        ? `At most ${fullMoney(contractorMost)} to the contractor and ${fullMoney(companyMost)} for company material.`
+                        : `Must be between ₹0 and ${fullMoney(frozen)}.`}
                     </p>
                   )}
                 </div>
@@ -389,10 +415,11 @@ export default function AdminDisputeDetail() {
                 {outcome === "dismissed"
                   ? "No money will move. The stage returns to where it was and work continues."
                   : outcome === "released_to_contractor"
-                    ? `${fullMoney(frozen)} will be released to ${dispute.contractorId?.businessName}.`
+                    ? `${fullMoney(contractorMost)} will be released to ${dispute.contractorId?.businessName}.${mixed ? ` ${fullMoney(companyMost)} is kept for company material.` : ""}`
                     : outcome === "refunded_to_customer"
                       ? `${fullMoney(frozen)} will be returned to ${dispute.customerId?.name}.`
                       : `${fullMoney(contractorShare)} to ${dispute.contractorId?.businessName}, `
+                        + (mixed ? `${fullMoney(companyShare)} for company material, ` : "")
                         + `${fullMoney(customerShare)} back to ${dispute.customerId?.name}.`}
               </p>
               <p className="text-gray-500">
@@ -416,6 +443,7 @@ export default function AdminDisputeDetail() {
                     resolutionNote: resolutionNote.trim(),
                     amountToContractor: outcome === "split" ? contractorShare : undefined,
                     amountToCustomer: outcome === "split" ? customerShare : undefined,
+                    amountToCompany: outcome === "split" ? companyShare : undefined,
                   });
                   return r?.alreadyResolved
                     ? "This dispute had already been resolved."

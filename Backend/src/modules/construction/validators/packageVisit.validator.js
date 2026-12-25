@@ -61,6 +61,7 @@ const materialSchema = z.object({
   ),
   notes: text(300),
   floor: text(40),
+  suggestedSupplier: z.enum(['contractor', 'company', 'customer', '']).nullish().transform((x) => x || ''),
 });
 
 const reportSchema = z.object({
@@ -115,6 +116,8 @@ const lineItemSchema = z.object({
   group: text(80),
   costType: z.enum(['material', 'labour', 'composite', 'other']).optional().default('composite'),
   specification: text(200),
+  /** 'customer' lines are taken off the priced list on the server and never charged. */
+  suppliedBy: z.enum(['contractor', 'company', 'customer']).optional().default('contractor'),
   description: z.string({ required_error: 'Every line needs a description' }).trim().min(1, 'Every line needs a description').max(200),
   unit: text(40),
   quantity: z.coerce.number({ invalid_type_error: 'Enter a quantity' }).gt(0, 'Quantity must be more than zero').max(100000000, 'Quantity is too large'),

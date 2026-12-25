@@ -97,6 +97,23 @@ const constructionProjectSchema = new mongoose.Schema(
     /** Frozen at acceptance — the whole escrow invariant is measured against it. */
     agreedValue: { type: Number, required: true, min: 0 },
     currency: { type: String, default: 'INR' },
+    /**
+     * Only on a job where the company supplies material: how `agreedValue` divides between the
+     * contractor and that material, frozen from the quotation. Null = all of it is the contractor's.
+     */
+    contractorValue: { type: Number, default: null, min: 0 },
+    companyMaterialValue: { type: Number, default: null, min: 0 },
+    /** The part of `releasedAmount` that was company material rather than the contractor's. */
+    companyMaterialReleased: { type: Number, default: 0, min: 0 },
+    /** The office's material supply rules the quotation was made with. */
+    supply: {
+      type: new mongoose.Schema({
+        discountBearer: { type: String, default: 'shared' },
+        contractorSeesCompanyPrices: { type: Boolean, default: false },
+        commissionOnCompanyMaterial: { type: Boolean, default: false },
+      }, { _id: false }),
+      default: null,
+    },
 
     // ---------- Money (cache of wallet_hold_ledger) ----------
     holdId: { type: mongoose.Schema.Types.ObjectId, ref: 'WalletHold', default: null, index: true },

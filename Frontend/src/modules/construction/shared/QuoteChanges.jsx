@@ -1,4 +1,5 @@
 import { fullMoney } from "./format";
+import { SUPPLIER_LABEL } from "./supply";
 
 const show = (value, kind) => {
   if (value == null) return "—";
@@ -8,7 +9,7 @@ const show = (value, kind) => {
 };
 
 /** "4 t × ₹60,000" for one side of a changed line. */
-const lineText = (line) => `${line.quantity} ${line.unit} × ${fullMoney(line.rate)}${line.specification ? ` (${line.specification})` : ""}`;
+const lineText = (line) => `${line.quantity} ${line.unit}${line.rate == null ? "" : ` × ${fullMoney(line.rate)}`}${line.specification ? ` (${line.specification})` : ""}`;
 
 function Row({ label, from, to }) {
   return (
@@ -46,10 +47,13 @@ export default function QuoteChanges({ changes, className = "" }) {
           <Row key={`c${i}`} label={c.description} from={lineText(c.from)} to={lineText(c.to)} />
         ))}
         {lines.added.map((l, i) => (
-          <li key={`a${i}`}><span className="font-semibold text-emerald-700">Added:</span> {l.description} · {lineText(l)} = {fullMoney(l.amount)}</li>
+          <li key={`a${i}`}><span className="font-semibold text-emerald-700">Added:</span> {l.description} · {lineText(l)}{l.amount == null ? "" : ` = ${fullMoney(l.amount)}`}</li>
         ))}
         {lines.removed.map((l, i) => (
-          <li key={`r${i}`}><span className="font-semibold text-red-700">Removed:</span> {l.description} · {fullMoney(l.amount)}</li>
+          <li key={`r${i}`}><span className="font-semibold text-red-700">Removed:</span> {l.description}{l.amount == null ? "" : ` · ${fullMoney(l.amount)}`}</li>
+        ))}
+        {(lines.supplier || []).map((s, i) => (
+          <Row key={`s${i}`} label={`Who supplies ${s.description}`} from={SUPPLIER_LABEL[s.from]} to={SUPPLIER_LABEL[s.to]} />
         ))}
         {fields.map((f) => (
           <Row key={f.label} label={f.label} from={show(f.from, f.kind)} to={show(f.to, f.kind)} />

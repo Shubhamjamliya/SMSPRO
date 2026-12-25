@@ -186,8 +186,11 @@ function DisputeCard({ dispute, side, api, onChanged, onError }) {
           </p>
           {dispute.outcome !== "dismissed" && (
             <p className="mt-0.5 text-[10.5px] text-emerald-800">
-              {fullMoney(dispute.amountToContractor)} to the contractor ·{" "}
-              {fullMoney(dispute.amountToCustomer)} returned
+              {/* A null side is one this reader is not told about (a job with company material). */}
+              {[
+                dispute.amountToContractor == null ? null : `${fullMoney(dispute.amountToContractor)} to the contractor`,
+                dispute.amountToCustomer == null ? null : `${fullMoney(dispute.amountToCustomer)} returned`,
+              ].filter(Boolean).join(" · ")}
             </p>
           )}
           {dispute.resolutionNote && (

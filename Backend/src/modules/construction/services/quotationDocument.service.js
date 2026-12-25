@@ -90,8 +90,9 @@ export const renderQuotationPdf = (request, contractor) => new Promise((resolve,
       const y = doc.y;
       doc.font('Helvetica').fontSize(9).fillColor('#111').text(l.description, colX.desc, y, { width: 265 });
       const afterDesc = doc.y;
-      if (l.specification) {
-        doc.font('Helvetica').fontSize(8).fillColor('#777').text(l.specification, colX.desc, afterDesc, { width: 265 });
+      const small = [l.specification, l.suppliedBy === 'company' ? 'Supplied by the company' : ''].filter(Boolean).join(' | ');
+      if (small) {
+        doc.font('Helvetica').fontSize(8).fillColor('#777').text(small, colX.desc, afterDesc, { width: 265 });
       }
       const bottom = doc.y;
       doc.font('Helvetica').fontSize(9).fillColor('#111')
@@ -102,6 +103,15 @@ export const renderQuotationPdf = (request, contractor) => new Promise((resolve,
       doc.y = bottom + 3;
     });
   });
+
+  if (c.customerMaterials?.length) {
+    heading('You will buy (not part of this price)');
+    doc.font('Helvetica').fontSize(9.5).fillColor('#222');
+    c.customerMaterials.forEach((m) => {
+      ensure(30);
+      doc.text(`• ${m.description}${m.specification ? ` (${m.specification})` : ''} - ${qty(m.quantity)} ${m.unit || ''}`, L, doc.y, { width: W });
+    });
+  }
 
   // ---- totals
   heading('Summary');
@@ -122,7 +132,7 @@ export const renderQuotationPdf = (request, contractor) => new Promise((resolve,
   }
 
   heading('Terms and conditions');
-  doc.font('Helvetica').fontSize(9).fillColor('#222').text(c.terms || '', L, doc.y, { width: W });
+  doc.font('Helvetica').fontSize(9).fillColor('#222').text([c.terms, c.supplyTerms].filter(Boolean).join('\n'), L, doc.y, { width: W });
   doc.moveDown(1.2).font('Helvetica-Oblique').fontSize(8).fillColor('#888')
     .text('This quotation is valid until the date above. Accepting it in the app confirms the price, scope, payment schedule and terms.', L, doc.y, { width: W });
   doc.end();

@@ -14,7 +14,7 @@ const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
  */
 export const recordLedgerEntry = async ({
   projectId, stageId = null, category, direction, method, amount,
-  commissionAmount = 0, retainedAmount = 0, payee = null, reference, reason = '',
+  commissionAmount = 0, retainedAmount = 0, companyMaterialAmount = 0, payee = null, reference, reason = '',
   source = null, performedBy = null, meta = null,
 }) => {
   const value = round2(amount);
@@ -30,6 +30,7 @@ export const recordLedgerEntry = async ({
       amount: value,
       commissionAmount: round2(commissionAmount),
       retainedAmount: round2(retainedAmount),
+      companyMaterialAmount: round2(companyMaterialAmount),
       payee: payee ? { entityType: payee.entityType, entityId: payee.entityId } : undefined,
       reference,
       reason,

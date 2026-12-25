@@ -61,6 +61,8 @@ const projectStageSchema = new mongoose.Schema(
     percentage: { type: Number, required: true, min: 0, max: 100 },
     /** Frozen from agreedValue × percentage at project creation. */
     amount: { type: Number, required: true, min: 0 },
+    /** The contractor's part of `amount`. Null = all of it (no company material on the job). */
+    contractorAmount: { type: Number, default: null, min: 0 },
 
     targetDate: { type: Date, default: null, index: true },
 
@@ -88,6 +90,8 @@ const projectStageSchema = new mongoose.Schema(
     /** Idempotency key for the escrow release. Stable per stage, by design. */
     releaseReference: { type: String, trim: true, default: '' },
     releasedAmount: { type: Number, default: 0, min: 0 },
+    /** The part of `releasedAmount` the company kept for material it supplied. */
+    companyMaterialAmount: { type: Number, default: 0, min: 0 },
     /**
      * The office pays the contractor by hand (bank / UPI / cash) once a stage is approved.
      * `releasedAt` is when the admin marked it paid; these say how and against which

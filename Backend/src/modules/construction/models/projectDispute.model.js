@@ -121,6 +121,8 @@ const projectDisputeSchema = new mongoose.Schema(
      * changed in between, the number support decided on must not move under them.
      */
     frozenAmount: { type: Number, default: 0, min: 0 },
+    /** The contractor's part of `frozenAmount`. Null = all of it (no company material on the job). */
+    contractorFrozenAmount: { type: Number, default: null, min: 0 },
     /** Where the stage was before the freeze, so dismissal can put it back exactly. */
     preDisputeStatus: { type: String, default: '', trim: true },
 
@@ -130,6 +132,8 @@ const projectDisputeSchema = new mongoose.Schema(
     /** For `split`: how the frozen amount was divided. Must sum to frozenAmount. */
     amountToContractor: { type: Number, default: 0, min: 0 },
     amountToCustomer: { type: Number, default: 0, min: 0 },
+    /** Kept by the company for material it supplied. */
+    amountToCompany: { type: Number, default: 0, min: 0 },
     resolvedAt: { type: Date, default: null },
     resolvedBy: { type: actionPerformerSchema, default: null },
     /** Idempotency key for whatever escrow movement the resolution caused. */
@@ -180,7 +184,7 @@ projectDisputeSchema.pre('validate', function guardSplit(next) {
   if (this.outcome !== 'split') return next();
 
   const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
-  const total = round2(round2(this.amountToContractor) + round2(this.amountToCustomer));
+  const total = round2(round2(this.amountToContractor) + round2(this.amountToCustomer) + round2(this.amountToCompany));
   if (total !== round2(this.frozenAmount)) {
     return next(new Error(
       `A split must account for the whole frozen amount: `

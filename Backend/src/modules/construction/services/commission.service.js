@@ -1,5 +1,6 @@
 import { ValidationError } from '../../../core/auth/errors.js';
 import { getSettings, updateSettings } from './settings.service.js';
+import { contractorAmountOf, contractorValueOf } from '../utils/supplySplit.js';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -30,17 +31,22 @@ export const resolveCommissionRule = (settings, segment) => {
  * Commission on one stage, taken from the contractor's payout.
  *   percentage — a share of the stage amount
  *   fixed      — a flat amount for the whole project, spread across stages by their size
+ *
+ * On a job with company material it is worked out on the contractor's part only, unless the
+ * quotation was made with "count company material" switched on.
  */
 export const stageCommission = (project, stage) => {
   const rule = project.commission || {};
   const value = Number(rule.value) || 0;
-  const amount = Number(stage.amount) || 0;
+  const wholeStage = project.supply?.commissionOnCompanyMaterial === true;
+  const amount = wholeStage ? Number(stage.amount) || 0 : contractorAmountOf(stage);
+  const jobValue = wholeStage ? Number(project.agreedValue) || 0 : contractorValueOf(project);
   // Commission is on what the contractor earns, not on the GST collected inside the stage amount.
   const taxRatio = Number(project.taxRatio) || 0;
   const earned = round2(amount * (1 - taxRatio));
   if (rule.model === 'percentage') return round2((earned * value) / 100);
-  if (rule.model === 'fixed' && Number(project.agreedValue) > 0) {
-    return round2((value * amount) / Number(project.agreedValue));
+  if (rule.model === 'fixed' && jobValue > 0) {
+    return round2((value * amount) / jobValue);
   }
   return 0;
 };

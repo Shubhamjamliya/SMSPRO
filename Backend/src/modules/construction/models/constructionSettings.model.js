@@ -288,6 +288,49 @@ const constructionSettingsSchema = new mongoose.Schema(
       },
     },
 
+    // ---------- Material supply (who buys the material: contractor, company or customer) ----------
+    materialSupply: {
+      /** Per kind of project. A project type with no rule is contractor-supplied, as every job was before. */
+      rules: {
+        type: [{
+          segment: { type: String, enum: ['residential', 'commercial', 'budget_service'], required: true },
+          companyEnabled: { type: Boolean, default: false },
+          customerEnabled: { type: Boolean, default: false },
+          defaultSupplier: { type: String, enum: ['contractor', 'company', 'customer'], default: 'contractor' },
+          _id: false,
+        }],
+        default: [],
+      },
+      /** May the contractor suggest who supplies each material in the site report? */
+      contractorSuggestions: { type: Boolean, default: true },
+      /** Money: who carries the discount on a job with company material. 'shared' = in proportion. */
+      discountBearer: { type: String, enum: ['shared', 'company'], default: 'shared' },
+      /** Money: does the contractor see what the customer pays for company material? */
+      contractorSeesCompanyPrices: { type: Boolean, default: false },
+      /** Money: is the contractor's commission also counted on company material? */
+      commissionOnCompanyMaterial: { type: Boolean, default: false },
+      /** Printed after a quotation's own terms, for each kind of supply the quotation uses. Empty = nothing added. */
+      terms: {
+        contractor: { type: String, default: '', trim: true, maxlength: 2000 },
+        company: {
+          type: String,
+          default:
+            'Materials marked as supplied by the company are bought and delivered by the company. '
+            + 'The contractor checks them on arrival and is responsible for waste or damage on site.',
+          trim: true,
+          maxlength: 2000,
+        },
+        customer: {
+          type: String,
+          default:
+            'Materials listed as bought by the customer are not part of this price. '
+            + 'The customer has them on site when they are needed; a delay may move the completion date.',
+          trim: true,
+          maxlength: 2000,
+        },
+      },
+    },
+
     // ---------- Documents (BRD C19 · Q16) ----------
     documentTypes: {
       type: [String],

@@ -234,6 +234,9 @@ export default function PaymentControl({ section = "contractor" }) {
                       {Number(st.commissionAmount) > 0 || Number(st.retainedAmount) > 0
                         ? `${fullMoney(st.commissionAmount || 0)} / ${fullMoney(st.retainedAmount || 0)}`
                         : "—"}
+                      {Number(st.companyMaterial) > 0 ? (
+                        <span className="block text-[10px]">+ {fullMoney(st.companyMaterial)} company material</span>
+                      ) : null}
                     </Right>,
                     <span key="d" className="text-xs text-gray-500">{shortDate(st.approvedAt)}</span>,
                     <div key="x" className="text-right">
@@ -375,6 +378,9 @@ export default function PaymentControl({ section = "contractor" }) {
                     r.contractorId?.businessName || "—",
                     <Right key="a" tone="font-semibold text-emerald-700">
                       {fullMoney(r.releasedAmount)}
+                      {Number(r.companyMaterialAmount) > 0 ? (
+                        <span className="block text-[10px] font-medium text-gray-500">includes {fullMoney(r.companyMaterialAmount)} company material</span>
+                      ) : null}
                     </Right>,
                     <Right key="t" tone="text-gray-500">
                       {Number(r.retainedAmount) > 0 ? fullMoney(r.retainedAmount) : "—"}

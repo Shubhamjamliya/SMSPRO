@@ -221,6 +221,7 @@ export const adminResolveDisputeController = wrap(async (req, res) => {
     resolutionNote: req.body?.resolutionNote,
     amountToContractor: req.body?.amountToContractor,
     amountToCustomer: req.body?.amountToCustomer,
+    amountToCompany: req.body?.amountToCompany,
     reqUser: req.user,
   });
   return sendResponse(

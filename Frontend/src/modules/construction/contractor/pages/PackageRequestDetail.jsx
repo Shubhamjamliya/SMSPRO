@@ -355,7 +355,9 @@ export default function PackageRequestDetail() {
     // Half-typed empty rows are dropped rather than failing the save.
     materials: form.materials
       .filter((m) => m.description.trim())
-      .map(({ itemId, description, unit, quantity, notes, floor }) => ({ itemId, description, unit, quantity, notes, floor: floor || "" })),
+      .map(({ itemId, description, unit, quantity, notes, floor, suggestedSupplier }) => ({
+        itemId, description, unit, quantity, notes, floor: floor || "", suggestedSupplier: suggestedSupplier || "",
+      })),
   });
 
   const saveDraft = () => run("draft", async () => {
@@ -801,6 +803,7 @@ export default function PackageRequestDetail() {
                     }}
                     floorsPlanned={form.floorsPlanned}
                     options={materialOptions}
+                    suppliers={request.reportOptions?.suppliers || []}
                     locked={locked}
                     showQtyErrors={showQtyErrors}
                   />
@@ -836,7 +839,7 @@ export default function PackageRequestDetail() {
               {request.contract ? (
                 <>
                   <p className="mt-1.5 text-[13px] text-gray-600">
-                    {request.contract.number} · {fullMoney(request.contract.price)} —{" "}
+                    {request.contract.number} · {request.contract.companySupplies ? "Your part " : ""}{fullMoney(request.contract.yourPart ?? request.contract.price)} —{" "}
                     <span className="font-semibold text-gray-900">
                       {{ pending_contractor: "waiting for your confirmation", sent: "waiting for the customer", accepted: "accepted by the customer", rejected: "declined by the customer", cancelled: "cancelled by the office" }[request.contract.status]}
                     </span>
@@ -848,6 +851,15 @@ export default function PackageRequestDetail() {
                       <p className="mt-1 text-[12px] leading-relaxed text-amber-800">
                         The customer sees this quotation only after you confirm. Your site visit fee is refunded once they accept.
                       </p>
+                      {request.contract.companySupplies ? (
+                        <div className="mt-2.5 rounded-lg bg-white p-3">
+                          <p className="text-[12px] text-gray-600">Your part of the job</p>
+                          <p className="text-[20px] font-bold tabular-nums text-gray-900">{fullMoney(request.contract.yourPart)}</p>
+                          <p className="mt-0.5 text-[12px] leading-relaxed text-gray-600">
+                            Before commission and retention. The company buys and delivers the items marked below, so you are not paid for them.
+                          </p>
+                        </div>
+                      ) : null}
                       <QuoteChanges changes={request.contract.changes} className="mt-2.5 bg-white" />
                       <dl className="mt-2.5 space-y-2 text-[12px] text-gray-700">
                         {request.contract.durationDays ? <div><dt className="inline font-semibold">Duration: </dt><dd className="inline">{request.contract.durationDays} days</dd></div> : null}
@@ -859,24 +871,36 @@ export default function PackageRequestDetail() {
                             <dt className="font-semibold">Items</dt>
                             {request.contract.lineItems.map((line, index) => (
                               <dd key={index} className="flex justify-between gap-3">
-                                <span>{line.description} · {line.quantity} {line.unit}</span>
-                                <span className="shrink-0 tabular-nums">{fullMoney(line.amount)}</span>
+                                <span>
+                                  {line.description} · {line.quantity} {line.unit}
+                                  {line.suppliedBy === "company" ? <span className="block font-semibold text-sky-700">Supplied by the company</span> : null}
+                                </span>
+                                {line.amount == null ? null : <span className="shrink-0 tabular-nums">{fullMoney(line.amount)}</span>}
                               </dd>
+                            ))}
+                          </div>
+                        ) : null}
+                        {request.contract.customerMaterials?.length ? (
+                          <div>
+                            <dt className="font-semibold">The customer buys</dt>
+                            {request.contract.customerMaterials.map((line, index) => (
+                              <dd key={index}>{line.description} · {line.quantity} {line.unit}</dd>
                             ))}
                           </div>
                         ) : null}
                         {request.contract.stages?.length ? (
                           <div>
-                            <dt className="font-semibold">Payment stages</dt>
+                            <dt className="font-semibold">{request.contract.companySupplies ? "Payment stages (your part)" : "Payment stages"}</dt>
                             {request.contract.stages.map((s, index) => (
                               <dd key={index} className="flex justify-between gap-3">
                                 <span>{s.name} ({s.percentage}%)</span>
-                                <span className="shrink-0 tabular-nums">{fullMoney(s.amount)}</span>
+                                <span className="shrink-0 tabular-nums">{fullMoney(s.yourPart ?? s.amount)}</span>
                               </dd>
                             ))}
                           </div>
                         ) : null}
                         {request.contract.terms ? <div><dt className="font-semibold">Terms</dt><dd className="whitespace-pre-wrap">{request.contract.terms}</dd></div> : null}
+                        {request.contract.supplyTerms ? <div><dt className="font-semibold">Material supply</dt><dd className="whitespace-pre-wrap">{request.contract.supplyTerms}</dd></div> : null}
                       </dl>
                       <div className="mt-2.5 flex gap-2">
                         <button

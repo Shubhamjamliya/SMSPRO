@@ -385,6 +385,9 @@ const constructionAdminApi = {
     const response = await axiosInstance.patch(`${BASE}/settings`, patch);
     return unwrap(response)?.settings;
   },
+  /** Discount, commission and price-view rules: a separate route because they need the payments permission. */
+  updateMaterialSupplyMoney: async (patch) =>
+    unwrap(await axiosInstance.patch(`${BASE}/material-supply/money`, patch))?.materialSupply,
 };
 
 export default constructionAdminApi;

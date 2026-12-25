@@ -308,6 +308,12 @@ export const notifyDisputeRaised = async (project, dispute, raisedBy) => {
     ? ` ₹${frozen.toLocaleString('en-IN')} is held while we review it.`
     : '';
 
+  // On a job with company material the contractor is told only about their own part.
+  const own = dispute.contractorFrozenAmount;
+  const contractorText = own == null
+    ? frozenText
+    : (own > 0 ? ` ₹${Number(own).toLocaleString('en-IN')} is held while we review it.` : '');
+
   await Promise.all([
     notify({
       ownerType: 'USER',
@@ -326,8 +332,8 @@ export const notifyDisputeRaised = async (project, dispute, raisedBy) => {
       source: 'PROJECT_STATUS',
       title: raisedBy === 'CONTRACTOR' ? 'Your dispute was recorded' : 'A dispute was raised on your project',
       message: raisedBy === 'CONTRACTOR'
-        ? `Dispute ${dispute.disputeNumber} is with our team.${frozenText}`
-        : `The customer raised dispute ${dispute.disputeNumber}.${frozenText}`,
+        ? `Dispute ${dispute.disputeNumber} is with our team.${contractorText}`
+        : `The customer raised dispute ${dispute.disputeNumber}.${contractorText}`,
       link: `/contractor/projects/${project._id}/disputes/${dispute._id}`,
       metadata: { projectId: String(project._id), disputeId: String(dispute._id) },
     }),
@@ -344,13 +350,22 @@ export const notifyDisputeResolved = async (project, dispute) => {
     : `₹${toContractor.toLocaleString('en-IN')} released to the contractor, `
       + `₹${toCustomer.toLocaleString('en-IN')} returned to the customer.`;
 
+  const own = dispute.contractorFrozenAmount != null;
+  const contractorSummary = own && dispute.outcome !== 'dismissed'
+    ? `₹${toContractor.toLocaleString('en-IN')} released to you.`
+    : summary;
+  // The customer is told what comes back to them, not how the rest is shared.
+  const customerSummary = own && dispute.outcome !== 'dismissed'
+    ? `₹${toCustomer.toLocaleString('en-IN')} returned to you. The rest was released for the work and material.`
+    : summary;
+
   await Promise.all([
     notify({
       ownerType: 'USER',
       ownerId: project.customerId,
       source: 'PROJECT_STATUS',
       title: `Dispute ${dispute.disputeNumber} resolved`,
-      message: summary,
+      message: customerSummary,
       link: `${customerProjectBase(project)}/disputes/${dispute._id}`,
       metadata: { projectId: String(project._id), disputeId: String(dispute._id), outcome: dispute.outcome },
     }),
@@ -359,7 +374,7 @@ export const notifyDisputeResolved = async (project, dispute) => {
       ownerId: project.contractorId,
       source: 'PROJECT_STATUS',
       title: `Dispute ${dispute.disputeNumber} resolved`,
-      message: summary,
+      message: contractorSummary,
       link: `/contractor/projects/${project._id}/disputes/${dispute._id}`,
       metadata: { projectId: String(project._id), disputeId: String(dispute._id), outcome: dispute.outcome },
     }),

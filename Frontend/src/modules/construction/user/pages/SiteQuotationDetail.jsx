@@ -200,11 +200,29 @@ export default function SiteQuotationDetail() {
                           <span className="block text-[12px] text-slate-500">
                             {line.quantity} {line.unit} × {fullMoney(line.rate)}
                           </span>
+                          {line.suppliedBy === "company" ? <span className="block text-[12px] font-bold text-sky-700">Supplied by us</span> : null}
                         </span>
                         <span className="shrink-0 font-bold tabular-nums text-slate-900">{fullMoney(line.amount)}</span>
                       </div>
                     ))}
                   </div>
+                </div>
+              ))}
+            </div>
+          </Block>
+        ) : null}
+
+        {contract.customerMaterials?.length ? (
+          <Block title="You will buy">
+            <p className="text-[13px] text-slate-600">These are not part of the price. Please have them on site when they are needed.</p>
+            <div className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200">
+              {contract.customerMaterials.map((m, i) => (
+                <div key={i} className="flex items-start justify-between gap-3 px-3 py-2 text-[13px]">
+                  <span className="min-w-0 text-slate-800">
+                    {m.description}
+                    {m.specification ? <span className="ml-1 text-slate-500">({m.specification})</span> : null}
+                  </span>
+                  <span className="shrink-0 font-bold text-slate-900">{m.quantity} {m.unit}</span>
                 </div>
               ))}
             </div>
@@ -243,7 +261,7 @@ export default function SiteQuotationDetail() {
                 <Row key={i} label={`${i + 1}. ${st.name}${st.isAdvance ? " (advance)" : ""} · ${st.percentage}%`}>{fullMoney(st.amount)}</Row>
               ))}
             </div>
-            <p className="mt-2 text-[12px] text-slate-500">The advance starts the work. The rest is paid to the contractor stage by stage, only after you approve each one.</p>
+            <p className="mt-2 text-[12px] text-slate-500">The advance starts the work. The rest is released stage by stage, only after you approve each one.</p>
           </Block>
         ) : null}
 
@@ -263,7 +281,7 @@ export default function SiteQuotationDetail() {
         <QuoteScope inclusions={contract.inclusions} exclusions={contract.exclusions} className="rounded-xl border border-slate-200 bg-white p-4" />
 
         <Block title="Terms">
-          <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-slate-700">{contract.terms}</p>
+          <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-slate-700">{[contract.terms, contract.supplyTerms].filter(Boolean).join("\n")}</p>
         </Block>
 
         {report && !amc ? (

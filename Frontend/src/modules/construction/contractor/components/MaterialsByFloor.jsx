@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import MaterialPicker from "./MaterialPicker";
+import { SUPPLIER_LABEL } from "../../shared/supply";
 
 const WHOLE = "";
 const WHOLE_LABEL = "Whole building";
@@ -23,8 +24,9 @@ const inputClass =
  *
  *   materials  the flat list; each row has a `floor` ("" = whole building)
  *   onChange   (updater) => void   updater receives the list and returns the new one
+ *   suppliers  who may supply on this job; empty = the question is not asked
  */
-export default function MaterialsByFloor({ materials, onChange, floorsPlanned, options, locked, showQtyErrors }) {
+export default function MaterialsByFloor({ materials, onChange, floorsPlanned, options, suppliers = [], locked, showQtyErrors }) {
   const names = floorNames(floorsPlanned);
   const [added, setAdded] = useState(["Ground floor"]);
   const [open, setOpen] = useState("Ground floor");
@@ -95,6 +97,7 @@ export default function MaterialsByFloor({ materials, onChange, floorsPlanned, o
                     <MaterialRow
                       key={index}
                       m={m}
+                      suppliers={suppliers}
                       locked={locked}
                       qtyMissing={showQtyErrors && !(Number(m.quantity) > 0)}
                       onPatch={(patch) => onChange((list) => list.map((row, j) => (j === index ? { ...row, ...patch } : row)))}
@@ -160,7 +163,7 @@ export default function MaterialsByFloor({ materials, onChange, floorsPlanned, o
   );
 }
 
-function MaterialRow({ m, locked, qtyMissing, onPatch, onRemove }) {
+function MaterialRow({ m, suppliers, locked, qtyMissing, onPatch, onRemove }) {
   const picked = Boolean(m.itemId);
   const noteOpen = m.notes || m.noteOpen;
   return (
@@ -195,6 +198,26 @@ function MaterialRow({ m, locked, qtyMissing, onPatch, onRemove }) {
         )}
         {qtyMissing ? <span className="text-[12px] font-semibold text-red-600">Enter a quantity</span> : null}
       </div>
+      {suppliers.length ? (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="text-[12px] text-gray-500">Who should supply it? (optional)</span>
+          {suppliers.map((value) => {
+            const on = m.suggestedSupplier === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                disabled={locked}
+                aria-pressed={on}
+                onClick={() => onPatch({ suggestedSupplier: on ? "" : value })}
+                className={`rounded-full border px-2.5 py-1 text-[12px] font-semibold ${on ? "border-orange-500 bg-orange-50 text-orange-700" : "border-gray-300 bg-white text-gray-600"}`}
+              >
+                {SUPPLIER_LABEL[value]}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
       {noteOpen ? (
         <input className={`${inputClass} mt-2`} placeholder="Note, e.g. teak, polished finish" maxLength={300} disabled={locked}
           value={m.notes || ""} onChange={(e) => onPatch({ notes: e.target.value })} />

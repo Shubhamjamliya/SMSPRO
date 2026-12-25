@@ -58,6 +58,8 @@ const paymentLedgerSchema = new mongoose.Schema(
     /** Only meaningful on a payout row — what the platform kept and what stayed held back. */
     commissionAmount: { type: Number, default: 0, min: 0 },
     retainedAmount: { type: Number, default: 0, min: 0 },
+    /** The part of `amount` the company kept for material it supplied. */
+    companyMaterialAmount: { type: Number, default: 0, min: 0 },
 
     /** Who the money went to, on an 'out' row. Empty on an 'in' row — it enters the pool, not a person. */
     payee: {

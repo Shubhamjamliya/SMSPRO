@@ -123,6 +123,7 @@ import {
   updateSettingsController,
   getPublicSettingsController,
   getCommissionRulesController,
+  setMaterialSupplyMoneyController,
   setCommissionRulesController,
   devDataSummaryController,
   clearAllDataController,
@@ -875,6 +876,13 @@ router.put(
   checkPermission('construction::payments', 'edit'),
   requireModuleEnabled,
   setCommissionRulesController,
+);
+router.patch(
+  '/admin/material-supply/money',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  requireModuleEnabled,
+  setMaterialSupplyMoneyController,
 );
 router.get(
   '/admin/dev/summary',

@@ -1,5 +1,6 @@
 import { getRoadRoute } from '../../../core/location/location.service.js';
 import { diffQuotes } from '../utils/quoteChanges.js';
+import { contractorSideOf } from '../utils/supplySplit.js';
 import { pinOfRequest } from '../utils/location.js';
 import crypto from 'node:crypto';
 import { ValidationError } from '../../../core/auth/errors.js';
@@ -11,7 +12,10 @@ import { PackageRequest, MAX_OTP_ATTEMPTS } from '../models/packageRequest.model
 import { ConstructionProject } from '../models/constructionProject.model.js';
 import { notify, notifyAdmins } from './notify.service.js';
 import { getSettings } from './settings.service.js';
-import { buildItemisedQuotation, getQuotationSettings, listQuoteItems } from './quotation.service.js';
+import { getSupplyConfig } from './materialSupply.service.js';
+import {
+  buildItemisedQuotation, getQuotationSettings, listQuoteItems, supplyTermsFor,
+} from './quotation.service.js';
 import {
   adminRequestsLink,
   customerVisitLink,
@@ -94,10 +98,23 @@ const tell = (payload) => notify({ source: 'NEW_LEAD', ...payload }).catch(() =>
 
 const reportView = (report) => (report ? { ...report } : null);
 
+/**
+ * What changed since the last revision, from the contractor's side. The stored comparison is the
+ * customer's (their totals, every price), so with company material it is worked out again.
+ */
+const contractorChanges = (contract) => {
+  if (!contract?.changesFromPrevious) return null;
+  const previous = contract.history?.[contract.history.length - 1];
+  if (contract.contractorValue == null && previous?.contractorValue == null) return contract.changesFromPrevious;
+  return diffQuotes(contractorSideOf(previous), contractorSideOf(contract));
+};
+
 /** One request as its contractor sees it, with the visit and quotation state. Assumes it is theirs. */
 const contractorDetailView = (request, contractorId, prospectiveFee = 0) => {
   const view = toContractorView(request, contractorId, new Date(), prospectiveFee);
   if (!view.assignedToMe) return { ...view, visit: null, contract: null };
+  // On a job with company material this is their part of the money, not the customer's total.
+  const contract = contractorSideOf(request.contract);
 
   return {
     ...view,
@@ -112,30 +129,38 @@ const contractorDetailView = (request, contractorId, prospectiveFee = 0) => {
       otpAttemptsLeft: Math.max(0, MAX_OTP_ATTEMPTS - (request.visit?.otp?.attempts || 0)),
       report: reportView(request.visit?.report),
     },
-    contract: request.contract?.status && request.contract.status !== 'none'
+    contract: contract?.status && contract.status !== 'none'
       ? {
-        status: request.contract.status,
-        number: request.contract.number,
-        price: request.contract.price,
-        advanceAmount: request.contract.advanceAmount || 0,
-        durationDays: request.contract.durationDays ?? null,
-        revision: request.contract.revision,
-        scope: request.contract.scope || '',
-        inclusions: request.contract.inclusions || [],
-        exclusions: request.contract.exclusions || [],
-        terms: request.contract.terms || '',
-        lineItems: (request.contract.lineItems || []).map(({ outOfBand, itemId, ...line }) => line),
-        stages: request.contract.stages || [],
-        changes: request.contract.changesFromPrevious || null,
-        sentAt: request.contract.sentAt,
-        validUntil: request.contract.validUntil || null,
-        respondedAt: request.contract.respondedAt,
+        status: contract.status,
+        number: contract.number,
+        price: contract.price,
+        advanceAmount: contract.advanceAmount || 0,
+        durationDays: contract.durationDays ?? null,
+        revision: contract.revision,
+        scope: contract.scope || '',
+        inclusions: contract.inclusions || [],
+        exclusions: contract.exclusions || [],
+        terms: contract.terms || '',
+        lineItems: (contract.lineItems || []).map(({ outOfBand, itemId, ...line }) => line),
+        customerMaterials: (contract.customerMaterials || []).map(({ itemId, ...line }) => line),
+        supplyTerms: contract.supplyTerms || '',
+        /** True = `price` and the stage amounts are the contractor's part; the company buys the rest. */
+        companySupplies: contract.contractorValue != null,
+        yourPart: contract.contractorValue ?? contract.price,
+        stages: (contract.stages || []).map(({ contractorAmount, ...stage }) => ({
+          ...stage,
+          yourPart: contractorAmount ?? stage.amount,
+        })),
+        changes: contractorChanges(request.contract),
+        sentAt: contract.sentAt,
+        validUntil: contract.validUntil || null,
+        respondedAt: contract.respondedAt,
         // The contractor's own half of the handshake — see `respond()`/`confirmContractByContractor`.
-        contractorConfirmation: request.contract.contractorConfirmation
+        contractorConfirmation: contract.contractorConfirmation
           ? {
-            status: request.contract.contractorConfirmation.status,
-            respondedAt: request.contract.contractorConfirmation.respondedAt || null,
-            declineNote: request.contract.contractorConfirmation.declineNote || '',
+            status: contract.contractorConfirmation.status,
+            respondedAt: contract.contractorConfirmation.respondedAt || null,
+            declineNote: contract.contractorConfirmation.declineNote || '',
           }
           : null,
       }
@@ -150,12 +175,15 @@ export const getContractorRequestDetail = async (contractorId, requestId) => {
   if (!request || !mine) throw new ValidationError('This request is not available to you');
   const { amount: prospectiveFee } = await getAcceptanceFeeConfig();
   const settings = await getSettings();
+  const supply = await getSupplyConfig(request.package?.segment || '');
   return {
     ...contractorDetailView(request, contractorId, prospectiveFee),
     // The admin-set quick-pick choices for the report form.
     reportOptions: {
       siteConditions: settings.siteReport?.siteConditionOptions || [],
       durations: settings.siteReport?.durationOptions || [],
+      // Empty = the choice is not offered: nothing to choose from, or the office switched it off.
+      suppliers: supply.contractorSuggestions && supply.allowed.length > 1 ? supply.allowed : [],
     },
   };
 };
@@ -368,12 +396,18 @@ export const confirmArrival = async (contractorId, requestId, { otp, location } 
  * change underneath them.
  */
 export const saveVisitReport = async (contractorId, requestId, { report, submit }) => {
-  if (isCancelled(await ownRequest(contractorId, requestId, 'status payment'))) {
-    throw new ValidationError(CANCELLED);
-  }
+  const own = await ownRequest(contractorId, requestId, 'status payment package.segment');
+  if (isCancelled(own)) throw new ValidationError(CANCELLED);
+  // A suggestion the office has since switched off is dropped rather than failing the report.
+  const supply = await getSupplyConfig(own.package?.segment || '');
+  const offered = supply.contractorSuggestions ? supply.allowed : [];
+  const materials = (report.materials || []).map((m) => ({
+    ...m,
+    suggestedSupplier: offered.includes(m.suggestedSupplier) ? m.suggestedSupplier : '',
+  }));
   const now = new Date();
   const set = Object.fromEntries(
-    Object.entries({ ...report, status: submit ? 'submitted' : 'draft', savedAt: now })
+    Object.entries({ ...report, materials, status: submit ? 'submitted' : 'draft', savedAt: now })
       .map(([k, v]) => [`visit.report.${k}`, v]),
   );
   if (submit) {
@@ -440,7 +474,10 @@ const contractView = (contract) => (
       contingencyAmount: contract.contingencyAmount || 0,
       gstPercent: contract.gstPercent || 0,
       gstAmount: contract.gstAmount || 0,
-      stages: contract.stages || [],
+      // How the money is shared with the contractor is not the customer's business.
+      stages: (contract.stages || []).map(({ contractorAmount, ...stage }) => stage),
+      customerMaterials: (contract.customerMaterials || []).map(({ itemId, ...line }) => line),
+      supplyTerms: contract.supplyTerms || '',
       changes: contract.changesFromPrevious || null,
       advanceAmount: contract.advanceAmount || 0,
       durationDays: contract.durationDays,
@@ -637,6 +674,11 @@ const revisionSnapshot = (contract) => ({
   gstPercent: contract.gstPercent ?? null,
   inclusions: contract.inclusions || [],
   exclusions: contract.exclusions || [],
+  contractorValue: contract.contractorValue ?? null,
+  companyMaterialValue: contract.companyMaterialValue ?? null,
+  supply: contract.supply || null,
+  customerMaterials: contract.customerMaterials || [],
+  supplyTerms: contract.supplyTerms || '',
 });
 
 /** The customer's "your quotation is ready" notice, saying how it moved if they saw an earlier one. */
@@ -698,6 +740,10 @@ export const sendContract = async (requestId, data, reqUser = null) => {
       gstAmount: itemised.gstAmount,
       stages: itemised.stages,
       advanceAmount: itemised.advanceAmount,
+      contractorValue: itemised.contractorValue,
+      companyMaterialValue: itemised.companyMaterialValue,
+      supply: itemised.supply,
+      customerMaterials: itemised.customerMaterials,
     }
     : {
       mode: 'lump_sum',
@@ -713,7 +759,14 @@ export const sendContract = async (requestId, data, reqUser = null) => {
       gstAmount: 0,
       stages: [],
       advanceAmount: data.advanceAmount,
+      contractorValue: null,
+      companyMaterialValue: null,
+      supply: null,
+      customerMaterials: [],
     };
+  const supplyTerms = request.package?.segment === 'amc'
+    ? ''
+    : supplyTermsFor((await getSupplyConfig(request.package?.segment || '')).terms, priced);
 
   // AMC has its own quote approval, so its contract goes straight to the customer. Everything
   // else is agreed by the contractor first.
@@ -750,6 +803,7 @@ export const sendContract = async (requestId, data, reqUser = null) => {
           inclusions: data.inclusions || [],
           exclusions: data.exclusions || [],
           terms: data.terms,
+          supplyTerms,
           sentAt: now,
           validUntil,
           respondedAt: null,
@@ -771,7 +825,8 @@ export const sendContract = async (requestId, data, reqUser = null) => {
       ownerType: 'CONTRACTOR',
       ownerId: String(request.assignedContractorId),
       title: 'Check the quotation and confirm',
-      message: `${number} for the ${updated.site?.city} site — ₹${Number(priced.price).toLocaleString('en-IN')}. `
+      message: `${number} for the ${updated.site?.city} site — ₹${Number(updated.contract.contractorValue ?? priced.price).toLocaleString('en-IN')}`
+        + `${updated.contract.contractorValue != null ? ' for your part; the company supplies some material' : ''}. `
         + 'The customer sees it once you confirm you can do the work at this price.',
       link: contractorLink(requestId),
       metadata: { packageRequestId: String(requestId) },
@@ -800,7 +855,16 @@ export const sendContract = async (requestId, data, reqUser = null) => {
   }
   await audit('package_request.contract_sent', {
     entityId: requestId,
-    after: { number, price: priced.price, revision, mode: priced.mode, lines: priced.lineItems.length },
+    after: {
+      number,
+      price: priced.price,
+      revision,
+      mode: priced.mode,
+      lines: priced.lineItems.length,
+      ...(priced.contractorValue != null
+        ? { contractorValue: priced.contractorValue, companyMaterialValue: priced.companyMaterialValue, ...priced.supply }
+        : {}),
+    },
     performedBy: performer,
   });
   return updated;
@@ -873,7 +937,7 @@ const respond = async (customerId, requestId, accept, { note = '' } = {}) => {
         : (preAgreed ? 'Customer accepted — the project has started' : 'Customer accepted — confirm to proceed'),
       message: !accept
         ? `${updated.contract.number} was declined. The office will follow up with the customer.`
-        : `${updated.contract.number} accepted at ₹${Number(updated.contract.price).toLocaleString('en-IN')} for the ${updated.site?.city} site. `
+        : `${updated.contract.number} accepted for the ${updated.site?.city} site. ${updated.contract.contractorValue != null ? 'Your part is' : 'The price is'} ₹${Number(updated.contract.contractorValue ?? updated.contract.price).toLocaleString('en-IN')}. `
           + (preAgreed
             ? 'You had already confirmed it, so nothing more is needed from you.'
             : 'Confirm it to start work — your site visit fee is refunded once you do.'),

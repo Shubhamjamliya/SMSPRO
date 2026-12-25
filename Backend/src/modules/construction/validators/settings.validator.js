@@ -70,7 +70,31 @@ const quotationSchema = z.object({
   stageTemplates: z.array(stageTemplateSchema).max(8).optional(),
 });
 
+/** The everyday half of material supply. The money half has its own schema, route and permission. */
+const materialSupplySchema = z.object({
+  rules: z.array(z.object({
+    segment: z.enum(['residential', 'commercial', 'budget_service']),
+    companyEnabled: z.boolean().optional().default(false),
+    customerEnabled: z.boolean().optional().default(false),
+    defaultSupplier: z.enum(['contractor', 'company', 'customer']).optional().default('contractor'),
+  })).max(3).optional(),
+  contractorSuggestions: z.boolean().optional(),
+  // All three together: a section is merged one level deep, so a partial `terms` would drop the rest.
+  terms: z.object({
+    contractor: z.string().trim().max(2000),
+    company: z.string().trim().max(2000),
+    customer: z.string().trim().max(2000),
+  }).optional(),
+});
+
+const materialSupplyMoneySchema = z.object({
+  discountBearer: z.enum(['shared', 'company']).optional(),
+  contractorSeesCompanyPrices: z.boolean().optional(),
+  commissionOnCompanyMaterial: z.boolean().optional(),
+});
+
 const settingsSchema = z.object({
+  materialSupply: materialSupplySchema.optional(),
   quotation: quotationSchema.optional(),
   stages: stagesSchema.optional(),
   matching: matchingSchema.optional(),
@@ -116,6 +140,19 @@ export const validateUpdateSettingsDto = (body = {}) => {
     data.documentTypes = trimList(data.documentTypes, 40);
   }
 
+  if (data.materialSupply?.rules) {
+    const seen = new Set();
+    for (const rule of data.materialSupply.rules) {
+      if (seen.has(rule.segment)) throw new ValidationError(`${rule.segment} has two material supply rules`);
+      seen.add(rule.segment);
+      if (rule.defaultSupplier !== 'contractor' && !rule[`${rule.defaultSupplier}Enabled`]) {
+        throw new ValidationError(
+          `Switch on "${rule.defaultSupplier} supplies" for ${rule.segment} before making it the default`,
+        );
+      }
+    }
+  }
+
   if (data.quotation?.stageTemplates) {
     const seen = new Set();
     for (const template of data.quotation.stageTemplates) {
@@ -133,4 +170,11 @@ export const validateUpdateSettingsDto = (body = {}) => {
   if (data.quotation?.defaultTerms !== undefined) data.quotation.defaultTerms = data.quotation.defaultTerms.trim();
 
   return data;
+};
+
+export const validateMaterialSupplyMoneyDto = (body = {}) => {
+  const result = materialSupplyMoneySchema.safeParse(body);
+  if (!result.success) throw new ValidationError(result.error.errors[0].message);
+  if (Object.keys(result.data).length === 0) throw new ValidationError('Nothing to save');
+  return result.data;
 };

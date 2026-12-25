@@ -8,6 +8,9 @@ import { extractPerformer } from '../../../core/utils/performer.js';
 import { ConstructionQuoteItem } from '../models/constructionQuoteItem.model.js';
 import { ConstructionSettings } from '../models/constructionSettings.model.js';
 import { getSettings } from './settings.service.js';
+import { getSupplyConfig } from './materialSupply.service.js';
+import { resolveCommissionRule, stageCommission } from './commission.service.js';
+import { splitStageAmounts } from '../utils/supplySplit.js';
 
 const CONSTRUCTION_MODULE = 'construction';
 const alive = { isDeleted: { $ne: true } };
@@ -66,10 +69,18 @@ export const stageTemplateFor = (quotationSettings, segment) => {
  * `total` is never trusted. The stage amounts are remainder-corrected on the last
  * stage so they always sum to exactly `total`, which the escrow invariant depends on.
  *
+ * With company-supplied lines the total is also divided: `contractorValue` is the contractor's
+ * part and the rest is the company's material. Without any, both stay null.
+ *
  * Pure: no database. `rateBands` maps a rate-card item id to { minRate, maxRate }.
  */
 export const computeQuotation = (input, { limits, rateBands = new Map() } = {}) => {
   const lines = (input.lineItems || []).map((line, index) => {
+    if (line.suppliedBy === 'company' && line.costType !== 'material') {
+      throw new ValidationError(
+        `Line ${index + 1} (${line.description}): only a material line can be supplied by the company. Split it into material and labour first`,
+      );
+    }
     const quantity = Number(line.quantity);
     const rate = Number(line.rate);
     const band = line.itemId ? rateBands.get(String(line.itemId)) : null;
@@ -92,6 +103,7 @@ export const computeQuotation = (input, { limits, rateBands = new Map() } = {}) 
       rate,
       amount: round2(quantity * rate),
       outOfBand: Boolean(below || above),
+      suppliedBy: line.suppliedBy === 'company' ? 'company' : 'contractor',
     };
   });
 
@@ -115,6 +127,24 @@ export const computeQuotation = (input, { limits, rateBands = new Map() } = {}) 
 
   const total = round2(net + contingencyAmount + gstAmount);
 
+  // ---- who the money is for ----
+  const contractorLines = round2(lines.reduce((sum, l) => sum + (l.suppliedBy === 'company' ? 0 : l.amount), 0));
+  const mixed = contractorLines < subtotal;
+  let contractorValue = null;
+  if (mixed) {
+    if (contractorLines <= 0) {
+      throw new ValidationError('The contractor has nothing to earn on this quotation. Add their labour or other work');
+    }
+    // Shared: every line gives up the same share of the discount. Company only: the contractor's lines give up none.
+    contractorValue = input.discountBearer === 'company' && discountAmount > 0
+      ? round2(contractorLines * (1 + contingencyPercent / 100) * (1 + gstPercent / 100))
+      : round2((total * contractorLines) / subtotal);
+    if (contractorValue > total) {
+      throw new ValidationError('The discount is more than the company material can carry. Lower the discount');
+    }
+    if (contractorValue <= 0) throw new ValidationError('The contractor has nothing to earn after this discount');
+  }
+
   // ---- stage plan ----
   const planned = input.stages?.length ? input.stages : null;
   if (!planned) throw new ValidationError('Add at least one payment stage');
@@ -135,6 +165,10 @@ export const computeQuotation = (input, { limits, rateBands = new Map() } = {}) 
       isAdvance: Boolean(stage.isAdvance),
     };
   });
+  if (mixed) {
+    const parts = splitStageAmounts(stages.map((s) => s.amount), contractorValue, total);
+    stages.forEach((stage, index) => { stage.contractorAmount = parts[index]; });
+  }
   const advanceAmount = round2(stages.filter((s) => s.isAdvance).reduce((sum, s) => sum + s.amount, 0));
 
   return {
@@ -150,7 +184,76 @@ export const computeQuotation = (input, { limits, rateBands = new Map() } = {}) 
     total,
     stages,
     advanceAmount,
+    contractorValue,
+    companyMaterialValue: mixed ? round2(total - contractorValue) : null,
   };
+};
+
+/** Take what the customer buys off the priced lines, and refuse a supplier this project type does not allow. */
+export const separateCustomerMaterials = (lines, allowed) => {
+  const lineItems = [];
+  const customerMaterials = [];
+  lines.forEach((line, index) => {
+    const by = line.suppliedBy || 'contractor';
+    if (!allowed.includes(by)) {
+      throw new ValidationError(
+        `Line ${index + 1} (${line.description}): "${by} supplies" is switched off for this kind of project`,
+      );
+    }
+    if (by !== 'customer') {
+      lineItems.push(line);
+      return;
+    }
+    if (line.costType !== 'material') {
+      throw new ValidationError(
+        `Line ${index + 1} (${line.description}): only a material line can be bought by the customer. Split it into material and labour first`,
+      );
+    }
+    customerMaterials.push({
+      itemId: line.itemId || null,
+      group: line.group || '',
+      description: line.description,
+      specification: line.specification || '',
+      unit: line.unit || '',
+      quantity: Number(line.quantity),
+    });
+  });
+  return { lineItems, customerMaterials };
+};
+
+/**
+ * A small contractor part can be swallowed by retention and commission, and such a stage could
+ * never be approved. Caught here, while the quotation can still be changed.
+ */
+const assertContractorIsPaid = async (quotation, rules, segment) => {
+  const settings = await getSettings();
+  const project = {
+    agreedValue: quotation.total,
+    contractorValue: quotation.contractorValue,
+    taxRatio: quotation.gstAmount / quotation.total,
+    commission: resolveCommissionRule(settings, segment),
+    supply: rules,
+  };
+  const retention = (Number(settings.money?.retentionPercent) || 0) / 100;
+  const short = quotation.stages.find((s) => s.amount > 0
+    && round2(s.contractorAmount * (1 - retention) - stageCommission(project, s)) <= 0);
+  if (short) {
+    throw new ValidationError(
+      `After commission and retention the contractor would be paid nothing for "${short.name}". `
+      + 'Lower the company material on this quotation, or change the commission rule',
+    );
+  }
+};
+
+/** The office's standard wording for each kind of supply this quotation uses. */
+export const supplyTermsFor = (terms, { lineItems = [], customerMaterials = [] }) => {
+  const contractorBuys = !lineItems.length
+    || lineItems.some((l) => l.suppliedBy !== 'company' && ['material', 'composite'].includes(l.costType));
+  return [
+    contractorBuys ? terms.contractor : '',
+    lineItems.some((l) => l.suppliedBy === 'company') ? terms.company : '',
+    customerMaterials.length ? terms.customer : '',
+  ].map((t) => String(t || '').trim()).filter(Boolean).join('\n');
 };
 
 /**
@@ -159,17 +262,21 @@ export const computeQuotation = (input, { limits, rateBands = new Map() } = {}) 
  */
 export const buildItemisedQuotation = async (input, segment) => {
   const q = await getQuotationSettings();
+  const supply = await getSupplyConfig(segment);
+  const { lineItems, customerMaterials } = separateCustomerMaterials(input.lineItems, supply.allowed);
 
-  const itemIds = [...new Set(input.lineItems.map((l) => l.itemId).filter(Boolean))];
+  const itemIds = [...new Set(lineItems.map((l) => l.itemId).filter(Boolean))];
   const rateBands = new Map();
   if (itemIds.length) {
     const items = await ConstructionQuoteItem.find({ _id: { $in: itemIds } }).select('minRate maxRate').lean();
     items.forEach((i) => rateBands.set(String(i._id), { minRate: i.minRate, maxRate: i.maxRate }));
   }
 
-  return computeQuotation(
+  const quotation = computeQuotation(
     {
       ...input,
+      lineItems,
+      discountBearer: supply.discountBearer,
       gstPercent: input.gstPercent ?? q.gstPercent,
       contingencyPercent: input.contingencyPercent ?? q.contingencyPercent,
       discountPercent: input.discountPercent ?? 0,
@@ -177,6 +284,14 @@ export const buildItemisedQuotation = async (input, segment) => {
     },
     { limits: q, rateBands },
   );
+  // Copied so that a later change of settings never reaches this quotation.
+  const rules = quotation.contractorValue === null ? null : {
+    discountBearer: supply.discountBearer,
+    contractorSeesCompanyPrices: supply.contractorSeesCompanyPrices,
+    commissionOnCompanyMaterial: supply.commissionOnCompanyMaterial,
+  };
+  if (rules) await assertContractorIsPaid(quotation, rules, segment);
+  return { ...quotation, customerMaterials, supply: rules };
 };
 
 // ---------- Rate card (admin) ----------
@@ -285,8 +400,15 @@ export const getQuotationConfig = async (segment = '', requestId = '') => {
   const q = await getQuotationSettings();
   const inclusions = await packageFeatures(requestId);
   const items = await listQuoteItems({ status: 'active', segment: segment || undefined });
+  const supply = await getSupplyConfig(segment);
   return {
     items,
+    supply: {
+      allowed: supply.allowed,
+      defaultSupplier: supply.defaultSupplier,
+      discountBearer: supply.discountBearer,
+      terms: supply.terms,
+    },
     defaults: {
       gstPercent: q.gstPercent,
       contingencyPercent: q.contingencyPercent,

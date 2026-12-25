@@ -11,6 +11,7 @@ import { CN_ADMIN_SELECT_CLASS } from "../utils/adminTheme";
 import { saveBlob } from "../../shared/downloadFile";
 import QuoteChanges from "../../shared/QuoteChanges";
 import QuoteScope from "../../shared/QuoteScope";
+import { SUPPLIER_LABEL } from "../../shared/supply";
 
 import SelectBox from "./SelectBox";
 export const COST_TYPE_SECTIONS = [
@@ -52,16 +53,25 @@ const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 /**
  * The totals of an itemised quotation. The server recomputes every figure from quantity and
  * rate when it is sent, so this is only the live preview, but it follows the same order:
- * discount on the item total, contingency on what is left, GST on both.
+ * discount on the item total, contingency on what is left, GST on both. What the customer buys
+ * is never priced; what the company supplies is divided from the contractor's part.
  */
-export const calcQuotation = ({ lines, discountPercent, contingencyPercent, gstPercent, stages }) => {
-  const priced = lines.map((l) => ({ ...l, amount: round2((Number(l.quantity) || 0) * (Number(l.rate) || 0)) }));
+export const calcQuotation = ({ lines, discountPercent, contingencyPercent, gstPercent, stages, discountBearer }) => {
+  const priced = lines.filter((l) => l.suppliedBy !== "customer").map((l) => ({ ...l, amount: round2((Number(l.quantity) || 0) * (Number(l.rate) || 0)) }));
   const subtotal = round2(priced.reduce((sum, l) => sum + l.amount, 0));
   const discount = round2((subtotal * (Number(discountPercent) || 0)) / 100);
   const net = round2(subtotal - discount);
   const contingency = round2((net * (Number(contingencyPercent) || 0)) / 100);
   const gst = round2(((net + contingency) * (Number(gstPercent) || 0)) / 100);
   const total = round2(net + contingency + gst);
+
+  const contractorLines = round2(priced.reduce((sum, l) => sum + (l.suppliedBy === "company" ? 0 : l.amount), 0));
+  const mixed = contractorLines < subtotal;
+  const contractorValue = !mixed
+    ? total
+    : discountBearer === "company" && discount > 0
+      ? round2(contractorLines * (1 + (Number(contingencyPercent) || 0) / 100) * (1 + (Number(gstPercent) || 0) / 100))
+      : round2((total * contractorLines) / subtotal);
 
   let allocated = 0;
   const planned = stages.map((st, i) => {
@@ -71,7 +81,7 @@ export const calcQuotation = ({ lines, discountPercent, contingencyPercent, gstP
     return { ...st, amount };
   });
   const pct = round2(stages.reduce((sum, st) => sum + (Number(st.percentage) || 0), 0));
-  return { lines: priced, subtotal, discount, contingency, gst, total, stages: planned, pct };
+  return { lines: priced, subtotal, discount, contingency, gst, total, stages: planned, pct, mixed, contractorValue, companyMaterial: round2(total - contractorValue) };
 };
 
 const yesNo = (v) => (v === true ? "Yes" : v === false ? "No" : "—");
@@ -136,7 +146,7 @@ export function SiteVisitSection({ request }) {
                           <p className="mb-1 text-xs text-gray-500">Materials listed by the contractor (no prices)</p>
                           <ul className="list-disc pl-4 text-gray-900">
                             {selected.visit.report.materials.map((m, i) => (
-                              <li key={i}>{m.description} — {m.quantity} {m.unit}{m.floor ? ` · ${m.floor}` : ""}{m.notes ? ` (${m.notes})` : ""}</li>
+                              <li key={i}>{m.description} — {m.quantity} {m.unit}{m.floor ? ` · ${m.floor}` : ""}{m.notes ? ` (${m.notes})` : ""}{m.suggestedSupplier ? ` · suggests: ${SUPPLIER_LABEL[m.suggestedSupplier].toLowerCase()} supplies` : ""}</li>
                             ))}
                           </ul>
                         </div>
@@ -200,6 +210,7 @@ function Breakdown({ c }) {
                     <span className="block text-gray-500">
                       {line.quantity} {line.unit} × {fullMoney(line.rate)}
                       {line.outOfBand ? <span className="ml-1.5 font-semibold text-amber-600">· outside rate range</span> : null}
+                      {line.suppliedBy === "company" ? <span className="ml-1.5 font-semibold text-sky-700">· company supplies</span> : null}
                     </span>
                   </span>
                   <span className="shrink-0 tabular-nums text-gray-900">{fullMoney(line.amount)}</span>
@@ -209,6 +220,14 @@ function Breakdown({ c }) {
           ))}
         </div>
       </div>
+      {c.customerMaterials?.length ? (
+        <div className="border-t border-gray-100 px-3 py-2.5 text-xs">
+          <p className="font-semibold uppercase tracking-wide text-gray-500">Customer buys (not in the price)</p>
+          {c.customerMaterials.map((m, i) => (
+            <p key={i} className="mt-1 text-gray-900">{m.description} — {m.quantity} {m.unit}</p>
+          ))}
+        </div>
+      ) : null}
       <DetailRow label="Item total">{fullMoney(c.subtotal)}</DetailRow>
       {c.discountAmount > 0 ? <DetailRow label={`Discount (${c.discountPercent}%)`}>− {fullMoney(c.discountAmount)}</DetailRow> : null}
       {c.contingencyAmount > 0 ? <DetailRow label={`Contingency (${c.contingencyPercent}%)`}>{fullMoney(c.contingencyAmount)}</DetailRow> : null}
@@ -270,6 +289,12 @@ export function QuotationDetails({ request }) {
       <div className="border-t border-gray-100">
         {itemised ? <Breakdown c={c} /> : null}
         <DetailRow label={itemised ? "Total payable" : "Quoted price"} strong>{fullMoney(c.price)}</DetailRow>
+        {c.contractorValue != null ? (
+          <>
+            <DetailRow label="Contractor's part (before commission)">{fullMoney(c.contractorValue)}</DetailRow>
+            <DetailRow label="Company material">{fullMoney(c.companyMaterialValue)}</DetailRow>
+          </>
+        ) : null}
         <DetailRow label="Package estimate at booking">{fullMoney(request.estimatedCost)}</DetailRow>
         {c.advanceAmount > 0 ? <DetailRow label="Advance to start">{fullMoney(c.advanceAmount)}</DetailRow> : null}
         {c.advanceAmount > 0 && !itemised ? <DetailRow label="Balance, paid in stages">{fullMoney(balance)}</DetailRow> : null}
@@ -310,7 +335,7 @@ export function QuotationDetails({ request }) {
       <QuoteScope inclusions={c.inclusions} exclusions={c.exclusions} className="border-t border-gray-100 px-3 py-2.5" />
       <div className="border-t border-gray-100 px-3 py-2.5">
         <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Terms</p>
-        <p className="mt-1 whitespace-pre-wrap text-gray-900">{c.terms}</p>
+        <p className="mt-1 whitespace-pre-wrap text-gray-900">{[c.terms, c.supplyTerms].filter(Boolean).join("\n")}</p>
       </div>
 
       {c.history?.length ? (
@@ -331,7 +356,7 @@ export function QuotationDetails({ request }) {
   );
 }
 
-const EMPTY_LINE = { itemId: null, group: "", costType: "composite", specification: "", description: "", unit: "sq.ft", quantity: "1", rate: "" };
+const EMPTY_LINE = { itemId: null, group: "", costType: "composite", specification: "", description: "", unit: "sq.ft", quantity: "1", rate: "", suppliedBy: "contractor" };
 
 /**
  * The itemised builder: pick work from the admin's rate card, set quantities, and the
@@ -347,10 +372,35 @@ function ItemisedBuilder({ config, state, setState, report }) {
   }, [config.items]);
 
   const d = config.defaults;
-  const calc = calcQuotation({ ...state, lines: state.lines });
+  const supply = config.supply || { allowed: ["contractor"], defaultSupplier: "contractor" };
+  const canChoose = supply.allowed.length > 1;
+  const materialLines = state.lines.filter((l) => l.costType === "material");
+  // The one supplier every material line shares, or "" when they differ.
+  const jobSupplier = materialLines.length && materialLines.every((l) => l.suppliedBy === materialLines[0].suppliedBy)
+    ? materialLines[0].suppliedBy
+    : "";
+  const calc = calcQuotation({ ...state, discountBearer: supply.discountBearer });
   const stagesOk = Math.abs(calc.pct - 100) <= 0.01;
 
   const setLine = (i, patch) => setState((s) => ({ ...s, lines: s.lines.map((l, idx) => (idx === i ? { ...l, ...patch } : l)) }));
+  const setCostType = (i, costType) =>
+    setLine(i, { costType, suppliedBy: costType === "material" ? supply.defaultSupplier : "contractor" });
+  const setJobSupplier = (by) =>
+    setState((s) => ({ ...s, lines: s.lines.map((l) => (l.costType === "material" ? { ...l, suppliedBy: by } : l)) }));
+  // One rate covers both halves of a work item, so splitting it clears the rate: the office prices each half.
+  const splitLine = (i) =>
+    setState((s) => ({
+      ...s,
+      lines: s.lines.flatMap((l, idx) => {
+        if (idx !== i) return [l];
+        const half = { ...l, itemId: null, rate: "", splitFrom: l.rate };
+        const by = supply.allowed.includes(l.suggested) ? l.suggested : supply.defaultSupplier;
+        return [
+          { ...half, costType: "material", description: `${l.description} – material`, suppliedBy: by },
+          { ...half, costType: "labour", description: `${l.description} – labour`, suppliedBy: "contractor" },
+        ];
+      }),
+    }));
   const setStage = (i, patch) => setState((s) => ({ ...s, stages: s.stages.map((x, idx) => (idx === i ? { ...x, ...patch } : x)) }));
 
   const addFromCard = (id) => {
@@ -358,7 +408,7 @@ function ItemisedBuilder({ config, state, setState, report }) {
     if (!item) return;
     setState((s) => ({
       ...s,
-      lines: [...s.lines, { itemId: item._id, group: item.group, costType: item.costType || "composite", specification: item.specification || "", description: item.name, unit: item.unit, quantity: "1", rate: String(item.rate) }],
+      lines: [...s.lines, { itemId: item._id, group: item.group, costType: item.costType || "composite", specification: item.specification || "", description: item.name, unit: item.unit, quantity: "1", rate: String(item.rate), suppliedBy: item.costType === "material" ? supply.defaultSupplier : "contractor" }],
     }));
   };
 
@@ -380,19 +430,47 @@ function ItemisedBuilder({ config, state, setState, report }) {
         </p>
       ) : null}
 
+      {canChoose ? (
+        <div className="rounded-xl border border-gray-200 px-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-gray-700">Material for the whole job</span>
+            {supply.allowed.map((by) => (
+              <button
+                key={by}
+                type="button"
+                aria-pressed={jobSupplier === by}
+                disabled={!materialLines.length}
+                onClick={() => setJobSupplier(by)}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold disabled:opacity-50 ${jobSupplier === by ? "border-[#FF6A00] bg-[#FF6A00]/10 text-[#FF6A00]" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}`}
+              >
+                {SUPPLIER_LABEL[by]} supplies
+              </button>
+            ))}
+            {materialLines.length && !jobSupplier ? <span className="text-xs text-gray-500">Mixed: set on each item</span> : null}
+          </div>
+          <p className="mt-1.5 text-xs text-gray-500">
+            {materialLines.length
+              ? "Sets every material item. You can still change one item below."
+              : "There are no material items yet. A \"work item\" has material and labour in one rate, so split it first."}
+          </p>
+        </div>
+      ) : null}
+
       <div className="space-y-2">
         {state.lines.map((line, i) => {
           const warn = band(line);
+          const customerBuys = line.suppliedBy === "customer";
+          const choices = supply.allowed.includes(line.suppliedBy || "contractor") ? supply.allowed : [...supply.allowed, line.suppliedBy];
           return (
             <div key={i} className="rounded-xl border border-gray-200 p-2.5">
               <div className="grid gap-2 sm:grid-cols-[1fr_80px_90px_110px_auto]">
                 <Input label={i === 0 ? "Work item" : undefined} value={line.description} onChange={(e) => setLine(i, { description: e.target.value })} placeholder="Description" />
                 <Input label={i === 0 ? "Qty" : undefined} inputMode="decimal" value={line.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} />
                 <Input label={i === 0 ? "Unit" : undefined} value={line.unit} onChange={(e) => setLine(i, { unit: e.target.value })} />
-                <Input label={i === 0 ? "Rate (₹)" : undefined} inputMode="decimal" value={line.rate} onChange={(e) => setLine(i, { rate: e.target.value })} />
+                <Input label={i === 0 ? "Rate (₹)" : undefined} inputMode="decimal" disabled={customerBuys} value={customerBuys ? "" : line.rate} onChange={(e) => setLine(i, { rate: e.target.value })} />
                 <div className="flex items-end justify-between gap-2 sm:justify-end">
                   <span className="pb-2.5 text-sm font-semibold tabular-nums text-gray-900">
-                    {fullMoney(round2((Number(line.quantity) || 0) * (Number(line.rate) || 0)))}
+                    {customerBuys ? "Not charged" : fullMoney(round2((Number(line.quantity) || 0) * (Number(line.rate) || 0)))}
                   </span>
                   <Button size="sm" variant="outline" className="h-10 border-red-200 text-red-600" onClick={() => setState((s) => ({ ...s, lines: s.lines.filter((_, idx) => idx !== i) }))} title="Remove line">
                     <Trash2 className="h-3.5 w-3.5" />
@@ -400,13 +478,35 @@ function ItemisedBuilder({ config, state, setState, report }) {
                 </div>
               </div>
               <div className="mt-2 grid gap-2 sm:grid-cols-[200px_1fr]">
-                <SelectBox className={CN_ADMIN_SELECT_CLASS} value={line.costType || "composite"} onChange={(e) => setLine(i, { costType: e.target.value })}>
+                <SelectBox className={CN_ADMIN_SELECT_CLASS} value={line.costType || "composite"} onChange={(e) => setCostType(i, e.target.value)}>
                   {COST_TYPE_SECTIONS.map(([value, label]) => (
                     <option key={value} value={value}>{label}</option>
                   ))}
                 </SelectBox>
                 <Input value={line.specification || ""} onChange={(e) => setLine(i, { specification: e.target.value })} placeholder="Specification (grade, brand…) — optional" />
               </div>
+              {line.costType === "material" && choices.length > 1 ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-600">
+                  <span>Supplied by</span>
+                  <SelectBox className={`${CN_ADMIN_SELECT_CLASS} !w-40`} value={line.suppliedBy || "contractor"} onChange={(e) => setLine(i, { suppliedBy: e.target.value })}>
+                    {choices.map((by) => (
+                      <option key={by} value={by}>{SUPPLIER_LABEL[by]}</option>
+                    ))}
+                  </SelectBox>
+                  {!supply.allowed.includes(line.suppliedBy || "contractor") ? (
+                    <span className="font-semibold text-amber-600">Switched off in Material Supply. Choose another.</span>
+                  ) : null}
+                </div>
+              ) : null}
+              {canChoose && line.costType === "composite" && line.description.trim() ? (
+                <button type="button" onClick={() => splitLine(i)} className="mt-2 text-xs font-semibold text-[#FF6A00] hover:underline">
+                  Split into material and labour
+                  {line.suggested && line.suggested !== "contractor" ? ` (contractor suggests: ${SUPPLIER_LABEL[line.suggested].toLowerCase()} supplies)` : ""}
+                </button>
+              ) : null}
+              {line.splitFrom && line.rate === "" && !customerBuys ? (
+                <p className="mt-1.5 text-xs font-semibold text-amber-600">Enter a rate. Material and labour together were {fullMoney(line.splitFrom)} per {line.unit || "unit"}.</p>
+              ) : null}
               {line.group || warn ? (
                 <p className="mt-1.5 text-xs text-gray-500">
                   {line.group}
@@ -457,6 +557,12 @@ function ItemisedBuilder({ config, state, setState, report }) {
         {calc.contingency > 0 ? <DetailRow label="Contingency">{fullMoney(calc.contingency)}</DetailRow> : null}
         {calc.gst > 0 ? <DetailRow label="GST">{fullMoney(calc.gst)}</DetailRow> : null}
         <DetailRow label="Total payable" strong>{fullMoney(calc.total)}</DetailRow>
+        {calc.mixed ? (
+          <>
+            <DetailRow label="Contractor's part (before commission)">{fullMoney(calc.contractorValue)}</DetailRow>
+            <DetailRow label="Company material">{fullMoney(calc.companyMaterial)}</DetailRow>
+          </>
+        ) : null}
       </div>
 
       <div>
@@ -492,7 +598,8 @@ function ItemisedBuilder({ config, state, setState, report }) {
 
 /** Rebuild the builder's state from a quotation that was already sent (a revision starts from it). */
 const stateFromContract = (c) => ({
-  lines: c.lineItems.map((l) => ({
+  // What the customer buys comes back as unpriced lines, so the office can still change who supplies it.
+  lines: [...c.lineItems, ...(c.customerMaterials || []).map((m) => ({ ...m, costType: "material", suppliedBy: "customer" }))].map((l) => ({
     itemId: l.itemId || null,
     group: l.group || "",
     costType: l.costType || "composite",
@@ -500,7 +607,8 @@ const stateFromContract = (c) => ({
     description: l.description,
     unit: l.unit || "",
     quantity: String(l.quantity),
-    rate: String(l.rate),
+    rate: l.rate == null ? "" : String(l.rate),
+    suppliedBy: l.suppliedBy || "contractor",
   })),
   discountPercent: String(c.discountPercent || 0),
   contingencyPercent: String(c.contingencyPercent || 0),
@@ -549,10 +657,18 @@ export function ContractPanel({ request, onChanged, api = constructionAdminApi }
                 lines: (selected.visit?.report?.materials || []).map((m) => {
                   // Picked from the rate card: carry its group, type and current rate (the admin can change it).
                   const card = m.itemId ? (cfg.items || []).find((i) => String(i._id) === String(m.itemId)) : null;
+                  const costType = card?.costType || "material";
+                  const suggested = m.suggestedSupplier || "";
+                  const allowed = cfg.supply?.allowed || ["contractor"];
                   return {
+                    suggested,
+                    // Start from the contractor's suggestion, else the usual supplier for this kind of project.
+                    suppliedBy: costType !== "material"
+                      ? "contractor"
+                      : allowed.includes(suggested) ? suggested : cfg.supply?.defaultSupplier || "contractor",
                     itemId: card ? String(card._id) : null,
                     group: card?.group || "",
-                    costType: card?.costType || "material",
+                    costType,
                     specification: [m.notes || card?.specification, m.floor].filter(Boolean).join(" · ").slice(0, 200),
                     description: m.description,
                     unit: m.unit || card?.unit || "",
@@ -593,9 +709,11 @@ export function ContractPanel({ request, onChanged, api = constructionAdminApi }
     let body;
     if (useItemised) {
       if (!builder.lines.length) return toast.error("Add at least one line item");
-      const bad = builder.lines.findIndex((l) => !l.description.trim() || !(Number(l.quantity) > 0) || l.rate === "" || Number(l.rate) < 0);
+      const bad = builder.lines.findIndex((l) => !l.description.trim() || !(Number(l.quantity) > 0) || (l.suppliedBy !== "customer" && (l.rate === "" || Number(l.rate) < 0)));
       if (bad >= 0) return toast.error(`Line ${bad + 1}: fill in the description, a quantity above zero and a rate`);
-      const calc = calcQuotation(builder);
+      const calc = calcQuotation({ ...builder, discountBearer: config.supply?.discountBearer });
+      if (!(calc.contractorValue > 0)) return toast.error("The contractor has nothing to earn on this quotation. Add their labour or other work");
+      if (calc.companyMaterial < 0) return toast.error("The discount is more than the company material can carry. Lower the discount");
       if (Math.abs(calc.pct - 100) > 0.01) return toast.error(`The payment stages add up to ${calc.pct}%, they must add up to 100%`);
       if (builder.stages.some((st) => !st.name.trim())) return toast.error("Every payment stage needs a name");
       body = {
@@ -607,7 +725,8 @@ export function ContractPanel({ request, onChanged, api = constructionAdminApi }
           description: l.description.trim(),
           unit: l.unit,
           quantity: Number(l.quantity),
-          rate: Number(l.rate),
+          rate: l.suppliedBy === "customer" ? 0 : Number(l.rate),
+          suppliedBy: l.suppliedBy || "contractor",
         })),
         discountPercent: Number(builder.discountPercent) || 0,
         contingencyPercent: Number(builder.contingencyPercent) || 0,
@@ -717,6 +836,9 @@ export function ContractPanel({ request, onChanged, api = constructionAdminApi }
           <label className="block text-sm">
             <span className="mb-1.5 block text-sm font-medium text-gray-700">Terms</span>
             <Textarea rows={6} value={contractForm.terms} onChange={(e) => setContractForm((f) => ({ ...f, terms: e.target.value }))} />
+            {useItemised && config.supply?.allowed?.length > 1 ? (
+              <span className="mt-1 block text-xs text-gray-500">The standard terms for who supplies the material are added after these. Edit them in Material Supply.</span>
+            ) : null}
           </label>
           <div className="flex gap-2">
             <Button size="sm" isLoading={contractBusy} onClick={sendContract}>

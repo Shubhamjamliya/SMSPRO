@@ -1,3 +1,6 @@
+import {
+  companyMaterialOf, contractorAmountOf, projectForContractor, projectForCustomer, stageForContractor, stageForCustomer,
+} from '../utils/supplySplit.js';
 import { ValidationError } from '../../../core/auth/errors.js';
 import { recordAudit } from '../../../core/audit/audit.service.js';
 import { extractPerformer } from '../../../core/utils/performer.js';
@@ -51,7 +54,7 @@ export const updateProgress = async (contractorId, stageId, { progressPercent, n
   project.lastActivityAt = new Date();
   await project.save();
 
-  return stage.toObject();
+  return stageForContractor(stage.toObject());
 };
 
 /**
@@ -102,6 +105,10 @@ export const submitStage = async (contractorId, stageId, { progressPercent, note
 
   const held = round2(project.fundedAmount - project.releasedAmount - project.refundedAmount);
   if (held < stage.amount) {
+    // The customer's figures are not the contractor's to see on a job with company material.
+    if (stage.contractorAmount != null) {
+      throw new ValidationError('The customer has not paid in enough for this stage yet. Ask them to fund it first.');
+    }
     throw new ValidationError(
       `Only ₹${held.toLocaleString('en-IN')} is held against this project, and this stage is `
       + `₹${stage.amount.toLocaleString('en-IN')}. Ask the customer to fund the difference first.`,
@@ -158,7 +165,7 @@ export const submitStage = async (contractorId, stageId, { progressPercent, note
     },
   });
 
-  return { stage: stage.toObject(), submission: submission.toObject() };
+  return { stage: stageForContractor(stage.toObject()), submission: submission.toObject() };
 };
 
 /**
@@ -274,10 +281,12 @@ export const approveStage = async (stageId, {
    * held and goes out at `releaseRetention()` once the defect liability period is over.
    */
   const retentionPercent = Number(project.retentionPercent) || 0;
+  // Company material inside the stage is never the contractor's, so nothing is retained from it.
+  const contractorPart = contractorAmountOf(stage);
   const retainedAmount = stage.isRetention
     ? 0
-    : round2((stage.amount * retentionPercent) / 100);
-  const payableNow = round2(stage.amount - retainedAmount);
+    : round2((contractorPart * retentionPercent) / 100);
+  const payableNow = round2(contractorPart - retainedAmount);
 
   const contractorGets = round2(payableNow - commissionAmount);
   if (contractorGets <= 0) {
@@ -347,6 +356,7 @@ export const approveStage = async (stageId, {
       stageValue: stage.amount,
       payable: contractorGets,
       retained: retainedAmount,
+      ...(stage.contractorAmount != null ? { companyMaterial: companyMaterialOf(stage) } : {}),
       via,
       commissionAmount,
     },
@@ -401,11 +411,14 @@ export const releaseStagePayout = async (stageId, {
   if (!project) throw new ValidationError('Project not found');
   assertProjectWorkable(project);
 
-  // `payableNow` leaves the project's holding; the commission stays with the platform and
-  // the contractor is paid the rest by hand.
+  // `payableNow` leaves the project's holding; the commission and any company material stay with
+  // the platform and the contractor is paid the rest by hand. The material leaves WITH the stage:
+  // whatever is still held at the end goes to the contractor as retention.
   const payableNow = round2(stage.amount - (Number(stage.retainedAmount) || 0));
-  const commissionNow = Math.min(Number(stage.commissionAmount) || 0, payableNow);
-  const contractorNet = round2(payableNow - commissionNow);
+  const companyNow = companyMaterialOf(stage);
+  const contractorGross = round2(payableNow - companyNow);
+  const commissionNow = Math.min(Number(stage.commissionAmount) || 0, contractorGross);
+  const contractorNet = round2(contractorGross - commissionNow);
   if (contractorNet <= 0) {
     throw new ValidationError('Nothing is payable on this stage after retention and commission — check the settings');
   }
@@ -478,6 +491,7 @@ export const releaseStagePayout = async (stageId, {
         status: 'payment_released',
         releasedAt: paidAt,
         releasedAmount: payableNow,
+        companyMaterialAmount: companyNow,
         payoutAmount: officePays,
         commissionAmount: commissionNow,
         payoutMethod,
@@ -512,6 +526,7 @@ export const releaseStagePayout = async (stageId, {
     {
       $inc: {
         releasedAmount: payableNow,
+        companyMaterialReleased: companyNow,
         cashReleasedAmount: release.alreadyProcessed ? 0 : fromCash,
         contractorCashSettled: settledFromCash,
         'commission.collectedAmount': commissionNow,
@@ -523,6 +538,7 @@ export const releaseStagePayout = async (stageId, {
   // Split commission proportionally between the two pools it came out of; retention was never
   // part of `payableNow` (it stays held), so it is recorded as-is on whichever row exists.
   const commissionOnline = payableNow > 0 ? round2((commissionNow * fromHold) / payableNow) : 0;
+  const companyOnline = payableNow > 0 ? round2((companyNow * fromHold) / payableNow) : 0;
   await recordLedgerEntry({
     projectId: project._id,
     stageId: stage._id,
@@ -531,6 +547,7 @@ export const releaseStagePayout = async (stageId, {
     method: 'online',
     amount: fromHold,
     commissionAmount: commissionOnline,
+    companyMaterialAmount: companyOnline,
     // Retention is NOT part of this movement — `payableNow` already excludes it, and it stays
     // held until `releaseRetention()`. It is recorded there, once, not split across these rows.
     payee: { entityType: 'contractor', entityId: project.contractorId },
@@ -546,6 +563,7 @@ export const releaseStagePayout = async (stageId, {
     method: 'cash',
     amount: fromCash,
     commissionAmount: round2(commissionNow - commissionOnline),
+    companyMaterialAmount: round2(companyNow - companyOnline),
     payee: { entityType: 'contractor', entityId: project.contractorId },
     reference: `${stage.releaseReference}_cash`,
     reason: `${project.projectNumber} — ${stage.name}`,
@@ -574,6 +592,7 @@ export const releaseStagePayout = async (stageId, {
       paid: contractorNet,
       commission: commissionNow,
       retained: stage.retainedAmount,
+      ...(companyNow > 0 ? { companyMaterial: companyNow } : {}),
       fromHold,
       fromCash,
       payoutMethod,
@@ -588,7 +607,7 @@ export const releaseStagePayout = async (stageId, {
   );
   tellCustomer(freshProject, {
     source: 'PAYMENT_RELEASED',
-    title: 'Payment released to your contractor',
+    title: companyNow > 0 ? 'Stage payment released' : 'Payment released to your contractor',
     message: `₹${payableNow.toLocaleString('en-IN')} for "${stage.name}" has been released. `
       + `₹${stillHeld.toLocaleString('en-IN')} is still held safely for your project.`,
     metadata: { stageId: String(stage._id), amount: payableNow },
@@ -687,11 +706,11 @@ const advanceProject = async (project) => {
 };
 
 /** Everything waiting on this customer right now. */
-export const listStagesAwaitingCustomer = async (customerId) => ProjectStage
+export const listStagesAwaitingCustomer = async (customerId) => (await ProjectStage
   .find({ customerId, status: 'submitted_for_approval' })
   .populate('projectId', 'projectNumber title agreedValue')
   .sort({ submittedAt: 1 })
-  .lean();
+  .lean()).map(stageForCustomer);
 
 export const getStage = async (stageId, { customerId, contractorId } = {}) => {
   const filter = { _id: stageId };
@@ -699,7 +718,7 @@ export const getStage = async (stageId, { customerId, contractorId } = {}) => {
   if (contractorId) filter.contractorId = contractorId;
 
   const stage = await ProjectStage.findOne(filter)
-    .populate('projectId', 'projectNumber title agreedValue status fundedAmount releasedAmount refundedAmount')
+    .populate('projectId', 'projectNumber title agreedValue status fundedAmount releasedAmount refundedAmount contractorValue companyMaterialReleased')
     .lean();
   if (!stage) throw new ValidationError('Stage not found');
 
@@ -707,6 +726,12 @@ export const getStage = async (stageId, { customerId, contractorId } = {}) => {
     .sort({ attempt: -1 })
     .lean();
 
+  if (contractorId) {
+    return { stage: { ...stageForContractor(stage), projectId: projectForContractor(stage.projectId) }, submissions };
+  }
+  if (customerId) {
+    return { stage: { ...stageForCustomer(stage), projectId: projectForCustomer(stage.projectId) }, submissions };
+  }
   return { stage, submissions };
 };
 

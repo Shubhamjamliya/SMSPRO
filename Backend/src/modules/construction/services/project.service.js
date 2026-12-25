@@ -1,3 +1,6 @@
+import {
+  splitStageAmounts, paidToContractorOf, projectForContractor, projectForCustomer, stageForContractor, stageForCustomer,
+} from '../utils/supplySplit.js';
 import { ValidationError } from '../../../core/auth/errors.js';
 import { recordAudit } from '../../../core/audit/audit.service.js';
 import { extractPerformer } from '../../../core/utils/performer.js';
@@ -97,6 +100,9 @@ export const createProjectFromPackageContract = async (packageRequestId) => {
       contractorId: request.assignedContractorId,
       title: request.package?.name || 'Construction project',
       agreedValue,
+      contractorValue: request.contract.contractorValue ?? null,
+      companyMaterialValue: request.contract.companyMaterialValue ?? null,
+      supply: request.contract.contractorValue != null ? request.contract.supply || null : null,
       taxRatio: request.contract.price > 0 ? Math.round((request.contract.gstAmount || 0) / request.contract.price * 1e6) / 1e6 : 0,
       gstPercent: request.contract.gstPercent || 0,
       // AMC pays per visit, so there is no retention to hold back.
@@ -246,6 +252,11 @@ const buildStages = async (project, proposedStages) => {
       releaseReference: `stage_release_${project._id}_${index + 1}`,
     });
   });
+
+  if (project.contractorValue != null) {
+    const parts = splitStageAmounts(rows.map((r) => r.amount), project.contractorValue, project.agreedValue);
+    rows.forEach((row, index) => { row.contractorAmount = parts[index]; });
+  }
 
   await ProjectStage.insertMany(rows);
 
@@ -558,7 +569,8 @@ export const getProjectForCustomer = async (customerId, projectId) => {
     .populate('serviceId', 'name')
     .lean();
   if (!project) throw new ValidationError('Project not found');
-  return decorateProject(project);
+  const detail = await decorateProject(project);
+  return { ...detail, project: projectForCustomer(detail.project), stages: detail.stages.map(stageForCustomer) };
 };
 
 /** BRD W14 — the contractor's project workspace. */
@@ -569,7 +581,8 @@ export const getProjectForContractor = async (contractorId, projectId) => {
     .populate('serviceId', 'name')
     .lean();
   if (!project) throw new ValidationError('Project not found');
-  return decorateProject(project);
+  const detail = await decorateProject(project);
+  return { ...detail, project: projectForContractor(detail.project), stages: detail.stages.map(stageForContractor) };
 };
 
 const decorateProject = async (project) => {
@@ -624,7 +637,7 @@ const decorateProject = async (project) => {
       // What the contractor has actually been paid (released less commission).
       contractorPaidAmount: round2(stages
         .filter((s) => s.status === 'payment_released')
-        .reduce((sum, s) => sum + (Number(s.payoutAmount) > 0 ? Number(s.payoutAmount) : Number(s.releasedAmount) || 0), 0)),
+        .reduce((sum, s) => sum + paidToContractorOf(s), 0)),
       progressPercent: stages.length
         ? Math.round((approvedCount / stages.length) * 100)
         : 0,
@@ -657,7 +670,8 @@ export const listCustomerProjects = async (customerId, query = {}) => {
   ]);
 
   const withStages = await attachStageCounts(docs);
-  return buildPaginatedResult({ docs: await attachAmcVisitStats(withStages), total, page, limit });
+  const cards = (await attachAmcVisitStats(withStages)).map(projectForCustomer);
+  return buildPaginatedResult({ docs: cards, total, page, limit });
 };
 
 /** AMC cards show how far the maintenance visits have got: done of total, and when the next one is due. */
@@ -707,7 +721,8 @@ export const listContractorProjects = async (contractorId, query = {}) => {
     ConstructionProject.countDocuments(filter),
   ]);
 
-  return buildPaginatedResult({ docs: await attachStageCounts(docs), total, page, limit });
+  const cards = (await attachStageCounts(docs)).map(projectForContractor);
+  return buildPaginatedResult({ docs: cards, total, page, limit });
 };
 
 /** Stage counts drive the "2 of 5 stages done" line on every project card. */

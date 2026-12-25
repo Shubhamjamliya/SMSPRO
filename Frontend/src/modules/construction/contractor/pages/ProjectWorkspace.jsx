@@ -191,6 +191,12 @@ export default function ProjectWorkspace() {
         </p>
       )}
 
+      {project.companySupplies ? (
+        <p className="rounded-xl bg-sky-50 px-4 py-3 text-sm leading-relaxed text-sky-800">
+          The company supplies some of the material on this job. All amounts here are your part only.
+        </p>
+      ) : null}
+
       <MoneyBar
         money={{
           agreedValue: project.agreedValue,

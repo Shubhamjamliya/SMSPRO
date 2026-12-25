@@ -167,7 +167,7 @@ export default function ContractorProjects() {
 
                   <dl className="mt-3 grid grid-cols-3 gap-3">
                     <div>
-                      <dt className="text-[11px] text-gray-500">Contract</dt>
+                      <dt className="text-[11px] text-gray-500">{p.companySupplies ? "Your part" : "Contract"}</dt>
                       <dd className="text-sm font-semibold text-gray-900">
                         {fullMoney(p.agreedValue)}
                       </dd>

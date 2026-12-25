@@ -160,6 +160,17 @@ export default function AdminProjectDetail() {
             side="customer"
           />
 
+          {project.contractorValue != null ? (
+            <section className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm">
+              <h2 className="font-semibold text-gray-900">How the contract value is shared</h2>
+              <dl className="mt-2 grid gap-3 sm:grid-cols-3">
+                <div><dt className="text-xs text-gray-500">Contractor (before commission)</dt><dd className="font-semibold text-gray-900">{fullMoney(project.contractorValue)}</dd></div>
+                <div><dt className="text-xs text-gray-500">Company material</dt><dd className="font-semibold text-gray-900">{fullMoney(project.companyMaterialValue)}</dd></div>
+                <div><dt className="text-xs text-gray-500">Company material released so far</dt><dd className="font-semibold text-gray-900">{fullMoney(project.companyMaterialReleased || 0)}</dd></div>
+              </dl>
+            </section>
+          ) : null}
+
           <PaymentPlanEditor
             project={project}
             disabled={terminal}
@@ -202,6 +213,9 @@ export default function AdminProjectDetail() {
                       </td>
                       <td className="px-4 py-3 text-right text-gray-900">
                         {fullMoney(s.amount)}
+                        {s.contractorAmount != null ? (
+                          <span className="block text-xs text-gray-500">contractor {fullMoney(s.contractorAmount)}</span>
+                        ) : null}
                       </td>
                       <td className="px-4 py-3 text-right text-emerald-700">
                         {Number(s.releasedAmount) > 0 ? fullMoney(s.releasedAmount) : "—"}
@@ -388,7 +402,7 @@ export default function AdminProjectDetail() {
       {dialog?.kind === "approveStage" && (
         <ReasonDialog
           title={`Approve "${dialog.stage.name}" on the customer's behalf`}
-          body={`This approves the stage on the customer's behalf, so ${fullMoney(dialog.stage.amount)} (less retention) becomes due to the contractor. You then pay them from Payment control. Use this only when the customer has not responded and you have checked the evidence.`}
+          body={`This approves the stage on the customer's behalf, so ${fullMoney(dialog.stage.contractorAmount ?? dialog.stage.amount)} (less commission and retention) becomes due to the contractor. You then pay them from Payment control. Use this only when the customer has not responded and you have checked the evidence.`}
           confirmLabel="Approve stage"
           optional
           placeholder="Why is a supervisor approving this? (recorded in the audit log)"
@@ -763,6 +777,9 @@ function LedgerPanel({ projectId }) {
                   </td>
                   <td className={`px-4 py-3 text-right font-medium ${e.direction === "in" ? "text-emerald-700" : "text-rose-700"}`}>
                     {e.direction === "in" ? "+" : "−"}{fullMoney(e.amount)}
+                    {Number(e.companyMaterialAmount) > 0 ? (
+                      <span className="block text-xs font-normal text-gray-500">includes {fullMoney(e.companyMaterialAmount)} company material</span>
+                    ) : null}
                   </td>
                 </tr>
               ))}

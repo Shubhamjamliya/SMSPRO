@@ -4,7 +4,8 @@ import { ValidationError } from '../../../core/auth/errors.js';
 import * as settings from '../services/settings.service.js';
 import * as commission from '../services/commission.service.js';
 import * as devTools from '../services/devTools.service.js';
-import { validateUpdateSettingsDto } from '../validators/settings.validator.js';
+import { setSupplySettings } from '../services/materialSupply.service.js';
+import { validateMaterialSupplyMoneyDto, validateUpdateSettingsDto } from '../validators/settings.validator.js';
 
 const handle = (error, res, next) => {
   if (error instanceof ValidationError) {
@@ -35,6 +36,16 @@ export const updateSettingsController = asyncHandler(async (req, res, next) => {
     const patch = validateUpdateSettingsDto(req.body);
     const doc = await settings.updateSettings(patch, req.user);
     return sendResponse(res, 200, 'Settings updated', { settings: doc });
+  } catch (error) {
+    return handle(error, res, next);
+  }
+});
+
+/** The money half of material supply: discount, commission and what the contractor sees. */
+export const setMaterialSupplyMoneyController = asyncHandler(async (req, res, next) => {
+  try {
+    const materialSupply = await setSupplySettings(validateMaterialSupplyMoneyDto(req.body), req.user);
+    return sendResponse(res, 200, 'Material supply money settings saved', { materialSupply });
   } catch (error) {
     return handle(error, res, next);
   }

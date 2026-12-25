@@ -4,6 +4,7 @@ import { ConstructionProject } from '../models/constructionProject.model.js';
 import { ProjectStage } from '../models/projectStage.model.js';
 import { PackageRequest } from '../models/packageRequest.model.js';
 import { isCancelled } from './packageDispatch.service.js';
+import { contractorAmountOf, paidToContractorOf, projectForContractor } from '../utils/supplySplit.js';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const sum = (rows, pick) => round2(rows.reduce((s, r) => s + (Number(pick(r)) || 0), 0));
@@ -23,12 +24,12 @@ const sum = (rows, pick) => round2(rows.reduce((s, r) => s + (Number(pick(r)) ||
 export const getContractorEarnings = async (contractorId) => {
   const id = new mongoose.Types.ObjectId(String(contractorId));
 
-  const [projects, stages, wallet, visits] = await Promise.all([
+  const [projectRows, stages, wallet, visits] = await Promise.all([
     ConstructionProject.find({ contractorId: id, isDeleted: { $ne: true } })
-      .select('projectNumber title agreedValue segment releasedAmount fundedAmount refundedAmount status retentionPercent retentionReleasedAt')
+      .select('projectNumber title agreedValue contractorValue companyMaterialReleased segment releasedAmount fundedAmount refundedAmount status retentionPercent retentionReleasedAt')
       .lean(),
     ProjectStage.find({ contractorId: id })
-      .select('projectId sequence name amount status releasedAt releasedAmount payoutAmount retainedAmount commissionAmount payoutMethod payoutReference approvedAt submittedAt')
+      .select('projectId sequence name amount contractorAmount status releasedAt releasedAmount companyMaterialAmount payoutAmount retainedAmount commissionAmount payoutMethod payoutReference approvedAt submittedAt')
       .lean(),
     getWalletBalance('contractor', id).catch(() => ({ balance: 0 })),
     PackageRequest.find({ assignedContractorId: id, 'acceptanceFee.amount': { $gt: 0 } })
@@ -38,6 +39,8 @@ export const getContractorEarnings = async (contractorId) => {
       .lean(),
   ]);
 
+  // Every figure from here on is the contractor's own part.
+  const projects = projectRows.map(projectForContractor);
   const projectById = new Map(projects.map((p) => [String(p._id), p]));
   const label = (s) => {
     const p = projectById.get(String(s.projectId));
@@ -48,12 +51,12 @@ export const getContractorEarnings = async (contractorId) => {
   const paidStages = stages.filter((s) => s.status === 'payment_released');
   const paid = paidStages
     .map((s) => {
-      const net = Number(s.payoutAmount) > 0 ? Number(s.payoutAmount) : Number(s.releasedAmount) || 0;
+      const net = paidToContractorOf(s);
       return {
         _id: String(s._id),
         ...label(s),
         name: s.name,
-        gross: round2(s.amount),
+        gross: contractorAmountOf(s),
         commission: Number(s.payoutAmount) > 0 ? round2(s.commissionAmount) : 0,
         retained: round2(s.retainedAmount),
         net: round2(net),
@@ -72,10 +75,10 @@ export const getContractorEarnings = async (contractorId) => {
       _id: String(s._id),
       ...label(s),
       name: s.name,
-      gross: round2(s.amount),
+      gross: contractorAmountOf(s),
       commission: round2(s.commissionAmount),
       retained: round2(s.retainedAmount),
-      net: round2((s.amount || 0) - (s.retainedAmount || 0) - (s.commissionAmount || 0)),
+      net: round2(contractorAmountOf(s) - (s.retainedAmount || 0) - (s.commissionAmount || 0)),
       approvedAt: s.approvedAt,
     }))
     .sort((a, b) => new Date(a.approvedAt || 0) - new Date(b.approvedAt || 0));
@@ -83,7 +86,7 @@ export const getContractorEarnings = async (contractorId) => {
   const awaiting = stages
     .filter((s) => s.status === 'submitted_for_approval')
     .map((s) => ({
-      _id: String(s._id), ...label(s), name: s.name, gross: round2(s.amount), submittedAt: s.submittedAt,
+      _id: String(s._id), ...label(s), name: s.name, gross: contractorAmountOf(s), submittedAt: s.submittedAt,
     }));
 
   // Retention still held on stages already paid, for projects not yet closed out.
@@ -108,7 +111,7 @@ export const getContractorEarnings = async (contractorId) => {
   // ---- per project ----
   const perProject = projects.map((p) => {
     const mine = paidStages.filter((s) => String(s.projectId) === String(p._id));
-    const earned = sum(mine, (s) => (Number(s.payoutAmount) > 0 ? s.payoutAmount : s.releasedAmount));
+    const earned = sum(mine, paidToContractorOf);
     const commission = sum(mine, (s) => (Number(s.payoutAmount) > 0 ? s.commissionAmount : 0));
     return {
       _id: String(p._id),
@@ -124,7 +127,7 @@ export const getContractorEarnings = async (contractorId) => {
     };
   });
 
-  const totalEarned = sum(paidStages, (s) => (Number(s.payoutAmount) > 0 ? s.payoutAmount : s.releasedAmount));
+  const totalEarned = sum(paidStages, paidToContractorOf);
 
   return {
     summary: {

@@ -5,7 +5,7 @@ import { ConstructionSettings } from '../models/constructionSettings.model.js';
 const SINGLETON_KEY = 'construction';
 
 /** Sections an admin may update, and which permission action each one needs. */
-const SECTIONS = ['stages', 'matching', 'amc', 'commission', 'money', 'quotation', 'slas', 'notifications', 'siteReport'];
+const SECTIONS = ['stages', 'matching', 'amc', 'commission', 'money', 'quotation', 'slas', 'notifications', 'siteReport', 'materialSupply'];
 
 let cache = { at: 0, doc: null };
 const CACHE_MS = 10_000;
@@ -37,6 +37,12 @@ export const getSettings = async ({ force = false } = {}) => {
   // so the admin page and the builder both see real values without a migration.
   doc.quotation = { ...new ConstructionSettings({}).toObject().quotation, ...(doc.quotation || {}) };
   doc.siteReport = { ...new ConstructionSettings({}).toObject().siteReport, ...(doc.siteReport || {}) };
+  const supplyDefaults = new ConstructionSettings({}).toObject().materialSupply;
+  doc.materialSupply = {
+    ...supplyDefaults,
+    ...(doc.materialSupply || {}),
+    terms: { ...supplyDefaults.terms, ...(doc.materialSupply?.terms || {}) },
+  };
   cache = { at: now, doc };
   return doc;
 };

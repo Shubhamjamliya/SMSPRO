@@ -5,6 +5,7 @@ import { getWeeklySummary } from '../services/weeklySummary.service.js';
 import * as projectService from '../services/project.service.js';
 import * as stageService from '../services/stage.service.js';
 import * as handoverService from '../services/handover.service.js';
+import { projectForCustomer, stageForCustomer } from '../utils/supplySplit.js';
 import { validateObjectId, validateReasonDto } from '../validators/shared.validator.js';
 
 const handle = (error, res, next) => {
@@ -25,6 +26,18 @@ const wrap = (fn) => asyncHandler(async (req, res, next) => {
     handle(error, res, next);
   }
 });
+
+/** A service result on its way to the customer, without how the money is shared with the contractor. */
+const forCustomer = (result) => {
+  const split = result?.project?.contractorValue != null || result?.stage?.contractorAmount != null;
+  if (!split) return result;
+  const { payableAmount, commissionAmount, ...rest } = result;
+  return {
+    ...rest,
+    ...(rest.project ? { project: projectForCustomer(rest.project) } : {}),
+    ...(rest.stage ? { stage: stageForCustomer(rest.stage) } : {}),
+  };
+};
 
 // ==================== CUSTOMER (BRD C14–C17, C21–C23) ====================
 
@@ -58,7 +71,10 @@ export const getMyProjectLedgerController = wrap(async (req, res) => {
   const id = validateObjectId(req.params.id, 'project id');
   const owns = await ConstructionProject.exists({ _id: id, customerId: req.user.userId });
   if (!owns) throw new ValidationError('Project not found');
-  const entries = await getProjectLedger(id);
+  const rows = await getProjectLedger(id);
+  const entries = rows.map(({ companyMaterialAmount, ...row }) => (
+    companyMaterialAmount > 0 ? { ...row, commissionAmount: 0 } : row
+  ));
   return sendResponse(res, 200, 'Payment ledger', { entries });
 });
 
@@ -74,7 +90,7 @@ export const fundProjectController = wrap(async (req, res) => {
     res,
     200,
     result.alreadyProcessed ? 'Already funded' : 'Money held for this project',
-    result,
+    forCustomer(result),
   );
 });
 
@@ -101,7 +117,7 @@ export const verifyProjectFundPaymentController = wrap(async (req, res) => {
     res,
     200,
     result.alreadyProcessed ? 'Already funded' : 'Payment received and held for this project',
-    result,
+    forCustomer(result),
   );
 });
 
@@ -119,7 +135,7 @@ export const approveStageController = wrap(async (req, res) => {
     res,
     200,
     result.alreadyReleased ? 'This stage was already paid' : 'Stage approved. Our team will now pay the contractor.',
-    result,
+    forCustomer(result),
   );
 });
 
@@ -129,7 +145,7 @@ export const rejectStageController = wrap(async (req, res) => {
   const stage = await stageService.rejectStage(stageId, {
     actorId: req.user.userId, reqUser: req.user, reason,
   });
-  return sendResponse(res, 200, 'Sent back to the contractor', { stage });
+  return sendResponse(res, 200, 'Sent back to the contractor', { stage: stageForCustomer(stage) });
 });
 
 export const getStageForCustomerController = wrap(async (req, res) => {
@@ -150,7 +166,7 @@ export const confirmHandoverController = wrap(async (req, res) => {
     rating: req.body?.rating,
     review: req.body?.review,
   });
-  return sendResponse(res, 200, 'Handover confirmed', result);
+  return sendResponse(res, 200, 'Handover confirmed', forCustomer(result));
 });
 
 // ==================== CONTRACTOR (BRD W14–W17) ====================

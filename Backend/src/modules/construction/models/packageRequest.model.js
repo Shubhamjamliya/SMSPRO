@@ -98,6 +98,8 @@ const siteMaterialSchema = new mongoose.Schema(
     notes: { type: String, default: '', trim: true, maxlength: 300 },
     /** Which floor it is for: "Ground floor", "1st floor"... Empty = the whole building. */
     floor: { type: String, default: '', trim: true, maxlength: 40 },
+    /** Who the contractor thinks should supply it. A suggestion only: the office decides in the quotation. */
+    suggestedSupplier: { type: String, enum: ['contractor', 'company', 'customer', ''], default: '' },
   },
   { _id: false },
 );
@@ -155,6 +157,31 @@ const quoteLineSchema = new mongoose.Schema(
     amount: { type: Number, required: true, min: 0 },
     /** The rate fell outside the rate card's min/max when it was sent. Internal. */
     outOfBand: { type: Boolean, default: false },
+    /** Who buys it. 'company' only ever sits on a material line; customer-bought items are not lines at all. */
+    suppliedBy: { type: String, enum: ['contractor', 'company'], default: 'contractor' },
+  },
+  { _id: false },
+);
+
+/** Material the customer buys themselves. Listed on the quotation, never priced. */
+const customerMaterialSchema = new mongoose.Schema(
+  {
+    itemId: { type: mongoose.Schema.Types.ObjectId, ref: 'ConstructionQuoteItem', default: null },
+    group: { type: String, default: '', trim: true },
+    description: { type: String, required: true, trim: true, maxlength: 200 },
+    specification: { type: String, default: '', trim: true, maxlength: 200 },
+    unit: { type: String, default: '', trim: true },
+    quantity: { type: Number, required: true, min: 0 },
+  },
+  { _id: false },
+);
+
+/** The office's material supply rules as they were when the quotation was made. */
+const quoteSupplySchema = new mongoose.Schema(
+  {
+    discountBearer: { type: String, enum: ['shared', 'company'], default: 'shared' },
+    contractorSeesCompanyPrices: { type: Boolean, default: false },
+    commissionOnCompanyMaterial: { type: Boolean, default: false },
   },
   { _id: false },
 );
@@ -165,6 +192,8 @@ const quoteStageSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     percentage: { type: Number, required: true, min: 0, max: 100 },
     amount: { type: Number, required: true, min: 0 },
+    /** The contractor's part of `amount`. Null = all of it (no company material on the job). */
+    contractorAmount: { type: Number, default: null, min: 0 },
     description: { type: String, default: '', trim: true },
     isAdvance: { type: Boolean, default: false },
   },
@@ -194,6 +223,13 @@ const quoteRevisionSchema = new mongoose.Schema(
     gstPercent: { type: Number, default: null },
     inclusions: { type: [String], default: [] },
     exclusions: { type: [String], default: [] },
+    /** Only set when the company supplies material: how `price` divides. Null = all the contractor's. */
+    contractorValue: { type: Number, default: null, min: 0 },
+    companyMaterialValue: { type: Number, default: null, min: 0 },
+    supply: { type: quoteSupplySchema, default: null },
+    customerMaterials: { type: [customerMaterialSchema], default: [] },
+    /** The office's standard wording for whoever supplies the material, shown after `terms`. */
+    supplyTerms: { type: String, default: '', trim: true },
   },
   { _id: false },
 );
@@ -236,6 +272,13 @@ const contractSchema = new mongoose.Schema(
     /** What the price covers and what it does not, one item per entry. */
     inclusions: { type: [String], default: [] },
     exclusions: { type: [String], default: [] },
+    /** Only set when the company supplies material: how `price` divides. Null = all the contractor's. */
+    contractorValue: { type: Number, default: null, min: 0 },
+    companyMaterialValue: { type: Number, default: null, min: 0 },
+    supply: { type: quoteSupplySchema, default: null },
+    customerMaterials: { type: [customerMaterialSchema], default: [] },
+    /** The office's standard wording for whoever supplies the material, shown after `terms`. */
+    supplyTerms: { type: String, default: '', trim: true },
     /** How this differs from the last revision the customer saw — see `utils/quoteChanges.js`. */
     changesFromPrevious: { type: mongoose.Schema.Types.Mixed, default: null },
     advanceAmount: { type: Number, default: 0, min: 0 },

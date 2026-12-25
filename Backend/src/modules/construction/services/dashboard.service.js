@@ -1,3 +1,4 @@
+import { companyMaterialOf, contractorAmountOf } from '../utils/supplySplit.js';
 import mongoose from 'mongoose';
 import { ContractorProfile } from '../models/contractorProfile.model.js';
 import { ContractorDocument } from '../models/contractorDocument.model.js';
@@ -545,7 +546,7 @@ export const getPaymentControl = async (query = {}) => {
     ProjectStage.find({ status: 'payment_released' })
       .populate('projectId', 'projectNumber title')
       .populate('contractorId', 'businessName')
-      .select('name releasedAmount retainedAmount releasedAt approvedVia projectId contractorId')
+      .select('name releasedAmount companyMaterialAmount retainedAmount releasedAt approvedVia projectId contractorId')
       .sort({ releasedAt: -1 })
       .limit(limit)
       .lean(),
@@ -560,7 +561,7 @@ export const getPaymentControl = async (query = {}) => {
     ProjectStage.find({ status: 'approved' })
       .populate('projectId', 'projectNumber title contractorCashHeld contractorCashSettled')
       .populate('contractorId', 'businessName contractorCode phone')
-      .select('name amount retainedAmount commissionAmount approvedAt approvedVia projectId contractorId sequence')
+      .select('name amount contractorAmount retainedAmount commissionAmount approvedAt approvedVia projectId contractorId sequence')
       .sort({ approvedAt: 1 })
       .limit(limit)
       .lean(),
@@ -573,7 +574,7 @@ export const getPaymentControl = async (query = {}) => {
   // set against what the office would pay, so the office is never asked to pay it twice.
   const cashLeftByProject = new Map();
   const payoutsDueList = payoutsDue.map((st) => {
-    const net = round2((st.amount || 0) - (st.retainedAmount || 0) - (st.commissionAmount || 0));
+    const net = round2(contractorAmountOf(st) - (st.retainedAmount || 0) - (st.commissionAmount || 0));
     const key = String(st.projectId?._id || '');
     if (key && !cashLeftByProject.has(key)) {
       cashLeftByProject.set(key, Math.max(0, round2((st.projectId?.contractorCashHeld || 0) - (st.projectId?.contractorCashSettled || 0))));
@@ -581,7 +582,7 @@ export const getPaymentControl = async (query = {}) => {
     const left = cashLeftByProject.get(key) || 0;
     const alreadyCollected = Math.min(left, net);
     if (key) cashLeftByProject.set(key, round2(left - alreadyCollected));
-    return { ...st, cashAlreadyCollected: alreadyCollected, payableAmount: round2(net - alreadyCollected) };
+    return { ...st, companyMaterial: companyMaterialOf(st), cashAlreadyCollected: alreadyCollected, payableAmount: round2(net - alreadyCollected) };
   });
 
   const heldTotal = round2(held.reduce(

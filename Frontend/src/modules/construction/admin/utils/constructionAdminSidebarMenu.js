@@ -292,6 +292,13 @@ export const constructionAdminSidebarMenu = [
       },
       {
         type: "link",
+        label: "Material Supply",
+        icon: "Package",
+        path: "/admin/construction/material-supply",
+        permissionKey: "list",
+      },
+      {
+        type: "link",
         label: "Dev Settings",
         icon: "Database",
         path: "/admin/construction/dev-settings",

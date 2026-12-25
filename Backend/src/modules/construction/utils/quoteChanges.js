@@ -13,15 +13,17 @@ const byItem = (lines = []) => {
     const seen = map.get(key);
     if (seen) {
       seen.quantity = round2(seen.quantity + Number(line.quantity));
-      seen.amount = round2(seen.amount + Number(line.amount));
+      seen.amount = line.amount == null ? null : round2(seen.amount + Number(line.amount));
     } else {
       map.set(key, {
         description: clean(line.description),
         specification: clean(line.specification),
         unit: clean(line.unit),
         quantity: Number(line.quantity),
-        rate: Number(line.rate),
-        amount: Number(line.amount),
+        // Null = company material whose price this reader is not shown.
+        rate: line.rate == null ? null : Number(line.rate),
+        amount: line.amount == null ? null : Number(line.amount),
+        suppliedBy: line.suppliedBy || 'contractor',
       });
     }
   }
@@ -39,6 +41,9 @@ const diffLines = (before, after) => {
     changed: [...to]
       .filter(([key, line]) => from.has(key) && LINE_FIELDS.some((f) => from.get(key)[f] !== line[f]))
       .map(([key, line]) => ({ description: line.description, from: from.get(key), to: line })),
+    supplier: [...to]
+      .filter(([key, line]) => from.has(key) && from.get(key).suppliedBy !== line.suppliedBy)
+      .map(([key, line]) => ({ description: line.description, from: from.get(key).suppliedBy, to: line.suppliedBy })),
   };
 };
 
@@ -73,7 +78,7 @@ export const diffQuotes = (previous, next) => {
     priceFrom: round2(previous.price),
     priceTo: round2(next.price),
     itemised,
-    lines: itemised ? diffLines(previous.lineItems, next.lineItems) : { added: [], removed: [], changed: [] },
+    lines: itemised ? diffLines(previous.lineItems, next.lineItems) : { added: [], removed: [], changed: [], supplier: [] },
     fields: FIELDS
       // A lump sum carries no discount, contingency or GST, so switching to or from one is not a change in them.
       .filter(([key, , kind]) => (kind !== 'percent' || itemised)

@@ -1,4 +1,7 @@
 import mongoose from 'mongoose';
+import {
+  contractorAmountOf, projectForContractor, stageForContractor,
+} from '../utils/supplySplit.js';
 import { ValidationError } from '../../../core/auth/errors.js';
 import { recordAudit } from '../../../core/audit/audit.service.js';
 import { extractPerformer } from '../../../core/utils/performer.js';
@@ -76,6 +79,18 @@ const resolveSide = async (projectId, { customerId, contractorId } = {}) => {
 };
 
 /**
+ * A dispute as the caller may see it. On a job with company material the contractor sees only
+ * their own part of the money, and the customer only what comes back to them.
+ */
+const asSeenBy = (actor, dispute) => {
+  if (actor?.isAdmin || dispute?.contractorFrozenAmount == null) return dispute;
+  const { contractorFrozenAmount, amountToCompany, ...rest } = dispute;
+  return actor?.contractorId
+    ? { ...rest, frozenAmount: contractorFrozenAmount, amountToCustomer: null }
+    : { ...rest, amountToContractor: null };
+};
+
+/**
  * Raise a dispute (BRD Q15).
  *
  * If it names a stage, that stage freezes. A project-level dispute freezes
@@ -102,6 +117,7 @@ export const raiseDispute = async (projectId, data, actor = {}) => {
 
   let stage = null;
   let frozenAmount = 0;
+  let contractorFrozenAmount = null;
   let preDisputeStatus = '';
 
   if (data.stageId) {
@@ -121,6 +137,7 @@ export const raiseDispute = async (projectId, data, actor = {}) => {
     // Only money the customer has actually paid in can be frozen.
     const held = round2(project.fundedAmount - project.releasedAmount - project.refundedAmount);
     frozenAmount = Math.min(round2(stage.amount), Math.max(0, held));
+    if (stage.contractorAmount != null) contractorFrozenAmount = Math.min(contractorAmountOf(stage), frozenAmount);
   }
 
   const performer = extractPerformer(actor.reqUser) || null;
@@ -141,6 +158,7 @@ export const raiseDispute = async (projectId, data, actor = {}) => {
         .map((e) => String(e).trim()).filter(Boolean).slice(0, 12),
       status: 'open',
       frozenAmount,
+      contractorFrozenAmount,
       preDisputeStatus,
       timeline: [{
         action: 'raised',
@@ -192,7 +210,10 @@ export const raiseDispute = async (projectId, data, actor = {}) => {
     systemEvent: 'DISPUTE_RAISED',
     body: stage
       ? `A dispute was raised about "${stage.name}" (${REASON_LABELS[reason]}). `
-        + `${frozenAmount > 0 ? `₹${frozenAmount.toLocaleString('en-IN')} is held while our team reviews it.` : 'Our team will review it.'}`
+        + `${frozenAmount > 0
+          // Both sides read this message, so no amount when it is not the same for both.
+          ? `${contractorFrozenAmount == null ? `₹${frozenAmount.toLocaleString('en-IN')}` : 'The payment for this stage'} is held while our team reviews it.`
+          : 'Our team will review it.'}`
       : `A dispute was raised about this project (${REASON_LABELS[reason]}). Our team will review it.`,
     relatedStageId: stage?._id || null,
     relatedDisputeId: dispute._id,
@@ -200,7 +221,7 @@ export const raiseDispute = async (projectId, data, actor = {}) => {
 
   await notifyDisputeRaised(project, dispute, side).catch(() => {});
 
-  return dispute.toObject();
+  return asSeenBy(actor, dispute.toObject());
 };
 
 /** Support picks it up. Purely a queue signal — no money moves. */
@@ -250,7 +271,7 @@ export const addComment = async (disputeId, note, actor = {}) => {
   dispute.lastActivityAt = new Date();
   await dispute.save();
 
-  return dispute.toObject();
+  return asSeenBy(actor, dispute.toObject());
 };
 
 /**
@@ -293,6 +314,7 @@ export const resolveDispute = async (disputeId, {
   resolutionNote,
   amountToContractor = 0,
   amountToCustomer = 0,
+  amountToCompany = 0,
   reqUser = null,
 } = {}) => {
   const dispute = await ProjectDispute.findOne({ _id: disputeId, ...alive });
@@ -319,15 +341,34 @@ export const resolveDispute = async (disputeId, {
   // Work out the split before touching anything.
   let toContractor = 0;
   let toCustomer = 0;
-  if (outcome === 'released_to_contractor') toContractor = frozen;
+  // Company material inside the frozen money. It is never the contractor's, whatever the outcome.
+  let toCompany = 0;
+  const stage = dispute.stageId ? await ProjectStage.findById(dispute.stageId) : null;
+  const contractorMost = dispute.contractorFrozenAmount == null ? frozen : round2(dispute.contractorFrozenAmount);
+  const companyMost = round2(frozen - contractorMost);
+  if (outcome === 'released_to_contractor') {
+    toContractor = contractorMost;
+    toCompany = companyMost;
+  }
   else if (outcome === 'refunded_to_customer') toCustomer = frozen;
   else if (outcome === 'split') {
     toContractor = round2(amountToContractor);
     toCustomer = round2(amountToCustomer);
-    if (toContractor < 0 || toCustomer < 0) {
+    toCompany = round2(amountToCompany);
+    if (toContractor < 0 || toCustomer < 0 || toCompany < 0) {
       throw new ValidationError('Amounts cannot be negative');
     }
-    if (round2(toContractor + toCustomer) !== frozen) {
+    if (toContractor > contractorMost) {
+      throw new ValidationError(
+        `The contractor's part of this stage is ₹${contractorMost.toLocaleString('en-IN')}. They cannot be given more than that`,
+      );
+    }
+    if (toCompany > companyMost) {
+      throw new ValidationError(companyMost > 0
+        ? `Company material in this stage is ₹${companyMost.toLocaleString('en-IN')}. The company cannot keep more than that`
+        : 'There is no company material in this stage');
+    }
+    if (round2(toContractor + toCustomer + toCompany) !== frozen) {
       throw new ValidationError(
         `A split must account for the whole ₹${frozen.toLocaleString('en-IN')} that is frozen`,
       );
@@ -341,21 +382,22 @@ export const resolveDispute = async (disputeId, {
   }
 
   const reference = `dispute_${dispute._id}`;
-  const stage = dispute.stageId ? await ProjectStage.findById(dispute.stageId) : null;
+  /** Everything that leaves the project's holding and is not refunded. */
+  const released = round2(toContractor + toCompany);
 
   // ---- money ----
   // Online-funded money sits in the customer's wallet hold; cash the office collected does
   // not. Take from the hold first and the rest from the cash pot. The contractor's share is
   // never credited to a wallet — the office pays it by hand, exactly like a stage payout.
   let holdLeft = 0;
-  if (project.holdId && (toContractor > 0 || toCustomer > 0)) {
+  if (project.holdId && (released > 0 || toCustomer > 0)) {
     const hold = await getHoldById(project.holdId);
     holdLeft = Math.max(0, Number(hold?.outstanding) || 0);
   }
-  const contractorFromHold = Math.min(toContractor, holdLeft);
+  const contractorFromHold = Math.min(released, holdLeft);
   holdLeft = round2(holdLeft - contractorFromHold);
   const customerFromHold = Math.min(toCustomer, holdLeft);
-  const contractorFromCash = round2(toContractor - contractorFromHold);
+  const contractorFromCash = round2(released - contractorFromHold);
   const customerFromCash = round2(toCustomer - customerFromHold);
   const cashLeft = round2(
     (project.cashFundedAmount || 0) - (project.cashReleasedAmount || 0) - (project.cashRefundedAmount || 0),
@@ -385,8 +427,10 @@ export const resolveDispute = async (disputeId, {
       },
     });
   }
-  if (toContractor > 0) {
-    project.releasedAmount = round2(project.releasedAmount + toContractor);
+  if (released > 0) {
+    project.releasedAmount = round2(project.releasedAmount + released);
+    project.companyMaterialReleased = round2((project.companyMaterialReleased || 0) + toCompany);
+    const companyOnline = round2((toCompany * contractorFromHold) / released);
     project.cashReleasedAmount = round2((project.cashReleasedAmount || 0) + contractorFromCash);
     await recordLedgerEntry({
       projectId: project._id,
@@ -395,6 +439,7 @@ export const resolveDispute = async (disputeId, {
       direction: 'out',
       method: 'online',
       amount: contractorFromHold,
+      companyMaterialAmount: companyOnline,
       payee: { entityType: 'contractor', entityId: project.contractorId },
       reference: `${reference}_release_online`,
       reason: `${project.projectNumber} — dispute ${dispute.disputeNumber} settled in the contractor's favour`,
@@ -407,18 +452,21 @@ export const resolveDispute = async (disputeId, {
       direction: 'out',
       method: 'cash',
       amount: contractorFromCash,
+      companyMaterialAmount: round2(toCompany - companyOnline),
       payee: { entityType: 'contractor', entityId: project.contractorId },
       reference: `${reference}_release_cash`,
       reason: `${project.projectNumber} — dispute ${dispute.disputeNumber} settled in the contractor's favour`,
       performedBy: performer,
     });
-    notifyAdmins({
-      source: 'PAYMENT_RELEASED',
-      title: 'Dispute payout due',
-      message: `Dispute ${dispute.disputeNumber} on ${project.projectNumber} was settled — pay the contractor ₹${toContractor.toLocaleString('en-IN')}.`,
-      link: `/admin/construction/projects/${project._id}`,
-      metadata: { projectId: String(project._id), amount: toContractor },
-    }).catch(() => {});
+    if (toContractor > 0) {
+      notifyAdmins({
+        source: 'PAYMENT_RELEASED',
+        title: 'Dispute payout due',
+        message: `Dispute ${dispute.disputeNumber} on ${project.projectNumber} was settled — pay the contractor ₹${toContractor.toLocaleString('en-IN')}.`,
+        link: `/admin/construction/projects/${project._id}`,
+        metadata: { projectId: String(project._id), amount: toContractor },
+      }).catch(() => {});
+    }
   }
 
   if (customerFromHold > 0) {
@@ -475,7 +523,7 @@ export const resolveDispute = async (disputeId, {
     }
   }
 
-  if (toContractor > 0 || toCustomer > 0) {
+  if (released > 0 || toCustomer > 0) {
     project.lastActivityAt = new Date();
     await project.save();
   }
@@ -489,7 +537,8 @@ export const resolveDispute = async (disputeId, {
       );
     } else if (outcome === 'released_to_contractor') {
       stage.status = 'payment_released';
-      stage.releasedAmount = round2((stage.releasedAmount || 0) + toContractor);
+      stage.releasedAmount = round2((stage.releasedAmount || 0) + released);
+      stage.companyMaterialAmount = round2((stage.companyMaterialAmount || 0) + toCompany);
       stage.releasedAt = new Date();
       stage.releaseReference = `${reference}_release`;
       stage.statusHistory.push({
@@ -503,14 +552,15 @@ export const resolveDispute = async (disputeId, {
       // Refunded or split — the stage is settled either way and must not be
       // claimable again. Partial payment is recorded on the stage as released.
       stage.status = 'payment_released';
-      stage.releasedAmount = round2((stage.releasedAmount || 0) + toContractor);
+      stage.releasedAmount = round2((stage.releasedAmount || 0) + released);
+      stage.companyMaterialAmount = round2((stage.companyMaterialAmount || 0) + toCompany);
       stage.releasedAt = new Date();
       stage.releaseReference = `${reference}_release`;
       stage.statusHistory.push({
         status: 'payment_released',
         reason: `Dispute ${dispute.disputeNumber} resolved: `
-          + `₹${toContractor.toLocaleString('en-IN')} to contractor, `
-          + `₹${toCustomer.toLocaleString('en-IN')} returned`,
+          + `₹${toContractor.toLocaleString('en-IN')} to contractor`
+          + (dispute.contractorFrozenAmount == null ? `, ₹${toCustomer.toLocaleString('en-IN')} returned` : ''),
         at: new Date(),
         by: performer,
       });
@@ -524,6 +574,7 @@ export const resolveDispute = async (disputeId, {
   dispute.resolutionNote = note;
   dispute.amountToContractor = toContractor;
   dispute.amountToCustomer = toCustomer;
+  dispute.amountToCompany = toCompany;
   dispute.resolvedAt = new Date();
   dispute.resolvedBy = performer;
   dispute.settlementReference = reference;
@@ -549,13 +600,15 @@ export const resolveDispute = async (disputeId, {
       outcome,
       toContractor,
       toCustomer,
+      ...(toCompany > 0 ? { toCompany } : {}),
       reference,
     },
   });
 
   const summary = outcome === 'dismissed'
     ? 'no change to the payment; work continues'
-    : `₹${toContractor.toLocaleString('en-IN')} to the contractor, `
+    // Both sides read this message; on a job with company material each is told their own figure separately.
+    : dispute.contractorFrozenAmount != null ? 'the payment for this stage has been settled' : `₹${toContractor.toLocaleString('en-IN')} to the contractor, `
       + `₹${toCustomer.toLocaleString('en-IN')} back to the customer`;
 
   await postSystemMessage(project._id, {
@@ -572,7 +625,7 @@ export const resolveDispute = async (disputeId, {
     + `contractor ${toContractor}, customer ${toCustomer}`,
   );
 
-  return { dispute: dispute.toObject(), toContractor, toCustomer };
+  return { dispute: dispute.toObject(), toContractor, toCustomer, toCompany };
 };
 
 /** The party who raised it can back out while it is still open. */
@@ -580,7 +633,7 @@ export const withdrawDispute = async (disputeId, reason, actor = {}) => {
   const dispute = await ProjectDispute.findOne({ _id: disputeId, ...alive });
   if (!dispute) throw new ValidationError('Dispute not found');
   if (dispute.status === 'resolved') throw new ValidationError('This dispute is already resolved');
-  if (dispute.status === 'withdrawn') return dispute.toObject();
+  if (dispute.status === 'withdrawn') return asSeenBy(actor, dispute.toObject());
 
   if (!actor.isAdmin) {
     const { side } = await resolveSide(dispute.projectId, actor);
@@ -614,19 +667,20 @@ export const withdrawDispute = async (disputeId, reason, actor = {}) => {
     relatedDisputeId: dispute._id,
   }).catch(() => {});
 
-  return dispute.toObject();
+  return asSeenBy(actor, dispute.toObject());
 };
 
 // ---------------------------------------------------------------- reading
 
 export const listDisputesForProject = async (projectId, actor = {}) => {
   if (!actor.isAdmin) await resolveSide(projectId, actor);
-  return ProjectDispute.find({ projectId, ...alive }).sort({ createdAt: -1 }).lean();
+  const rows = await ProjectDispute.find({ projectId, ...alive }).sort({ createdAt: -1 }).lean();
+  return rows.map((row) => asSeenBy(actor, row));
 };
 
 export const getDispute = async (disputeId, actor = {}) => {
   const dispute = await ProjectDispute.findOne({ _id: disputeId, ...alive })
-    .populate('projectId', 'projectNumber title agreedValue status')
+    .populate('projectId', 'projectNumber title agreedValue status contractorValue')
     .populate('contractorId', 'businessName contractorCode phone')
     .populate('customerId', 'name phone')
     .lean();
@@ -638,9 +692,21 @@ export const getDispute = async (disputeId, actor = {}) => {
 
   const stage = dispute.stageId
     ? await ProjectStage.findById(dispute.stageId)
-      .select('name sequence amount status targetDate').lean()
+      .select('name sequence amount contractorAmount status targetDate').lean()
     : null;
 
+  if (actor.contractorId) {
+    return {
+      dispute: { ...asSeenBy(actor, dispute), projectId: projectForContractor(dispute.projectId) },
+      stage: stageForContractor(stage),
+    };
+  }
+  if (!actor.isAdmin) {
+    // The customer is not told how the money is shared.
+    const { projectId: { contractorValue, ...project }, ...rest } = asSeenBy(actor, dispute);
+    const { contractorAmount, ...publicStage } = stage || {};
+    return { dispute: { ...rest, projectId: project }, stage: stage ? publicStage : null };
+  }
   return { dispute, stage };
 };
 
