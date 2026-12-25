@@ -175,6 +175,32 @@ const constructionAdminApi = {
   updateBrand: async (id, body) => unwrap(await axiosInstance.patch(`${BASE}/brands/${id}`, body))?.brand,
   deleteBrand: async (id) => unwrap(await axiosInstance.delete(`${BASE}/brands/${id}`)),
 
+  // ---------- Material suppliers and the company's orders to them ----------
+  getSuppliers: async (params = {}) => unwrap(await axiosInstance.get(`${BASE}/suppliers`, { params }))?.suppliers || [],
+  createSupplier: async (body) => unwrap(await axiosInstance.post(`${BASE}/suppliers`, body))?.supplier,
+  updateSupplier: async (id, body) => unwrap(await axiosInstance.patch(`${BASE}/suppliers/${id}`, body))?.supplier,
+  deleteSupplier: async (id) => unwrap(await axiosInstance.delete(`${BASE}/suppliers/${id}`)),
+  /** `source` is "projects" or "material-requests". */
+  getSupplyBoard: async (source, id) => unwrap(await axiosInstance.get(`${BASE}/supply/${source}/${id}`)),
+  getSupplierChoices: async (source, id) => unwrap(await axiosInstance.get(`${BASE}/supply/${source}/${id}/suppliers`))?.suppliers || [],
+  createSupplierOrder: async (source, id, body) => unwrap(await axiosInstance.post(`${BASE}/supply/${source}/${id}/orders`, body))?.order,
+  /** The order with its ready-written WhatsApp message. */
+  getSupplierOrder: async (id) => unwrap(await axiosInstance.get(`${BASE}/supplier-orders/${id}`)),
+  updateSupplierOrder: async (id, body) => unwrap(await axiosInstance.patch(`${BASE}/supplier-orders/${id}`, body))?.order,
+  downloadSupplierOrderPdf: async (id) =>
+    (await axiosInstance.get(`${BASE}/supplier-orders/${id}/order.pdf`, { responseType: 'blob' })).data,
+  sendSupplierOrder: async (id) => unwrap(await axiosInstance.post(`${BASE}/supplier-orders/${id}/send`))?.order,
+  confirmSupplierOrder: async (id) => unwrap(await axiosInstance.post(`${BASE}/supplier-orders/${id}/confirm`))?.order,
+  dispatchSupplierOrder: async (id, note) => unwrap(await axiosInstance.post(`${BASE}/supplier-orders/${id}/dispatch`, { note }))?.order,
+  receiveSupplierOrder: async (id, body) => unwrap(await axiosInstance.post(`${BASE}/supplier-orders/${id}/receive`, body))?.order,
+  /** `status` is "rejected" (the supplier said no) or "cancelled" (the office stopped it). */
+  stopSupplierOrder: async (id, status, reason) => unwrap(await axiosInstance.post(`${BASE}/supplier-orders/${id}/stop`, { status, reason }))?.order,
+  addSupplierPayment: async (id, body) => unwrap(await axiosInstance.post(`${BASE}/supplier-orders/${id}/payments`, body))?.order,
+  voidSupplierPayment: async (id, paymentId, reason) =>
+    unwrap(await axiosInstance.post(`${BASE}/supplier-orders/${id}/payments/${paymentId}/void`, { reason }))?.order,
+  /** Supplier orders still open, and the value of material already on site, for the cancel dialog. */
+  getCancellationMaterial: async (projectId) => unwrap(await axiosInstance.get(`${BASE}/projects/${projectId}/cancellation-material`)),
+
   // ---------- Quotation rate card and builder ----------
   getQuoteItems: async (params = {}) => {
     const data = unwrap(await axiosInstance.get(`${BASE}/quotation/items`, { params }));
@@ -276,8 +302,8 @@ const constructionAdminApi = {
   resumeProject: async (id) =>
     unwrap(await axiosInstance.post(`${BASE}/projects/${id}/resume`))?.project,
   /** Returns every rupee still held to the customer. Not reversible. */
-  cancelProject: async (id, reason) =>
-    unwrap(await axiosInstance.post(`${BASE}/projects/${id}/cancel`, { reason }))?.project,
+  cancelProject: async (id, reason, materialKept) =>
+    unwrap(await axiosInstance.post(`${BASE}/projects/${id}/cancel`, { reason, materialKept }))?.project,
 
   /** The customer's payment plan: advance first, then the other installments. */
   setPaymentPlan: async (id, installments) =>

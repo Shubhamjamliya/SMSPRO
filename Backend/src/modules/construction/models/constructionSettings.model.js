@@ -309,6 +309,35 @@ const constructionSettingsSchema = new mongoose.Schema(
       contractorSeesCompanyPrices: { type: Boolean, default: false },
       /** Money: is the contractor's commission also counted on company material? */
       commissionOnCompanyMaterial: { type: Boolean, default: false },
+      /** Money: warn when the customer has paid in less than this share of the supplier orders. 0 = never. */
+      fundedWarningPercent: { type: Number, default: 100, min: 0, max: 100 },
+      /** Money: warn when an order leaves less than this margin. */
+      minMarginPercent: { type: Number, default: 0, min: 0, max: 100 },
+      /** Must the contractor photograph what arrives? The office may always record a delivery without one. */
+      deliveryPhotoRequired: { type: Boolean, default: true },
+      deliveryIssueReasons: {
+        type: [String],
+        default: ['Less than ordered', 'Damaged on arrival', 'Wrong item', 'Poor quality'],
+      },
+      orderTerms: {
+        type: String,
+        default:
+          '1. Please confirm this order and the delivery date.\n'
+          + '2. Goods are checked at the site. Short, damaged or wrong items are not paid for.\n'
+          + '3. Send the bill with the goods and write the order number on it.',
+        trim: true,
+        maxlength: 3000,
+      },
+      /** The WhatsApp message. {words} are filled in per order (see orderMessage). */
+      orderMessage: {
+        type: String,
+        default:
+          'Hello {supplierName},\n\nPlease supply for order {orderNumber}:\n{items}\n\n'
+          + 'Deliver to: {deliveryAddress}\nDeliver by: {deliveryDate}\nContact at site: {siteContact}\n'
+          + 'Order total: {total}\n\nPlease reply to confirm.',
+        trim: true,
+        maxlength: 2000,
+      },
       /** Printed after a quotation's own terms, for each kind of supply the quotation uses. Empty = nothing added. */
       terms: {
         contractor: { type: String, default: '', trim: true, maxlength: 2000 },

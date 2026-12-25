@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
-  ChevronRight, FileText, HardHat, MessageSquare, ShieldAlert, Wallet,
+  ChevronRight, FileText, HardHat, MessageSquare, ShieldAlert, Truck, Wallet,
 } from "lucide-react";
 import contractorApi from "../services/contractorApi";
 import ContractorShell from "../components/ContractorShell";
 import AmcWorkPanel from "../components/AmcWorkPanel";
+import ProjectMaterials from "../components/ProjectMaterials";
 import MoneyBar from "../../shared/MoneyBar";
 import StageTimeline from "../../shared/StageTimeline";
 import { PhotoPicker } from "../../shared/FilePicker";
@@ -145,6 +146,8 @@ export default function ProjectWorkspace() {
           onOpen={goTo}
         />
       )}
+
+      {section === "materials" && <ProjectMaterials projectId={id} />}
 
       {section === "documents" && (
         <DocumentVault projectId={id} api={contractorApi} side="contractor" />
@@ -291,6 +294,15 @@ function ProjectMenu({ project, stages, unread, missingDocs, openDisputes, onOpe
         : stages.length ? `${doneCount} of ${stages.length} stages done` : "Stages and submissions",
       pending: rejectedCount,
     },
+    ...(project.companySupplies ? [{
+      key: "materials",
+      to: "materials",
+      label: "Materials",
+      icon: Truck,
+      tone: "bg-sky-100 text-sky-600",
+      caption: "Bought by the company",
+      pending: 0,
+    }] : []),
     {
       key: "documents",
       to: "documents",

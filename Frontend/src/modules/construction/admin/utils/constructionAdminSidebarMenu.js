@@ -136,6 +136,13 @@ export const constructionAdminSidebarMenu = [
       },
       {
         type: "link",
+        label: "Suppliers",
+        icon: "Truck",
+        path: "/admin/construction/suppliers",
+        permissionKey: "list",
+      },
+      {
+        type: "link",
         label: "Requests",
         icon: "ClipboardList",
         path: "/admin/construction/material-requests",

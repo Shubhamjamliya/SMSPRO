@@ -125,6 +125,10 @@ const contractorApi = {
     return { rows, meta };
   },
   getProject: async (id) => unwrap(await axiosInstance.get(`${BASE}/projects/${id}`)),
+  /** Material the company buys for this job: no prices. */
+  getProjectMaterials: async (id) => unwrap(await axiosInstance.get(`${BASE}/projects/${id}/materials`)),
+  receiveMaterial: async (id, orderId, body) =>
+    unwrap(await axiosInstance.post(`${BASE}/projects/${id}/materials/${orderId}/receive`, body)),
   getStage: async (stageId) => unwrap(await axiosInstance.get(`${BASE}/stages/${stageId}`)),
   /** BRD W15 — how far along, without asking for payment yet. */
   updateStageProgress: async (stageId, body) =>

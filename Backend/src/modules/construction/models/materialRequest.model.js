@@ -113,6 +113,8 @@ const materialRequestSchema = new mongoose.Schema(
     },
     quotation: { type: quotationSchema, default: () => ({}) },
 
+    /** Bumped by every supplier order written for this booking, so two at once collide. */
+    supplyVersion: { type: Number, default: 0 },
     /** Internal only — never returned to the customer. */
     adminNote: { type: String, default: '', trim: true, maxlength: 1000 },
     updatedBy: { type: actionPerformerSchema, default: null },

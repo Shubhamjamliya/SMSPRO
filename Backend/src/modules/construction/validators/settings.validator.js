@@ -79,6 +79,10 @@ const materialSupplySchema = z.object({
     defaultSupplier: z.enum(['contractor', 'company', 'customer']).optional().default('contractor'),
   })).max(3).optional(),
   contractorSuggestions: z.boolean().optional(),
+  deliveryPhotoRequired: z.boolean().optional(),
+  deliveryIssueReasons: z.array(z.string().max(120)).max(20).optional(),
+  orderTerms: z.string().trim().max(3000).optional(),
+  orderMessage: z.string().trim().min(1, 'The order message cannot be empty').max(2000).optional(),
   // All three together: a section is merged one level deep, so a partial `terms` would drop the rest.
   terms: z.object({
     contractor: z.string().trim().max(2000),
@@ -91,6 +95,8 @@ const materialSupplyMoneySchema = z.object({
   discountBearer: z.enum(['shared', 'company']).optional(),
   contractorSeesCompanyPrices: z.boolean().optional(),
   commissionOnCompanyMaterial: z.boolean().optional(),
+  fundedWarningPercent: z.coerce.number().min(0).max(100).optional(),
+  minMarginPercent: z.coerce.number().min(0).max(100).optional(),
 });
 
 const settingsSchema = z.object({
@@ -138,6 +144,14 @@ export const validateUpdateSettingsDto = (body = {}) => {
 
   if (data.documentTypes !== undefined) {
     data.documentTypes = trimList(data.documentTypes, 40);
+  }
+
+  if (data.materialSupply?.deliveryIssueReasons) {
+    data.materialSupply.deliveryIssueReasons = trimList(data.materialSupply.deliveryIssueReasons, 20);
+    if (!data.materialSupply.deliveryIssueReasons.length) throw new ValidationError('Keep at least one delivery reason');
+  }
+  if (data.materialSupply?.orderMessage && !data.materialSupply.orderMessage.includes('{items}')) {
+    throw new ValidationError('The order message must include {items}, or the supplier will not know what to send');
   }
 
   if (data.materialSupply?.rules) {

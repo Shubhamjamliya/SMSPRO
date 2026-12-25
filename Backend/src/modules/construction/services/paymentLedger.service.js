@@ -61,7 +61,7 @@ export const recomputeProjectTotals = async (projectId) => {
 
   const fundedOnline = sum((r) => r.category === 'funded' && r.method === 'online');
   const fundedCash = sum((r) => r.category === 'funded' && r.method === 'cash');
-  const payoutCategories = ['stage_payout', 'retention_payout', 'dispute_payout'];
+  const payoutCategories = ['stage_payout', 'retention_payout', 'dispute_payout', 'material_kept'];
   const releasedOnline = sum((r) => payoutCategories.includes(r.category) && r.method === 'online');
   const releasedCash = sum((r) => payoutCategories.includes(r.category) && r.method === 'cash');
   const refundCategories = ['dispute_refund', 'cancellation_refund'];

@@ -119,6 +119,29 @@ import {
   rejectMaterialQuotationController,
 } from '../controllers/material.controller.js';
 import {
+  listSuppliersController,
+  createSupplierController,
+  updateSupplierController,
+  deleteSupplierController,
+  supplyBoardController,
+  supplierChoicesController,
+  createSupplierOrderController,
+  listSupplierOrdersController,
+  getSupplierOrderController,
+  updateSupplierOrderController,
+  supplierOrderPdfController,
+  sendSupplierOrderController,
+  confirmSupplierOrderController,
+  dispatchSupplierOrderController,
+  receiveSupplierOrderController,
+  stopSupplierOrderController,
+  addSupplierPaymentController,
+  voidSupplierPaymentController,
+  cancellationMaterialController,
+  contractorMaterialsController,
+  contractorReceiveController,
+} from '../controllers/supplier.controller.js';
+import {
   getSettingsController,
   updateSettingsController,
   getPublicSettingsController,
@@ -748,6 +771,138 @@ router.get(
   getQuotationConfigController,
 );
 
+// ---------- Admin: material suppliers and the company's orders to them ----------
+// The list is catalogue data. Orders carry buying prices and margins, so they need the payments permission.
+
+router.get(
+  '/admin/suppliers',
+  ...adminAuth,
+  checkPermission('construction::settings', 'view'),
+  listSuppliersController,
+);
+router.post(
+  '/admin/suppliers',
+  ...adminAuth,
+  checkPermission('construction::settings', 'create'),
+  requireModuleEnabled,
+  createSupplierController,
+);
+router.patch(
+  '/admin/suppliers/:id',
+  ...adminAuth,
+  checkPermission('construction::settings', 'edit'),
+  requireModuleEnabled,
+  updateSupplierController,
+);
+router.delete(
+  '/admin/suppliers/:id',
+  ...adminAuth,
+  checkPermission('construction::settings', 'delete'),
+  requireModuleEnabled,
+  deleteSupplierController,
+);
+router.get(
+  '/admin/supplier-orders',
+  ...adminAuth,
+  checkPermission('construction::payments', 'view'),
+  listSupplierOrdersController,
+);
+router.get(
+  '/admin/supplier-orders/:orderId',
+  ...adminAuth,
+  checkPermission('construction::payments', 'view'),
+  getSupplierOrderController,
+);
+router.get(
+  '/admin/supplier-orders/:orderId/order.pdf',
+  ...adminAuth,
+  checkPermission('construction::payments', 'view'),
+  supplierOrderPdfController,
+);
+router.patch(
+  '/admin/supplier-orders/:orderId',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  requireModuleEnabled,
+  updateSupplierOrderController,
+);
+router.post(
+  '/admin/supplier-orders/:orderId/send',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  requireModuleEnabled,
+  sendSupplierOrderController,
+);
+router.post(
+  '/admin/supplier-orders/:orderId/confirm',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  requireModuleEnabled,
+  confirmSupplierOrderController,
+);
+router.post(
+  '/admin/supplier-orders/:orderId/dispatch',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  requireModuleEnabled,
+  dispatchSupplierOrderController,
+);
+router.post(
+  '/admin/supplier-orders/:orderId/receive',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  requireModuleEnabled,
+  receiveSupplierOrderController,
+);
+router.post(
+  '/admin/supplier-orders/:orderId/stop',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  requireModuleEnabled,
+  stopSupplierOrderController,
+);
+router.post(
+  '/admin/supplier-orders/:orderId/payments',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  requireModuleEnabled,
+  addSupplierPaymentController,
+);
+router.post(
+  '/admin/supplier-orders/:orderId/payments/:paymentId/void',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  requireModuleEnabled,
+  voidSupplierPaymentController,
+);
+// `:source` is `projects` or `material-requests`.
+router.get(
+  '/admin/supply/:source/:id',
+  ...adminAuth,
+  checkPermission('construction::payments', 'view'),
+  supplyBoardController,
+);
+router.get(
+  '/admin/supply/:source/:id/suppliers',
+  ...adminAuth,
+  checkPermission('construction::payments', 'view'),
+  supplierChoicesController,
+);
+router.post(
+  '/admin/supply/:source/:id/orders',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  requireModuleEnabled,
+  createSupplierOrderController,
+);
+// Whoever may cancel a project must see what cancelling it settles.
+router.get(
+  '/admin/projects/:id/cancellation-material',
+  ...adminAuth,
+  checkPermission('construction::projects', 'view'),
+  cancellationMaterialController,
+);
+
 // ---------- Admin: materials and material quote requests ----------
 // Under the same catalogue permission as everything else in these sidebar sections.
 
@@ -1062,6 +1217,8 @@ router.post('/stages/:stageId/reject', ...customerLiveAuth, rejectStageControlle
 router.get('/contractor/projects', ...contractorLiveAuth, listContractorProjectsController);
 router.get('/contractor/earnings', ...contractorLiveAuth, contractorEarningsController);
 router.get('/contractor/projects/:id', ...contractorLiveAuth, getContractorProjectController);
+router.get('/contractor/projects/:id/materials', ...contractorLiveAuth, contractorMaterialsController);
+router.post('/contractor/projects/:id/materials/:orderId/receive', ...contractorLiveAuth, contractorReceiveController);
 router.get('/contractor/stages/:stageId', ...contractorLiveAuth, getStageForContractorController);
 router.patch('/contractor/stages/:stageId/progress', ...contractorLiveAuth, updateStageProgressController);
 router.post('/contractor/stages/:stageId/submit', ...contractorLiveAuth, submitStageController);

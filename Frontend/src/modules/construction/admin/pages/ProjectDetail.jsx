@@ -14,6 +14,7 @@ import {
 } from "../../shared/format";
 
 import SelectBox from "../components/SelectBox";
+import SupplyPanel from "../components/SupplyPanel";
 /**
  * BRD A6, A7 — the project a support operator has been called about.
  *
@@ -171,6 +172,8 @@ export default function AdminProjectDetail() {
             </section>
           ) : null}
 
+          {project.contractorValue != null ? <SupplyPanel sourceType="projects" sourceId={id} /> : null}
+
           <PaymentPlanEditor
             project={project}
             disabled={terminal}
@@ -313,7 +316,15 @@ export default function AdminProjectDetail() {
                     : "Closes the project. Cannot be undone."
                 }
                 tone="danger"
-                onClick={() => setDialog({ kind: "cancel" })}
+                onClick={async () => {
+                  // On a job with company material, what is already on site is settled before the refund.
+                  if (project.contractorValue == null) return setDialog({ kind: "cancel" });
+                  try {
+                    return setDialog({ kind: "cancel", material: await constructionAdminApi.getCancellationMaterial(id) });
+                  } catch (err) {
+                    return setError(err?.response?.data?.message || "Could not check the material orders");
+                  }
+                }}
               />
             )}
 
@@ -380,6 +391,16 @@ export default function AdminProjectDetail() {
 
       {dialog?.kind === "cancel" && (
         <ReasonDialog
+          blocked={dialog.material?.openOrders?.length
+            ? `Cancel or receive these supplier orders first: ${dialog.material.openOrders.map((o) => o.number).join(", ")}.`
+            : ""}
+          amount={dialog.material?.delivered > 0
+            ? {
+              label: "Keep for material already delivered (₹)",
+              max: dialog.material.delivered,
+              hint: `Material worth ${fullMoney(dialog.material.delivered)} is on the customer's site. The rest of the held money is refunded.`,
+            }
+            : null}
           title="Cancel this project"
           body={
             held > 0.005
@@ -390,9 +411,9 @@ export default function AdminProjectDetail() {
           danger
           busy={busy === "cancel"}
           onClose={() => setDialog(null)}
-          onConfirm={(reason) =>
+          onConfirm={(reason, materialKept) =>
             act("cancel", async () => {
-              await constructionAdminApi.cancelProject(id, reason);
+              await constructionAdminApi.cancelProject(id, reason, materialKept);
               return "Project cancelled and held money returned.";
             })
           }
@@ -635,10 +656,12 @@ function Row({ label, value }) {
 }
 
 function ReasonDialog({
-  title, body, confirmLabel, placeholder, busy, danger, optional, onClose, onConfirm,
+  title, body, confirmLabel, placeholder, busy, danger, optional, onClose, onConfirm, blocked = "", amount = null,
 }) {
   const [reason, setReason] = useState("");
-  const valid = optional || reason.trim().length >= 5;
+  const [kept, setKept] = useState(amount ? String(amount.max) : "");
+  const amountOk = !amount || (kept !== "" && Number(kept) >= 0 && Number(kept) <= amount.max);
+  const valid = !blocked && amountOk && (optional || reason.trim().length >= 5);
 
   return (
     <div
@@ -655,6 +678,21 @@ function ReasonDialog({
       >
         <h3 className="text-base font-semibold text-gray-900">{title}</h3>
         <p className="mt-2 text-sm leading-relaxed text-gray-600">{body}</p>
+        {blocked ? <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{blocked}</p> : null}
+        {amount ? (
+          <label className="mt-3 block text-sm font-medium text-gray-700">
+            {amount.label}
+            <input
+              inputMode="decimal"
+              value={kept}
+              onChange={(e) => setKept(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-gray-500"
+            />
+            <span className={`mt-1 block text-xs font-normal ${amountOk ? "text-gray-500" : "text-rose-700"}`}>
+              {amountOk ? amount.hint : `Enter between ₹0 and ${fullMoney(amount.max)}.`}
+            </span>
+          </label>
+        ) : null}
         <textarea
           value={reason}
           onChange={(e) => setReason(e.target.value)}
@@ -673,7 +711,7 @@ function ReasonDialog({
           </button>
           <button
             type="button"
-            onClick={() => onConfirm(reason.trim())}
+            onClick={() => onConfirm(reason.trim(), amount ? Number(kept) : undefined)}
             disabled={!valid || busy}
             className={`flex-1 rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50 ${
               danger ? "bg-rose-600" : "bg-gray-900"
@@ -709,6 +747,7 @@ const LEDGER_CATEGORY_LABEL = {
   stage_payout: "Stage payout",
   retention_payout: "Retention payout",
   dispute_payout: "Dispute payout",
+  material_kept: "Kept for delivered material",
   dispute_refund: "Dispute refund",
   cancellation_refund: "Cancellation refund",
 };
@@ -773,7 +812,7 @@ function LedgerPanel({ projectId }) {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-xs text-gray-500">
-                    {e.direction === "in" ? "Customer" : e.payee?.entityType === "contractor" ? "Contractor" : "Customer"}
+                    {e.category === "material_kept" ? "Company" : e.direction === "in" ? "Customer" : e.payee?.entityType === "contractor" ? "Contractor" : "Customer"}
                   </td>
                   <td className={`px-4 py-3 text-right font-medium ${e.direction === "in" ? "text-emerald-700" : "text-rose-700"}`}>
                     {e.direction === "in" ? "+" : "−"}{fullMoney(e.amount)}

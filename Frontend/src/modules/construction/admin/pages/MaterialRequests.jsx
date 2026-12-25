@@ -13,6 +13,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import constructionAdminApi from "../services/adminApi";
+import SupplyPanel from "../components/SupplyPanel";
 import { dateTime, fullMoney } from "../../shared/format";
 import {
   CN_ADMIN_PAGE_CLASS,
@@ -530,6 +531,10 @@ export default function MaterialRequests() {
                     Send quotation
                   </Button>
                 </div>
+              ) : null}
+
+              {["accepted", "dispatched", "delivered"].includes(selected.status) ? (
+                <SupplyPanel sourceType="material-requests" sourceId={selected._id} />
               ) : null}
 
               {/* Delivery — once the customer has accepted the quotation. */}

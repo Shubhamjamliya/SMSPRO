@@ -1,0 +1,106 @@
+import { z } from 'zod';
+import mongoose from 'mongoose';
+import { ValidationError } from '../../../core/auth/errors.js';
+
+const text = (max) => z.string().trim().max(max, `Keep it under ${max} characters`);
+const id = (label) => z.string({ required_error: `Choose ${label}` }).refine((v) => mongoose.Types.ObjectId.isValid(v), `Choose ${label}`);
+/** A blank box is "missing", not zero: z.coerce alone would turn '' and null into 0. */
+const number = (label) => z.preprocess(
+  (v) => (v === '' || v === null ? undefined : v),
+  z.coerce.number({ required_error: `Enter ${label}`, invalid_type_error: `Enter ${label}` }).finite(),
+);
+const optionalNumber = (max) => z.preprocess(
+  (v) => (v === '' || v === null || v === undefined ? 0 : v),
+  z.coerce.number({ invalid_type_error: 'Enter a number' }).min(0, 'It cannot be negative').max(max, 'That is too large'),
+);
+const day = z.preprocess(
+  (v) => (v === '' || v === null || v === undefined ? null : v),
+  z.coerce.date({ invalid_type_error: 'Enter a valid date' }).nullable(),
+);
+
+const parse = (schema, body) => {
+  const result = schema.safeParse(body ?? {});
+  if (!result.success) throw new ValidationError(result.error.errors[0].message);
+  return result.data;
+};
+
+const MONEY_MAX = 1000000000;
+
+const supplierShape = {
+  businessName: text(160).min(1, 'Enter the business name'),
+  ownerName: text(120),
+  phone: text(20),
+  gstNumber: text(15).toUpperCase().refine((v) => !v || /^[0-9A-Z]{15}$/.test(v), 'A GST number has 15 letters and digits'),
+  baseLocation: z.object({
+    address: text(400).optional().default(''),
+    city: text(80).optional().default(''),
+    area: text(120).optional().default(''),
+    state: text(80).optional().default(''),
+    pincode: text(12).optional().default(''),
+    lat: z.number().min(-90).max(90).nullish().transform((v) => v ?? null),
+    lng: z.number().min(-180).max(180).nullish().transform((v) => v ?? null),
+  }).nullable(),
+  deliveryRadiusKm: number('how far they deliver').pipe(z.number().min(1, 'Delivery distance starts at 1 km').max(1000, 'Delivery distance is at most 1000 km')),
+  categories: z.array(text(80)).max(100).transform((list) => [...new Set(list.filter(Boolean))]),
+  materials: z.array(id('a material')).max(500),
+  brands: z.array(id('a brand')).max(200),
+  bank: z.object({
+    accountName: text(120).optional().default(''),
+    accountNumber: text(40).optional().default(''),
+    ifsc: text(20).optional().default(''),
+    upi: text(80).optional().default(''),
+  }),
+  notes: text(1000),
+  status: z.enum(['pending', 'approved', 'rejected']),
+  isActive: z.boolean(),
+};
+const supplierSchema = z.object(supplierShape).partial();
+
+const withPhone = (data) => {
+  if (data.phone === undefined) return data;
+  const digits = data.phone.replace(/\D/g, '');
+  if (digits.length < 10) throw new ValidationError('Enter a 10-digit phone number');
+  return { ...data, phoneLast10: digits.slice(-10) };
+};
+
+export const validateCreateSupplierDto = (body) => {
+  const data = parse(supplierSchema.required({ businessName: true, phone: true }), { businessName: '', phone: '', ...body });
+  return withPhone(data);
+};
+export const validateUpdateSupplierDto = (body) => {
+  const data = withPhone(parse(supplierSchema, body));
+  if (!Object.keys(data).length) throw new ValidationError('Nothing to save');
+  return data;
+};
+
+export const validateOrderDto = (body) => parse(z.object({
+  supplierId: id('a supplier'),
+  items: z.array(z.object({
+    line: z.coerce.number().int().min(0),
+    quantity: number('a quantity').pipe(z.number().gt(0, 'Quantity must be more than zero').max(10000000)),
+    buyRate: number('the buying price').pipe(z.number().min(0, 'The price cannot be negative').max(MONEY_MAX)),
+  }), { required_error: 'Pick at least one item' }).min(1, 'Pick at least one item').max(200),
+  transportCharge: optionalNumber(MONEY_MAX),
+  gstPercent: optionalNumber(28),
+  deliveryDate: day,
+  notes: text(1000).optional().default(''),
+  overOrderReason: text(300).optional().default(''),
+}), body);
+
+export const validateReceiptDto = (body) => parse(z.object({
+  items: z.array(z.object({
+    line: z.coerce.number().int().min(0),
+    received: number('how much arrived').pipe(z.number().min(0, 'It cannot be negative')),
+    damaged: optionalNumber(10000000),
+  })).min(1, 'Say how much arrived').max(200),
+  reason: text(120).optional().default(''),
+  note: text(1000).optional().default(''),
+  photos: z.array(z.string().trim().min(1).max(1000)).max(12).optional().default([]),
+}), body);
+
+export const validatePaymentDto = (body) => parse(z.object({
+  amount: number('the amount paid').pipe(z.number().gt(0, 'The amount must be more than zero').max(MONEY_MAX)),
+  paidAt: day.transform((v) => v || new Date()),
+  method: text(40).optional().default(''),
+  reference: text(120).optional().default(''),
+}), body);

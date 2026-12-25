@@ -15,6 +15,7 @@ import { ProjectDocument } from '../models/projectDocument.model.js';
 import { ProjectMessage } from '../models/projectMessage.model.js';
 import { PackageRequest } from '../models/packageRequest.model.js';
 import { MaterialRequest } from '../models/materialRequest.model.js';
+import { SupplierOrder } from '../models/supplierOrder.model.js';
 import { CashPaymentRequest } from '../models/cashPaymentRequest.model.js';
 import { ConstructionPaymentLedger } from '../models/paymentLedger.model.js';
 
@@ -37,6 +38,7 @@ export const CLEAR_CONFIRMATION = 'CLEAR ALL DATA';
 const GROUPS = [
   { key: 'requests', label: 'Requests, site visits & quotations', model: PackageRequest },
   { key: 'materials', label: 'Material orders', model: MaterialRequest },
+  { key: 'supplierOrders', label: 'Orders to material suppliers', model: SupplierOrder },
   { key: 'projects', label: 'Projects', model: ConstructionProject },
   { key: 'stages', label: 'Stages & submitted work', models: [ProjectStage, StageSubmission] },
   { key: 'cash', label: 'Cash payment requests', model: CashPaymentRequest },

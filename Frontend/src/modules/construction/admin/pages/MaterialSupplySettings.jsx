@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Info, Save } from "lucide-react";
 import { PageHeader, SectionCard } from "@/shared/components/admin";
 import Button from "@/shared/components/ui/Button";
+import Input from "@/shared/components/ui/Input";
 import { Textarea } from "@/components/ui/textarea";
 import constructionAdminApi from "../services/adminApi";
 import { CN_ADMIN_PAGE_CLASS, CN_ADMIN_SELECT_CLASS } from "../utils/adminTheme";
@@ -104,12 +105,14 @@ export default function MaterialSupplySettings() {
     });
 
   const saveMoney = () => {
-    const keys = ["discountBearer", "contractorSeesCompanyPrices", "commissionOnCompanyMaterial"];
+    const keys = ["discountBearer", "contractorSeesCompanyPrices", "commissionOnCompanyMaterial", "fundedWarningPercent", "minMarginPercent"];
     return save("money", keys, () =>
       constructionAdminApi.updateMaterialSupplyMoney({
         discountBearer: supply.discountBearer || "shared",
         contractorSeesCompanyPrices: supply.contractorSeesCompanyPrices === true,
         commissionOnCompanyMaterial: supply.commissionOnCompanyMaterial === true,
+        fundedWarningPercent: supply.fundedWarningPercent ?? 100,
+        minMarginPercent: supply.minMarginPercent ?? 0,
       }));
   };
 
@@ -199,6 +202,46 @@ export default function MaterialSupplySettings() {
                 onChange={(v) => set({ commissionOnCompanyMaterial: v })}
                 hint="Off: commission is only on the contractor's own part. On: it is worked out on the whole stage, so the contractor pays more."
               />
+              <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+                <div>
+                  <Input label="Warn until the customer has paid (% of supplier orders)" type="number" min={0} max={100} value={supply.fundedWarningPercent ?? 100} onChange={(e) => set({ fundedWarningPercent: e.target.value })} />
+                  <Hint>Warns when you would be buying with your own money. 0 = never warn.</Hint>
+                </div>
+                <div>
+                  <Input label="Warn below this margin (%)" type="number" min={0} max={100} value={supply.minMarginPercent ?? 0} onChange={(e) => set({ minMarginPercent: e.target.value })} />
+                  <Hint>0 = warn only when an order loses money.</Hint>
+                </div>
+              </div>
+            </div>
+          </SectionCard>
+
+          <SectionCard
+            title="Supplier orders and deliveries"
+            subtitle="What is sent to a supplier, and what is asked when material arrives."
+            action={saveButton("orders", () => saveSection("orders", ["orderMessage", "orderTerms", "deliveryIssueReasons", "deliveryPhotoRequired"]))}
+          >
+            <div className="grid gap-4 lg:grid-cols-2">
+              <label className="block text-sm">
+                <span className="mb-1.5 block text-sm font-medium text-gray-700">WhatsApp message</span>
+                <Textarea rows={11} maxLength={2000} value={supply.orderMessage || ""} onChange={(e) => set({ orderMessage: e.target.value })} />
+                <Hint>Filled in for each order: {"{supplierName} {orderNumber} {items} {deliveryAddress} {deliveryDate} {siteContact} {total} {notes}"}</Hint>
+              </label>
+              <div className="space-y-4">
+                <label className="block text-sm">
+                  <span className="mb-1.5 block text-sm font-medium text-gray-700">Terms on the order PDF</span>
+                  <Textarea rows={5} maxLength={3000} value={supply.orderTerms || ""} onChange={(e) => set({ orderTerms: e.target.value })} />
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1.5 block text-sm font-medium text-gray-700">Delivery problems to choose from (one per line)</span>
+                  <Textarea rows={4} value={(supply.deliveryIssueReasons || []).join("\n")} onChange={(e) => set({ deliveryIssueReasons: e.target.value.split("\n") })} />
+                </label>
+                <Check
+                  label="The contractor must add a photo of each delivery"
+                  checked={supply.deliveryPhotoRequired !== false}
+                  onChange={(v) => set({ deliveryPhotoRequired: v })}
+                  hint="The office can always record a delivery without a photo."
+                />
+              </div>
             </div>
           </SectionCard>
 

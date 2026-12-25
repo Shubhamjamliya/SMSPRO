@@ -1,0 +1,93 @@
+import { sendResponse, sendError } from '../../../utils/response.js';
+import { asyncHandler } from '../../../utils/asyncHandler.js';
+import { ValidationError } from '../../../core/auth/errors.js';
+import * as suppliers from '../services/supplier.service.js';
+import * as orders from '../services/supplierOrder.service.js';
+import { orderPdfFor } from '../services/supplierOrderDocument.service.js';
+import {
+  validateCreateSupplierDto, validateUpdateSupplierDto, validateOrderDto, validateReceiptDto, validatePaymentDto,
+} from '../validators/supplier.validator.js';
+import { validateObjectId, validateReasonDto } from '../validators/shared.validator.js';
+
+const wrap = (fn) => asyncHandler(async (req, res, next) => {
+  try {
+    await fn(req, res);
+  } catch (error) {
+    if (error instanceof ValidationError) return sendError(res, error.statusCode || 400, error.message);
+    return next(error);
+  }
+});
+
+const sourceOf = (req) => {
+  const type = { projects: 'project', 'material-requests': 'material_request' }[req.params.source];
+  if (!type) throw new ValidationError('Unknown job');
+  return [type, validateObjectId(req.params.id, 'job id')];
+};
+const orderId = (req) => validateObjectId(req.params.orderId, 'order id');
+const note = (req) => ({ note: String(req.body?.note || '').trim().slice(0, 300) });
+
+// ---------- Suppliers ----------
+
+export const listSuppliersController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Suppliers', { suppliers: await suppliers.listSuppliers(req.query) })));
+export const createSupplierController = wrap(async (req, res) => (
+  sendResponse(res, 201, 'Supplier added', { supplier: await suppliers.createSupplier(validateCreateSupplierDto(req.body), req.user) })));
+export const updateSupplierController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'supplier id');
+  return sendResponse(res, 200, 'Supplier saved', { supplier: await suppliers.updateSupplier(id, validateUpdateSupplierDto(req.body), req.user) });
+});
+export const deleteSupplierController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'supplier id');
+  return sendResponse(res, 200, 'Supplier deleted', await suppliers.deleteSupplier(id, req.user));
+});
+
+// ---------- Orders (office) ----------
+
+export const supplyBoardController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Company materials', await orders.getSupplyBoard(...sourceOf(req)))));
+export const supplierChoicesController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Suppliers', { suppliers: await orders.listSupplierChoices(...sourceOf(req)) })));
+export const createSupplierOrderController = wrap(async (req, res) => (
+  sendResponse(res, 201, 'Order saved as a draft', { order: await orders.createOrder(...sourceOf(req), validateOrderDto(req.body), req.user) })));
+export const listSupplierOrdersController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Supplier orders', { orders: await orders.listOrders(req.query) })));
+export const getSupplierOrderController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Supplier order', await orders.getOrder(orderId(req)))));
+export const updateSupplierOrderController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Order saved', { order: await orders.updateOrder(orderId(req), validateOrderDto(req.body), req.user) })));
+export const supplierOrderPdfController = wrap(async (req, res) => {
+  const { buffer, number } = await orderPdfFor(orderId(req));
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${number}.pdf"`);
+  return res.send(buffer);
+});
+export const sendSupplierOrderController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Order marked as sent', { order: await orders.markSent(orderId(req), req.user) })));
+export const confirmSupplierOrderController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Order confirmed', { order: await orders.markConfirmed(orderId(req), note(req), req.user) })));
+export const dispatchSupplierOrderController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Order dispatched', { order: await orders.markDispatched(orderId(req), note(req), req.user) })));
+export const receiveSupplierOrderController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Delivery recorded', { order: await orders.receiveByOffice(orderId(req), validateReceiptDto(req.body), req.user) })));
+export const stopSupplierOrderController = wrap(async (req, res) => {
+  const reason = validateReasonDto(req.body, { required: true, label: 'reason' });
+  return sendResponse(res, 200, 'Order stopped', { order: await orders.stopOrder(orderId(req), String(req.body?.status || ''), reason, req.user) });
+});
+export const addSupplierPaymentController = wrap(async (req, res) => (
+  sendResponse(res, 201, 'Payment recorded', { order: await orders.addPayment(orderId(req), validatePaymentDto(req.body), req.user) })));
+export const voidSupplierPaymentController = wrap(async (req, res) => {
+  const paymentId = validateObjectId(req.params.paymentId, 'payment id');
+  const reason = validateReasonDto(req.body, { required: true, label: 'reason' });
+  return sendResponse(res, 200, 'Payment struck out', { order: await orders.voidPayment(orderId(req), paymentId, reason, req.user) });
+});
+export const cancellationMaterialController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Material to settle', await orders.cancellationMaterial(validateObjectId(req.params.id, 'project id')))));
+
+// ---------- Contractor ----------
+
+export const contractorMaterialsController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Materials', await orders.getContractorMaterials(req.contractorId, validateObjectId(req.params.id, 'project id')))));
+export const contractorReceiveController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Delivery confirmed', await orders.receiveByContractor(
+    req.contractorId, validateObjectId(req.params.id, 'project id'), orderId(req), validateReceiptDto(req.body), req.user,
+  ))));

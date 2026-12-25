@@ -105,6 +105,10 @@ const constructionProjectSchema = new mongoose.Schema(
     companyMaterialValue: { type: Number, default: null, min: 0 },
     /** The part of `releasedAmount` that was company material rather than the contractor's. */
     companyMaterialReleased: { type: Number, default: 0, min: 0 },
+    /** Company material the office kept when the project was cancelled. Not tied to a stage. */
+    materialKeptOnCancel: { type: Number, default: 0, min: 0 },
+    /** Bumped by every supplier order written for this job, so two at once collide instead of over-ordering. */
+    supplyVersion: { type: Number, default: 0 },
     /** The office's material supply rules the quotation was made with. */
     supply: {
       type: new mongoose.Schema({

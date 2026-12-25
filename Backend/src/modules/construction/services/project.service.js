@@ -6,7 +6,7 @@ import { recordAudit } from '../../../core/audit/audit.service.js';
 import { extractPerformer } from '../../../core/utils/performer.js';
 import { buildPaginationOptions, buildPaginatedResult } from '../../../utils/helpers.js';
 import {
-  createHold, refundHold, cancelHold, getHoldById, listHoldLedger, reconcileHold,
+  createHold, releaseHold, refundHold, cancelHold, getHoldById, listHoldLedger, reconcileHold,
   getAvailableBalance,
 } from '../../../core/wallet/hold.service.js';
 import { creditWallet } from '../../../core/payments/wallet.service.js';
@@ -603,7 +603,8 @@ const decorateProject = async (project) => {
     (sum, s) => sum + (s.status === 'payment_released' ? (Number(s.releasedAmount) || Number(s.amount) || 0) : 0),
     0,
   );
-  const correctReleased = round2(releasedSum);
+  // Material kept on cancellation left the holding without belonging to a stage.
+  const correctReleased = round2(releasedSum + (project.materialKeptOnCancel || 0));
   // AMC payouts are not stage releases, so the stage total says nothing about what has been released.
   if (project.segment !== 'amc' && project.releasedAmount !== correctReleased) {
     project.releasedAmount = correctReleased;
@@ -1172,7 +1173,62 @@ export const resumeProject = async (projectId, reqUser = null) => {
  * reserved for. That is the `approved_stages_only` valuation, which is the
  * default in settings.
  */
-export const cancelProject = async (projectId, reason, reqUser = null) => {
+/**
+ * Keep the agreed part of the held money for company material already on the customer's site.
+ * It leaves the project's holding like any release, but belongs to no stage and no contractor.
+ */
+const keepMaterialOnCancel = async (project, amount, performer) => {
+  let fromHold = 0;
+  if (project.holdId) {
+    const hold = await getHoldById(project.holdId);
+    fromHold = Math.min(amount, Math.max(0, Number(hold?.outstanding) || 0));
+  }
+  const fromCash = round2(amount - fromHold);
+  const cashLeft = round2((project.cashFundedAmount || 0) - (project.cashReleasedAmount || 0) - (project.cashRefundedAmount || 0));
+  if (fromCash > cashLeft + 0.005) {
+    throw new ValidationError('The money held for this project does not add up. Run a reconcile before cancelling.');
+  }
+  const reference = `project_cancel_material_${project._id}`;
+  const reason = `${project.projectNumber} cancelled — company material already delivered`;
+  if (fromHold > 0) {
+    await releaseHold({
+      holdId: project.holdId,
+      amount: fromHold,
+      reference,
+      reason,
+      payee: null,
+      performedBy: performer,
+      category: 'escrow_release',
+      description: reason,
+      meta: { projectId: String(project._id), projectNumber: project.projectNumber },
+    });
+  }
+  for (const [method, value] of [['online', fromHold], ['cash', fromCash]]) {
+    await recordLedgerEntry({
+      projectId: project._id,
+      category: 'material_kept',
+      direction: 'out',
+      method,
+      amount: value,
+      companyMaterialAmount: value,
+      reference: `${reference}_${method}`,
+      reason,
+      performedBy: performer,
+    });
+  }
+  project.releasedAmount = round2(project.releasedAmount + amount);
+  project.cashReleasedAmount = round2((project.cashReleasedAmount || 0) + fromCash);
+  project.companyMaterialReleased = round2((project.companyMaterialReleased || 0) + amount);
+  project.materialKeptOnCancel = amount;
+  // Saved before the refund, so a failure there cannot lose track of money that has already moved.
+  await project.save();
+};
+
+/**
+ * `materialKept` is how much of the held money stays with the company for material already delivered.
+ * It must be given (0 is an answer) whenever there is any, so nobody refunds it by accident.
+ */
+export const cancelProject = async (projectId, reason, reqUser = null, { materialKept } = {}) => {
   const project = await ConstructionProject.findOne({ _id: projectId, ...alive });
   if (!project) throw new ValidationError('Project not found');
   if (['closed', 'cancelled'].includes(project.status)) {
@@ -1189,6 +1245,32 @@ export const cancelProject = async (projectId, reason, reqUser = null) => {
   }
 
   const performer = extractPerformer(reqUser);
+
+  let keep = 0;
+  if (project.contractorValue != null && !(project.materialKeptOnCancel > 0)) {
+    const { cancellationMaterial, dropDrafts } = await import('./supplierOrder.service.js');
+    const material = await cancellationMaterial(projectId);
+    if (material.openOrders.length) {
+      throw new ValidationError(
+        `Supplier order${material.openOrders.length === 1 ? '' : 's'} ${material.openOrders.map((o) => o.number).join(', ')} `
+        + 'must be cancelled or received first',
+      );
+    }
+    if (material.delivered > 0) {
+      const given = materialKept === '' || materialKept == null ? NaN : Number(materialKept);
+      if (!Number.isFinite(given)) {
+        throw new ValidationError(
+          `Material worth ₹${material.delivered.toLocaleString('en-IN')} is already on site. Say how much of it the customer pays for`,
+        );
+      }
+      if (given < 0 || given > material.delivered) {
+        throw new ValidationError(`Keep between ₹0 and ₹${material.delivered.toLocaleString('en-IN')} for the delivered material`);
+      }
+      keep = round2(given);
+    }
+    await dropDrafts(project._id, performer);
+    if (keep > 0) await keepMaterialOnCancel(project, keep, performer);
+  }
   const held = round2(project.fundedAmount - project.releasedAmount - project.refundedAmount);
 
   let returnedToWallet = 0;
@@ -1253,7 +1335,7 @@ export const cancelProject = async (projectId, reason, reqUser = null) => {
     entityType: 'project',
     entityId: project._id,
     action: 'project.cancelled',
-    after: { reason: project.cancelledReason, returnedToCustomer: held, returnedToWallet, cashToReturn },
+    after: { reason: project.cancelledReason, ...(keep > 0 ? { materialKept: keep } : {}), returnedToCustomer: held, returnedToWallet, cashToReturn },
     performedBy: performer,
   });
   tellCustomer(project, {
@@ -1261,6 +1343,7 @@ export const cancelProject = async (projectId, reason, reqUser = null) => {
     message: `${project.projectNumber} has been cancelled.`
       + (returnedToWallet > 0 ? ` ₹${returnedToWallet.toLocaleString('en-IN')} is back in your wallet.` : '')
       + (cashToReturn > 0 ? ` Our team will return ₹${cashToReturn.toLocaleString('en-IN')} in cash.` : '')
+      + (keep > 0 ? ` ₹${keep.toLocaleString('en-IN')} was kept for material already delivered to your site.` : '')
       + (project.cancelledReason ? ` Reason: ${project.cancelledReason}` : ''),
   });
   return project.toObject();

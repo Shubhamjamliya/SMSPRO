@@ -82,7 +82,7 @@ export const stageForContractor = (stage) => {
 export const projectForContractor = (project) => {
   if (!project || !has(project.contractorValue)) return project;
   const {
-    contractorValue, companyMaterialValue, companyMaterialReleased, supply,
+    contractorValue, companyMaterialValue, companyMaterialReleased, materialKeptOnCancel, supplyVersion, supply,
     paymentPlan, paymentSchedule, cashFundedAmount, cashReleasedAmount, cashRefundedAmount,
     ...rest
   } = project;
@@ -113,7 +113,7 @@ export const stageForCustomer = (stage) => {
 export const projectForCustomer = (project) => {
   if (!project || !has(project.contractorValue)) return project;
   const {
-    contractorValue, companyMaterialValue, companyMaterialReleased, supply, commission, contractorPaidAmount, ...rest
+    contractorValue, companyMaterialValue, companyMaterialReleased, materialKeptOnCancel, supplyVersion, supply, commission, contractorPaidAmount, ...rest
   } = project;
   return rest;
 };

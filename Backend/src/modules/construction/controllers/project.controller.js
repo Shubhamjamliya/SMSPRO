@@ -267,7 +267,7 @@ export const adminResumeProjectController = wrap(async (req, res) => {
 export const adminCancelProjectController = wrap(async (req, res) => {
   const id = validateObjectId(req.params.id, 'project id');
   const reason = validateReasonDto(req.body, { required: true, label: 'reason' });
-  const project = await projectService.cancelProject(id, reason, req.user);
+  const project = await projectService.cancelProject(id, reason, req.user, { materialKept: req.body?.materialKept });
   return sendResponse(res, 200, 'Project cancelled and held money returned', { project });
 });
 

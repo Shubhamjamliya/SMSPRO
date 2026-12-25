@@ -2,7 +2,9 @@
 
 Written 2026-12-25 against branch `construction`, commit `b90e1f4`. 
 
-**Status (2026-12-25):** Phase 1 (Tasks 0–4) is built and passes `Backend/scripts/verify-construction-material-supply.js` (19 checks) and the existing booking-flow script. Not committed. The screens have not been clicked through yet. Phases 2–4 are not started.
+**Status (2026-12-25):** Phase 1 (Tasks 0–4) is committed (`b860f8b`). Phase 2 (Tasks 5–7) is built, not committed. Checks: `verify-construction-material-supply.js` (19), `verify-construction-supplier-orders.js` (13) and the existing booking-flow script all pass. The screens have not been clicked through yet. Phases 3–4 are not started.
+
+D4 was built as a choice: when a project is cancelled, the office enters how much to keep for delivered material, up to what the customer was charged for it.
 
 
 Search by function name. The ground rules in `IMPLEMENTATION_PLAN.md` also apply here.

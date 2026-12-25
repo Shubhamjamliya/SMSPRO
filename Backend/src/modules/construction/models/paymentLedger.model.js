@@ -30,6 +30,7 @@ const CATEGORIES = [
   'stage_payout',        // paid to the contractor after a stage was approved
   'retention_payout',    // retention paid to the contractor after handover
   'dispute_payout',      // a dispute settled in the contractor's favour
+  'material_kept',       // company material kept when a project was cancelled
   'dispute_refund',      // a dispute settled back to the customer
   'cancellation_refund', // returned to the customer when a project was cancelled
 ];
