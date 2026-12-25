@@ -89,6 +89,12 @@ const contractorApi = {
   clearNotifications: async () => unwrap(await axiosInstance.delete(`${BASE}/notifications`)),
 
   /** Every package site visit assigned to this contractor, in progress or done, with the full record. */
+  // ---------- Customer video calls ----------
+  getIncomingVideoCall: async () => unwrap(await axiosInstance.get(`${BASE}/video-calls/incoming`)),
+  acceptVideoCall: async (id) => unwrap(await axiosInstance.post(`${BASE}/video-calls/${id}/accept`)),
+  declineVideoCall: async (id) => unwrap(await axiosInstance.post(`${BASE}/video-calls/${id}/decline`)),
+  endVideoCall: async (id) => unwrap(await axiosInstance.post(`${BASE}/video-calls/${id}/end`)),
+
   listPackageVisits: async () => unwrap(await axiosInstance.get(`${BASE}/package-visits`))?.visits || [],
 
   // The booking page: one request, and the site visit that follows.

@@ -10,7 +10,9 @@ import {
   AdvancePayCard, AmcQuoteBreakdown, AmcVisitSchedule, AnswerBar, Block, BlockTitle, Contractor, DetailPage,
   ListCard, Note, openUrl, Para, siteVisitStatus, Table, TableRow, TotalCard, WideButton,
 } from "../../components/construction/follow";
+import CancelledNotice from "../../components/construction/CancelledNotice";
 import { QuoteChanges, QuoteScope } from "../../components/construction/quoteParts";
+import VideoCallCard from "../../components/construction/VideoCallCard";
 import { Bones, ConPage, DarkButton, dateTime, EmptyState, num, PAD, plural, PRIMARY, S, SHADOW, shortDate, TONE } from "../../components/construction/ui";
 import { errorMessage, useLoad } from "../../components/kit";
 import { AppImage, Text, toast } from "../../components/ui";
@@ -201,6 +203,7 @@ const STEPS = [["assigned", "Contractor assigned"], ["on_the_way", "On the way"]
 /** [title, detail, tone] shown on top, from where the booking has got to. */
 function headline(r) {
   if (r.payment?.status === "pending") return ["Payment pending", "Your booking starts once the visiting fee is paid.", "amber"];
+  if (r.status === "lost" && r.payment?.status !== "refunded") return ["Booking cancelled", "This booking has been closed.", "slate"];
   if (r.payment?.status === "refunded") return ["Visiting fee refunded", "This booking has been closed and the fee returned to your wallet.", "slate"];
   const c = r.contract;
   if (c?.status === "accepted")
@@ -264,10 +267,14 @@ export function SiteVisitDetailScreen({ flavorKey }) {
   const answerable = contract?.status === "sent" && !contract.expired;
   return (
     <DetailPage {...page} loading={false} subtitle={`${request.reference} · ${request.package?.name || ""}`}>
-      <View style={{ borderRadius: 14, borderWidth: 1, borderColor: TONE[tone].line, backgroundColor: TONE[tone].bg, padding: 16 }}>
-        <Text heading={false} style={{ fontSize: 16, lineHeight: 24, fontWeight: "800", color: HEAD_FG[tone] }}>{title}</Text>
-        <Text style={{ marginTop: 4, fontSize: 13, lineHeight: 19.5, fontWeight: "500", color: HEAD_FG[tone], opacity: 0.8 }}>{detail}</Text>
-      </View>
+      {request.cancellation ? (
+        <CancelledNotice cancellation={request.cancellation} />
+      ) : (
+        <View style={{ borderRadius: 14, borderWidth: 1, borderColor: TONE[tone].line, backgroundColor: TONE[tone].bg, padding: 16 }}>
+          <Text heading={false} style={{ fontSize: 16, lineHeight: 24, fontWeight: "800", color: HEAD_FG[tone] }}>{title}</Text>
+          <Text style={{ marginTop: 4, fontSize: 13, lineHeight: 19.5, fontWeight: "500", color: HEAD_FG[tone], opacity: 0.8 }}>{detail}</Text>
+        </View>
+      )}
 
       {visit ? <Block><Stepper stage={visit.stage} /></Block> : null}
 
@@ -288,6 +295,9 @@ export function SiteVisitDetailScreen({ flavorKey }) {
           <DarkButton title="Generate a new OTP" icon={RefreshCw} small color="#fff" line={S[300]} fg={S[700]} busy={busy === "otp"} onPress={() => run("otp", () => flavor.api.regenerateVisitOtp(id), "New OTP generated")} style={{ marginTop: 12, paddingHorizontal: 12, paddingVertical: 6, minHeight: 32 }} />
         </View>
       ) : null}
+
+      {/* Video call to the contractor while they are visiting (Construction only) */}
+      {flavor.key === "construction" && contractor ? <VideoCallCard request={request} flavor={flavor} onChanged={reload} /> : null}
 
       {contractor ? (
         <Block title="Your contractor">
@@ -354,6 +364,12 @@ const QUOTE_STATUS = {
   cancelled: ["Cancelled", "slate"],
   expired: ["Expired", "slate"],
 };
+const COST_SECTIONS = [
+  ["material", "Materials required"],
+  ["composite", "Work items (materials and labour included)"],
+  ["labour", "Labour"],
+  ["other", "Equipment, transport and other"],
+];
 const yesNo = (v) => (v === true ? "Yes" : v === false ? "No" : "—");
 
 export function QuotationDetailScreen({ flavorKey }) {
@@ -362,6 +378,7 @@ export function QuotationDetailScreen({ flavorKey }) {
   const { data: request, setData, loading, refreshing, refresh, reload } = useLoad(() => flavor.api.getMySiteVisit(id), [id, flavorKey]);
   useFocusReload(reload);
   const [busy, run] = useAnswer(setData, reload);
+  const [downloading, setDownloading] = useState(false);
   const contract = request?.contract;
   const page = { title: "Quotation", backTo: flavor.quotes, loading, refreshing, onRefresh: refresh };
   if (!contract) return <DetailPage {...page} missing={request ? "The office has not sent a quotation for this booking yet." : "We could not find this quotation."} />;
@@ -373,6 +390,21 @@ export function QuotationDetailScreen({ flavorKey }) {
   const canAnswer = contract.status === "sent" && !contract.expired;
   const { amc, site, contractor } = request;
   const advance = contract.advanceAmount > 0;
+  const itemised = contract.lineItems?.length > 0;
+  const lineGroups = COST_SECTIONS
+    .map(([type, key]) => ({ key, lines: (contract.lineItems || []).filter((l) => (l.costType || "composite") === type) }))
+    .filter((g) => g.lines.length);
+  const downloadPdf = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      await flavor.api.downloadSiteVisitQuotation(id, `${contract.number}.pdf`);
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not download the quotation"));
+    } finally {
+      setDownloading(false);
+    }
+  };
   return (
     <DetailPage {...page} loading={false} subtitle={`${contract.number} · ${request.package?.name || ""}`}>
       <TotalCard
@@ -389,18 +421,72 @@ export function QuotationDetailScreen({ flavorKey }) {
       {amc ? <AmcQuoteBreakdown quote={amc.quote} /> : null}
       {amc ? <AmcVisitSchedule visits={amc.visits} planned={amc.planned} /> : null}
 
+      {itemised ? (
+        <Block title="What is included">
+          <View style={{ gap: 12 }}>
+            {lineGroups.map((g) => (
+              <View key={g.key}>
+                <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: "800", color: S[700] }}>{g.key}</Text>
+                <View style={styles.lines}>
+                  {g.lines.map((l, i) => (
+                    <View key={i} style={[styles.lineItem, i ? { borderTopWidth: 1, borderTopColor: S[100] } : null]}>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={{ fontSize: 13, lineHeight: 18, color: S[800] }}>
+                          {l.description}
+                          {l.specification ? <Text style={{ fontSize: 13, lineHeight: 18, color: S[500] }}> ({l.specification})</Text> : null}
+                        </Text>
+                        <Text style={{ fontSize: 12, lineHeight: 16, color: S[500] }}>{l.quantity} {l.unit} × {fullMoney(l.rate)}</Text>
+                      </View>
+                      <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: "700", color: S[900] }}>{fullMoney(l.amount)}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ))}
+          </View>
+        </Block>
+      ) : null}
+
       {amc ? null : (
         <Block title="Price breakdown">
           <Table>
-            <TableRow label="Package estimate at booking" value={fullMoney(request.estimatedCost)} />
-            <TableRow label="Quoted price" strong value={fullMoney(contract.price)} />
+            {itemised ? (
+              <>
+                <TableRow label="Item total" value={fullMoney(contract.subtotal)} />
+                {contract.discountAmount > 0 ? <TableRow label={`Discount (${contract.discountPercent}%)`} value={`− ${fullMoney(contract.discountAmount)}`} /> : null}
+                {contract.contingencyAmount > 0 ? <TableRow label={`Contingency (${contract.contingencyPercent}%)`} value={fullMoney(contract.contingencyAmount)} /> : null}
+                {contract.gstPercent > 0 ? <TableRow label={`GST (${contract.gstPercent}%)`} value={fullMoney(contract.gstAmount)} /> : null}
+                <TableRow label="Total payable" strong value={fullMoney(contract.price)} />
+              </>
+            ) : (
+              <>
+                <TableRow label="Package estimate at booking" value={fullMoney(request.estimatedCost)} />
+                <TableRow label="Quoted price" strong value={fullMoney(contract.price)} />
+              </>
+            )}
             {advance ? <TableRow label="Advance to start work" value={fullMoney(contract.advanceAmount)} /> : null}
-            {advance ? <TableRow label="Balance, paid in stages" value={fullMoney(Math.max(0, (contract.price || 0) - contract.advanceAmount))} /> : null}
+            {advance && !itemised ? <TableRow label="Balance, paid in stages" value={fullMoney(Math.max(0, (contract.price || 0) - contract.advanceAmount))} /> : null}
             {request.visitingFee > 0 ? <TableRow label="Visiting fee already paid" value={fullMoney(request.visitingFee)} /> : null}
             {contract.durationDays ? <TableRow label="Estimated duration" value={`${contract.durationDays} days`} /> : null}
           </Table>
         </Block>
       )}
+
+      {itemised && contract.stages?.length ? (
+        <Block title="Payment schedule">
+          <Table>
+            {contract.stages.map((st, i) => (
+              <TableRow key={i} label={`${i + 1}. ${st.name}${st.isAdvance ? " (advance)" : ""} · ${st.percentage}%`} value={fullMoney(st.amount)} />
+            ))}
+          </Table>
+          <Text style={{ marginTop: 8, fontSize: 12, lineHeight: 16, color: S[500] }}>The advance starts the work. The rest is paid to the contractor stage by stage, only after you approve each one.</Text>
+        </Block>
+      ) : null}
+
+      {/* The PDF is laid out for a construction quotation; an AMC quote's visits are not in it. */}
+      {!amc && flavor.api.downloadSiteVisitQuotation ? (
+        <WideButton title={downloading ? "Downloading…" : "Download quotation (PDF)"} line={S[200]} fg={S[800]} onPress={downloadPdf} />
+      ) : null}
       {contract.scope && !amc ? <Block title="Scope of work"><Para>{contract.scope}</Para></Block> : null}
       <QuoteScope inclusions={contract.inclusions} exclusions={contract.exclusions} />
       <Block title="Terms"><Para>{contract.terms}</Para></Block>
@@ -546,6 +632,8 @@ const styles = StyleSheet.create({
   stepLine: { position: "absolute", right: "50%", top: 13, height: 2, width: "100%" },
   otp: { borderRadius: 14, borderWidth: 2, borderColor: "#ffb900", backgroundColor: "#fff", padding: 16, alignItems: "center" },
   code: { marginTop: 8, fontFamily: "monospace", fontSize: 34, lineHeight: 51, fontWeight: "900", letterSpacing: 12, color: S[900] },
+  lines: { marginTop: 4, borderRadius: 8, borderWidth: 1, borderColor: S[200], overflow: "hidden" },
+  lineItem: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12, paddingHorizontal: 12, paddingVertical: 8 },
   floor: { marginBottom: 8, borderRadius: 8, borderWidth: 1, borderColor: S[200], overflow: "hidden" },
   floorName: { backgroundColor: S[50], paddingHorizontal: 12, paddingVertical: 6, fontSize: 12, lineHeight: 16, fontWeight: "700", color: S[600] },
   material: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12, borderTopWidth: 1, borderTopColor: S[100], paddingHorizontal: 12, paddingVertical: 8 },

@@ -8,6 +8,8 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import amcApi from "../../api/amc";
 import { AmcPage, Card, checkout, ORANGE, OrangeButton, PlainButton, Section, ServiceIcon, Spinner, TierChip, tierTheme } from "../../components/amc/ui";
+import { whenLabel } from "../../components/amc/schedule";
+import CancelledNotice from "../../components/construction/CancelledNotice";
 import { call, openUrl } from "../../components/construction/follow";
 import { DarkButton, EmptyState, plural, S, shortDate, TONE } from "../../components/construction/ui";
 import { errorMessage, rupees, useAction, useLoad } from "../../components/kit";
@@ -24,7 +26,6 @@ const VISIT_STATE = { pending: ["Date coming soon", "slate"], scheduled: ["Sched
 
 const visitsLeft = (plan) => (plan.services || []).reduce((n, s) => n + s.visitsLeft, 0);
 const elapsed = (plan) => (plan.totalDays ? Math.min(100, Math.max(0, Math.round(((plan.totalDays - plan.daysLeft) / plan.totalDays) * 100))) : 0);
-const dayLabel = (d) => new Date(d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
 const Bar = ({ percent, color, height = 6 }) => (
   <View style={{ height, borderRadius: height, backgroundColor: S[100], overflow: "hidden" }}>
@@ -59,7 +60,12 @@ function PlanCard({ plan }) {
         {plan.status === "pending_payment" ? (
           <Text style={[styles.sub, { fontWeight: "600", color: "#bb4d00" }]}>Pay to start your cover — tap to finish.</Text>
         ) : plan.status === "cancelled" ? (
-          <Text style={[styles.sub, { fontWeight: "600", color: "#c70036" }]}>Cancelled — the refund is in your wallet.</Text>
+          <View>
+            <Text style={[styles.sub, { fontWeight: "600", color: "#c70036" }]}>
+              Cancelled{plan.cancellation?.refunded > 0 ? ` · ${rupees(plan.cancellation.refunded)} refunded to your wallet` : ""}
+            </Text>
+            {plan.cancellation?.reason ? <Text style={[styles.sub, { fontWeight: "500", color: S[500] }]}>Reason: {plan.cancellation.reason}</Text> : null}
+          </View>
         ) : (
           <View>
             <View style={[styles.between, { marginBottom: 6 }]}>
@@ -168,7 +174,7 @@ function PlanVisits({ planId, extras, onPaid }) {
                   {v.date ? (
                     <View style={{ marginTop: 8, flexDirection: "row", alignItems: "center", gap: 6 }}>
                       <CalendarDays size={14} color={ORANGE[500]} />
-                      <Text style={{ fontSize: 13, lineHeight: 19.5, fontWeight: "700", color: S[800] }}>{dayLabel(v.date)}</Text>
+                      <Text style={{ fontSize: 13, lineHeight: 19.5, fontWeight: "700", color: S[800] }}>{whenLabel(v.date)}</Text>
                     </View>
                   ) : null}
                   {due ? (
@@ -409,10 +415,10 @@ export function AmcMyPlanDetailScreen() {
       </Card>
 
       {unpaid ? <OrangeButton busy={paying} title={paying ? "Opening payment…" : `Pay ${rupees(plan.payment?.amount)} to start`} onPress={payNow} /> : null}
-      {ended ? (
-        <Text style={[styles.ended, cancelled && { backgroundColor: "#fff1f2", color: "#a50036" }]}>
-          {cancelled ? "This plan was cancelled. The refund is in your wallet." : `This plan ended on ${shortDate(plan.endsAt)}. You can pick a new plan from the AMC home screen.`}
-        </Text>
+      {cancelled ? (
+        <CancelledNotice cancellation={plan.cancellation} />
+      ) : ended ? (
+        <Text style={styles.ended}>This plan ended on {shortDate(plan.endsAt)}. You can pick a new plan from the AMC home screen.</Text>
       ) : null}
 
       <Section

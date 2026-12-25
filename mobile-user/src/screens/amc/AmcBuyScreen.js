@@ -10,12 +10,15 @@ import { BadgeCheck, Check, CheckCircle2, ShieldCheck } from "lucide-react-nativ
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import amcApi, { durationLabel } from "../../api/amc";
+import { whenLabel } from "../../components/amc/schedule";
+import SchedulePicker, { isScheduled } from "../../components/amc/SchedulePicker";
 import { Card, checkout, ORANGE, OrangeButton, PlainButton, ServiceIcon, tierTheme } from "../../components/amc/ui";
 import SiteFields, { siteProblem } from "../../components/construction/SiteFields";
 import { ConPage, EmptyState, FormButton, G, Input, plural, Row, S, Select, shortDate } from "../../components/construction/ui";
 import { EMPTY_SITE, hasPin } from "../../components/construction/useCustomerAutofill";
 import { errorMessage, rupees, useAction, useLoad } from "../../components/kit";
 import { Text, toast } from "../../components/ui";
+import { useAuth } from "../../context/AuthContext";
 import { useAppLocation } from "../../context/LocationContext";
 import { goTo } from "../../navigation/back";
 import { store } from "../../storage";
@@ -28,10 +31,25 @@ const H1 = ({ children }) => <Text heading style={{ fontSize: 18, lineHeight: 28
 const P = ({ children, style }) => <Text style={[{ marginTop: 8, fontSize: 14, lineHeight: 20, color: G[600] }, style]}>{children}</Text>;
 const Small = ({ children, style }) => <Text style={[{ marginTop: 12, fontSize: 12, lineHeight: 16, color: G[500] }, style]}>{children}</Text>;
 
+/** "+91 98765 43210" and "919876543210" both become the ten digits the form expects. */
+const localPhone = (value) => {
+  const digits = String(value || "").replace(/\D/g, "");
+  return digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+};
+
 /** The form shared by both bookings: state, the checks before sending, and scrolling to the address. */
 function useSiteForm(noun) {
   const { location } = useAppLocation();
+  const { user } = useAuth();
   const [info, setInfo] = useState(EMPTY_SITE);
+  // Name and mobile from the profile (web useProfileContact). Only empty fields are filled, so
+  // whatever they have typed (booking for someone else) stays.
+  const profileName = String(user?.name || user?.fullName || "").trim();
+  const profilePhone = localPhone(user?.phone);
+  useEffect(() => {
+    if (!profileName && !profilePhone) return;
+    setInfo((c) => ({ ...c, name: c.name || profileName, phone: c.phone || profilePhone }));
+  }, [profileName, profilePhone]);
   const scroll = useRef(null);
   const formTop = useRef(0);
   const siteTop = useRef(0);
@@ -80,13 +98,18 @@ function PayBox({ label, value, extra, icon: Icon, children }) {
 
 function Done({ plan }) {
   const inspection = plan.bookingType === "inspection";
+  const visitNote = plan.schedule?.mode === "slot"
+    ? `Your visit is booked for ${whenLabel(plan.schedule.at)}.`
+    : plan.schedule?.windowHours > 0
+      ? `A technician will reach you within ${plan.schedule.windowHours} hours.`
+      : "A technician is being sent to you as soon as possible.";
   return (
     <Page key="done" title={inspection ? "Inspection booked" : "Plan active"} contentStyle={{ paddingTop: 20, gap: 16 }}>
       <Card style={{ alignItems: "center", padding: 20 }}>
         <CheckCircle2 size={40} color="#00bc7d" />
         <Text heading style={{ marginTop: 8, fontSize: 18, lineHeight: 28, fontWeight: "800", color: S[900], textAlign: "center" }}>{plan.plan?.name} {inspection ? "booked" : "is active"}</Text>
         <Text style={{ marginTop: 4, fontSize: 12, lineHeight: 16, fontWeight: "500", color: S[500], textAlign: "center" }}>
-          {inspection ? "We will set the visit date and tell you." : `Covered until ${shortDate(plan.endsAt)} · ${plan.daysLeft} days`}
+          {inspection ? visitNote : `Covered until ${shortDate(plan.endsAt)} · ${plan.daysLeft} days`}
         </Text>
       </Card>
       <P style={{ marginTop: 0 }}>{plan.payment?.amount > 0 ? `Payment of ${rupees(plan.payment.amount)} received. ` : ""}Reference {plan.reference}.</P>
@@ -120,6 +143,8 @@ export function AmcBuyScreen({ single = false }) {
   const [pending, setPending] = useState(null);
   const [done, setDone] = useState(null);
   const [busy, run] = useAction();
+  const [schedule, setSchedule] = useState({ mode: "", at: null });
+  const [choosingSlot, setChoosingSlot] = useState(false);
 
   const pay = async (subscription, razorpay) => {
     setPending(subscription);
@@ -141,8 +166,18 @@ export function AmcBuyScreen({ single = false }) {
       toast.error(problem);
       return;
     }
+    if (inspecting && !isScheduled(schedule)) {
+      setChoosingSlot(true);
+      return;
+    }
     run(async () => {
-      const { subscription, razorpay } = single ? await amcApi.bookPlan(plan.id, { ...form.body(), type }) : await amcApi.purchaseMembership({ ...form.body(), membershipId: plan.id });
+      const { subscription, razorpay } = single
+        ? await amcApi.bookPlan(plan.id, {
+          ...form.body(),
+          type,
+          ...(inspecting ? { scheduleMode: schedule.mode, scheduledAt: schedule.at?.toISOString() } : {}),
+        })
+        : await amcApi.purchaseMembership({ ...form.body(), membershipId: plan.id });
       if (razorpay) await pay(subscription, razorpay);
       else setDone(subscription);
     }, { errorFallback: "Could not start your purchase. Please try again." });
@@ -178,7 +213,8 @@ export function AmcBuyScreen({ single = false }) {
     );
   }
 
-  const now = plan.advanceAmount || plan.price;
+  const instantCharge = inspecting && schedule.mode === "instant" ? plan.instant?.charge || 0 : 0;
+  const now = (plan.advanceAmount || plan.price) + instantCharge;
   return (
     <Page
       scrollRef={form.scroll}
@@ -204,8 +240,13 @@ export function AmcBuyScreen({ single = false }) {
       <PayBox
         icon={BadgeCheck}
         label={plan.advanceAmount ? "Advance to pay now" : "Pay now"}
-        value={plan.price > 0 ? rupees(now) : "Free"}
-        extra={plan.advanceAmount ? <Row label={plan.balanceMode === "at_end" ? "Balance, before the last visit" : `Balance, over ${plan.totalVisits} visits`} value={rupees(plan.price - plan.advanceAmount)} style={{ marginTop: 4 }} /> : null}
+        value={now > 0 ? rupees(now) : "Free"}
+        extra={
+          <>
+            {instantCharge > 0 ? <Row label="Includes instant charge" value={rupees(instantCharge)} style={{ marginTop: 4 }} /> : null}
+            {plan.advanceAmount ? <Row label={plan.balanceMode === "at_end" ? "Balance, before the last visit" : `Balance, over ${plan.totalVisits} visits`} value={rupees(plan.price - plan.advanceAmount)} style={{ marginTop: 4 }} /> : null}
+          </>
+        }
       >
         {inspecting
           ? "A technician inspects first, then we send you the exact price. You pay it only if you agree."
@@ -214,7 +255,24 @@ export function AmcBuyScreen({ single = false }) {
       <View style={{ gap: 16 }} onLayout={form.onFormLayout}>
         <SiteFields words="visit" info={form.info} setInfo={form.setInfo} disabled={busy} onLocationLayout={form.onSiteLayout} />
       </View>
-      <OrangeButton busy={busy} title={busy ? "Please wait…" : plan.price > 0 ? `Pay ${rupees(now)}` : "Book free inspection"} onPress={submit} />
+      {inspecting ? (
+        <SchedulePicker
+          value={schedule}
+          onChange={setSchedule}
+          open={choosingSlot}
+          onOpenChange={setChoosingSlot}
+          windowHours={plan.instant?.windowHours || 0}
+          charge={plan.instant?.charge || 0}
+          slotMinutes={plan.instant?.slotMinutes || 60}
+          openTime={plan.instant?.openTime}
+          closeTime={plan.instant?.closeTime}
+        />
+      ) : null}
+      {inspecting && !isScheduled(schedule) ? (
+        <OrangeButton title="Select date & time slot" onPress={() => setChoosingSlot(true)} />
+      ) : (
+        <OrangeButton busy={busy} title={busy ? "Please wait…" : now > 0 ? `Pay ${rupees(now)}` : "Book free inspection"} onPress={submit} />
+      )}
     </Page>
   );
 }

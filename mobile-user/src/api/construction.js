@@ -1,6 +1,9 @@
 // Customer Construction API. Mirrors Frontend/src/modules/construction/user/services/api.js.
 // Every endpoint needs a logged-in user (construction is a protected service).
-import api from "./client";
+import { File, Paths } from "expo-file-system";
+import * as Sharing from "expo-sharing";
+import { API_BASE_URL } from "../config";
+import api, { getAccessToken } from "./client";
 import amcApi from "./amc";
 import { postMultipart, toUploadFile } from "./upload";
 
@@ -15,6 +18,28 @@ const constructionApi = {
   listMySiteVisits: async () => unwrap(await api.get("/construction/package-requests"))?.requests || [],
   getMySiteVisit: async (id) => unwrap(await api.get(`/construction/package-requests/${id}`))?.request,
   regenerateVisitOtp: async (id) => unwrap(await api.post(`/construction/package-requests/${id}/visit-otp`))?.request,
+  /** Downloads the quotation PDF (needs the login header) and opens the share sheet to save or send it. */
+  downloadSiteVisitQuotation: async (id, filename) => {
+    const target = new File(Paths.cache, filename);
+    const download = () =>
+      File.downloadFileAsync(`${API_BASE_URL}/construction/package-requests/${id}/quotation.pdf`, target, {
+        headers: { Authorization: `Bearer ${getAccessToken()}` },
+        idempotent: true,
+      });
+    let file;
+    try {
+      file = await download();
+    } catch {
+      // The login may have expired: an ordinary call renews it (or says what is wrong).
+      await constructionApi.getMySiteVisit(id);
+      file = await download();
+    }
+    await Sharing.shareAsync(file.uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf", dialogTitle: filename });
+  },
+  // Video call to the contractor who is visiting the site.
+  startVideoCall: async (id) => unwrap(await api.post(`/construction/package-requests/${id}/video-call`)),
+  getVideoCall: async (id, callId) => unwrap(await api.get(`/construction/package-requests/${id}/video-call/${callId}`)),
+  endVideoCall: async (id, callId) => unwrap(await api.post(`/construction/package-requests/${id}/video-call/${callId}/end`)),
   acceptSiteVisitContract: async (id, note = "") =>
     unwrap(await api.post(`/construction/package-requests/${id}/contract/accept`, { note }))?.request,
   declineSiteVisitContract: async (id, note = "") =>

@@ -267,7 +267,8 @@ function Project({ flavorKey, params }) {
           <Pressable accessibilityRole="button" onPress={() => openTab("payments")} style={styles.paymentsLink}>
             <View style={{ flex: 1 }}>
               <Title plain>Payments</Title>
-              <Text heading={false} style={[txt("800", 14, 20, S[900]), { marginTop: 4 }]}>{fullMoney(project.releasedAmount)} released of {fullMoney(project.agreedValue)}</Text>
+              <Text heading={false} style={[txt("800", 14, 20, S[900]), { marginTop: 4 }]}>{fullMoney(project.fundedAmount)} paid of {fullMoney(project.agreedValue)}</Text>
+              {Number(project.releasedAmount) > 0 ? <Text style={[txt("600", 12, 16, "#007a55"), { marginTop: 2 }]}>{fullMoney(project.releasedAmount)} released to contractor</Text> : null}
               {outstanding > 0.005 ? <Text style={[txt("700", 12, 16, "#bb4d00"), { marginTop: 2 }]}>{fullMoney(outstanding)} still to pay</Text> : null}
             </View>
             <ChevronRight size={16} color={S[400]} />
@@ -320,9 +321,19 @@ function Banner({ tone, children }) {
 function Menu({ project, stages, cash, counts, onOpen }) {
   const { unread = 0, missing = 0, disputes = 0 } = counts || {};
   const approvals = stages.filter((s) => s.status === "submitted_for_approval").length;
+  const funded = Number(project.fundedAmount) || 0;
+  const released = Number(project.releasedAmount) || 0;
+  const agreed = Number(project.agreedValue) || 0;
+  const paymentCaption = approvals
+    ? `${plural(approvals, "stage")} to approve`
+    : funded > 0 && released === 0
+      ? `${fullMoney(funded)} paid of ${fullMoney(agreed)}`
+      : funded > released
+        ? `${fullMoney(funded)} paid · ${fullMoney(released)} released`
+        : `${fullMoney(released)} released of ${fullMoney(agreed)}`;
   const cards = [
     ["overview", "Overview", HardHat, S[100], S[600], PROJECT_STATUS_LABEL[project.status] || project.status, 0],
-    ["payments", "Payments", Wallet, "#fef3c6", "#bb4d00", approvals ? `${plural(approvals, "stage")} to approve` : `${fullMoney(project.releasedAmount || 0)} released of ${fullMoney(project.agreedValue || 0)}`, approvals + cash.filter((c) => PENDING_CASH.includes(c.status)).length],
+    ["payments", "Payments", Wallet, "#fef3c6", "#bb4d00", paymentCaption, approvals + cash.filter((c) => PENDING_CASH.includes(c.status)).length],
     ["documents", "Documents", FileText, "#dbeafe", "#155dfc", missing ? `${plural(missing, "document")} missing` : "Contracts and site files", missing],
     ["messages", "Messages", MessageSquare, "#cbfbf1", "#009689", unread ? `${unread} unread` : "Talk with your contractor", unread],
     ["disputes", "Disputes", AlertCircle, "#ffe4e6", "#ec003f", disputes ? `${disputes} open` : "Raise or track a dispute", disputes],

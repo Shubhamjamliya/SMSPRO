@@ -131,9 +131,9 @@ function Notice({ colors: [line, bg, rowLine], icon, iconBg, title, detail, item
 
 function ProjectCard({ project: p, onPress }) {
   const toApprove = (p.stages || []).find((s) => s.status === "submitted_for_approval");
-  const progress = Math.round(n(p.progressPercentage ?? p.progressPercent));
+  const progress = Math.round(n(p.progressPercent ?? p.progressPercentage));
   const released = p.releasedAmount ?? p.financials?.totalReleased ?? 0;
-  const held = p.financials?.totalHeld ?? Math.max(0, n(p.fundedAmount) - n(released) - n(p.refundedAmount));
+  const held = p.heldAmount ?? p.financials?.totalHeld ?? Math.max(0, n(p.fundedAmount) - n(released) - n(p.refundedAmount));
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.project, pressed && { backgroundColor: S[50] }]}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>

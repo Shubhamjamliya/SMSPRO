@@ -102,3 +102,15 @@ export const siteVisitStatus = (r) => {
         : { text: "Finding a contractor", tone: "bg-amber-50 text-amber-700" };
   }
 };
+
+/** A date set without a time (older visits) is midnight UTC or local midnight: show the day only. */
+const hasTime = (d) => !((d.getHours() === 0 && d.getMinutes() === 0) || (d.getUTCHours() === 0 && d.getUTCMinutes() === 0));
+
+/** "Fri, 25 Dec, 4:00 pm" — web amc/shared/schedule.js whenLabel. */
+export const whenLabel = (value, mode) => {
+  if (!value) return "";
+  const d = new Date(value);
+  const day = d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+  const time = hasTime(d) ? `, ${d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}` : "";
+  return `${mode === "instant" ? "Instant · " : ""}${day}${time}`;
+};

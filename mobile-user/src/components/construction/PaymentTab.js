@@ -129,7 +129,7 @@ export function PayNowCard({ project, schedule, busy, onPay }) {
           <SmallInput value={amount} onChangeText={(t) => setAmount(t.replace(/[^\d.]/g, ""))} keyboardType="decimal-pad" placeholder="Amount" accessibilityLabel="Amount to pay" style={{ flex: 1, borderWidth: 0, backgroundColor: "transparent", paddingHorizontal: 0, paddingVertical: 10, fontWeight: "700" }} />
         </View>
         <Pressable accessibilityRole="button" disabled={!valid || busy} onPress={() => onPay(value, mode)} style={[styles.pay, { backgroundColor: cash ? "#fe9a00" : S[900] }, (!valid || busy) && { opacity: 0.5 }]}>
-          <Text style={bold("900", 12, 16, cash ? "#020618" : "#fff")}>{busy ? "Processing…" : cash ? "Raise Cash Request" : `Pay ${fullMoney(value)} Online`}</Text>
+          <Text style={bold("900", 12, 16, cash ? "#020618" : "#fff")}>{busy ? "Processing…" : cash ? (otpMode ? "Get cash OTP" : "Raise Cash Request") : `Pay ${fullMoney(value)} Online`}</Text>
         </Pressable>
       </View>
       {!valid && amount !== "" ? <Text style={bold("700", 11, 16.5, "#ec003f")}>Enter an amount between ₹1 and {fullMoney(current.remaining)}.</Text> : null}
