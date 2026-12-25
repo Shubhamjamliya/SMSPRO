@@ -144,31 +144,6 @@ export const createProjectFromPackageContract = async (packageRequestId) => {
   const quotedStages = request.contract.stages || [];
   const hasSplit = advance > 0 && advance < agreedValue;
   // An AMC contract is paid for the maintenance that follows: whatever is not advance opens
-  // once the last visit is done, so the stages are named for that rather than for building work.
-  const proposedStages = segment === 'amc' && !(advance > 0 && advance < agreedValue)
-    ? [{
-      name: advance >= agreedValue ? 'Full payment (advance)' : 'Payment after completion',
-      percentage: 100,
-      description: advance >= agreedValue ? 'Paid up front' : 'Paid once every maintenance visit is completed',
-    }]
-    : advance > 0 && advance < agreedValue
-    ? [
-      {
-        name: 'Advance',
-        percentage: round2((advance / agreedValue) * 100),
-        amount: advance,
-        description: 'Booking advance',
-      },
-      {
-        // Subtracted from 100 rather than computed independently, so the two
-        // percentages always sum to exactly 100 regardless of rounding.
-        name: segment === 'amc' ? 'Balance after completion' : 'Balance on completion',
-        percentage: round2(100 - round2((advance / agreedValue) * 100)),
-        amount: round2(agreedValue - advance),
-        description: 'Remaining balance on completion',
-      },
-    ]
-    : [];
   // once the last visit is done, so the fallback stages are named for that rather than for building work.
   const proposedStages = quotedStages.length > 0
     ? quotedStages.map((stage) => ({

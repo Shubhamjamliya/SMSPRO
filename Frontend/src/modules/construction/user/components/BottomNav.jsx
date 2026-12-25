@@ -26,12 +26,6 @@ const ConstructionBottomNav = ({ flavorKey = null, profileActive = false }) => {
 
   const items = useMemo(() => {
     const path = location.pathname;
-    const from = new URLSearchParams(location.search).get("from");
-    const flavor = flavorKey
-      ? flavorByKey(flavorKey)
-      : path === "/profile" && from === "amc"
-        ? flavorForPath("/amc")
-        : flavorForPath(path);
     const isAmc = flavor.key === "amc";
     const isHome = path === flavor.home || path === `${flavor.home}/`;
     const isSiteVisits = path.startsWith(flavor.visits);
@@ -74,7 +68,9 @@ const ConstructionBottomNav = ({ flavorKey = null, profileActive = false }) => {
         fillWhenActive: false,
       },
     ];
-  }, [location.pathname, location.search, flavorKey, profileActive]);
+  }, [location.pathname, flavor, profileActive]);
+
   return <UserBottomNav items={items} ariaLabel={flavor.key === "amc" ? "AMC navigation" : "Construction navigation"} />;
+};
 
 export default React.memo(ConstructionBottomNav);

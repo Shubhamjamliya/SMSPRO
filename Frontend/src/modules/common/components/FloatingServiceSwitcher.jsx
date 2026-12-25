@@ -139,7 +139,6 @@ const SERVICE_HOME_PATHS = new Set([
   "/services",
   "/amc",
   "/security",
-  "/amc",
 ]);
 
 /**

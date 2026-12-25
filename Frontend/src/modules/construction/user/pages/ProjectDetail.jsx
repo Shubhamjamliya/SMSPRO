@@ -834,7 +834,6 @@ function PayNowCard({ project, schedule, busy, onPay }) {
                 : "bg-slate-900 text-white hover:bg-slate-800"
             } disabled:opacity-50`}
           >
-            {busy ? "Processing…" : mode === "cash" ? "Raise Cash Request" : `Pay ${fullMoney(value)} Online`}
             {busy ? "Processing…" : mode === "cash" ? (otpMode ? "Get cash OTP" : "Raise Cash Request") : `Pay ${fullMoney(value)} Online`}
           </button>
         </div>

@@ -50,8 +50,10 @@ const browserRoute = async (maps, origin, destination) => {
   };
 };
 
-function RouteMap({ route, onRoad }) {
+function RouteMap({ route, onRoad, visible }) {
   const el = useRef(null);
+  const mapRef = useRef(null);
+  const boundsRef = useRef(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -87,6 +89,8 @@ function RouteMap({ route, onRoad }) {
         const bounds = new maps.LatLngBounds();
         [route.origin, route.destination, ...path].forEach((p) => bounds.extend(p));
         map.fitBounds(bounds, 40);
+        mapRef.current = map;
+        boundsRef.current = bounds;
       } catch {
         if (!cancelled) setFailed(true);
       }
@@ -97,6 +101,13 @@ function RouteMap({ route, onRoad }) {
     };
   }, [route, onRoad]);
 
+  // A map that was hidden has no size to draw into; when it comes back, redraw it to fit.
+  useEffect(() => {
+    if (!visible || !mapRef.current || !window.google?.maps) return;
+    window.google.maps.event?.trigger?.(mapRef.current, "resize");
+    if (boundsRef.current) mapRef.current.fitBounds(boundsRef.current, 40);
+  }, [visible]);
+
   if (failed) return <P className="mt-3 text-[12.5px] text-gray-500">The map could not load.</P>;
   return <MapCanvas ref={el} className="mt-3 h-64 w-full overflow-hidden rounded-xl border border-gray-200 bg-gray-100" />;
 }
@@ -105,7 +116,7 @@ function RouteMap({ route, onRoad }) {
  * How far the customer is, by road. Before the job is theirs only the distance is shown; after
  * accepting, the map and route appear (the server decides which, not this component).
  */
-export default function RouteCard({ requestId }) {
+export default function RouteCard({ requestId, visible = true }) {
   const [route, setRoute] = useState(null);
   const [loading, setLoading] = useState(true);
   // Road figures found in the browser, replacing the server's straight-line ones.
@@ -175,7 +186,7 @@ export default function RouteCard({ requestId }) {
           </Button>
         ) : null}
       </Div>
-      {route.destination ? <RouteMap route={route} onRoad={setRoad} /> : null}
+      {route.destination ? <RouteMap route={route} onRoad={setRoad} visible={visible} /> : null}
     </Div>
   );
 }

@@ -40,6 +40,8 @@ const constructionApi = {
     return { rows: data?.data || [], meta: data?.meta || { total: 0, page: 1, totalPages: 1 } };
   },
   getProject: async (id) => unwrap(await api.get(`/construction/projects/${id}`)),
+  /** This week's progress: stages, photos, money and what is next. */
+  getProjectWeekly: async (id) => unwrap(await api.get(`/construction/projects/${id}/weekly`)),
   createProjectFundOrder: async (id, amount) => unwrap(await api.post(`/construction/projects/${id}/fund/order`, { amount })),
   verifyProjectFundPayment: async (id, body) => unwrap(await api.post(`/construction/projects/${id}/fund/verify`, body)),
   requestCashPayment: async (id, body) => unwrap(await api.post(`/construction/projects/${id}/cash-fund`, body)),

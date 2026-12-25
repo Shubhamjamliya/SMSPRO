@@ -619,7 +619,6 @@ function GlobalProfileContent() {
         className="md:hidden pointer-events-none fixed inset-x-0 bottom-0 z-[490] h-20 bg-gradient-to-t from-[#f5f5f5] via-[#f5f5f5]/85 to-transparent dark:from-[#0a0a0a] dark:via-[#0a0a0a]/85"
       />
       {sourceGroup?.source === "construction" || sourceGroup?.source === "amc" ? (
-        <ConstructionBottomNav />
         <ConstructionBottomNav flavorKey={sourceGroup.source} profileActive />
       ) : (
         <ModuleBottomNav active="account" />

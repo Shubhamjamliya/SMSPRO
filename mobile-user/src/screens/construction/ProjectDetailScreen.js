@@ -12,6 +12,7 @@ import MessageThread from "../../components/construction/MessageThread";
 import { CashRequests, MoneyBar, PaymentPlan, PaymentSummary, PayNowCard, StagePanel, StageTimeline } from "../../components/construction/PaymentTab";
 import { ApproveDialog, HandoverCard, RejectDialog } from "../../components/construction/projectDialogs";
 import { PhotoTiles, Title } from "../../components/construction/projectParts";
+import WeeklySummaryCard from "../../components/construction/WeeklySummaryCard";
 import { Badge, ConPage, plural, PROJECT_TONE, S, SHADOW, shortDate } from "../../components/construction/ui";
 import { errorMessage, useLoad } from "../../components/kit";
 import { Skeleton, Text, toast } from "../../components/ui";
@@ -198,6 +199,7 @@ function Project({ flavorKey, params }) {
       {flash ? <Banner tone="emerald">{flash}</Banner> : null}
       {error && !dialog ? <Banner tone="rose">{error}</Banner> : null}
 
+      {!tab && project.status === "active" && !isAmc ? <WeeklySummaryCard projectId={id} /> : null}
       {!tab ? <Menu project={project} stages={stages} cash={cash} counts={counts.data} onOpen={openTab} /> : null}
       {!tab && visits?.length ? <AmcVisitSchedule visits={visits} /> : null}
 

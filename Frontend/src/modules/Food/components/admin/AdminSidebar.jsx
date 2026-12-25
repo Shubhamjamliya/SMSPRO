@@ -76,7 +76,6 @@ import {
   HardHat,
   BarChart3,
   History,
-  UserCheck,
   SlidersHorizontal,
   FileCheck,
   Trash2,

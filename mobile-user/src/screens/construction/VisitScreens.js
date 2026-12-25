@@ -10,6 +10,7 @@ import {
   AdvancePayCard, AmcQuoteBreakdown, AmcVisitSchedule, AnswerBar, Block, BlockTitle, Contractor, DetailPage,
   ListCard, Note, openUrl, Para, siteVisitStatus, Table, TableRow, TotalCard, WideButton,
 } from "../../components/construction/follow";
+import { QuoteChanges, QuoteScope } from "../../components/construction/quoteParts";
 import { Bones, ConPage, DarkButton, dateTime, EmptyState, num, PAD, plural, PRIMARY, S, SHADOW, shortDate, TONE } from "../../components/construction/ui";
 import { errorMessage, useLoad } from "../../components/kit";
 import { AppImage, Text, toast } from "../../components/ui";
@@ -383,6 +384,8 @@ export function QuotationDetailScreen({ flavorKey }) {
         detail={`${contract.revision > 1 ? `Revision ${contract.revision} · ` : ""}Sent ${dateTime(contract.sentAt)}${canAnswer && contract.validUntil ? ` · valid until ${shortDate(contract.validUntil)}` : ""}`}
       />
 
+      <QuoteChanges changes={contract.changes} />
+
       {amc ? <AmcQuoteBreakdown quote={amc.quote} /> : null}
       {amc ? <AmcVisitSchedule visits={amc.visits} planned={amc.planned} /> : null}
 
@@ -399,6 +402,7 @@ export function QuotationDetailScreen({ flavorKey }) {
         </Block>
       )}
       {contract.scope && !amc ? <Block title="Scope of work"><Para>{contract.scope}</Para></Block> : null}
+      <QuoteScope inclusions={contract.inclusions} exclusions={contract.exclusions} />
       <Block title="Terms"><Para>{contract.terms}</Para></Block>
 
       {request.visit?.report && !amc ? <Findings report={request.visit.report} /> : null}
@@ -445,7 +449,7 @@ export function QuotationDetailScreen({ flavorKey }) {
           amount={contract.price}
           color="#fe9a00"
           busy={busy}
-          onAccept={() => run("accept", () => flavor.api.acceptSiteVisitContract(id), "Accepted — waiting for the contractor to confirm")}
+          onAccept={() => run("accept", () => flavor.api.acceptSiteVisitContract(id), confirmation === "accepted" ? "Accepted — your project is ready" : "Accepted — waiting for the contractor to confirm")}
           onDecline={(note) => run("decline", () => flavor.api.declineSiteVisitContract(id, note), "Quotation declined")}
         />
       ) : null}
@@ -472,6 +476,7 @@ function Findings({ report: r }) {
           <Para style={{ marginTop: 2 }}>{value}</Para>
         </View>
       ))}
+      {r.materials?.length ? <SiteMaterials materials={r.materials} /> : null}
       {r.photos?.length ? (
         <View style={{ marginTop: 12 }}>
           <BlockTitle style={{ marginBottom: 6 }}>Site photos</BlockTitle>
@@ -479,6 +484,31 @@ function Findings({ report: r }) {
         </View>
       ) : null}
     </Block>
+  );
+}
+
+/** The contractor's materials, floor by floor, without prices; the whole-building list comes last. */
+function SiteMaterials({ materials }) {
+  const floors = [...new Set(materials.map((m) => m.floor || ""))].sort((a, b) => (a === "" ? 1 : b === "" ? -1 : 0));
+  return (
+    <View style={{ marginTop: 12 }}>
+      <BlockTitle style={{ marginBottom: 6 }}>Materials the contractor listed</BlockTitle>
+      {floors.map((floor) => (
+        <View key={floor || "whole"} style={styles.floor}>
+          <Text style={styles.floorName}>{floor || "Whole building"}</Text>
+          {materials.filter((m) => (m.floor || "") === floor).map((m, i) => (
+            <View key={i} style={styles.material}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: "600", color: S[800] }}>{m.description}</Text>
+                {m.notes ? <Text style={{ fontSize: 12, lineHeight: 16, color: S[500] }}>{m.notes}</Text> : null}
+              </View>
+              <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: "600", color: S[700] }}>{m.quantity} {m.unit}</Text>
+            </View>
+          ))}
+        </View>
+      ))}
+      <Text style={{ fontSize: 11, lineHeight: 16, color: S[400] }}>Prices are in your quotation above.</Text>
+    </View>
   );
 }
 
@@ -516,6 +546,9 @@ const styles = StyleSheet.create({
   stepLine: { position: "absolute", right: "50%", top: 13, height: 2, width: "100%" },
   otp: { borderRadius: 14, borderWidth: 2, borderColor: "#ffb900", backgroundColor: "#fff", padding: 16, alignItems: "center" },
   code: { marginTop: 8, fontFamily: "monospace", fontSize: 34, lineHeight: 51, fontWeight: "900", letterSpacing: 12, color: S[900] },
+  floor: { marginBottom: 8, borderRadius: 8, borderWidth: 1, borderColor: S[200], overflow: "hidden" },
+  floorName: { backgroundColor: S[50], paddingHorizontal: 12, paddingVertical: 6, fontSize: 12, lineHeight: 16, fontWeight: "700", color: S[600] },
+  material: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12, borderTopWidth: 1, borderTopColor: S[100], paddingHorizontal: 12, paddingVertical: 8 },
   times: { marginTop: 12, borderTopWidth: 1, borderTopColor: S[100], paddingTop: 12, gap: 4 },
   time: { fontSize: 12, lineHeight: 16, fontWeight: "500", color: S[500] },
 });

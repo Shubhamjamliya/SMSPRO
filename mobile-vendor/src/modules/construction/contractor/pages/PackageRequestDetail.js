@@ -1,7 +1,8 @@
-import { confirmAsync, document, navigator, promptAsync, window } from "@/dom/browser";
+import { confirmAsync, document, navigator, promptAsync, scrollIntoView, window } from "@/dom/browser";
 import { A, Button, Div, H2, Label, Li, Ol, P, Span } from "@/dom/elements";
 import { Input, Textarea } from "@/dom/forms";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BackHandler } from "react-native";
 import { useNavigate, useParams } from "@/dom/router";
 import { toast } from "@/dom/toast";
 import {
@@ -12,7 +13,10 @@ import { dateTime, fullMoney } from "@/modules/construction/shared/format";
 import { PhotoPicker } from "@/modules/construction/shared/FilePicker";
 import ContractorShell from "@/modules/construction/contractor/components/ContractorShell";
 import AmcQuoteForm from "@/modules/construction/contractor/components/AmcQuoteForm";
+import MaterialsByFloor from "@/modules/construction/contractor/components/MaterialsByFloor";
 import RouteCard from "@/modules/construction/contractor/components/RouteCard";
+import QuoteChanges from "@/modules/construction/shared/QuoteChanges";
+import QuoteScope from "@/modules/construction/shared/QuoteScope";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
@@ -43,12 +47,18 @@ const EMPTY_REPORT = {
   observations: "",
   notesForOffice: "",
   photos: [],
+  materials: [],
 };
 
 /** The server's report back into form state: numbers as strings, blanks as empty. */
-const toForm = (report) => {
-  if (!report) return { ...EMPTY_REPORT };
+const toForm = (report, site) => {
   const next = { ...EMPTY_REPORT };
+  // A report nobody has saved yet starts from what the customer entered when booking.
+  if (!report?.savedAt) {
+    if (site?.totalBuiltUpArea > 0) next.builtUpAreaSqft = String(site.totalBuiltUpArea);
+    if (site?.floors > 0) next.floorsPlanned = String(site.floors);
+  }
+  if (!report) return next;
   Object.keys(EMPTY_REPORT).forEach((key) => {
     const value = report[key];
     if (value === null || value === undefined) return;
@@ -67,6 +77,49 @@ const readLocation = () =>
       { enableHighAccuracy: true, timeout: 6000, maximumAge: 30000 },
     );
   });
+
+const FLOOR_CHOICES = [
+  { value: "1", label: "Ground only" },
+  { value: "2", label: "G+1" },
+  { value: "3", label: "G+2" },
+  { value: "4", label: "G+3" },
+];
+
+/** 7 -> "1 week", 30 -> "1 month", 10 -> "10 days". */
+const durationLabel = (days) => {
+  if (days % 30 === 0) return `${days / 30} month${days === 30 ? "" : "s"}`;
+  if (days % 7 === 0) return `${days / 7} week${days === 7 ? "" : "s"}`;
+  return `${days} days`;
+};
+
+/** Add the chip's words to the text, or take them out again if they are already there. */
+const toggleChip = (text, chip) => {
+  const has = text.toLowerCase().includes(chip.toLowerCase());
+  if (!has) return text.trim() ? `${text.trim().replace(/[,;]$/, "")}, ${chip}` : chip;
+  const pattern = new RegExp(`(,\\s*)?${chip.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(,\\s*)?`, "i");
+  return text.replace(pattern, (_, before, after) => (before && after ? ", " : "")).trim();
+};
+
+function Chips({ options, isOn, onTap, disabled }) {
+  if (!options?.length) return null;
+  return (
+    <Div className="mb-2 flex flex-wrap gap-1.5">
+      {options.map((o) => (
+        <Button
+          key={o.key}
+          type="button"
+          disabled={disabled}
+          onClick={() => onTap(o)}
+          className={`rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition-colors ${
+            isOn(o) ? "border-orange-500 bg-orange-50 text-orange-700" : "border-gray-300 text-gray-600"
+          }`}
+        >
+          {o.label}
+        </Button>
+      ))}
+    </Div>
+  );
+}
 
 const inputClass =
   "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-[14px] outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 disabled:bg-gray-50";
@@ -151,6 +204,14 @@ export default function PackageRequestDetail() {
   const navigate = useNavigate();
   const [request, setRequest] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [materialOptions, setMaterialOptions] = useState([]);
+  const [showQtyErrors, setShowQtyErrors] = useState(false);
+  const [showRoute, setShowRoute] = useState(false);
+  // Once the route has been opened after arrival it stays loaded, only hidden, so showing it again is instant.
+  const [routeOpened, setRouteOpened] = useState(false);
+  const reportRef = useRef(null);
+  const [leavePrompt, setLeavePrompt] = useState(false);
+  const lastStageRef = useRef(null);
   const [busy, setBusy] = useState("");
   const [otp, setOtp] = useState("");
   const [form, setForm] = useState({ ...EMPTY_REPORT });
@@ -161,7 +222,7 @@ export default function PackageRequestDetail() {
     try {
       const next = await contractorApi.getPackageRequest(id);
       setRequest(next);
-      setForm((current) => (formDirtyRef.current ? current : toForm(next?.visit?.report)));
+      setForm((current) => (formDirtyRef.current ? current : toForm(next?.visit?.report, next?.site)));
     } catch (error) {
       toast.error(errorMessage(error, "Could not load this request"));
     } finally {
@@ -172,6 +233,11 @@ export default function PackageRequestDetail() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // The admin's rate card, names only. Empty on any failure: the contractor can still type items.
+  useEffect(() => {
+    contractorApi.getMaterialOptions(id).then(setMaterialOptions).catch(() => setMaterialOptions([]));
+  }, [id]);
 
   useEffect(() => {
     const refresh = () => {
@@ -201,6 +267,21 @@ export default function PackageRequestDetail() {
     }
   };
 
+  // Once the OTP is confirmed the report is what comes next: bring it into view.
+  const currentStage = request?.visit?.stage;
+  // The standard report is being filled in: the page's own Save and Send replace the tab bar.
+  const editingReport = Boolean(request) && request.package?.segment !== "amc" && currentStage === "arrived";
+
+  useEffect(() => {
+    const was = lastStageRef.current;
+    lastStageRef.current = currentStage;
+    if (was === "on_the_way" && currentStage === "arrived") {
+      const timer = setTimeout(() => scrollIntoView(reportRef.current), 250);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [currentStage]);
+
   const setField = (key, value) => {
     formDirtyRef.current = true;
     setForm((f) => ({ ...f, [key]: value }));
@@ -212,10 +293,11 @@ export default function PackageRequestDetail() {
   }, "It's yours — the customer's details are now shown");
 
   const confirmTheContract = async () => {
+    const beforeCustomer = request.contract?.status === "pending_contractor";
     const result = await run(
       "contract-confirm",
-      () => contractorApi.confirmPackageContract(id),
-      "Confirmed — your site visit fee has been refunded",
+      () => contractorApi.confirmPackageContract(id, request.contract?.revision),
+      beforeCustomer ? "Confirmed — the quotation has gone to the customer" : "Confirmed — your site visit fee has been refunded",
     );
     if (result?.project?._id) {
       navigate(`/contractor/projects/${result.project._id}`);
@@ -223,12 +305,15 @@ export default function PackageRequestDetail() {
   };
 
   const declineTheContract = async () => {
-    const note = (await promptAsync("Tell the customer why you can't take this on (optional). This does not refund your site visit fee."));
+    const beforeCustomer = request.contract?.status === "pending_contractor";
+    const note = await promptAsync(beforeCustomer
+      ? "Tell our team what is wrong with this quotation (optional). The customer has not seen it."
+      : "Tell the customer why you can't take this on (optional). This does not refund your site visit fee.");
     if (note === null) return;
     await run("contract-decline", async () => {
       await contractorApi.declinePackageContract(id, note.trim());
       return contractorApi.getPackageRequest(id);
-    }, "Told the customer you can't take this on");
+    }, beforeCustomer ? "Sent back to the office" : "Told the customer you can't take this on");
   };
 
   const decline = async () => {
@@ -260,6 +345,10 @@ export default function PackageRequestDetail() {
     ...form,
     plotAreaSqft: form.plotAreaSqft,
     photos: form.photos,
+    // Half-typed empty rows are dropped rather than failing the save.
+    materials: form.materials
+      .filter((m) => m.description.trim())
+      .map(({ itemId, description, unit, quantity, notes, floor }) => ({ itemId, description, unit, quantity, notes, floor: floor || "" })),
   });
 
   const saveDraft = () => run("draft", async () => {
@@ -268,7 +357,39 @@ export default function PackageRequestDetail() {
     return next;
   }, "Draft saved");
 
+  // Leaving the report with edits that were never saved asks what to do with them.
+  const leaveReport = () => {
+    if (editingReport && formDirtyRef.current) setLeavePrompt(true);
+    else navigate("/contractor/package-requests");
+  };
+
+  // Android back mid-report asks the same question as the arrow (the web asks on closing the tab).
+  const leaveRef = useRef(leaveReport);
+  useEffect(() => { leaveRef.current = leaveReport; });
+  useEffect(() => {
+    if (!editingReport) return undefined;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (!formDirtyRef.current) return false;
+      leaveRef.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, [editingReport]);
+
+  const saveAndLeave = async () => {
+    const saved = await saveDraft();
+    if (saved) {
+      setLeavePrompt(false);
+      navigate("/contractor/package-requests");
+    }
+  };
+
   const sendReport = async () => {
+    if (form.materials.some((m) => m.description.trim() && !(Number(m.quantity) > 0))) {
+      setShowQtyErrors(true);
+      toast.error("Enter a quantity for every material");
+      return;
+    }
     if (!(await confirmAsync("Send this report to the office? You cannot change it afterwards."))) return;
     await run("submit", async () => {
       const next = await contractorApi.saveVisitReport(id, buildReport(), true);
@@ -316,10 +437,35 @@ export default function PackageRequestDetail() {
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(exact?.address || address)}`;
 
   return (
-    <ContractorShell title="Site visit" subtitle={request.reference}>
+    <ContractorShell
+      title="Site visit"
+      subtitle={request.reference}
+      onBack={editingReport ? leaveReport : undefined}
+      bottomBar={editingReport ? (
+        <Div className="flex gap-2">
+          <Button
+            type="button"
+            onClick={saveDraft}
+            disabled={Boolean(busy)}
+            className="flex-1 rounded-xl border border-gray-300 py-3 text-[14px] font-semibold text-gray-700 disabled:opacity-50"
+          >
+            {busy === "draft" ? "Saving…" : "Save draft"}
+          </Button>
+          <Button
+            type="button"
+            onClick={sendReport}
+            disabled={Boolean(busy)}
+            className="flex flex-[1.4] items-center justify-center gap-1.5 rounded-xl bg-orange-500 py-3 text-[14px] font-semibold text-white disabled:bg-gray-200 disabled:text-gray-400"
+          >
+            <ClipboardCheck className="h-4 w-4" />
+            {busy === "submit" ? "Sending…" : "Send to office"}
+          </Button>
+        </Div>
+      ) : undefined}
+    >
       <Button
         type="button"
-        onClick={() => navigate("/contractor/package-requests")}
+        onClick={leaveReport}
         className="-mt-1 mb-3 inline-flex items-center gap-1 text-[13px] font-semibold text-gray-500"
       >
         <ArrowLeft className="h-4 w-4" /> All requests
@@ -403,7 +549,40 @@ export default function PackageRequestDetail() {
         ) : null}
       </Div>
 
-      {!request.cancelled && (mine || request.canRespond) ? <RouteCard key={`${id}-${mine}`} requestId={id} /> : null}
+      {!request.cancelled && (mine || request.canRespond) ? (() => {
+        // Once the contractor is on site the route is no longer needed: a one-line summary
+        // replaces it. The route is only built when asked for, then kept and hidden, not rebuilt.
+        const onSite = stage === "arrived" || locked;
+        const collapsed = onSite && !showRoute;
+        return (
+          <>
+            {collapsed ? (
+              <Div className="mt-4 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+                <Div className="flex flex-1 items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-800" />
+                  <Span className="text-[13px] font-semibold text-emerald-800">
+                    Arrived{request.visit?.arrivedAt ? ` · ${dateTime(request.visit.arrivedAt)}` : ""}
+                  </Span>
+                </Div>
+                <Button type="button" className="text-[12px] font-semibold text-emerald-700 underline"
+                  onClick={() => { setRouteOpened(true); setShowRoute(true); }}>
+                  Show route
+                </Button>
+              </Div>
+            ) : null}
+            {!onSite || routeOpened ? (
+              <Div className={collapsed ? "hidden" : ""}>
+                <RouteCard key={`${id}-${mine}`} requestId={id} visible={!collapsed} />
+                {onSite ? (
+                  <Button type="button" className="mt-2 self-start text-[12px] font-semibold text-gray-500 underline" onClick={() => setShowRoute(false)}>
+                    Hide route
+                  </Button>
+                ) : null}
+              </Div>
+            ) : null}
+          </>
+        );
+      })() : null}
 
       {/* Cancelled: nothing left to do. Not theirs yet: accept or pass */}
       {request.cancelled ? (
@@ -512,6 +691,7 @@ export default function PackageRequestDetail() {
             </Div>
           ) : null}
 
+          <Div ref={reportRef}>
           {/* Stage 3 (AMC) — at the site: room-wise measurements, priced later by the office */}
           {isAmc && (stage === "arrived" || locked) ? (
             <AmcQuoteForm requestId={id} locked={locked} report={request.visit?.report} onSent={load} />
@@ -549,15 +729,35 @@ export default function PackageRequestDetail() {
                       onChange={(e) => setField("builtUpAreaSqft", e.target.value)} />
                   </Field>
                 </Div>
-                <Field label={isAmc ? "Floors in the property" : "Floors planned"}>
-                  <Input inputMode="numeric" className={inputClass} disabled={locked} value={form.floorsPlanned}
-                    onChange={(e) => setField("floorsPlanned", e.target.value)} />
+                <Field
+                  label={isAmc ? "Floors in the property" : "Floors planned"}
+                  hint={!request.visit?.report?.savedAt && form.builtUpAreaSqft === String(request.site?.totalBuiltUpArea || "")
+                    ? "Filled in from the customer's booking. Correct it if the site is different." : undefined}
+                >
+                  <Chips
+                    disabled={locked}
+                    options={[...FLOOR_CHOICES.map((c) => ({ key: c.value, label: c.label, value: c.value })), { key: "other", label: "Other", value: "other" }]}
+                    isOn={(o) => (o.value === "other" ? form.floorsPlanned !== "" && !FLOOR_CHOICES.some((c) => c.value === form.floorsPlanned) : form.floorsPlanned === o.value)}
+                    onTap={(o) => setField("floorsPlanned", o.value === "other" ? "5" : o.value)}
+                  />
+                  {form.floorsPlanned !== "" && !FLOOR_CHOICES.some((c) => c.value === form.floorsPlanned) ? (
+                    <Input inputMode="numeric" className={inputClass} disabled={locked} value={form.floorsPlanned}
+                      onChange={(e) => setField("floorsPlanned", e.target.value)} />
+                  ) : null}
                 </Field>
                 <Field label="Measurements" required hint={isAmc ? "Wall and floor areas that need work, pipe runs, anything you measured." : "Length × width of each area, boundaries, anything you measured."}>
                   <Textarea rows={3} className={inputClass} disabled={locked} value={form.measurements}
                     onChange={(e) => setField("measurements", e.target.value)} />
                 </Field>
                 <Field label={isAmc ? "Property condition" : "Site condition"} required hint={isAmc ? "For each covered service: pipes and taps, seepage or leakage, plaster cracks, paint condition…" : "Levelled or sloping, existing structure, soil, drainage…"}>
+                  {!isAmc ? (
+                    <Chips
+                      disabled={locked}
+                      options={(request.reportOptions?.siteConditions || []).map((c) => ({ key: c, label: c }))}
+                      isOn={(o) => form.siteCondition.toLowerCase().includes(o.label.toLowerCase())}
+                      onTap={(o) => setField("siteCondition", toggleChip(form.siteCondition, o.label))}
+                    />
+                  ) : null}
                   <Textarea rows={3} className={inputClass} disabled={locked} value={form.siteCondition}
                     onChange={(e) => setField("siteCondition", e.target.value)} />
                 </Field>
@@ -591,9 +791,28 @@ export default function PackageRequestDetail() {
                     onChange={(e) => setField("recommendedScope", e.target.value)} />
                 </Field>
                 <Field label={isAmc ? "Days to complete the repairs" : "Estimated duration (days)"}>
+                  <Chips
+                    disabled={locked}
+                    options={(request.reportOptions?.durations || []).map((d) => ({ key: String(d), label: durationLabel(d), value: String(d) }))}
+                    isOn={(o) => form.estimatedDurationDays === o.value}
+                    onTap={(o) => setField("estimatedDurationDays", o.value)}
+                  />
                   <Input inputMode="numeric" className={inputClass} disabled={locked} value={form.estimatedDurationDays}
                     onChange={(e) => setField("estimatedDurationDays", e.target.value)} />
                 </Field>
+                {!isAmc ? (
+                  <MaterialsByFloor
+                    materials={form.materials}
+                    onChange={(update) => {
+                      formDirtyRef.current = true;
+                      setForm((f) => ({ ...f, materials: update(f.materials) }));
+                    }}
+                    floorsPlanned={form.floorsPlanned}
+                    options={materialOptions}
+                    locked={locked}
+                    showQtyErrors={showQtyErrors}
+                  />
+                ) : null}
                 <Field label="Other observations">
                   <Textarea rows={2} className={inputClass} disabled={locked} value={form.observations}
                     onChange={(e) => setField("observations", e.target.value)} />
@@ -612,29 +831,9 @@ export default function PackageRequestDetail() {
                 />
               </Div>
 
-              {!locked ? (
-                <Div className="mt-5 flex gap-2">
-                  <Button
-                    type="button"
-                    onClick={saveDraft}
-                    disabled={Boolean(busy)}
-                    className="flex-1 rounded-xl border border-gray-300 py-3 text-[14px] font-semibold text-gray-700 disabled:opacity-50"
-                  >
-                    {busy === "draft" ? "Saving…" : "Save draft"}
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={sendReport}
-                    disabled={Boolean(busy)}
-                    className="flex flex-[1.4] items-center justify-center gap-1.5 rounded-xl bg-orange-500 py-3 text-[14px] font-semibold text-white disabled:bg-gray-200 disabled:text-gray-400"
-                  >
-                    <ClipboardCheck className="h-4 w-4" />
-                    {busy === "submit" ? "Sending…" : "Send to office"}
-                  </Button>
-                </Div>
-              ) : null}
             </Div>
           ) : null}
+          </Div>
 
           {/* After the report: where the contract stands */}
           {locked ? (
@@ -647,9 +846,76 @@ export default function PackageRequestDetail() {
                   <P className="mt-1.5 text-[13px] text-gray-600">
                     {request.contract.number} · {fullMoney(request.contract.price)} —{" "}
                     <Span className="font-semibold text-gray-900">
-                      {{ sent: "waiting for the customer", accepted: "accepted by the customer", rejected: "declined by the customer", cancelled: "cancelled by the office" }[request.contract.status]}
+                      {{ pending_contractor: "waiting for your confirmation", sent: "waiting for the customer", accepted: "accepted by the customer", rejected: "declined by the customer", cancelled: "cancelled by the office" }[request.contract.status]}
                     </Span>
                   </P>
+
+                  {request.contract.status === "pending_contractor" && request.contract.contractorConfirmation?.status === "pending" ? (
+                    <Div className="mt-3 rounded-lg bg-amber-50 p-3">
+                      <P className="text-[13px] font-semibold text-amber-900">Can you do the work at this price?</P>
+                      <P className="mt-1 text-[12px] leading-relaxed text-amber-800">
+                        The customer sees this quotation only after you confirm. Your site visit fee is refunded once they accept.
+                      </P>
+                      <QuoteChanges changes={request.contract.changes} className="mt-2.5 bg-white" />
+                      <Div className="mt-2.5 space-y-2">
+                        {request.contract.durationDays ? <P className="text-[12px] text-gray-700"><Span className="font-semibold">Duration: </Span>{request.contract.durationDays} days</P> : null}
+                        {request.contract.advanceAmount > 0 ? <P className="text-[12px] text-gray-700"><Span className="font-semibold">Advance: </Span>{fullMoney(request.contract.advanceAmount)}</P> : null}
+                        {request.contract.scope ? (
+                          <Div>
+                            <P className="text-[12px] font-semibold text-gray-700">Scope</P>
+                            <P className="text-[12px] text-gray-700">{request.contract.scope}</P>
+                          </Div>
+                        ) : null}
+                        <QuoteScope inclusions={request.contract.inclusions} exclusions={request.contract.exclusions} />
+                        {request.contract.lineItems?.length ? (
+                          <Div>
+                            <P className="text-[12px] font-semibold text-gray-700">Items</P>
+                            {request.contract.lineItems.map((line, index) => (
+                              <Div key={index} className="flex justify-between gap-3">
+                                <P className="flex-1 text-[12px] text-gray-700">{line.description} · {line.quantity} {line.unit}</P>
+                                <Span className="shrink-0 text-[12px] tabular-nums text-gray-700">{fullMoney(line.amount)}</Span>
+                              </Div>
+                            ))}
+                          </Div>
+                        ) : null}
+                        {request.contract.stages?.length ? (
+                          <Div>
+                            <P className="text-[12px] font-semibold text-gray-700">Payment stages</P>
+                            {request.contract.stages.map((st, index) => (
+                              <Div key={index} className="flex justify-between gap-3">
+                                <P className="flex-1 text-[12px] text-gray-700">{st.name} ({st.percentage}%)</P>
+                                <Span className="shrink-0 text-[12px] tabular-nums text-gray-700">{fullMoney(st.amount)}</Span>
+                              </Div>
+                            ))}
+                          </Div>
+                        ) : null}
+                        {request.contract.terms ? (
+                          <Div>
+                            <P className="text-[12px] font-semibold text-gray-700">Terms</P>
+                            <P className="text-[12px] text-gray-700">{request.contract.terms}</P>
+                          </Div>
+                        ) : null}
+                      </Div>
+                      <Div className="mt-2.5 flex gap-2">
+                        <Button
+                          type="button"
+                          onClick={confirmTheContract}
+                          disabled={Boolean(busy)}
+                          className="flex-1 rounded-lg bg-emerald-600 py-2.5 text-[13px] font-semibold text-white disabled:opacity-50"
+                        >
+                          {busy === "contract-confirm" ? "…" : "Confirm"}
+                        </Button>
+                        <Button
+                          type="button"
+                          onClick={declineTheContract}
+                          disabled={Boolean(busy)}
+                          className="rounded-lg border border-amber-300 px-4 py-2.5 text-[13px] font-semibold text-amber-800"
+                        >
+                          Send back
+                        </Button>
+                      </Div>
+                    </Div>
+                  ) : null}
 
                   {request.contract.status === "accepted" && request.contract.contractorConfirmation?.status === "pending" ? (
                     <Div className="mt-3 rounded-lg bg-emerald-50 p-3">
@@ -688,7 +954,7 @@ export default function PackageRequestDetail() {
 
                   {request.contract.contractorConfirmation?.status === "declined" ? (
                     <P className="mt-2 text-[12px] text-gray-500">
-                      You told the customer you can't take this on
+                      {request.contract.status === "pending_contractor" ? "You sent this back to the office" : "You told the customer you can't take this on"}
                       {request.contract.contractorConfirmation?.declineNote ? `: ${request.contract.contractorConfirmation.declineNote}` : "."}
                     </P>
                   ) : null}
@@ -702,6 +968,31 @@ export default function PackageRequestDetail() {
           ) : null}
         </>
       )}
+
+      {leavePrompt ? (
+        <Div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Save your report">
+          <Button type="button" aria-label="Keep editing" className="absolute inset-0 bg-black/40" onClick={() => setLeavePrompt(false)} />
+          <Div className="absolute inset-x-4 bottom-4 mx-auto max-w-sm rounded-2xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+            <H2 className="text-[16px] font-bold text-gray-900">Save your report before leaving?</H2>
+            <P className="mt-1 text-[13px] text-gray-500">You have changes that are not saved yet. A draft keeps everything you entered.</P>
+            <Div className="mt-4 space-y-2">
+              <Button type="button" disabled={Boolean(busy)} onClick={saveAndLeave}
+                className="w-full rounded-xl bg-orange-500 py-3 text-[14px] font-semibold text-white disabled:opacity-60">
+                {busy === "draft" ? "Saving…" : "Save draft and leave"}
+              </Button>
+              <Button type="button" disabled={Boolean(busy)}
+                onClick={() => { formDirtyRef.current = false; setLeavePrompt(false); navigate("/contractor/package-requests"); }}
+                className="w-full rounded-xl border border-gray-300 py-3 text-[14px] font-semibold text-red-600">
+                Leave without saving
+              </Button>
+              <Button type="button" onClick={() => setLeavePrompt(false)}
+                className="w-full py-2 text-[13px] font-semibold text-gray-500">
+                Keep editing
+              </Button>
+            </Div>
+          </Div>
+        </Div>
+      ) : null}
     </ContractorShell>
   );
 }

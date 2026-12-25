@@ -22,6 +22,7 @@ const STAGE = {
 };
 
 const QUOTE = {
+  pending_contractor: { label: "Confirm the quotation", tone: "text-amber-700" },
   sent: { label: "Quotation sent", tone: "text-blue-700" },
   accepted: { label: "Quotation accepted", tone: "text-emerald-700" },
   rejected: { label: "Quotation declined", tone: "text-red-600" },
@@ -304,7 +305,7 @@ function VisitCard({ visit: v, expanded, onToggle, onOpen }) {
               <Step done={Boolean(v.visit?.startedAt)} label="Journey started" at={v.visit?.startedAt} />
               <Step done={Boolean(v.visit?.arrivedAt)} label="Arrival confirmed with the customer's OTP" at={v.visit?.arrivedAt} />
               <Step done={submitted} label="Site report sent to the office" at={report?.submittedAt} />
-              <Step done={Boolean(v.contract)} label="Quotation sent to the customer" at={v.contract?.sentAt} note={v.contract?.number} />
+              <Step done={Boolean(v.contract) && v.contract.status !== "pending_contractor"} label="Quotation sent to the customer" at={v.contract?.status === "pending_contractor" ? null : v.contract?.sentAt} note={v.contract?.number} />
               <Step
                 done={["accepted", "rejected"].includes(v.contract?.status)}
                 label={v.contract?.status === "rejected" ? "Customer declined the quotation" : "Customer accepted the quotation"}

@@ -33,7 +33,10 @@ function MaterialCard({ material, raw, onQty, onStep, onRemove }) {
       )}
       <View style={{ padding: 16, gap: 8 }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-          <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 10.5, lineHeight: 15.75, fontWeight: "800", letterSpacing: 0.5, color: "#1447e6", textTransform: "uppercase" }}>{[material.brand, material.category].filter(Boolean).join(" · ")}</Text>
+          <View style={{ flexShrink: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 }}>
+            {material.brandLogo ? <AppImage placeholderType="none" src={material.brandLogo} width={48} contentFit="contain" style={{ width: 16, height: 16, borderRadius: 4 }} /> : null}
+            <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 10.5, lineHeight: 15.75, fontWeight: "800", letterSpacing: 0.5, color: "#1447e6", textTransform: "uppercase" }}>{[material.brand, material.category].filter(Boolean).join(" · ")}</Text>
+          </View>
           {inStock ? null : <Text style={styles.out}>OUT OF STOCK</Text>}
         </View>
         <Text heading style={{ fontSize: 16, lineHeight: 24, fontWeight: "900", color: S[900] }}>{material.name}</Text>

@@ -39,7 +39,7 @@ export default function ContractorProjects() {
       const rowsList = projRes?.rows || (Array.isArray(projRes) ? projRes : (projRes?.data || []));
       setRows(rowsList);
       setPendingConfirmations((visitRes || []).filter(
-        (v) => v.contract?.status === "accepted"
+        (v) => ["pending_contractor", "accepted"].includes(v.contract?.status)
           && (!v.contract.contractorConfirmation || v.contract.contractorConfirmation.status === "pending"),
       ));
       setError("");

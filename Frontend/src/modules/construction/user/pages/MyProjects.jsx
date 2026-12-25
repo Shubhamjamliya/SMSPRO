@@ -207,10 +207,6 @@ export default function MyProjects() {
               const pendingApprovalStage = (p.stages || []).find(
                 (s) => s.status === "submitted_for_approval"
               );
-              const progressPct = Math.round(Number(p.progressPercentage ?? p.progressPercent) || 0);
-              const agreed = p.agreedValue ?? p.agreedTotal;
-              const released = p.releasedAmount ?? p.financials?.totalReleased ?? 0;
-              const inEscrow = p.financials?.totalHeld ?? Math.max(
               const progressPct = Math.round(Number(p.progressPercent ?? p.progressPercentage) || 0);
               const agreed = p.agreedValue ?? p.agreedTotal;
               const released = p.releasedAmount ?? p.financials?.totalReleased ?? 0;
@@ -259,15 +255,6 @@ export default function MyProjects() {
                       <div>
                         <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Agreed Value</span>
                         <span className="font-extrabold text-slate-900">{fullMoney(agreed)}</span>
-                      </div>
-                      <div>
-                        <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Released</span>
-                        <span className="font-extrabold text-emerald-600">{fullMoney(released)}</span>
-                      </div>
-                      <div>
-                        <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">In Escrow</span>
-                        <span className="font-extrabold text-amber-700">{fullMoney(inEscrow)}</span>
-                        <span className="font-extrabold text-slate-900">{fullMoney(p.agreedValue)}</span>
                       </div>
                       <div>
                         <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Released</span>
