@@ -4,7 +4,7 @@ const notificationSchema = new mongoose.Schema(
     {
         ownerType: {
             type: String,
-            enum: ['USER', 'RESTAURANT', 'DELIVERY_PARTNER', 'SERVICE_PROVIDER', 'CONTRACTOR'],
+            enum: ['USER', 'RESTAURANT', 'DELIVERY_PARTNER', 'SERVICE_PROVIDER', 'CONTRACTOR', 'MATERIAL_SUPPLIER'],
             required: true,
             index: true
         },

@@ -53,6 +53,13 @@ const VENDOR_APPS = [
     path: "/contractor/login",
     image: unsplash("1504307651254-35680f356dfd"), // workers on a construction site
   },
+  {
+    id: "material-supplier",
+    title: "Login to Material Supplier",
+    tagline: "Supply construction material",
+    path: "/material-supplier/login",
+    image: unsplash("1587293852726-70cdb56c2866"), // warehouse shelves
+  },
 ];
 
 export default function VendorAppsScreen() {
@@ -125,7 +132,8 @@ export default function VendorAppsScreen() {
             <p className="mt-1.5 text-[13px] leading-relaxed" style={{ color: INK_SOFT }}>
               SMSPRO partner apps help you run and grow your business. Restaurants manage their menu and
               orders, sellers list products and track sales, vendors take home-service bookings, and
-              contractors quote and deliver construction projects. Pick your app above and sign in with
+              contractors quote and deliver construction projects, and material suppliers send cement,
+              steel and more to building sites. Pick your app above and sign in with
               your registered mobile number.
             </p>
           </section>

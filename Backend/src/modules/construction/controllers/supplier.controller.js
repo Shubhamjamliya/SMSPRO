@@ -5,7 +5,7 @@ import * as suppliers from '../services/supplier.service.js';
 import * as orders from '../services/supplierOrder.service.js';
 import { orderPdfFor } from '../services/supplierOrderDocument.service.js';
 import {
-  validateCreateSupplierDto, validateUpdateSupplierDto, validateOrderDto, validateReceiptDto, validatePaymentDto,
+  validateCreateSupplierDto, validateUpdateSupplierDto, validateOrderDto, validateReceiptDto, validatePaymentDto, validateBillDto,
 } from '../validators/supplier.validator.js';
 import { validateObjectId, validateReasonDto } from '../validators/shared.validator.js';
 
@@ -80,6 +80,8 @@ export const voidSupplierPaymentController = wrap(async (req, res) => {
   const reason = validateReasonDto(req.body, { required: true, label: 'reason' });
   return sendResponse(res, 200, 'Payment struck out', { order: await orders.voidPayment(orderId(req), paymentId, reason, req.user) });
 });
+export const addSupplierBillController = wrap(async (req, res) => (
+  sendResponse(res, 201, 'Bill added', { order: await orders.addBillByOffice(orderId(req), validateBillDto(req.body), req.user) })));
 export const cancellationMaterialController = wrap(async (req, res) => (
   sendResponse(res, 200, 'Material to settle', await orders.cancellationMaterial(validateObjectId(req.params.id, 'project id')))));
 

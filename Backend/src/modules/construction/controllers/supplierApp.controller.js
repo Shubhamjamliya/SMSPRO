@@ -1,0 +1,72 @@
+import { sendResponse, sendError } from '../../../utils/response.js';
+import { asyncHandler } from '../../../utils/asyncHandler.js';
+import { ValidationError, AuthError } from '../../../core/auth/errors.js';
+import * as account from '../services/supplierAuth.service.js';
+import * as orders from '../services/supplierOrder.service.js';
+import { orderPdfFor } from '../services/supplierOrderDocument.service.js';
+import { dismissAllInbox, listInbox, markInboxRead } from '../services/notify.service.js';
+import { validateSupplierSelfDto, validateBillDto } from '../validators/supplier.validator.js';
+import { validateObjectId, validateReasonDto } from '../validators/shared.validator.js';
+
+/** The Material Supplier app. Every order query is limited to `req.supplier`, set by the guard. */
+const wrap = (fn) => asyncHandler(async (req, res, next) => {
+  try {
+    await fn(req, res);
+  } catch (error) {
+    if (error instanceof ValidationError || error instanceof AuthError) return sendError(res, error.statusCode, error.message);
+    return next(error);
+  }
+});
+const orderId = (req) => validateObjectId(req.params.orderId, 'order id');
+
+export const supplierRequestOtpController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'OTP sent', await account.requestSupplierOtp(req.body?.phone))));
+export const supplierVerifyOtpController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Signed in', await account.verifySupplierOtp(req.body?.phone, String(req.body?.otp || '').trim()))));
+export const supplierLogoutController = wrap(async (req, res) => {
+  await account.endSupplierSession(req.user.userId, req.body?.refreshToken);
+  return sendResponse(res, 200, 'Signed out');
+});
+export const supplierMeController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Your account', { supplier: await account.getSupplierProfile(req.supplier.id) })));
+export const supplierOptionsController = wrap(async (_req, res) => (
+  sendResponse(res, 200, 'Options', await account.getSupplierOptions())));
+export const supplierRegisterController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Sent for approval', {
+    supplier: await account.submitRegistration(req.supplier.id, validateSupplierSelfDto(req.body, { full: true })),
+  })));
+export const supplierProfileController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Saved', { supplier: await account.updateOwnProfile(req.supplier.id, validateSupplierSelfDto(req.body)) })));
+
+export const supplierListOrdersController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Your orders', { orders: await orders.listOwnOrders(req.supplier.id) })));
+export const supplierGetOrderController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Order', { order: await orders.getOwnOrder(req.supplier.id, orderId(req)) })));
+export const supplierAcceptOrderController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Order accepted', { order: await orders.acceptAsSupplier(req.supplier, orderId(req)) })));
+export const supplierRejectOrderController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Order declined', {
+    order: await orders.rejectAsSupplier(req.supplier, orderId(req), validateReasonDto(req.body, { required: true, label: 'reason' })),
+  })));
+export const supplierDispatchOrderController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Marked as sent', {
+    order: await orders.dispatchAsSupplier(req.supplier, orderId(req), String(req.body?.note || '').trim().slice(0, 300)),
+  })));
+export const supplierAddBillController = wrap(async (req, res) => (
+  sendResponse(res, 201, 'Bill added', { order: await orders.addBillAsSupplier(req.supplier, orderId(req), validateBillDto(req.body)) })));
+export const supplierOrderPdfOwnController = wrap(async (req, res) => {
+  await orders.assertSupplierMayPrint(req.supplier.id, orderId(req));
+  const { buffer, number } = await orderPdfFor(orderId(req));
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${number}.pdf"`);
+  return res.send(buffer);
+});
+
+export const supplierInboxController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Notifications', await listInbox(req.supplier.id, 'MATERIAL_SUPPLIER'))));
+export const supplierInboxReadController = wrap(async (req, res) => {
+  const id = req.body?.id ? validateObjectId(req.body.id, 'notification id') : null;
+  return sendResponse(res, 200, 'Notifications updated', await markInboxRead(req.supplier.id, id, 'MATERIAL_SUPPLIER'));
+});
+export const supplierInboxClearController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Notifications cleared', await dismissAllInbox(req.supplier.id, 'MATERIAL_SUPPLIER'))));

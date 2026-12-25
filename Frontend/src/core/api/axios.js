@@ -17,6 +17,7 @@ const AUTH_CONTEXT_KEY_BY_MODULE = {
   user: 'auth_customer',
   service_provider: 'auth_service_provider',
   contractor: 'auth_contractor',
+  material_supplier: 'auth_material_supplier',
 };
 
 const AUTH_CONTEXT_EVENT_BY_MODULE = {
@@ -69,6 +70,8 @@ const pickContractorToken = () =>
   localStorage.getItem('contractor_accessToken') ||
   null;
 
+const pickMaterialSupplierToken = () => localStorage.getItem('material_supplier_accessToken') || null;
+
 const normalizeUrl = (url = '') => String(url || '').toLowerCase();
 
 /** Resolve which auth module owns a request URL. */
@@ -102,6 +105,10 @@ const getRequestModuleFromUrl = (url = '') => {
     return 'contractor';
   }
 
+  if (normalized.includes('/construction/material-supplier')) {
+    return 'material_supplier';
+  }
+
   // Do NOT classify `/service-provider` from the URL.
   // Customer + provider APIs share that prefix; page path is the only safe check.
 
@@ -129,6 +136,7 @@ const getCurrentModuleFromPath = (path = '') => {
   if (path.startsWith('/delivery') || path.startsWith('/food/delivery')) return 'delivery';
   if (path.startsWith('/service-provider')) return 'service_provider';
   if (path.startsWith('/contractor')) return 'contractor';
+  if (path.startsWith('/material-supplier')) return 'material_supplier';
   return 'customer';
 };
 
@@ -165,6 +173,12 @@ const MODULE_STORAGE_KEYS = {
     'contractor_refreshToken',
     'contractor_authenticated',
     'contractor_user',
+  ],
+  material_supplier: [
+    'auth_material_supplier',
+    'material_supplier_accessToken',
+    'material_supplier_refreshToken',
+    'material_supplier_user',
   ],
   service_provider: [
     'auth_service_provider',
@@ -280,6 +294,8 @@ axiosInstance.interceptors.request.use(
       token = pickServiceProviderToken();
     } else if (pagePath.startsWith('/contractor')) {
       token = pickContractorToken();
+    } else if (pagePath.startsWith('/material-supplier')) {
+      token = pickMaterialSupplierToken();
     } else if (pagePath.startsWith('/admin')) {
       token = pickAdminToken();
     } else if (pagePath.startsWith('/delivery') || pagePath.startsWith('/food/delivery')) {
@@ -309,7 +325,8 @@ axiosInstance.interceptors.request.use(
       !pagePath.startsWith('/seller') &&
       !pagePath.startsWith('/delivery') &&
       !pagePath.startsWith('/service-provider') &&
-      !pagePath.startsWith('/contractor')
+      !pagePath.startsWith('/contractor') &&
+      !pagePath.startsWith('/material-supplier')
     ) {
       token = pickCustomerToken() || localStorage.getItem('token');
     }

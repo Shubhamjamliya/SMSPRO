@@ -54,6 +54,7 @@ const loadSource = async (sourceType, sourceId) => {
       open: !['cancelled', 'closed'].includes(project.status),
       gstPercent: request?.contract?.gstPercent || 0,
       address: [site.address, site.area, site.city, site.pincode].filter(Boolean).join(', '),
+      area: [site.area, site.city].filter(Boolean).join(', '),
       pin: pinOfRequest(request),
       siteContact: [contractor?.businessName, contractor?.phone].filter(Boolean).join(', '),
       lines: company.map((l) => ({
@@ -78,6 +79,7 @@ const loadSource = async (sourceType, sourceId) => {
     open: ['accepted', 'dispatched'].includes(request.status),
     gstPercent: 0,
     address: [d.address, d.landmark, d.city, d.state, d.pincode].filter(Boolean).join(', '),
+    area: d.city || '',
     pin: null,
     siteContact: [request.contact?.name, request.contact?.phone].filter(Boolean).join(', '),
     lines: (request.items || []).map((i, line) => ({
@@ -243,6 +245,7 @@ const writeDraft = async ({ sourceType, sourceId, orderId = null, data, reqUser 
       transportCharge: data.transportCharge,
       gstPercent: data.gstPercent,
       overOrderReason: over.length ? data.overOrderReason : '',
+      deliveryArea: source.area,
       deliveryAddress: source.address,
       siteContact: source.siteContact,
       deliveryDate: data.deliveryDate,
@@ -344,6 +347,24 @@ const tellContractor = async (order, title, message) => {
   }).catch(() => {});
 };
 
+const tellSupplier = (order, title, message) => notify({
+  ownerType: 'MATERIAL_SUPPLIER',
+  ownerId: String(order.supplierId),
+  source: 'MATERIAL_DELIVERY',
+  title,
+  message,
+  link: `/material-supplier/orders/${order._id}`,
+  metadata: { supplierOrderId: String(order._id) },
+}).catch(() => {});
+
+const tellOffice = (order, title, message) => notifyAdmins({
+  source: 'MATERIAL_DELIVERY',
+  title,
+  message,
+  link: order.sourceType === 'project' ? `/admin/construction/projects/${order.sourceId}` : '/admin/construction/material-requests',
+  metadata: { supplierOrderId: String(order._id) },
+}).catch(() => {});
+
 const move = async (orderId, from, to, { note = '', set = {}, reqUser = null, refusal }) => {
   const performer = extractPerformer(reqUser);
   const order = await SupplierOrder.findOneAndUpdate(
@@ -373,6 +394,7 @@ export const markSent = async (orderId, reqUser) => {
   const order = await move(orderId, ['draft'], 'sent', {
     set: { terms: materialSupply?.orderTerms || '' }, reqUser, refusal: 'This order has already been sent',
   });
+  tellSupplier(order, 'New order', `${order.number}: ${order.items.length} item(s) for ${order.deliveryArea || 'a site'}. Please accept or decline it.`);
   await tellContractor(order, 'Material has been ordered', `${order.items.length} item(s) are on order for ${order.sourceLabel}. Check them when they arrive.`);
   return forOffice(order);
 };
@@ -396,6 +418,8 @@ export const stopOrder = async (orderId, status, reason, reqUser = null) => {
     note: reason, reqUser, refusal: 'This order is already finished',
   });
   const wasPlaced = order.statusHistory.some((h) => h.status === 'sent');
+  // A supplier who declined does not need telling; one the office cancelled does.
+  if (wasPlaced && status === 'cancelled') tellSupplier(order, 'Order cancelled', `${order.number} is cancelled. Please do not send it. ${reason}`);
   if (wasPlaced) await tellContractor(order, 'A material order was stopped', `${order.number} for ${order.sourceLabel} will not be delivered. The office will arrange it again.`);
   return forOffice(order);
 };
@@ -438,6 +462,7 @@ const receive = async (order, data, { byRole, reqUser }) => {
     refusal: 'This order is not waiting for delivery',
   });
 
+  tellSupplier(saved, short ? 'Delivered, with a problem' : 'Delivery confirmed', `${saved.number}: ${short ? `${data.reason}. Open the order to see what arrived.` : 'everything arrived. Thank you.'}`);
   if (byRole === 'contractor') {
     notifyAdmins({
       source: 'MATERIAL_DELIVERY',
@@ -521,6 +546,7 @@ export const addPayment = async (orderId, data, reqUser = null) => {
     { new: true },
   ).lean();
   if (!updated) throw new ValidationError('This order has just changed. Reload and try again.');
+  tellSupplier(updated, 'Payment sent', `${inr(data.amount)} for ${order.number}${data.reference ? ` (ref ${data.reference})` : ''}.`);
   await audit('supplier_order.payment_recorded', {
     entityId: orderId, after: { number: order.number, amount: data.amount, method: data.method, reference: data.reference }, performedBy: performer,
   });
@@ -538,6 +564,116 @@ export const voidPayment = async (orderId, paymentId, reason, reqUser = null) =>
   await audit('supplier_order.payment_voided', { entityId: orderId, after: { number: updated.number, paymentId: String(paymentId), reason }, performedBy: performer });
   return forOffice(updated);
 };
+
+// ---------- Bills ----------
+
+const addBill = async (order, url, byRole, performer) => {
+  const updated = await SupplierOrder.findOneAndUpdate(
+    { _id: order._id, status: { $in: ['confirmed', 'dispatched', 'delivered'] }, 'bills.9': { $exists: false } },
+    { $push: { bills: { url, byRole, at: new Date() } } },
+    { new: true },
+  ).lean();
+  if (!updated) {
+    throw new ValidationError((order.bills || []).length >= 10 ? 'An order can hold 10 bills' : 'A bill can be added once the order is accepted');
+  }
+  await audit('supplier_order.bill_added', { entityId: order._id, after: { number: order.number, byRole }, performedBy: performer });
+  return updated;
+};
+
+export const addBillByOffice = async (orderId, url, reqUser = null) => {
+  const order = await SupplierOrder.findById(orderId).lean();
+  if (!order) throw new ValidationError('Order not found');
+  return forOffice(await addBill(order, url, 'office', extractPerformer(reqUser)));
+};
+
+// ---------- The supplier's own app ----------
+
+const performerOf = (supplier) => ({ userId: supplier.id, name: supplier.name, role: 'MATERIAL_SUPPLIER' });
+
+/**
+ * An order as its supplier sees it: their own prices and what they are owed. Nothing about the
+ * customer's price, the margin, the job or other suppliers, and no address until they accept.
+ */
+const forSupplier = (order) => {
+  const accepted = ['confirmed', 'dispatched', 'delivered'].includes(order.status);
+  const money = paymentState(order);
+  return {
+    id: String(order._id),
+    number: order.number,
+    status: order.status,
+    items: order.items.map((i) => ({
+      name: i.name, brand: i.brand, specification: i.specification, unit: i.unit, quantity: i.quantity, rate: i.buyRate, amount: i.amount, received: i.received, damaged: i.damaged,
+    })),
+    subtotal: order.subtotal,
+    transportCharge: order.transportCharge || 0,
+    gstPercent: order.gstPercent || 0,
+    gstAmount: order.gstAmount || 0,
+    total: order.total,
+    area: order.deliveryArea || '',
+    address: accepted ? order.deliveryAddress : '',
+    siteContact: accepted ? order.siteContact : '',
+    deliveryDate: order.deliveryDate,
+    notes: order.notes || '',
+    terms: order.terms || '',
+    dispatchNote: order.dispatchNote || '',
+    stoppedReason: DEAD_ORDER_STATUSES.includes(order.status) ? order.statusHistory?.[order.statusHistory.length - 1]?.note || '' : '',
+    receipt: order.receipt ? { at: order.receipt.at, reason: order.receipt.reason, note: order.receipt.note, photos: order.receipt.photos } : null,
+    bills: (order.bills || []).map((b) => ({ id: String(b._id), url: b.url, at: b.at })),
+    money,
+    payments: (order.payments || []).filter((p) => !p.voidedAt).map((p) => ({
+      id: String(p._id), amount: p.amount, paidAt: p.paidAt, method: p.method, reference: p.reference,
+    })),
+    sentAt: order.statusHistory?.find((h) => h.status === 'sent')?.at || null,
+  };
+};
+
+/** A draft is the office still thinking, and a draft cancelled before it was sent was never theirs to see. */
+const OWN = (supplierId) => ({ supplierId, status: { $ne: 'draft' }, 'statusHistory.status': 'sent' });
+
+const ownOrder = async (supplierId, orderId) => {
+  const order = await SupplierOrder.findOne({ _id: orderId, ...OWN(supplierId) }).lean();
+  if (!order) throw new ValidationError('Order not found');
+  return order;
+};
+
+export const listOwnOrders = async (supplierId) => (
+  await SupplierOrder.find(OWN(supplierId)).sort({ createdAt: -1 }).limit(200).lean()
+).map(forSupplier);
+
+export const getOwnOrder = async (supplierId, orderId) => forSupplier(await ownOrder(supplierId, orderId));
+
+/** The PDF carries the full address, so it waits for the same moment the address does. */
+export const assertSupplierMayPrint = async (supplierId, orderId) => {
+  const { status } = await ownOrder(supplierId, orderId);
+  if (!['confirmed', 'dispatched', 'delivered'].includes(status)) throw new ValidationError('Accept the order first');
+};
+
+export const acceptAsSupplier = async (supplier, orderId) => {
+  await ownOrder(supplier.id, orderId);
+  const order = await move(orderId, ['sent'], 'confirmed', { reqUser: performerOf(supplier), refusal: 'This order is no longer waiting for your answer' });
+  tellOffice(order, 'Supplier accepted an order', `${supplier.name} accepted ${order.number} for ${order.sourceLabel}.`);
+  return forSupplier(order);
+};
+
+export const rejectAsSupplier = async (supplier, orderId, reason) => {
+  await ownOrder(supplier.id, orderId);
+  const order = await move(orderId, ['sent'], 'rejected', { note: reason, reqUser: performerOf(supplier), refusal: 'This order is no longer waiting for your answer' });
+  tellOffice(order, 'Supplier declined an order', `${supplier.name} declined ${order.number} for ${order.sourceLabel}: ${reason}. Order it from someone else.`);
+  return forSupplier(order);
+};
+
+export const dispatchAsSupplier = async (supplier, orderId, note) => {
+  const own = await ownOrder(supplier.id, orderId);
+  if (own.status !== 'confirmed') throw new ValidationError('Only an order you have accepted can be sent out');
+  if (!note) throw new ValidationError('Add the vehicle number or driver, so the site knows who to expect');
+  const order = await markDispatched(orderId, { note }, performerOf(supplier));
+  tellOffice(order, 'Material is on the way', `${order.number} for ${order.sourceLabel}: ${note}`);
+  return getOwnOrder(supplier.id, orderId);
+};
+
+export const addBillAsSupplier = async (supplier, orderId, url) => forSupplier(
+  await addBill(await ownOrder(supplier.id, orderId), url, 'supplier', performerOf(supplier)),
+);
 
 // ---------- Cancelling the project ----------
 

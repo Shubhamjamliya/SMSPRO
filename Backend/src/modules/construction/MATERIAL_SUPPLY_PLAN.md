@@ -2,7 +2,9 @@
 
 Written 2026-12-25 against branch `construction`, commit `b90e1f4`. 
 
-**Status (2026-12-25):** Phase 1 (Tasks 0–4) is committed (`b860f8b`). Phase 2 (Tasks 5–7) is built, not committed. Checks: `verify-construction-material-supply.js` (19), `verify-construction-supplier-orders.js` (13) and the existing booking-flow script all pass. The screens have not been clicked through yet. Phases 3–4 are not started.
+**Status (2026-12-25):** Phase 1 (`b860f8b`) and Phase 2 (`b99a5e9`) are committed. Phase 3 (Task 8, the supplier app) is committed; it also carries a fix for Phase 1, where the quotation builder never offered the supplier choice. Phase 4 is not started.
+
+Checks, all on a throwaway local database: `verify-construction-material-supply.js`, `verify-construction-supplier-orders.js`, `verify-construction-supplier-app.js` (real HTTP) and the existing booking-flow script. The main admin, contractor, customer and supplier screens were clicked through in a browser. Not tried in a browser: uploads, the map, push notifications and self-registration.
 
 D4 was built as a choice: when a project is cancelled, the office enters how much to keep for delivered material, up to what the customer was charged for it.
 

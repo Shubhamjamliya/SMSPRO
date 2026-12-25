@@ -5,10 +5,11 @@ import { actionPerformerSchema } from '../../../core/models/actionPerformer.sche
  * MaterialSupplier — a shop the COMPANY buys construction material from.
  *
  * Not the quick-commerce Seller: a supplier sells to the office, never to a customer, so nothing
- * the customer pays or the office earns is ever shown to them. The office keeps this list and
- * places orders by hand (see supplierOrder.model.js).
+ * the customer pays or the office earns is ever shown to them. The office keeps this list; a
+ * supplier may also sign in with this phone number to follow their own orders (supplierAuth.service.js).
  */
-export const SUPPLIER_STATUSES = ['pending', 'approved', 'rejected'];
+/** registering = signed in with a new number, form not sent yet; pending = waiting for the office. */
+export const SUPPLIER_STATUSES = ['registering', 'pending', 'approved', 'rejected'];
 
 const materialSupplierSchema = new mongoose.Schema(
   {
@@ -49,6 +50,20 @@ const materialSupplierSchema = new mongoose.Schema(
 
     status: { type: String, enum: SUPPLIER_STATUSES, default: 'approved', index: true },
     isActive: { type: Boolean, default: true, index: true },
+    rejectionReason: { type: String, default: '', trim: true, maxlength: 500 },
+    /** Papers the supplier uploaded while registering: one entry per kind the office asks for. */
+    documents: {
+      type: [new mongoose.Schema({
+        type: { type: String, required: true, trim: true, maxlength: 120 },
+        url: { type: String, required: true, trim: true, maxlength: 1000 },
+      }, { _id: false })],
+      default: [],
+    },
+    submittedAt: { type: Date, default: null },
+    lastLoginAt: { type: Date, default: null },
+    /** Push tokens, under the names the shared push service looks for. */
+    fcmTokens: { type: [String], default: [] },
+    fcmTokenMobile: { type: [String], default: [] },
 
     isDeleted: { type: Boolean, default: false, index: true },
     deletedAt: { type: Date, default: null },

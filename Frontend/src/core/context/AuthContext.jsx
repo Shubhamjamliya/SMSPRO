@@ -45,6 +45,7 @@ export const AuthProvider = ({ children }) => {
         // there — asking /auth/me with a stale customer token only produced 401s and redirects.
         if (path.startsWith('/service-provider')) return 'service_provider';
         if (path.startsWith('/contractor')) return 'contractor';
+        if (path.startsWith('/material-supplier')) return 'material_supplier';
         return 'customer';
     };
 

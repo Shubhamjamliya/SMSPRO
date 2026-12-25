@@ -246,6 +246,25 @@ export default function MaterialSupplySettings() {
           </SectionCard>
 
           <SectionCard
+            title="Supplier app"
+            subtitle="Suppliers you have added can already sign in with their phone number. You always approve who gets orders."
+            action={saveButton("app", () => saveSection("app", ["selfRegistration", "supplierDocuments"]))}
+          >
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Check
+                label="Let new suppliers register themselves"
+                checked={supply.selfRegistration}
+                onChange={(v) => set({ selfRegistration: v })}
+                hint="Off: only the shops you add can sign in."
+              />
+              <label className="block text-sm">
+                <span className="mb-1.5 block text-sm font-medium text-gray-700">Papers they must upload (one per line)</span>
+                <Textarea rows={3} value={(supply.supplierDocuments || []).join("\n")} onChange={(e) => set({ supplierDocuments: e.target.value.split("\n") })} />
+              </label>
+            </div>
+          </SectionCard>
+
+          <SectionCard
             title="Quotation terms"
             subtitle="Added after a quotation's own terms, for each kind of supply it uses. Leave a box empty to add nothing."
             action={saveButton("terms", () => saveSection("terms", ["terms"]))}

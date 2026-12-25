@@ -319,6 +319,10 @@ const constructionSettingsSchema = new mongoose.Schema(
         type: [String],
         default: ['Less than ordered', 'Damaged on arrival', 'Wrong item', 'Poor quality'],
       },
+      /** May a shop the office has not added register itself in the supplier app? The office still approves everyone. */
+      selfRegistration: { type: Boolean, default: false },
+      /** What a supplier must upload to register. */
+      supplierDocuments: { type: [String], default: ['GST certificate'] },
       orderTerms: {
         type: String,
         default:

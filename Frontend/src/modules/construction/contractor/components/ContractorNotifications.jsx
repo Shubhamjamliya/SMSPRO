@@ -41,7 +41,10 @@ const ago = (value) => {
  * about. "Clear all" removes every row for good, not just marks them read.
  * A failed load never blocks the header — the bell simply shows no badge.
  */
-export default function ContractorNotifications() {
+export default function ContractorNotifications({
+  api = contractorApi,
+  emptyText = "New enquiries, paid site visits, quotation replies and payments will show up here.",
+}) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [inbox, setInbox] = useState(null); // null = not loaded yet
@@ -50,13 +53,13 @@ export default function ContractorNotifications() {
   const refresh = useCallback(async ({ quiet = true } = {}) => {
     if (!quiet) setLoading(true);
     try {
-      setInbox(await contractorApi.getNotifications());
+      setInbox(await api.getNotifications());
     } catch {
       if (!quiet) toast.error("Could not load your notifications");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [api]);
 
   useEffect(() => {
     refresh();
@@ -92,12 +95,12 @@ export default function ContractorNotifications() {
     setOpen(true);
     setLoading(true);
     try {
-      const fresh = await contractorApi.getNotifications();
+      const fresh = await api.getNotifications();
       setInbox(fresh);
       // Opening the panel means seeing everything in it — clear the badge now
       // instead of making the contractor tap through each row individually.
       if (fresh?.unread > 0) {
-        setInbox(await contractorApi.markNotificationsRead());
+        setInbox(await api.markNotificationsRead());
       }
     } catch {
       toast.error("Could not load your notifications");
@@ -114,7 +117,7 @@ export default function ContractorNotifications() {
         unread: Math.max(0, cur.unread - 1),
         notifications: cur.notifications.map((x) => (x.id === n.id ? { ...x, isRead: true } : x)),
       }));
-      contractorApi.markNotificationsRead(n.id).then(setInbox).catch(() => {});
+      api.markNotificationsRead(n.id).then(setInbox).catch(() => {});
     }
     if (n.link) navigate(n.link);
   };
@@ -122,7 +125,7 @@ export default function ContractorNotifications() {
   const markAll = async () => {
     setInbox((cur) => cur && ({ unread: 0, notifications: cur.notifications.map((x) => ({ ...x, isRead: true })) }));
     try {
-      setInbox(await contractorApi.markNotificationsRead());
+      setInbox(await api.markNotificationsRead());
     } catch {
       toast.error("Could not mark them as read");
       refresh();
@@ -132,7 +135,7 @@ export default function ContractorNotifications() {
   const clearAll = async () => {
     setInbox((cur) => cur && ({ unread: 0, notifications: [] }));
     try {
-      setInbox(await contractorApi.clearNotifications());
+      setInbox(await api.clearNotifications());
     } catch {
       toast.error("Could not clear notifications");
       refresh();
@@ -220,7 +223,7 @@ export default function ContractorNotifications() {
                   </span>
                   <p className="mt-3 text-[15px] font-bold text-slate-900">No notifications yet</p>
                   <p className="mt-1 max-w-xs text-[13px] leading-relaxed text-slate-500">
-                    New enquiries, paid site visits, quotation replies and payments will show up here.
+                    {emptyText}
                   </p>
                 </div>
               ) : (

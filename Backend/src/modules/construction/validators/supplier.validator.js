@@ -52,8 +52,11 @@ const supplierShape = {
   }),
   notes: text(1000),
   status: z.enum(['pending', 'approved', 'rejected']),
+  rejectionReason: text(500),
   isActive: z.boolean(),
 };
+const fileUrl = z.string().trim().min(1, 'Add a file').max(1000)
+  .refine((v) => v.startsWith('/') || /^https?:\/\//i.test(v), 'That file could not be read. Please upload it again');
 const supplierSchema = z.object(supplierShape).partial();
 
 const withPhone = (data) => {
@@ -104,3 +107,22 @@ export const validatePaymentDto = (body) => parse(z.object({
   method: text(40).optional().default(''),
   reference: text(120).optional().default(''),
 }), body);
+
+/** What a supplier may change about themselves. Their phone, approval, on/off switch and the office's notes are not here. */
+const {
+  phone: _phone, status: _status, rejectionReason: _reason, isActive: _active, notes: _notes, ...ownShape
+} = supplierShape;
+const supplierSelfSchema = z.object({
+  ...ownShape,
+  documents: z.array(z.object({ type: text(120).min(1), url: fileUrl })).max(10),
+}).partial();
+
+export const validateSupplierSelfDto = (body, { full = false } = {}) => {
+  const data = parse(full ? supplierSelfSchema.required({ businessName: true }) : supplierSelfSchema, full ? { businessName: '', ...body } : body);
+  // Papers are checked by the office on approval, so they are only sent with a registration.
+  if (!full) delete data.documents;
+  if (!Object.keys(data).length) throw new ValidationError('Nothing to save');
+  return data;
+};
+
+export const validateBillDto = (body) => parse(z.object({ url: fileUrl }), body).url;

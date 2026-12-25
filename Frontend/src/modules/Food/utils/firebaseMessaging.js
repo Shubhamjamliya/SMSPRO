@@ -35,6 +35,7 @@ const pushDebugWarn = (prefix, message, data = {}) => {
 };
 
 function normalizeModuleFromPath(pathname = window.location.pathname) {
+  if (pathname.startsWith("/material-supplier")) return "material_supplier";
   if (pathname.includes("/restaurant") && !pathname.includes("/restaurants")) return "restaurant";
   if (pathname.includes("/delivery")) return "delivery";
   if (pathname.includes("/admin")) return "admin";

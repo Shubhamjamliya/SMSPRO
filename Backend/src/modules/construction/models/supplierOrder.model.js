@@ -76,6 +76,8 @@ const supplierOrderSchema = new mongoose.Schema(
     /** Why more was ordered than the job still needed. Empty when it was not. */
     overOrderReason: { type: String, default: '', trim: true, maxlength: 300 },
 
+    /** Area and city only: all a supplier sees in their app until they accept. */
+    deliveryArea: { type: String, default: '', trim: true, maxlength: 200 },
     deliveryAddress: { type: String, default: '', trim: true, maxlength: 600 },
     siteContact: { type: String, default: '', trim: true, maxlength: 200 },
     deliveryDate: { type: Date, default: null },
@@ -105,6 +107,15 @@ const supplierOrderSchema = new mongoose.Schema(
         photos: { type: [String], default: [] },
       }, { _id: false }),
       default: null,
+    },
+    /** The supplier's own bills for this order. */
+    bills: {
+      type: [new mongoose.Schema({
+        url: { type: String, required: true, trim: true, maxlength: 1000 },
+        at: { type: Date, default: Date.now },
+        byRole: { type: String, enum: ['supplier', 'office'], default: 'office' },
+      })],
+      default: [],
     },
     payments: { type: [paymentSchema], default: [] },
 

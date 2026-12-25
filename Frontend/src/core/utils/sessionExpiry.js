@@ -14,6 +14,7 @@ export const MODULE_LOGIN_PATHS = {
   restaurant: '/food/restaurant/login',
   service_provider: '/service-provider/login',
   contractor: '/contractor/login',
+  material_supplier: '/material-supplier/login',
   user: '/user/auth/login',
   customer: '/user/auth/login',
 };
@@ -27,6 +28,7 @@ export function getModuleFromPathname(pathname) {
   if (pathname.startsWith('/food/restaurant') || pathname.startsWith('/restaurant')) return 'restaurant';
   if (pathname.startsWith('/service-provider')) return 'service_provider';
   if (pathname.startsWith('/contractor')) return 'contractor';
+  if (pathname.startsWith('/material-supplier')) return 'material_supplier';
   return 'user';
 }
 

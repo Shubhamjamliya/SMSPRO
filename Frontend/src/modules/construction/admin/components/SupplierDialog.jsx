@@ -123,6 +123,12 @@ export default function SupplierDialog({ open, supplier, onClose, onSaved }) {
             <Input label="IFSC" value={form.bank.ifsc} onChange={(e) => setBank("ifsc", e.target.value.toUpperCase())} />
             <Input label="UPI" value={form.bank.upi} onChange={(e) => setBank("upi", e.target.value)} />
           </div>
+          {supplier?.documents?.length ? (
+            <div className="text-sm">
+              <p className="mb-1 font-medium text-gray-700">Papers they uploaded</p>
+              {supplier.documents.map((d) => <a key={d.type} href={d.url} target="_blank" rel="noopener noreferrer" className="mr-3 font-semibold text-[#FF6A00] hover:underline">{d.type}</a>)}
+            </div>
+          ) : null}
           <label className="block text-sm">
             <span className="mb-1.5 block text-sm font-medium text-gray-700">Office notes</span>
             <Textarea rows={2} value={form.notes} onChange={(e) => set("notes", e.target.value)} />

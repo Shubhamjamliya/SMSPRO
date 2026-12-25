@@ -28,6 +28,7 @@ const ROLES = {
   ADMIN: "ADMIN",
   SELLER: "SELLER",
   CONTRACTOR: "CONTRACTOR",
+  MATERIAL_SUPPLIER: "MATERIAL_SUPPLIER",
   SERVICE_PROVIDER: "SERVICE_PROVIDER",
 };
 
@@ -1036,6 +1037,13 @@ export const getProfile = async (userId, role) => {
         "../../modules/construction/services/contractorAuth.service.js"
       );
       profile = await getContractorProfile(id);
+      break;
+    }
+    case ROLES.MATERIAL_SUPPLIER: {
+      const { getSupplierProfile } = await import(
+        "../../modules/construction/services/supplierAuth.service.js"
+      );
+      profile = await getSupplierProfile(id);
       break;
     }
     case ROLES.SERVICE_PROVIDER: {

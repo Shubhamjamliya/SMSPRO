@@ -6,6 +6,7 @@ import Button from "@/shared/components/ui/Button";
 import Input from "@/shared/components/ui/Input";
 import constructionAdminApi from "../services/adminApi";
 import SelectBox from "./SelectBox";
+import { DocumentPicker } from "../../shared/FilePicker";
 import ReceiveMaterialForm from "../../shared/ReceiveMaterialForm";
 import { ORDER_STATUS } from "../../shared/supply";
 import { fullMoney, shortDate } from "../../shared/format";
@@ -205,6 +206,11 @@ function OrderCard({ order, reasons, onEdit, onChanged }) {
         ) : null}
       </div>
 
+      {order.bills?.length ? (
+        <p className="mt-2 text-xs text-gray-600">
+          {order.bills.map((b, i) => <a key={b._id} href={b.url} target="_blank" rel="noopener noreferrer" className="mr-3 font-semibold text-[#FF6A00] hover:underline">Bill {i + 1}</a>)}
+        </p>
+      ) : null}
       {(order.payments || []).length ? (
         <div className="mt-2 space-y-0.5 text-xs text-gray-600">
           {order.payments.map((p) => (
@@ -226,6 +232,11 @@ function OrderCard({ order, reasons, onEdit, onChanged }) {
       {mode === "receive" ? (
         <div className="mt-3">
           <ReceiveMaterialForm order={order} reasons={reasons} busy={busy} onCancel={() => setMode("")} onSubmit={(body) => run(() => api.receiveSupplierOrder(order._id, body), "Delivery recorded")} />
+        </div>
+      ) : mode === "bill" ? (
+        <div className="mt-3 space-y-2">
+          <DocumentPicker label="Supplier's bill" value="" folder="construction/supplier-bills" disabled={busy} onChange={(url) => run(() => api.addSupplierBill(order._id, url), "Bill added")} />
+          <Button size="sm" variant="outline" onClick={() => setMode("")}>Back</Button>
         </div>
       ) : mode === "pay" ? (
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -280,6 +291,7 @@ function OrderCard({ order, reasons, onEdit, onChanged }) {
           {["sent", "confirmed"].includes(order.status) ? <Button size="sm" variant="outline" onClick={() => setMode("dispatch")}>On the way</Button> : null}
           {open ? <Button size="sm" variant="outline" onClick={() => setMode("receive")}>Delivered</Button> : null}
           {(open || order.status === "delivered") && money.due > 0 ? <Button size="sm" variant="outline" onClick={() => setMode("pay")}>Record payment</Button> : null}
+          {["confirmed", "dispatched", "delivered"].includes(order.status) ? <Button size="sm" variant="outline" onClick={() => setMode("bill")}>Add bill</Button> : null}
           {order.status === "sent" ? <Button size="sm" variant="outline" onClick={() => setMode("rejected")}>Supplier declined</Button> : null}
           {order.status === "draft" || open ? <Button size="sm" variant="outline" className="border-red-200 text-red-600" onClick={() => setMode("cancelled")}>Cancel order</Button> : null}
         </div>

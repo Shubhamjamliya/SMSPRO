@@ -7,6 +7,7 @@ import { Driver } from '../models/driver.model.js';
 import { FoodAdmin } from '../admin/admin.model.js';
 import { Seller } from '../../modules/quick-commerce/seller/models/seller.model.js';
 import { ContractorProfile } from '../../modules/construction/models/contractorProfile.model.js';
+import { MaterialSupplier } from '../../modules/construction/models/materialSupplier.model.js';
 import { createRequire } from 'module';
 // Home Service providers (CommonJS module) — device tokens live on the provider document.
 const ServiceProviderProfile = createRequire(import.meta.url)('../../modules/home-service/models/Vendor.js');
@@ -30,6 +31,7 @@ const OWNER_MODELS = {
     // best-effort wrapper. Silent, and therefore invisible until someone asked
     // why they never got notified.
     CONTRACTOR: ContractorProfile,
+    MATERIAL_SUPPLIER: MaterialSupplier,
     SERVICE_PROVIDER: ServiceProviderProfile,
 };
 const OWNER_TOKEN_FIELDS = {
@@ -44,6 +46,7 @@ const OWNER_APP_PREFIXES = {
     SELLER: '🛒 [Seller]',
     QUICK_SELLER: '🛒 [Seller]',
     CONTRACTOR: '🏗️ [Contractor]',
+    MATERIAL_SUPPLIER: '🧱 [Supplier]',
     SERVICE_PROVIDER: '🔧 [Provider]',
 };
 

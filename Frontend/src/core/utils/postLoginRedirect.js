@@ -26,6 +26,7 @@ const AUTH_PATH_PREFIXES = [
   "/contractor/login",
   "/contractor/register",
   "/contractor/status",
+  "/material-supplier",
 ]
 
 /** Build pathname + search + hash from a string or React Router location-like object. */

@@ -137,10 +137,31 @@ import {
   stopSupplierOrderController,
   addSupplierPaymentController,
   voidSupplierPaymentController,
+  addSupplierBillController,
   cancellationMaterialController,
   contractorMaterialsController,
   contractorReceiveController,
 } from '../controllers/supplier.controller.js';
+import {
+  supplierRequestOtpController,
+  supplierVerifyOtpController,
+  supplierLogoutController,
+  supplierMeController,
+  supplierOptionsController,
+  supplierRegisterController,
+  supplierProfileController,
+  supplierListOrdersController,
+  supplierGetOrderController,
+  supplierAcceptOrderController,
+  supplierRejectOrderController,
+  supplierDispatchOrderController,
+  supplierAddBillController,
+  supplierOrderPdfOwnController,
+  supplierInboxController,
+  supplierInboxReadController,
+  supplierInboxClearController,
+} from '../controllers/supplierApp.controller.js';
+import { requireApprovedSupplier, requireSupplierAccount } from '../middleware/supplierGuard.middleware.js';
 import {
   getSettingsController,
   updateSettingsController,
@@ -875,6 +896,13 @@ router.post(
   requireModuleEnabled,
   voidSupplierPaymentController,
 );
+router.post(
+  '/admin/supplier-orders/:orderId/bills',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  requireModuleEnabled,
+  addSupplierBillController,
+);
 // `:source` is `projects` or `material-requests`.
 router.get(
   '/admin/supply/:source/:id',
@@ -1058,6 +1086,31 @@ router.patch(
   requireModuleEnabled,
   updateSettingsController,
 );
+
+// ---------- Material supplier app ----------
+// Orders already placed must be finishable even while the module is switched off, so only signing in checks the switch.
+
+const supplierRole = [authMiddleware, requireRoles('MATERIAL_SUPPLIER')];
+const supplierAny = [...supplierRole, requireSupplierAccount];
+const supplierAuth = [...supplierRole, requireApprovedSupplier];
+
+router.post('/material-supplier/auth/request-otp', authRateLimiter, supplierRequestOtpController);
+router.post('/material-supplier/auth/verify-otp', authRateLimiter, supplierVerifyOtpController);
+router.post('/material-supplier/auth/logout', ...supplierRole, supplierLogoutController);
+router.get('/material-supplier/me', ...supplierAny, supplierMeController);
+router.get('/material-supplier/options', ...supplierAny, supplierOptionsController);
+router.post('/material-supplier/registration', ...supplierAny, supplierRegisterController);
+router.get('/material-supplier/notifications', ...supplierAny, supplierInboxController);
+router.post('/material-supplier/notifications/read', ...supplierAny, supplierInboxReadController);
+router.delete('/material-supplier/notifications', ...supplierAny, supplierInboxClearController);
+router.patch('/material-supplier/profile', ...supplierAuth, supplierProfileController);
+router.get('/material-supplier/orders', ...supplierAuth, supplierListOrdersController);
+router.get('/material-supplier/orders/:orderId', ...supplierAuth, supplierGetOrderController);
+router.get('/material-supplier/orders/:orderId/order.pdf', ...supplierAuth, supplierOrderPdfOwnController);
+router.post('/material-supplier/orders/:orderId/accept', ...supplierAuth, supplierAcceptOrderController);
+router.post('/material-supplier/orders/:orderId/reject', ...supplierAuth, supplierRejectOrderController);
+router.post('/material-supplier/orders/:orderId/dispatch', ...supplierAuth, supplierDispatchOrderController);
+router.post('/material-supplier/orders/:orderId/bills', ...supplierAuth, supplierAddBillController);
 
 // ---------- Contractor auth (BRD W1) ----------
 

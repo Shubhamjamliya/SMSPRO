@@ -81,6 +81,8 @@ const materialSupplySchema = z.object({
   contractorSuggestions: z.boolean().optional(),
   deliveryPhotoRequired: z.boolean().optional(),
   deliveryIssueReasons: z.array(z.string().max(120)).max(20).optional(),
+  selfRegistration: z.boolean().optional(),
+  supplierDocuments: z.array(z.string().max(120)).max(10).optional(),
   orderTerms: z.string().trim().max(3000).optional(),
   orderMessage: z.string().trim().min(1, 'The order message cannot be empty').max(2000).optional(),
   // All three together: a section is merged one level deep, so a partial `terms` would drop the rest.
@@ -149,6 +151,9 @@ export const validateUpdateSettingsDto = (body = {}) => {
   if (data.materialSupply?.deliveryIssueReasons) {
     data.materialSupply.deliveryIssueReasons = trimList(data.materialSupply.deliveryIssueReasons, 20);
     if (!data.materialSupply.deliveryIssueReasons.length) throw new ValidationError('Keep at least one delivery reason');
+  }
+  if (data.materialSupply?.supplierDocuments) {
+    data.materialSupply.supplierDocuments = [...new Set(trimList(data.materialSupply.supplierDocuments, 10))];
   }
   if (data.materialSupply?.orderMessage && !data.materialSupply.orderMessage.includes('{items}')) {
     throw new ValidationError('The order message must include {items}, or the supplier will not know what to send');

@@ -61,6 +61,7 @@ function resolveNativeInitialRoute() {
 
   if (pathname.startsWith('/seller')) return pathname
   if (pathname.startsWith('/contractor')) return pathname
+  if (pathname.startsWith('/material-supplier')) return pathname
   if (pathname.startsWith('/user/auth')) return pathname
 
   if (pathname.startsWith('/restaurant')) return `/food${pathname}`

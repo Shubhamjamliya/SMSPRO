@@ -196,6 +196,7 @@ const constructionAdminApi = {
   /** `status` is "rejected" (the supplier said no) or "cancelled" (the office stopped it). */
   stopSupplierOrder: async (id, status, reason) => unwrap(await axiosInstance.post(`${BASE}/supplier-orders/${id}/stop`, { status, reason }))?.order,
   addSupplierPayment: async (id, body) => unwrap(await axiosInstance.post(`${BASE}/supplier-orders/${id}/payments`, body))?.order,
+  addSupplierBill: async (id, url) => unwrap(await axiosInstance.post(`${BASE}/supplier-orders/${id}/bills`, { url }))?.order,
   voidSupplierPayment: async (id, paymentId, reason) =>
     unwrap(await axiosInstance.post(`${BASE}/supplier-orders/${id}/payments/${paymentId}/void`, { reason }))?.order,
   /** Supplier orders still open, and the value of material already on site, for the cancel dialog. */
@@ -217,7 +218,7 @@ const constructionAdminApi = {
   /** The rate card for one kind of project plus the admin's defaults (GST, stages, terms…). */
   getQuotationConfig: async (segment = '', requestId = '') => {
     const data = unwrap(await axiosInstance.get(`${BASE}/quotation/config`, { params: { segment, requestId } }));
-    return { items: data?.items || [], defaults: data?.defaults || {} };
+    return { items: data?.items || [], defaults: data?.defaults || {}, supply: data?.supply };
   },
 
   // ---------- Material quote requests ----------

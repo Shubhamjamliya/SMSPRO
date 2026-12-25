@@ -133,6 +133,7 @@ function getUploadModule() {
   const wanted = [
     ["admin", /^\/admin\b|\/admin\//],
     ["contractor", /^\/contractor\b/],
+    ["material_supplier", /^\/material-supplier\b/],
     ["restaurant", /^\/(food\/)?restaurant\b/],
     ["delivery", /^\/(food\/)?delivery\b/],
     ["seller", /^\/(quick\/)?seller\b/],

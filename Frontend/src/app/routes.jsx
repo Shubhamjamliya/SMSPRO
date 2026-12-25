@@ -52,6 +52,7 @@ const ConstructionMyProjects = lazy(() => import('../modules/construction/user/p
 const ConstructionProjectDetail = lazy(() => import('../modules/construction/user/pages/ProjectDetail'))
 const ConstructionNotifications = lazy(() => import('../modules/construction/user/pages/Notifications'))
 const ContractorApp = lazy(() => import('../modules/construction/contractor/routes'))
+const MaterialSupplierApp = lazy(() => import('../modules/construction/supplier/routes'))
 // AMC: its own home and booking pages; following a booking reuses the Construction pages, which
 // pick their addresses and API from the /amc prefix (see construction/user/flavor.js).
 const AmcHome = lazy(() => import('../modules/amc/user/pages/AmcHome'))
@@ -288,6 +289,8 @@ const AppRoutes = () => {
             is mid-review must still be able to sign in and see their status even
             if the module is briefly switched off. The API still enforces the flag. */}
         <Route path="/contractor/*" element={<ContractorApp />} />
+        {/* Shops the construction office buys material from. Not the quick-commerce seller app. */}
+        <Route path="/material-supplier/*" element={<MaterialSupplierApp />} />
 
         {/* QR Security public pages — what a stranger's phone opens after scanning
             a sticker or a driver's pass. No login, no module guard, no app chrome:

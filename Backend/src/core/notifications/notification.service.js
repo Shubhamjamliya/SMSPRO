@@ -21,6 +21,7 @@ const OWNER_TYPES_BY_ROLE = new Set([
     'DELIVERY_PARTNER',
     'SERVICE_PROVIDER',
     'CONTRACTOR',
+    'MATERIAL_SUPPLIER',
 ]);
 
 const normalizeOwnerType = (role) => {

@@ -12,6 +12,7 @@ import { CN_ADMIN_PAGE_CLASS, CN_ADMIN_SELECT_CLASS } from "../utils/adminTheme"
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 const stateOf = (s) => {
+  if (s.status === "registering") return { label: "Not finished registering", tone: "neutral" };
   if (s.status === "pending") return { label: "Waiting for approval", tone: "warning" };
   if (s.status === "rejected") return { label: "Not approved", tone: "danger" };
   return s.isActive ? { label: "Active", tone: "success" } : { label: "Switched off", tone: "neutral" };
@@ -66,9 +67,17 @@ export default function Suppliers() {
 
   const actions = (row) => (
     <div className="flex flex-wrap justify-end gap-1.5">
-      {row.status !== "approved" ? (
+      {row.status === "pending" ? (
+        <Button size="sm" variant="outline" onClick={() => {
+          const rejectionReason = window.prompt("What should the supplier put right? They will see this.");
+          if (rejectionReason?.trim()) change(row, { status: "rejected", rejectionReason: rejectionReason.trim() }, "Sent back to the supplier");
+        }}>
+          Send back
+        </Button>
+      ) : null}
+      {["pending", "rejected"].includes(row.status) ? (
         <Button size="sm" onClick={() => change(row, { status: "approved" }, "Supplier approved")}>Approve</Button>
-      ) : (
+      ) : row.status === "registering" ? null : (
         <Button size="sm" variant="outline" onClick={() => change(row, { isActive: !row.isActive }, row.isActive ? "Supplier switched off" : "Supplier switched on")}>
           {row.isActive ? "Switch off" : "Switch on"}
         </Button>

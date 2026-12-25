@@ -28,7 +28,7 @@ const ROOM_BY_OWNER = {
 
 /**
  * @param {object} params
- * @param {'USER'|'CONTRACTOR'} params.ownerType
+ * @param {'USER'|'CONTRACTOR'|'MATERIAL_SUPPLIER'} params.ownerType
  * @param {string} params.ownerId
  * @param {string} params.source   one of the construction values on the model enum
  * @param {string} params.title
@@ -141,9 +141,9 @@ export const tellCustomer = (project, { source = 'PROJECT_STATUS', title, messag
 
 const INBOX_LIMIT = 40;
 
-/** Recent notifications for one contractor, newest first, with how many are unread. */
-export const listInbox = async (contractorId) => {
-  const mine = { ownerType: 'CONTRACTOR', ownerId: contractorId, dismissedAt: null };
+/** Recent notifications for one contractor (or supplier), newest first, with how many are unread. */
+export const listInbox = async (ownerId, ownerType = 'CONTRACTOR') => {
+  const mine = { ownerType, ownerId, dismissedAt: null };
   const [rows, unread] = await Promise.all([
     FoodNotification.find(mine)
       .select('title message link source isRead createdAt metadata')
@@ -167,11 +167,11 @@ export const listInbox = async (contractorId) => {
 };
 
 /** Mark one notification read, or every one of this contractor's when no id is given. */
-export const markInboxRead = async (contractorId, notificationId = null) => {
-  const filter = { ownerType: 'CONTRACTOR', ownerId: contractorId, isRead: false };
+export const markInboxRead = async (ownerId, notificationId = null, ownerType = 'CONTRACTOR') => {
+  const filter = { ownerType, ownerId, isRead: false };
   if (notificationId) filter._id = notificationId;
   await FoodNotification.updateMany(filter, { $set: { isRead: true, readAt: new Date() } });
-  return listInbox(contractorId);
+  return listInbox(ownerId, ownerType);
 };
 
 /**
@@ -182,13 +182,13 @@ export const markInboxRead = async (contractorId, notificationId = null) => {
  * routes — but the same `dismissedAt` field is what `listInbox` already
  * filters on, so a cleared row simply stops being returned.
  */
-export const dismissAllInbox = async (contractorId) => {
+export const dismissAllInbox = async (ownerId, ownerType = 'CONTRACTOR') => {
   const now = new Date();
   await FoodNotification.updateMany(
-    { ownerType: 'CONTRACTOR', ownerId: contractorId, dismissedAt: null },
+    { ownerType, ownerId, dismissedAt: null },
     { $set: { dismissedAt: now, isRead: true, readAt: now } },
   );
-  return listInbox(contractorId);
+  return listInbox(ownerId, ownerType);
 };
 
 /** FCM data payloads must be flat strings. */
