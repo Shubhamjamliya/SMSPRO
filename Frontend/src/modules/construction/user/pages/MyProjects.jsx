@@ -211,6 +211,10 @@ export default function MyProjects() {
               const agreed = p.agreedValue ?? p.agreedTotal;
               const released = p.releasedAmount ?? p.financials?.totalReleased ?? 0;
               const inEscrow = p.financials?.totalHeld ?? Math.max(
+              const progressPct = Math.round(Number(p.progressPercent ?? p.progressPercentage) || 0);
+              const agreed = p.agreedValue ?? p.agreedTotal;
+              const released = p.releasedAmount ?? p.financials?.totalReleased ?? 0;
+              const inEscrow = p.heldAmount ?? p.financials?.totalHeld ?? Math.max(
                 0,
                 (Number(p.fundedAmount) || 0) - (Number(released) || 0) - (Number(p.refundedAmount) || 0),
               );
@@ -267,11 +271,11 @@ export default function MyProjects() {
                       </div>
                       <div>
                         <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Released</span>
-                        <span className="font-extrabold text-emerald-600">{fullMoney(p.releasedAmount)}</span>
+                        <span className="font-extrabold text-emerald-600">{fullMoney(released)}</span>
                       </div>
                       <div>
                         <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">In Escrow</span>
-                        <span className="font-extrabold text-amber-700">{fullMoney(p.heldAmount)}</span>
+                        <span className="font-extrabold text-amber-700">{fullMoney(inEscrow)}</span>
                       </div>
                     </div>
 

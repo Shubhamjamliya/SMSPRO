@@ -121,6 +121,22 @@ export const notifyAdmins = async ({ source, title, message, link = '', metadata
   });
 };
 
+/**
+ * Tell a construction project's customer what happened to it. Never throws.
+ * AMC projects run on the same records but are left as they were.
+ */
+export const tellCustomer = (project, { source = 'PROJECT_STATUS', title, message, metadata = {} }) => (
+  project.segment === 'amc' ? Promise.resolve(null) : notify({
+  ownerType: 'USER',
+  ownerId: project.customerId,
+  source,
+  title,
+  message,
+  link: customerProjectBase(project),
+  metadata: { projectId: String(project._id), ...metadata },
+  }).catch(() => {})
+);
+
 // ---------- The contractor's notification inbox ----------
 
 const INBOX_LIMIT = 40;

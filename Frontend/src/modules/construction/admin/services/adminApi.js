@@ -80,6 +80,22 @@ const constructionAdminApi = {
     return unwrap(response)?.packages || [];
   },
 
+  /** Construction and AMC bookings in one list. */
+  getAllBookings: async (params = {}) => {
+    const data = unwrap(await axiosInstance.get(`${BASE}/all-bookings`, { params }));
+    return {
+      rows: data?.rows || [],
+      meta: data?.meta || { total: 0, page: 1, totalPages: 1 },
+      counts: data?.counts || {},
+    };
+  },
+
+  getBooking: async (kind, id) =>
+    unwrap(await axiosInstance.get(`${BASE}/all-bookings/${kind}/${id}`))?.booking,
+
+  cancelBooking: async (kind, id, body) =>
+    unwrap(await axiosInstance.post(`${BASE}/all-bookings/${kind}/${id}/cancel`, body)),
+
   // ---------- Package requests (customers selecting a package) ----------
   getPackageRequests: async (params = {}) => {
     const data = unwrap(await axiosInstance.get(`${BASE}/package-requests`, { params }));
@@ -89,6 +105,10 @@ const constructionAdminApi = {
       counts: data?.counts || {},
     };
   },
+  getPackageRequest: async (id) =>
+    unwrap(await axiosInstance.get(`${BASE}/package-requests/${id}`))?.request,
+  getPackageRequestTimeline: async (id) =>
+    unwrap(await axiosInstance.get(`${BASE}/package-requests/${id}/timeline`)),
   updatePackageRequestStatus: async (id, body) =>
     unwrap(await axiosInstance.patch(`${BASE}/package-requests/${id}/status`, body))?.request,
   /** Offer a paid request to the next batch of contractors — for when nobody took it. */
@@ -103,6 +123,9 @@ const constructionAdminApi = {
   /** Put a specific contractor on a paid request (commercial, or a residential one nobody accepted). */
   assignPackageRequest: async (id, contractorId) =>
     unwrap(await axiosInstance.post(`${BASE}/package-requests/${id}/assign`, { contractorId }))?.request,
+  /** The office has called a customer whose contractor missed their video calls: clear the flag. */
+  resolveVideoSupport: async (id) =>
+    unwrap(await axiosInstance.post(`${BASE}/package-requests/${id}/video-support/resolve`))?.request,
   /** Give the visiting fee back as a wallet credit. Needs the payments permission. */
   refundPackageRequest: async (id, reason) =>
     unwrap(await axiosInstance.post(`${BASE}/package-requests/${id}/refund`, { reason }))?.request,
@@ -144,6 +167,33 @@ const constructionAdminApi = {
     unwrap(await axiosInstance.patch(`${BASE}/materials/${id}`, body))?.material,
   deleteMaterial: async (id) => unwrap(await axiosInstance.delete(`${BASE}/materials/${id}`)),
 
+  // ---------- Brands of materials ----------
+  /** `{ status: 'active' }` for the ones that can be picked. Each row carries how many materials use it. */
+  getBrands: async (params = {}) =>
+    unwrap(await axiosInstance.get(`${BASE}/brands`, { params }))?.brands || [],
+  createBrand: async (body) => unwrap(await axiosInstance.post(`${BASE}/brands`, body))?.brand,
+  updateBrand: async (id, body) => unwrap(await axiosInstance.patch(`${BASE}/brands/${id}`, body))?.brand,
+  deleteBrand: async (id) => unwrap(await axiosInstance.delete(`${BASE}/brands/${id}`)),
+
+  // ---------- Quotation rate card and builder ----------
+  getQuoteItems: async (params = {}) => {
+    const data = unwrap(await axiosInstance.get(`${BASE}/quotation/items`, { params }));
+    return { items: data?.items || [], groups: data?.groups || [] };
+  },
+  createQuoteItem: async (body) =>
+    unwrap(await axiosInstance.post(`${BASE}/quotation/items`, body))?.item,
+  updateQuoteItem: async (id, body) =>
+    unwrap(await axiosInstance.patch(`${BASE}/quotation/items/${id}`, body))?.item,
+  deleteQuoteItem: async (id) => unwrap(await axiosInstance.delete(`${BASE}/quotation/items/${id}`)),
+  /** The quotation as a PDF (a Blob). */
+  downloadQuotationPdf: async (id) =>
+    (await axiosInstance.get(`${BASE}/package-requests/${id}/quotation.pdf`, { responseType: 'blob' })).data,
+  /** The rate card for one kind of project plus the admin's defaults (GST, stages, terms…). */
+  getQuotationConfig: async (segment = '', requestId = '') => {
+    const data = unwrap(await axiosInstance.get(`${BASE}/quotation/config`, { params: { segment, requestId } }));
+    return { items: data?.items || [], defaults: data?.defaults || {} };
+  },
+
   // ---------- Material quote requests ----------
   getMaterialRequests: async (params = {}) => {
     const data = unwrap(await axiosInstance.get(`${BASE}/material-requests`, { params }));
@@ -174,6 +224,14 @@ const constructionAdminApi = {
     const data = unwrap(response);
     return { rows: data?.data || [], meta: data?.meta || { total: 0, page: 1, totalPages: 1 } };
   },
+  /** The full PAN, Aadhaar or account number. Every call is recorded against the admin who made it. */
+  revealContractorField: async (id, field) =>
+    unwrap(await axiosInstance.post(`${BASE}/contractors/${id}/reveal`, { field })),
+  /** A contractor's wallet balance and latest entries. */
+  getContractorWallet: async (id) => unwrap(await axiosInstance.get(`${BASE}/contractors/${id}/wallet`)),
+  /** Credit or debit a contractor's wallet by hand. `body`: { direction: 'credit' | 'debit', amount, reason }. Recorded. */
+  adjustContractorWallet: async (id, body) =>
+    unwrap(await axiosInstance.post(`${BASE}/contractors/${id}/wallet/adjust`, body)),
   getContractor: async (id) => {
     const response = await axiosInstance.get(`${BASE}/contractors/${id}`);
     return unwrap(response);
@@ -272,6 +330,7 @@ const constructionAdminApi = {
     unwrap(await axiosInstance.post(`${BASE}/scores/recalculate`)),
 
   // ---------- A1 — the operations dashboard ----------
+  getSidebarCounts: async () => unwrap(await axiosInstance.get(`${BASE}/sidebar-counts`))?.counts || {},
   getDashboard: async (params = {}) =>
     unwrap(await axiosInstance.get(`${BASE}/dashboard`, { params })),
 

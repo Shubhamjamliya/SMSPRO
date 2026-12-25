@@ -3,6 +3,8 @@ import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { ValidationError } from '../../../core/auth/errors.js';
 import { listAuditTrail } from '../../../core/audit/audit.service.js';
 import * as dashboardService from '../services/dashboard.service.js';
+import { getSidebarCounts } from '../services/sidebarCounts.service.js';
+import { listActivity } from '../services/activityLog.service.js';
 import * as reportService from '../services/report.service.js';
 import { validateObjectId } from '../validators/shared.validator.js';
 
@@ -30,6 +32,11 @@ const wrap = (fn) => asyncHandler(async (req, res, next) => {
 });
 
 // ==================== A1 — dashboard ====================
+
+export const sidebarCountsController = wrap(async (req, res) => {
+  const data = await getSidebarCounts();
+  return sendResponse(res, 200, 'Sidebar counts', data);
+});
 
 export const dashboardController = wrap(async (req, res) => {
   const data = await dashboardService.getDashboard({ days: req.query.days });
@@ -71,14 +78,8 @@ export const delayReportController = wrap(async (req, res) => {
  * operator has no business reading food's activity from this endpoint.
  */
 export const activityLogController = wrap(async (req, res) => {
-  const result = await listAuditTrail({
-    module: 'construction',
-    entityType: req.query.entityType || null,
-    entityId: req.query.entityId || null,
-    action: req.query.action || null,
-    page: req.query.page,
-    limit: req.query.limit,
-  });
+  // Filtering, search and date range run here, over the whole record, not just the visible page.
+  const result = await listActivity(req.query);
   return sendResponse(res, 200, 'Activity record', result);
 });
 

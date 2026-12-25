@@ -1,10 +1,10 @@
-import { ValidationError } from '../../../core/auth/errors.js';
+import { NotFoundError, ValidationError } from '../../../core/auth/errors.js';
 import { recordAudit } from '../../../core/audit/audit.service.js';
 import { extractPerformer } from '../../../core/utils/performer.js';
 import { buildPaginationOptions, buildPaginatedResult } from '../../../utils/helpers.js';
 import { logger } from '../../../utils/logger.js';
 import { Payment } from '../../../core/payments/models/payment.model.js';
-import { creditWallet } from '../../../core/payments/wallet.service.js';
+import { refundWalletBalance } from '../../food/user/services/userWallet.service.js';
 import {
   createRazorpayOrder,
   getRazorpayKeyId,
@@ -403,8 +403,24 @@ const quotationFilter = (kind) => {
   if (kind === 'awaiting') {
     return { 'visit.stage': 'report_submitted', 'contract.status': { $in: ['none', null] } };
   }
-  if (['sent', 'accepted', 'rejected', 'cancelled'].includes(kind)) return { 'contract.status': kind };
+  if (['pending_contractor', 'sent', 'accepted', 'rejected', 'cancelled'].includes(kind)) return { 'contract.status': kind };
   return {};
+};
+
+const toAdminRow = (doc) => {
+  const offers = doc.offers || [];
+  const count = (status) => offers.filter((o) => o.status === status).length;
+  return {
+    ...doc,
+    // Requests made before payments existed have no payment block at all.
+    payment: { ...doc.payment, status: doc.payment?.status || 'not_required' },
+    offerSummary: {
+      total: offers.length,
+      offered: count('offered'),
+      declined: count('declined'),
+      expired: count('expired'),
+    },
+  };
 };
 
 export const listPackageRequests = async (query = {}) => {
@@ -413,6 +429,7 @@ export const listPackageRequests = async (query = {}) => {
   if (PACKAGE_REQUEST_STATUSES.includes(query.status)) filter.status = query.status;
   if (PACKAGE_SEGMENTS.includes(query.segment)) filter['package.segment'] = query.segment;
   if (query.needsAssignment === 'true') Object.assign(filter, NEEDS_ASSIGNMENT);
+  if (query.needsSupport === 'true') filter['videoSupport.escalatedAt'] = { $ne: null };
   Object.assign(filter, quotationFilter(query.quotation));
 
   const [docs, total] = await Promise.all([
@@ -430,22 +447,18 @@ export const listPackageRequests = async (query = {}) => {
     PackageRequest.countDocuments(filter),
   ]);
 
-  const rows = docs.map((doc) => {
-    const offers = doc.offers || [];
-    const count = (status) => offers.filter((o) => o.status === status).length;
-    return {
-      ...doc,
-      // Requests made before payments existed have no payment block at all.
-      payment: { ...doc.payment, status: doc.payment?.status || 'not_required' },
-      offerSummary: {
-        total: offers.length,
-        offered: count('offered'),
-        declined: count('declined'),
-        expired: count('expired'),
-      },
-    };
-  });
-  return buildPaginatedResult({ docs: rows, total, page, limit });
+  return buildPaginatedResult({ docs: docs.map(toAdminRow), total, page, limit });
+};
+
+/** One request as the office sees it: the same shape in the list and on its own page. */
+export const getPackageRequestForAdmin = async (id) => {
+  const doc = await PackageRequest
+    .findById(id)
+    .populate('assignedContractorId', 'businessName ownerName phone contractorCode')
+    .populate('offers.contractorId', 'businessName phone')
+    .lean();
+  if (!doc) throw new NotFoundError('Request not found');
+  return toAdminRow(doc);
 };
 
 /** Quotation tab counts: how many are still to write, sent, accepted, declined. */
@@ -467,13 +480,14 @@ export const packageRequestCounts = async (segment = '') => {
   const scope = PACKAGE_SEGMENTS.includes(segment)
     ? { 'package.segment': segment }
     : {};
-  const [rows, needsAssignment] = await Promise.all([
+  const [rows, needsAssignment, needsSupport] = await Promise.all([
     PackageRequest.aggregate([{ $match: scope }, { $group: { _id: '$status', total: { $sum: 1 } } }]),
     PackageRequest.countDocuments({ ...NEEDS_ASSIGNMENT, ...scope }),
+    PackageRequest.countDocuments({ ...scope, 'videoSupport.escalatedAt': { $ne: null } }),
   ]);
   const counts = Object.fromEntries(PACKAGE_REQUEST_STATUSES.map((s) => [s, 0]));
   rows.forEach((row) => { if (row._id in counts) counts[row._id] = row.total; });
-  return { ...counts, needsAssignment, quotations: await quotationCounts(scope) };
+  return { ...counts, needsAssignment, needsSupport, quotations: await quotationCounts(scope) };
 };
 
 export const updatePackageRequestStatus = async (id, { status, adminNote }, reqUser = null) => {
@@ -547,16 +561,12 @@ export const refundVisitingFee = async (id, { reason }, reqUser = null) => {
   }
 
   try {
-    await creditWallet({
-      entityType: 'user',
-      entityId: String(claimed.customerId),
-      amount: claimed.payment.amount,
-      description: `Refund: site visiting fee ${reference(claimed._id)}`,
-      category: 'other',
-      paymentId: claimed.payment.paymentRecordId || null,
-      metadata: { type: 'package_visit_fee_refund', requestId: String(claimed._id), reason },
+    await refundWalletBalance(claimed.customerId, claimed.payment.amount, `Refund: site visiting fee ${reference(claimed._id)}`, {
       module: 'construction',
-      countAsEarning: false,
+      reasonCode: 'CANCELLATION_REFUND',
+      refundTransactionId: `visit-fee-${claimed._id}`,
+      requestId: String(claimed._id),
+      reason,
     });
   } catch (error) {
     await PackageRequest.updateOne(

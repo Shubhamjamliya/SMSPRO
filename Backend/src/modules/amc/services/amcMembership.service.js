@@ -369,6 +369,17 @@ export const toCustomerSubscription = (doc, now = new Date()) => {
     reference: reference(doc._id),
     status,
     bookingType: doc.bookingType || 'membership',
+    schedule: doc.schedule?.at
+      ? { mode: doc.schedule.mode, at: doc.schedule.at, windowHours: doc.schedule.windowHours ?? null }
+      : null,
+    instantCharge: doc.instant?.charge || 0,
+    cancellation: doc.status === 'cancelled'
+      ? {
+        reason: doc.cancelReason || doc.refunds?.[doc.refunds.length - 1]?.reason || '',
+        at: doc.cancelledAt || null,
+        refunded: Math.round((doc.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0) * 100) / 100,
+      }
+      : null,
     quote: doc.bookingType === 'inspection' && doc.quote?.status && doc.quote.status !== 'none'
       ? {
         status: doc.quote.status,

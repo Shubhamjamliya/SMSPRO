@@ -218,8 +218,11 @@ export default function MaterialsSection({ query = "" }) {
 
                     <div className="flex flex-1 flex-col gap-2 p-4">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-[10.5px] font-extrabold uppercase tracking-wider text-blue-700">
-                          {[material.brand, material.category].filter(Boolean).join(" · ")}
+                        <span className="flex min-w-0 items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-wider text-blue-700">
+                          {material.brandLogo ? (
+                            <img src={material.brandLogo} alt="" className="h-4 w-4 shrink-0 rounded object-contain" />
+                          ) : null}
+                          <span className="truncate">{[material.brand, material.category].filter(Boolean).join(" · ")}</span>
                         </span>
                         {!inStock && (
                           <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-extrabold uppercase text-red-700">

@@ -5,6 +5,7 @@ import { buildPaginationOptions, buildPaginatedResult } from '../../../utils/hel
 import { ConstructionMaterial } from '../models/constructionMaterial.model.js';
 import { MaterialRequest, MATERIAL_REQUEST_STATUSES } from '../models/materialRequest.model.js';
 import { notify, notifyAdmins } from './notify.service.js';
+import { resolveMaterialBrand, attachBrandForCustomer } from './brand.service.js';
 
 const CONSTRUCTION_MODULE = 'construction';
 const alive = { isDeleted: { $ne: true } };
@@ -73,7 +74,8 @@ export const listMaterialCategories = async () => {
   return categories.filter(Boolean).sort((a, b) => a.localeCompare(b));
 };
 
-export const createMaterial = async (data, reqUser = null) => {
+export const createMaterial = async (rawData, reqUser = null) => {
+  const data = await resolveMaterialBrand(rawData, reqUser);
   await assertNoDuplicate(data);
   const performer = extractPerformer(reqUser);
   const material = await ConstructionMaterial.create({
@@ -89,9 +91,10 @@ export const createMaterial = async (data, reqUser = null) => {
   return material.toObject();
 };
 
-export const updateMaterial = async (id, data, reqUser = null) => {
+export const updateMaterial = async (id, rawData, reqUser = null) => {
   const material = await ConstructionMaterial.findOne({ _id: id, ...alive });
   if (!material) throw new ValidationError('Material not found');
+  const data = await resolveMaterialBrand(rawData, reqUser, material.brandId);
 
   const next = {
     name: data.name ?? material.name,
@@ -134,11 +137,11 @@ export const deleteMaterial = async (id, reqUser = null) => {
 // ---------- Materials (customer) ----------
 
 /** What the app browses: active materials only, grouped by category then display order. */
-export const listCustomerMaterials = async () => ConstructionMaterial
+export const listCustomerMaterials = async () => attachBrandForCustomer(await ConstructionMaterial
   .find({ ...alive, status: 'active' })
-  .select('name brand category description image price unit minOrderQty inStock specifications displayOrder')
+  .select('name brand brandId category description image price unit minOrderQty inStock specifications displayOrder')
   .sort({ category: 1, displayOrder: 1, name: 1 })
-  .lean();
+  .lean());
 
 // ---------- Requests ----------
 

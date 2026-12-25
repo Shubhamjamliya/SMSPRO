@@ -8,6 +8,8 @@ import { useFlavor } from "../flavor";
 import { ConstructionPageShell, ConstructionPageHeader } from "../components/ui";
 import { dateTime, fullMoney, shortDate } from "../../shared/format";
 import AdvancePayCard from "../components/AdvancePayCard";
+import VideoCallCard from "../components/VideoCallCard";
+import CancelledNotice from "../../../amc/shared/CancelledNotice";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
@@ -22,6 +24,9 @@ const STEPS = [
 const headline = (request) => {
   if (request.payment?.status === "pending") {
     return { title: "Payment pending", detail: "Your booking starts once the visiting fee is paid.", tone: "amber" };
+  }
+  if (request.status === "lost" && request.payment?.status !== "refunded") {
+    return { title: "Booking cancelled", detail: "This booking has been closed.", tone: "slate" };
   }
   if (request.payment?.status === "refunded") {
     return { title: "Visiting fee refunded", detail: "This booking has been closed and the fee returned to your wallet.", tone: "slate" };
@@ -198,10 +203,14 @@ export default function SiteVisitDetail() {
       />
 
       <div className="space-y-4 px-4 py-5">
-        <div className={`rounded-xl p-4 ring-1 ring-inset ${TONE[info.tone]}`}>
-          <p className="text-base font-extrabold">{info.title}</p>
-          <p className="mt-1 text-[13px] font-medium opacity-80">{info.detail}</p>
-        </div>
+        {request.cancellation ? (
+          <CancelledNotice cancellation={request.cancellation} />
+        ) : (
+          <div className={`rounded-xl p-4 ring-1 ring-inset ${TONE[info.tone]}`}>
+            <p className="text-base font-extrabold">{info.title}</p>
+            <p className="mt-1 text-[13px] font-medium opacity-80">{info.detail}</p>
+          </div>
+        )}
 
         {visit ? (
           <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -235,6 +244,11 @@ export default function SiteVisitDetail() {
               Generate a new OTP
             </button>
           </div>
+        ) : null}
+
+        {/* Video call to the contractor while they are visiting (Construction only) */}
+        {flavor.key === "construction" && request.contractor ? (
+          <VideoCallCard request={request} flavor={flavor} onChanged={load} />
         ) : null}
 
         {/* The contractor */}

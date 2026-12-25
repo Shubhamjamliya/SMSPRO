@@ -37,6 +37,61 @@ const audit = (action, contractor, extra = {}) => recordAudit({
 });
 
 /**
+ * Identity and bank numbers are masked HERE, on the server, before anything reaches the office's
+ * screen: hiding digits in the browser would still send the full number to anyone who opens the
+ * network tab. The full value comes only from `revealContractorField`, which records who asked.
+ */
+const maskTail = (value, keep = 4) => {
+  const text = String(value || '');
+  return text ? '•'.repeat(Math.max(text.length - keep, 0)) + text.slice(-keep) : '';
+};
+
+const serializeForAdmin = (contractor, extras) => {
+  const out = serializeContractor(contractor, extras);
+  if (!out) return out;
+  const docs = out.documents || {};
+  const bank = out.bank || {};
+  return {
+    ...out,
+    documents: { ...docs, panNumber: maskTail(docs.panNumber), aadhaarNumber: maskTail(docs.aadhaarNumber) },
+    bank: { ...bank, accountNumber: maskTail(bank.accountNumber) },
+    // Which private values exist, so the screen only offers "Reveal" where there is something to reveal.
+    hasPrivate: { pan: Boolean(docs.panNumber), aadhaar: Boolean(docs.aadhaarNumber), accountNumber: Boolean(bank.accountNumber) },
+  };
+};
+
+const REVEALABLE = {
+  pan: (c) => c.documents?.panNumber,
+  aadhaar: (c) => c.documents?.aadhaarNumber,
+  accountNumber: (c) => c.bank?.accountNumber,
+};
+
+/**
+ * The full PAN, Aadhaar or bank account number, on request. Every request is written to the
+ * activity record first, with who asked and which field; if that record cannot be written the value
+ * is not returned (looking without a trace is exactly what this exists to prevent).
+ */
+export const revealContractorField = async (contractorId, field, reqUser = null) => {
+  const read = REVEALABLE[field];
+  if (!read) throw new ValidationError('Unknown field');
+  const contractor = await ContractorProfile.findOne({ _id: contractorId, ...alive }).select('documents bank').lean();
+  if (!contractor) throw new ValidationError('Contractor not found');
+
+  const entry = await recordAudit({
+    module: 'construction',
+    entityType: 'contractor',
+    entityId: contractorId,
+    action: 'contractor.private_detail_viewed',
+    after: { field },
+    performedBy: extractPerformer(reqUser) || null,
+  });
+  if (!entry) throw new ValidationError('Could not record this view, so it was not shown. Please try again.');
+
+  return { field, value: read(contractor) || '' };
+};
+
+
+/**
  * BRD A2 / A4 — the approval queue and the full contractor register.
  * Defaults to pending applications, because that is the screen your team lives in.
  */
@@ -45,6 +100,13 @@ export const listContractors = async (query = {}) => {
   const filter = { ...alive };
 
   if (query.status) filter.status = query.status;
+  // Two views that are not a plain status: approved contractors the office has switched off, and
+  // anyone with a document that has lapsed or is about to.
+  if (query.view === 'suspended') Object.assign(filter, { status: 'approved', isActive: false });
+  if (query.view === 'expiring') {
+    const ids = await ContractorDocument.distinct('contractorId', expiringDocumentFilter());
+    filter._id = { $in: ids };
+  }
   if (query.trade) filter.trades = query.trade;
   if (query.isActive === 'true') filter.isActive = true;
   if (query.isActive === 'false') filter.isActive = false;
@@ -65,7 +127,8 @@ export const listContractors = async (query = {}) => {
   const [docs, total] = await Promise.all([
     ContractorProfile.find(filter)
       .populate('trades', 'name slug')
-      .sort({ submittedAt: -1, createdAt: -1 })
+      // The queue works oldest first (whoever has waited longest); the register, newest first.
+      .sort(query.sort === 'oldest' ? { submittedAt: 1, createdAt: 1 } : { submittedAt: -1, createdAt: -1 })
       .skip(skip)
       .limit(limit)
       .lean(),
@@ -99,7 +162,7 @@ export const listContractors = async (query = {}) => {
 
   return buildPaginatedResult({
     docs: docs.map((d) => ({
-      ...serializeContractor(d),
+      ...serializeForAdmin(d),
       documentCount: byId.get(String(d._id))?.total || 0,
       verifiedDocumentCount: byId.get(String(d._id))?.verified || 0,
       expiredDocumentCount: byId.get(String(d._id))?.expired || 0,
@@ -127,7 +190,7 @@ export const setContractorBaseLocation = async (contractorId, data, reqUser = nu
     after: { baseLocation: next },
     performedBy: extractPerformer(reqUser) || null,
   });
-  return serializeContractor(contractor);
+  return serializeForAdmin(contractor);
 };
 
 const text = (value, label, max, { required = false } = {}) => {
@@ -201,7 +264,7 @@ export const updateContractorProfile = async (contractorId, data = {}, reqUser =
       before, after, performedBy: extractPerformer(reqUser) || null,
     });
   }
-  return serializeContractor(contractor);
+  return serializeForAdmin(contractor);
 };
 
 /** BRD A3 — one contractor's complete record. */
@@ -219,7 +282,7 @@ export const getContractorById = async (contractorId) => {
   ]);
 
   return {
-    contractor: serializeContractor(contractor, {
+    contractor: serializeForAdmin(contractor, {
       statusHistory: contractor.statusHistory || [],
       // Newest first.
       locationHistory: [...(contractor.toObject().locationHistory || [])].reverse(),
@@ -239,7 +302,7 @@ export const getContractorById = async (contractorId) => {
 export const approveContractor = async (contractorId, reqUser = null) => {
   const contractor = await ContractorProfile.findOne({ _id: contractorId, ...alive });
   if (!contractor) throw new ValidationError('Contractor not found');
-  if (contractor.status === 'approved') return serializeContractor(contractor);
+  if (contractor.status === 'approved') return serializeForAdmin(contractor);
   if (contractor.status === 'onboarding') {
     throw new ValidationError('This contractor has not submitted their registration yet');
   }
@@ -288,7 +351,7 @@ export const approveContractor = async (contractorId, reqUser = null) => {
     after: { status: 'approved' },
     performedBy: performer,
   });
-  return serializeContractor(contractor);
+  return serializeForAdmin(contractor);
 };
 
 /** BRD A2 — reject with a reason, keeping a snapshot to diff the resubmission against. */
@@ -319,7 +382,7 @@ export const rejectContractor = async (contractorId, reason, reqUser = null) => 
     after: { status: 'rejected', reason: rejectionReason },
     performedBy: performer,
   });
-  return serializeContractor(contractor);
+  return serializeForAdmin(contractor);
 };
 
 /** BRD A3 — suspend immediately when something goes seriously wrong. */
@@ -339,7 +402,7 @@ export const suspendContractor = async (contractorId, reason, reqUser = null) =>
     after: { isActive: false, reason: str(reason) },
     performedBy: performer,
   });
-  return serializeContractor(contractor);
+  return serializeForAdmin(contractor);
 };
 
 export const activateContractor = async (contractorId, reqUser = null) => {
@@ -358,7 +421,7 @@ export const activateContractor = async (contractorId, reqUser = null) => {
     after: { isActive: true },
     performedBy: performer,
   });
-  return serializeContractor(contractor);
+  return serializeForAdmin(contractor);
 };
 
 // ---------- Document verification (Rule 6) ----------
@@ -431,8 +494,14 @@ export const setPortfolioVerified = async (entryId, verified, reqUser = null) =>
 };
 
 /** Counts for the approval-queue header (feeds BRD A1 later). */
+/** A document that has already lapsed, or will within 30 days. */
+const expiringDocumentFilter = () => ({
+  isDeleted: { $ne: true },
+  expiresAt: { $ne: null, $lte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) },
+});
+
 export const getContractorStats = async () => {
-  const [byStatus, expiringSoon] = await Promise.all([
+  const [byStatus, expiringSoon, expiringContractors, suspended] = await Promise.all([
     ContractorProfile.aggregate([
       { $match: alive },
       { $group: { _id: '$status', count: { $sum: 1 } } },
@@ -446,6 +515,8 @@ export const getContractorStats = async () => {
         $lte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
       },
     }),
+    ContractorDocument.distinct('contractorId', expiringDocumentFilter()).then((ids) => ids.length),
+    ContractorProfile.countDocuments({ ...alive, status: 'approved', isActive: false }),
   ]);
 
   const counts = byStatus.reduce((acc, row) => ({ ...acc, [row._id]: row.count }), {});
@@ -455,5 +526,9 @@ export const getContractorStats = async () => {
     approved: counts.approved || 0,
     rejected: counts.rejected || 0,
     documentsExpiringIn30Days: expiringSoon,
+    // What the page's tabs count: contractors, not documents.
+    contractorsWithExpiringDocuments: expiringContractors,
+    suspended,
+    all: Object.values(counts).reduce((a, b) => a + b, 0),
   };
 };

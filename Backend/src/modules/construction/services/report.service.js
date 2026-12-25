@@ -1,6 +1,7 @@
 import { ValidationError } from '../../../core/auth/errors.js';
 import { ConstructionProject } from '../models/constructionProject.model.js';
 import { ProjectStage } from '../models/projectStage.model.js';
+import { PackageRequest } from '../models/packageRequest.model.js';
 import { ProjectDispute } from '../models/projectDispute.model.js';
 import { ContractorProfile } from '../models/contractorProfile.model.js';
 import { ContractorScore } from '../models/contractorScore.model.js';
@@ -44,20 +45,54 @@ const parseRange = ({ from, to, days } = {}) => {
   return { start, end };
 };
 
-/** BRD A9 — the trend, month by month. */
+const SEGMENTS = ['residential', 'commercial', 'budget_service', 'amc'];
+
+/** Every month from the start to the end, so a quiet month is a row of zeros and not a gap. */
+const monthKeys = (start, end) => {
+  const keys = [];
+  const cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+  const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 1));
+  while (cursor <= last && keys.length < 60) {
+    keys.push(cursor.toISOString().slice(0, 7));
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+  }
+  return keys;
+};
+
+/**
+ * BRD A9 — the trend, month by month, with its totals and the demand funnel for the same period.
+ * `segment` narrows everything to one kind of project (residential, commercial, budget_service, amc).
+ */
 export const getPeriodReport = async (query = {}) => {
   const { start, end } = parseRange({ days: 365, ...query });
+  const segment = SEGMENTS.includes(query.segment) ? query.segment : '';
   const bucket = { $dateToString: { format: '%Y-%m', date: '$createdAt' } };
 
-  const [projects, releases] = await Promise.all([
+  const projectMatch = { ...alive, createdAt: { $gte: start, $lte: end }, ...(segment ? { segment } : {}) };
+  const requestMatch = {
+    createdAt: { $gte: start, $lte: end },
+    status: { $ne: 'awaiting_payment' },
+    ...(segment ? { 'package.segment': segment } : {}),
+  };
+  // Released money is dated by when it moved, so narrowing it to a segment goes through its project.
+  const segmentProjectIds = segment
+    ? await ConstructionProject.find({ ...alive, segment }).distinct('_id')
+    : null;
+
+  const [projects, releases, requests, funnel] = await Promise.all([
     ConstructionProject.aggregate([
-      { $match: { ...alive, createdAt: { $gte: start, $lte: end } } },
+      { $match: projectMatch },
       { $group: { _id: bucket, projects: { $sum: 1 },
         grossValue: { $sum: '$agreedValue' }, revenue: { $sum: '$commission.collectedAmount' } } },
     ]),
-    // Released money is dated by when it moved, not when the project started.
     ProjectStage.aggregate([
-      { $match: { status: 'payment_released', releasedAt: { $gte: start, $lte: end } } },
+      {
+        $match: {
+          status: 'payment_released',
+          releasedAt: { $gte: start, $lte: end },
+          ...(segmentProjectIds ? { projectId: { $in: segmentProjectIds } } : {}),
+        },
+      },
       {
         $group: {
           _id: { $dateToString: { format: '%Y-%m', date: '$releasedAt' } },
@@ -66,15 +101,32 @@ export const getPeriodReport = async (query = {}) => {
         },
       },
     ]),
+    // Demand: paid bookings per month.
+    PackageRequest.aggregate([
+      { $match: requestMatch },
+      { $group: { _id: bucket, bookings: { $sum: 1 } } },
+    ]),
+    // Conversion: how far this period's bookings got.
+    PackageRequest.aggregate([
+      { $match: requestMatch },
+      {
+        $group: {
+          _id: null,
+          bookings: { $sum: 1 },
+          reportsIn: { $sum: { $cond: [{ $eq: [{ $ifNull: ['$visit.stage', 'assigned'] }, 'report_submitted'] }, 1, 0] } },
+          quotesSent: { $sum: { $cond: [{ $ne: [{ $ifNull: ['$contract.sentAt', null] }, null] }, 1, 0] } },
+          accepted: { $sum: { $cond: [{ $eq: ['$contract.status', 'accepted'] }, 1, 0] } },
+        },
+      },
+    ]),
   ]);
 
-  const months = new Map();
+  const months = new Map(monthKeys(start, end).map((key) => [key, {
+    month: key, bookings: 0, projects: 0, grossValue: 0, revenue: 0, released: 0, payments: 0,
+  }]));
   const touch = (key) => {
     if (!months.has(key)) {
-      months.set(key, {
-        month: key, projects: 0,
-        grossValue: 0, revenue: 0, released: 0, payments: 0,
-      });
+      months.set(key, { month: key, bookings: 0, projects: 0, grossValue: 0, revenue: 0, released: 0, payments: 0 });
     }
     return months.get(key);
   };
@@ -85,11 +137,32 @@ export const getPeriodReport = async (query = {}) => {
   releases.forEach((r) => Object.assign(touch(r._id), {
     released: round2(r.released), payments: r.payments,
   }));
+  requests.forEach((r) => Object.assign(touch(r._id), { bookings: r.bookings }));
+
+  const rows = [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
+  const sum = (key) => rows.reduce((total, row) => total + row[key], 0);
+  const f = funnel[0] || { bookings: 0, reportsIn: 0, quotesSent: 0, accepted: 0 };
 
   return {
     from: start,
     to: end,
-    rows: [...months.values()].sort((a, b) => a.month.localeCompare(b.month)),
+    segment,
+    rows,
+    totals: {
+      bookings: sum('bookings'),
+      projects: sum('projects'),
+      grossValue: round2(sum('grossValue')),
+      released: round2(sum('released')),
+      revenue: round2(sum('revenue')),
+      averageProjectValue: sum('projects') ? round2(sum('grossValue') / sum('projects')) : 0,
+    },
+    funnel: {
+      bookings: f.bookings,
+      reportsIn: f.reportsIn,
+      quotesSent: f.quotesSent,
+      accepted: f.accepted,
+      projectsStarted: sum('projects'),
+    },
   };
 };
 

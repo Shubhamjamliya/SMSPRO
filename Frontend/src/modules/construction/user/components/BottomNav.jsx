@@ -16,6 +16,14 @@ import { flavorByKey, flavorForPath } from "../flavor";
 const ConstructionBottomNav = ({ flavorKey = null, profileActive = false }) => {
   const location = useLocation();
 
+  const flavor = useMemo(() => {
+    if (flavorKey) return flavorByKey(flavorKey);
+    const from = new URLSearchParams(location.search).get("from");
+    return location.pathname === "/profile" && from === "amc"
+      ? flavorForPath("/amc")
+      : flavorForPath(location.pathname);
+  }, [location.pathname, location.search, flavorKey]);
+
   const items = useMemo(() => {
     const path = location.pathname;
     const from = new URLSearchParams(location.search).get("from");
@@ -67,9 +75,6 @@ const ConstructionBottomNav = ({ flavorKey = null, profileActive = false }) => {
       },
     ];
   }, [location.pathname, location.search, flavorKey, profileActive]);
-
-  const key = flavorKey || flavorForPath(location.pathname).key;
-  return <UserBottomNav items={items} ariaLabel={key === "amc" ? "AMC navigation" : "Construction navigation"} />;
-};
+  return <UserBottomNav items={items} ariaLabel={flavor.key === "amc" ? "AMC navigation" : "Construction navigation"} />;
 
 export default React.memo(ConstructionBottomNav);

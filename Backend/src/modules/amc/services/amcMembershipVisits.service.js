@@ -114,6 +114,14 @@ export const setUpSubscription = async (subscriptionId) => {
     await AmcSubscription.updateOne({ _id: sub._id, dues: { $size: 0 } }, { $set: { dues } });
   }
 
+  // An inspection is booked for a time the customer chose: the visit starts out on it.
+  if (sub.bookingType === 'inspection' && sub.schedule?.at) {
+    await AmcMembershipVisit.updateOne(
+      { subscriptionId: sub._id, sequence: 1, status: 'pending', date: null },
+      { $set: { status: 'scheduled', date: sub.schedule.at } },
+    );
+  }
+
   await startCoverToday(sub);
   await advanceDispatch(sub._id);
 };
@@ -310,7 +318,7 @@ export const listContractorVisits = async (contractorId) => {
     .sort({ date: 1, createdAt: 1 }).lean();
   // Address and phone are shown only here: a visit has a contractorId only once the job is theirs.
   const subs = await AmcSubscription.find({ _id: { $in: visits.map((v) => v.subscriptionId) } })
-    .select('contact site dues bookingType addons addonPayoutVisitId services.subcategoryId services.contractorAmount').lean();
+    .select('contact site dues bookingType instant addons addonPayoutVisitId services.subcategoryId services.contractorAmount').lean();
   const byId = new Map(subs.map((s) => [String(s._id), s]));
   const out = [];
   for (const v of visits) {
@@ -324,7 +332,8 @@ export const listContractorVisits = async (contractorId) => {
       location: lat != null ? { lat, lng } : null,
       amount: round2(
         (sub.services.find((s) => same(s.subcategoryId, v.subcategoryId))?.contractorAmount || 0)
-        + (same(sub.addonPayoutVisitId, v._id) ? addonPay(sub.addons) : 0),
+        + (same(sub.addonPayoutVisitId, v._id) ? addonPay(sub.addons) : 0)
+        + (v.sequence === 1 ? sub.instant?.contractorShare || 0 : 0),
       ),
       isInspection: sub.bookingType === 'inspection',
       // Inspection: what they reported. Paid cover: what still has to be fitted.
@@ -358,7 +367,14 @@ export const scheduleVisit = async (visitId, { date }, performer = null) => {
   visit.beforePhotos = [];
   await visit.save();
 
-  const label = when.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  // Keep the booking's own time in step, so lists show what the office set.
+  if (sub?.bookingType === 'inspection' && visit.sequence === 1) {
+    await AmcSubscription.updateOne({ _id: sub._id }, { $set: { schedule: { mode: 'slot', at: when } } });
+  }
+
+  const label = when.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+  });
   await audit('amc_membership_visit.scheduled', visit._id, { date: when }, performer);
   tell('USER', visit.customerId, 'Visit scheduled', `${visit.serviceName} on ${label}.`, `/amc/my-plans/${visit.subscriptionId}`);
   if (visit.contractorId) tell('CONTRACTOR', visit.contractorId, 'AMC visit scheduled', `${visit.serviceName} on ${label}.`, '/contractor/amc-jobs');
@@ -420,8 +436,10 @@ const addonPay = (addons = []) => round2(addons.reduce((n, a) => n + a.contracto
 
 const payContractor = async (visit) => {
   if (!visit.contractorId) return;
-  const sub = await AmcSubscription.findById(visit.subscriptionId).select('services plan addons').lean();
+  const sub = await AmcSubscription.findById(visit.subscriptionId).select('services plan addons instant').lean();
   let amount = sub?.services.find((s) => same(s.subcategoryId, visit.subcategoryId))?.contractorAmount || 0;
+  // The contractor's part of an instant charge comes with the visit that was wanted quickly.
+  if (visit.sequence === 1) amount = round2(amount + (sub?.instant?.contractorShare || 0));
   // Add-ons are fitted once, so they are paid with whichever visit is completed first.
   const extra = addonPay(sub?.addons);
   if (extra > 0) {

@@ -9,6 +9,7 @@ import {
   PROJECT_STATUS_TONE,
 } from "../../shared/format";
 
+import SelectBox from "../components/SelectBox";
 /**
  * BRD A5 — the project register.
  *
@@ -97,7 +98,7 @@ export default function AdminProjects() {
           placeholder="Project number, customer or contractor"
           className="min-w-[16rem] flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
         />
-        <select
+        <SelectBox
           value={status}
           onChange={(e) => { setStatus(e.target.value); setPage(1); }}
           className={`w-auto ${CN_ADMIN_SELECT_CLASS}`}
@@ -105,7 +106,7 @@ export default function AdminProjects() {
           {FILTERS.map(([v, l]) => (
             <option key={v || "all"} value={v}>{l}</option>
           ))}
-        </select>
+        </SelectBox>
       </div>
 
       {error && (

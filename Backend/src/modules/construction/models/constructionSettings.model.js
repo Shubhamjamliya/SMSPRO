@@ -46,6 +46,28 @@ const constructionSettingsSchema = new mongoose.Schema(
     },
 
     // ---------- Site visit dispatch (BRD W6, W7) ----------
+    notifications: {
+      /** A Monday summary to every customer with work under way. */
+      weeklyDigestEnabled: { type: Boolean, default: true },
+    },
+
+    /** The tap-to-pick choices on the contractor's site visit report. Contractors may still type their own. */
+    siteReport: {
+      siteConditionOptions: {
+        type: [String],
+        default: ['Levelled', 'Sloping', 'Existing structure', 'Rocky soil', 'Waterlogged', 'Trees to clear'],
+      },
+      /** Days. Shown as "1 week", "1 month"... */
+      durationOptions: { type: [Number], default: [7, 14, 30, 60, 90, 180] },
+    },
+
+    /** How long each step may wait before it is flagged overdue. */
+    slas: {
+      visitWithinHours: { type: Number, default: 48, min: 1, max: 720 },
+      quoteWithinHours: { type: Number, default: 48, min: 1, max: 720 },
+      payoutWithinHours: { type: Number, default: 24, min: 1, max: 720 },
+    },
+
     matching: {
       /** How many nearby contractors a paid site visit request is offered to at once. */
       shortlistSize: { type: Number, default: 5, min: 1, max: 20 },
@@ -53,6 +75,12 @@ const constructionSettingsSchema = new mongoose.Schema(
       leadResponseHours: { type: Number, default: 24, min: 1, max: 336 },
       /** A request goes to approved contractors whose base location is within this many km of the customer's pin. */
       dispatchRadiusKm: { type: Number, default: 10, min: 1, max: 500 },
+      /** How many batches are offered automatically before the request goes to the office. 1 = one batch only. */
+      maxDispatchWaves: { type: Number, default: 3, min: 1, max: 10 },
+      /** The last batch searches this many times the radius above (a contractor's own travel limit still applies). */
+      lastWaveRadiusMultiplier: { type: Number, default: 1.5, min: 1, max: 5 },
+      /** Hours the office has to place a request nobody accepted before it is flagged overdue. */
+      assignSlaHours: { type: Number, default: 4, min: 1, max: 168 },
     },
 
     // ---------- AMC quotation defaults ----------
@@ -63,6 +91,19 @@ const constructionSettingsSchema = new mongoose.Schema(
        * there is no automatic "next batch" for AMC.
        */
       dispatchWaitHours: { type: Number, default: 6, min: 1, max: 168 },
+      /**
+       * Instant booking: a technician reaches within this many hours, so bookable slots start after
+       * it. `instantCharge` is paid on top by the customer; `instantContractorShare` of it goes to
+       * the contractor and the rest stays with the platform.
+       */
+      instantWindowHours: { type: Number, default: 4, min: 0, max: 12 },
+      instantCharge: { type: Number, default: 0, min: 0 },
+      instantContractorShare: { type: Number, default: 0, min: 0 },
+      /** Length of one bookable slot. */
+      slotMinutes: { type: Number, default: 60, min: 15, max: 240 },
+      /** Slots are offered between these times of day ('HH:MM', Indian time). */
+      slotOpenTime: { type: String, default: '09:00' },
+      slotCloseTime: { type: String, default: '20:00' },
       /** May an AMC customer pay in cash (to the contractor, confirmed by OTP)? Switch off to allow online payment only. */
       cashEnabled: { type: Boolean, default: true },
       /**
@@ -166,6 +207,85 @@ const constructionSettingsSchema = new mongoose.Schema(
        */
       siteVisitAcceptanceFeeEnabled: { type: Boolean, default: false },
       siteVisitAcceptanceFee: { type: Number, default: 0, min: 0 },
+    },
+
+    // ---------- Quotation (admin-managed defaults for the quotation builder) ----------
+    quotation: {
+      /** Applied to every itemised quotation; the office may override per quotation within the limits below. */
+      gstPercent: { type: Number, default: 18, min: 0, max: 28 },
+      /** A buffer on top of the item total for rate drift; 0 = none. */
+      contingencyPercent: { type: Number, default: 0, min: 0, max: 25 },
+      /** The most the office may knock off a quotation's item total. */
+      maxDiscountPercent: { type: Number, default: 10, min: 0, max: 100 },
+      /** How long a quotation stays open for the customer when the office does not say otherwise. */
+      defaultValidDays: { type: Number, default: 7, min: 1, max: 90 },
+      /** Refuse (rather than just flag) a line priced outside its rate-card min/max. */
+      enforceRateBands: { type: Boolean, default: false },
+      /** "Not included" lines every new quotation starts with. */
+      defaultExclusions: {
+        type: [String],
+        default: [
+          'Government approvals, permits and fees',
+          'Water and electricity used on site',
+          'Anything not listed under the included items or scope of work',
+        ],
+      },
+      defaultTerms: {
+        type: String,
+        default:
+          '1. The price above is for the scope of work described and is fixed unless the scope changes in writing.\n'
+          + '2. The advance is due before work starts; the balance is paid in stages as work is completed.\n'
+          + '3. Any change to the scope is agreed in writing before it is carried out.\n'
+          + '4. The contractor is responsible for materials and labour unless stated otherwise.',
+        maxlength: 5000,
+      },
+      /**
+       * The payment stages a quotation starts with, per kind of project. Percentages
+       * sum to 100. A stage flagged `isAdvance` is what the customer pays to start work.
+       * The office can still edit the stages on an individual quotation.
+       */
+      stageTemplates: {
+        type: [{
+          segment: { type: String, enum: ['residential', 'commercial', 'budget_service', 'amc'], required: true },
+          stages: {
+            type: [{
+              name: { type: String, required: true, trim: true, maxlength: 120 },
+              percentage: { type: Number, required: true, min: 0, max: 100 },
+              description: { type: String, default: '', trim: true, maxlength: 300 },
+              isAdvance: { type: Boolean, default: false },
+              _id: false,
+            }],
+            default: [],
+          },
+          _id: false,
+        }],
+        default: () => ([
+          {
+            segment: 'residential',
+            stages: [
+              { name: 'Advance', percentage: 10, description: 'Booking advance', isAdvance: true },
+              { name: 'Foundation & plinth', percentage: 20, description: '', isAdvance: false },
+              { name: 'Structure', percentage: 30, description: '', isAdvance: false },
+              { name: 'Services & plastering', percentage: 20, description: '', isAdvance: false },
+              { name: 'Finishing', percentage: 15, description: '', isAdvance: false },
+              { name: 'Handover', percentage: 5, description: '', isAdvance: false },
+            ],
+          },
+          {
+            segment: 'commercial',
+            stages: [
+              { name: 'Advance', percentage: 10, description: 'Mobilisation advance', isAdvance: true },
+              { name: 'Foundation & plinth', percentage: 20, description: '', isAdvance: false },
+              { name: 'Structure', percentage: 30, description: '', isAdvance: false },
+              { name: 'Services & plastering', percentage: 20, description: '', isAdvance: false },
+              { name: 'Finishing', percentage: 15, description: '', isAdvance: false },
+              { name: 'Handover', percentage: 5, description: '', isAdvance: false },
+            ],
+          },
+          { segment: 'budget_service', stages: [{ name: 'Completion', percentage: 100, description: '', isAdvance: false }] },
+          { segment: 'amc', stages: [{ name: 'Completion', percentage: 100, description: '', isAdvance: false }] },
+        ]),
+      },
     },
 
     // ---------- Documents (BRD C19 · Q16) ----------

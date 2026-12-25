@@ -2,6 +2,7 @@ import { sendResponse, sendError } from '../../../utils/response.js';
 import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { ValidationError } from '../../../core/auth/errors.js';
 import * as contractorAdmin from '../services/contractorAdmin.service.js';
+import * as contractorWallet from '../services/contractorWallet.service.js';
 import { validateObjectId } from '../validators/onboarding.validator.js';
 
 const handle = (error, res, next) => {
@@ -29,6 +30,36 @@ export const listContractorsController = asyncHandler(async (req, res, next) => 
   try {
     const result = await contractorAdmin.listContractors(req.query);
     return sendResponse(res, 200, 'Contractors', result);
+  } catch (error) {
+    return handle(error, res, next);
+  }
+});
+
+export const revealContractorFieldController = asyncHandler(async (req, res, next) => {
+  try {
+    const id = validateObjectId(req.params.id, 'contractor id');
+    const result = await contractorAdmin.revealContractorField(id, String(req.body?.field || ''), req.user);
+    return sendResponse(res, 200, 'Private detail', result);
+  } catch (error) {
+    return handle(error, res, next);
+  }
+});
+
+export const getContractorWalletController = asyncHandler(async (req, res, next) => {
+  try {
+    const id = validateObjectId(req.params.id, 'contractor id');
+    const result = await contractorWallet.getContractorWallet(id, { limit: req.query.limit });
+    return sendResponse(res, 200, 'Contractor wallet', result);
+  } catch (error) {
+    return handle(error, res, next);
+  }
+});
+
+export const adjustContractorWalletController = asyncHandler(async (req, res, next) => {
+  try {
+    const id = validateObjectId(req.params.id, 'contractor id');
+    const result = await contractorWallet.adjustContractorWallet(id, req.body, req.user);
+    return sendResponse(res, 200, 'Wallet adjusted', result);
   } catch (error) {
     return handle(error, res, next);
   }

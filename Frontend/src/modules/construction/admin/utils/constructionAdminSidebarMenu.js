@@ -11,6 +11,27 @@ export const constructionAdminSidebarMenu = [
         path: "/admin/construction/dashboard",
         permissionKey: "list",
       },
+      {
+        type: "link",
+        label: "All bookings",
+        icon: "LayoutGrid",
+        path: "/admin/construction/all-bookings",
+        permissionKey: "list",
+      },
+    ],
+  },
+  {
+    type: "section",
+    title: "Contractors",
+    permissionKey: "contractors",
+    items: [
+      {
+        type: "link",
+        label: "Contractors",
+        icon: "UserCheck",
+        path: "/admin/construction/contractors",
+        permissionKey: "list",
+      },
     ],
   },
   {
@@ -108,6 +129,13 @@ export const constructionAdminSidebarMenu = [
       },
       {
         type: "link",
+        label: "Brands",
+        icon: "Award",
+        path: "/admin/construction/brands",
+        permissionKey: "list",
+      },
+      {
+        type: "link",
         label: "Requests",
         icon: "ClipboardList",
         path: "/admin/construction/material-requests",
@@ -194,20 +222,6 @@ export const constructionAdminSidebarMenu = [
   },
   {
     type: "section",
-    title: "Contractors",
-    permissionKey: "contractors",
-    items: [
-      {
-        type: "link",
-        label: "Approval Queue",
-        icon: "UserCheck",
-        path: "/admin/construction/contractors",
-        permissionKey: "list",
-      },
-    ],
-  },
-  {
-    type: "section",
     title: "Catalogue",
     permissionKey: "settings",
     items: [
@@ -267,6 +281,13 @@ export const constructionAdminSidebarMenu = [
         label: "Module Settings",
         icon: "SlidersHorizontal",
         path: "/admin/construction/settings",
+        permissionKey: "list",
+      },
+      {
+        type: "link",
+        label: "Quotation Setup",
+        icon: "FileSignature",
+        path: "/admin/construction/quotation-setup",
         permissionKey: "list",
       },
       {

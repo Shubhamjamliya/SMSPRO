@@ -24,6 +24,12 @@ const contractorApi = {
   setAvailability: async (body) => unwrap(await axiosInstance.patch(`${BASE}/availability`, body))?.contractor,
   getMe: async () => unwrap(await axiosInstance.get(`${BASE}/auth/me`))?.contractor,
 
+  // ---------- Customer video calls ----------
+  getIncomingVideoCall: async () => unwrap(await axiosInstance.get(`${BASE}/video-calls/incoming`)),
+  acceptVideoCall: async (id) => unwrap(await axiosInstance.post(`${BASE}/video-calls/${id}/accept`)),
+  declineVideoCall: async (id) => unwrap(await axiosInstance.post(`${BASE}/video-calls/${id}/decline`)),
+  endVideoCall: async (id) => unwrap(await axiosInstance.post(`${BASE}/video-calls/${id}/end`)),
+
   // ---------- Registration (BRD W1–W4) ----------
   getDraft: async () => unwrap(await axiosInstance.get(`${BASE}/onboarding/draft`)),
   saveDraft: async (patch) => unwrap(await axiosInstance.patch(`${BASE}/onboarding/draft`, patch)),
@@ -107,6 +113,7 @@ const contractorApi = {
   listPackageVisits: async () => unwrap(await axiosInstance.get(`${BASE}/package-visits`))?.visits || [],
 
   // The booking page: one request, and the site visit that follows.
+  getMaterialOptions: async (id) => unwrap(await axiosInstance.get(`${BASE}/package-requests/${id}/materials`))?.items || [],
   getPackageRequest: async (id) => unwrap(await axiosInstance.get(`${BASE}/package-requests/${id}`))?.request,
   /** "Start journey" — tells the customer the contractor is on the way and gives them the OTP. */
   startJourney: async (id, location) =>
@@ -118,8 +125,9 @@ const contractorApi = {
   saveVisitReport: async (id, report, submit = false) =>
     unwrap(await axiosInstance.put(`${BASE}/package-requests/${id}/report`, { report, submit }))?.request,
   /** The customer accepted the contract — confirm to start work. Refunds the site visit fee. */
-  confirmPackageContract: async (id) =>
-    unwrap(await axiosInstance.post(`${BASE}/package-requests/${id}/contract/confirm`))?.request,
+  /** `revision` guards against confirming a quotation the office has since changed. */
+  confirmPackageContract: async (id, revision) =>
+    unwrap(await axiosInstance.post(`${BASE}/package-requests/${id}/contract/confirm`, { revision }))?.request,
   declinePackageContract: async (id, note = '') =>
     unwrap(await axiosInstance.post(`${BASE}/package-requests/${id}/contract/decline`, { note }))?.request,
 

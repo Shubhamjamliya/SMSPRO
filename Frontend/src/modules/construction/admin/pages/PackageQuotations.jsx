@@ -1,19 +1,12 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Eye, FileSignature, MapPin, Phone } from "lucide-react";
+import { Eye, FileSignature } from "lucide-react";
 import { PageHeader, AdminTable, StatusBadge } from "@/shared/components/admin";
 import Button from "@/shared/components/ui/Button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
 import constructionAdminApi from "../services/adminApi";
-import { ContractPanel, SiteVisitSection } from "../components/PackageQuotation";
 import { dateTime, fullMoney } from "../../shared/format";
-import { CN_ADMIN_PAGE_CLASS, CN_DIALOG_CONTENT_CLASS } from "../utils/adminTheme";
+import { CN_ADMIN_PAGE_CLASS } from "../utils/adminTheme";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
@@ -26,6 +19,7 @@ const PAGE_SIZE = 20;
 const TABS = [
   { value: "all", label: "All" },
   { value: "awaiting", label: "To quote" },
+  { value: "pending_contractor", label: "With contractor" },
   { value: "sent", label: "Sent" },
   { value: "accepted", label: "Accepted" },
   { value: "rejected", label: "Declined" },
@@ -33,6 +27,7 @@ const TABS = [
 
 const STATE = {
   awaiting: { label: "To quote", tone: "warning" },
+  pending_contractor: { label: "With contractor", tone: "warning" },
   sent: { label: "Awaiting customer", tone: "info" },
   accepted: { label: "Accepted", tone: "success" },
   rejected: { label: "Declined", tone: "danger" },
@@ -67,7 +62,7 @@ export default function PackageQuotations({ segment = "residential", api = const
   const [tab, setTab] = useState("all");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState(null);
+  const navigate = useNavigate();
 
   const load = async () => {
     setLoading(true);
@@ -81,8 +76,6 @@ export default function PackageQuotations({ segment = "residential", api = const
       setRows(result.rows);
       setMeta(result.meta);
       setCounts(result.counts?.quotations || {});
-      // Keep an open dialog in step with what just changed under it.
-      setSelected((current) => (current ? result.rows.find((r) => r._id === current._id) || current : current));
     } catch (error) {
       toast.error(errorMessage(error, "Could not load quotations"));
     } finally {
@@ -95,11 +88,19 @@ export default function PackageQuotations({ segment = "residential", api = const
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, segment, page]);
 
+  const basePath = {
+    commercial: "/admin/construction/end-to-end/commercial/quotations",
+    budget_service: "/admin/construction/budget-friendly/quotations",
+  }[segment] || "/admin/construction/end-to-end/residential/quotations";
+
   const tabClass = (active) =>
     "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors " +
     (active
       ? "border-[#FF6A00] bg-[#FFF3EB] text-[#FF6A00]"
       : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50");
+
+  // The quotation opens on its own page, with its own address.
+  const openQuotation = (row) => navigate(`${basePath}/${row._id}`);
 
   const stateChip = (row) => {
     const info = STATE[stateOf(row)];
@@ -170,7 +171,7 @@ export default function PackageQuotations({ segment = "residential", api = const
       header: "",
       align: "right",
       cell: (row) => (
-        <Button variant="outline" size="sm" onClick={() => setSelected(row)}>
+        <Button variant="outline" size="sm" onClick={() => openQuotation(row)}>
           <Eye className="mr-1.5 h-3.5 w-3.5" /> {stateOf(row) === "awaiting" ? "Create" : "View"}
         </Button>
       ),
@@ -191,7 +192,7 @@ export default function PackageQuotations({ segment = "residential", api = const
       <p className="mt-2 text-xs text-gray-600">{row.package?.name}</p>
       <div className="mt-2">{priceCell(row)}</div>
       <div className="mt-3 border-t border-gray-200/80 pt-2">
-        <Button size="sm" variant="outline" className="h-8 w-full text-xs" onClick={() => setSelected(row)}>
+        <Button size="sm" variant="outline" className="h-8 w-full text-xs" onClick={() => openQuotation(row)}>
           <Eye className="mr-1.5 h-3.5 w-3.5" /> {stateOf(row) === "awaiting" ? "Create quotation" : "View quotation"}
         </Button>
       </div>
@@ -209,7 +210,7 @@ export default function PackageQuotations({ segment = "residential", api = const
       />
 
       <div className="flex gap-2 overflow-x-auto pb-1">
-        {TABS.map((t) => (
+        {TABS.filter((t) => segment !== "amc" || t.value !== "pending_contractor").map((t) => (
           <button
             key={t.value}
             type="button"
@@ -247,123 +248,6 @@ export default function PackageQuotations({ segment = "residential", api = const
               : "Try another tab.",
         }}
       />
-
-      <Dialog open={Boolean(selected)} onOpenChange={(open) => !open && setSelected(null)}>
-        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-2xl`}>
-          <DialogHeader className="shrink-0 border-b border-gray-100 px-4 py-3.5 pr-12 text-left sm:px-5">
-            <DialogTitle className="text-base">
-              {selected?.contract?.number ? `Quotation ${selected.contract.number}` : `Quotation for request ${selected ? shortRef(selected) : ""}`}
-            </DialogTitle>
-          </DialogHeader>
-
-          {selected ? (
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
-              <div className="grid gap-3 text-sm sm:grid-cols-2">
-                <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Customer</p>
-                  <p className="mt-1 font-semibold text-gray-900">{selected.contact?.name}</p>
-                  <a
-                    href={`tel:${selected.contact?.phone}`}
-                    className="mt-0.5 inline-flex items-center gap-1.5 text-[#FF6A00] hover:underline"
-                  >
-                    <Phone className="h-3.5 w-3.5" />
-                    {selected.contact?.phone}
-                  </a>
-                </div>
-                <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Site</p>
-                  <p className="mt-1 flex items-start gap-1.5 text-gray-900">
-                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />
-                    <span>
-                      {selected.site?.address || [selected.site?.city, selected.site?.area].filter(Boolean).join(" · ")}
-                      {selected.site?.landmark ? <span className="block text-xs text-gray-500">Landmark: {selected.site.landmark}</span> : null}
-                    </span>
-                  </p>
-                  {selected.site?.location?.coordinates?.length === 2 ? (
-                    <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${selected.site.location.coordinates[1]},${selected.site.location.coordinates[0]}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-1 inline-block text-xs font-semibold text-[#FF6A00] hover:underline"
-                    >
-                      Open the pin in maps
-                    </a>
-                  ) : null}
-                  <p className="mt-0.5 text-xs text-gray-500">
-                    {selected.package?.name} · estimate {fullMoney(selected.estimatedCost)}
-                  </p>
-                </div>
-              </div>
-
-              {/* The booking the quotation is for */}
-              <div className="overflow-hidden rounded-xl border border-gray-200 text-sm">
-                <div className="flex justify-between px-3 py-2.5">
-                  <span className="text-gray-500">Package</span>
-                  <span className="text-right font-medium text-gray-900">
-                    {selected.package?.name} · {selected.package?.segment}
-                  </span>
-                </div>
-                <div className="flex justify-between border-t border-gray-100 px-3 py-2.5">
-                  <span className="text-gray-500">Rate when booked</span>
-                  <span className="tabular-nums text-gray-900">
-                    {fullMoney(selected.package?.price)} {selected.package?.unit}
-                  </span>
-                </div>
-                <div className="flex justify-between border-t border-gray-100 px-3 py-2.5">
-                  <span className="text-gray-500">Area</span>
-                  <span className="tabular-nums text-gray-900">
-                    {Number(selected.site?.totalBuiltUpArea || 0).toLocaleString("en-IN")} sq.ft ·{" "}
-                    {selected.site?.floors} floor{selected.site?.floors === 1 ? "" : "s"}
-                  </span>
-                </div>
-                <div className="flex justify-between border-t border-gray-100 px-3 py-2.5">
-                  <span className="text-gray-500">Contractor</span>
-                  <span className="text-right text-gray-900">
-                    {selected.assignedContractorId?.businessName || "—"}
-                    {selected.assignedContractorId?.phone ? (
-                      <a href={`tel:${selected.assignedContractorId.phone}`} className="ml-2 text-[#FF6A00] hover:underline">
-                        {selected.assignedContractorId.phone}
-                      </a>
-                    ) : null}
-                  </span>
-                </div>
-                <div className="flex justify-between border-t border-gray-100 px-3 py-2.5">
-                  <span className="text-gray-500">Visiting fee</span>
-                  <span className="text-gray-900">
-                    {selected.payment?.status === "paid"
-                      ? `Paid ${fullMoney(selected.payment.amount)}${selected.payment.paidAt ? ` · ${dateTime(selected.payment.paidAt)}` : ""}`
-                      : selected.payment?.status === "refunded"
-                        ? "Refunded"
-                        : "No fee"}
-                  </span>
-                </div>
-                {selected.notes ? (
-                  <div className="border-t border-gray-100 px-3 py-2.5">
-                    <p className="text-xs text-gray-500">Customer's note</p>
-                    <p className="mt-0.5 whitespace-pre-wrap text-gray-900">{selected.notes}</p>
-                  </div>
-                ) : null}
-              </div>
-
-              {/* The quotation itself: full details, and the form to write or revise it */}
-              <ContractPanel key={`${selected._id}-${selected.contract?.revision || 0}`} request={selected} onChanged={load} api={api} />
-
-              {/* What the quotation is based on */}
-              <SiteVisitSection request={selected} />
-
-              {stateOf(selected) === "awaiting" && !selected.visit?.report ? (
-                <p className="text-sm text-gray-500">The site visit report has not been sent yet.</p>
-              ) : null}
-            </div>
-          ) : null}
-
-          <DialogFooter className="shrink-0 gap-2 border-t border-gray-100 px-4 py-3 sm:px-5">
-            <Button variant="outline" className="w-full sm:w-auto" onClick={() => setSelected(null)}>
-              Close
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

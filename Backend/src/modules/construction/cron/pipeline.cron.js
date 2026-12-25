@@ -1,9 +1,13 @@
 import cron from 'node-cron';
-import { expireStalePackageOffers, remindExpiringPackageOffers } from '../services/packageDispatch.service.js';
+import {
+    expireStalePackageOffers, remindExpiringPackageOffers, escalateUnassignedRequests,
+} from '../services/packageDispatch.service.js';
 import { escalateStaleApprovals, findDelayedStages, markStagesAlerted } from '../services/stage.service.js';
 import { releaseDueRetentions, reconcileAllProjects } from '../services/handover.service.js';
 import { recalculateAllScores } from '../services/score.service.js';
 import { notify } from '../services/notify.service.js';
+import { alertOverdue } from '../services/sla.service.js';
+import { sendWeeklySummaries } from '../services/weeklySummary.service.js';
 import { isAnyModuleEnabled } from '../../../core/modules/moduleEnabled.service.js';
 import { logger } from '../../../utils/logger.js';
 import { customerProjectBase } from '../utils/packageLinks.js';
@@ -30,19 +34,27 @@ export function startConstructionPipelineCron() {
                 logger.warn(`[construction] package offer reminders failed: ${err.message}`);
             });
 
-            const packageOffers = await expireStalePackageOffers();
-
-            if (packageOffers.expired) {
-                logger.info(
-                    `[construction] package request sweep: ${packageOffers.expired} request(s) had unanswered offers, `
-                    + `${packageOffers.resent} sent on to new contractors`,
-                );
-            }
+            await escalateUnassignedRequests().catch((err) => {
+                logger.warn(`[construction] unassigned request sweep failed: ${err.message}`);
+            });
+            await alertOverdue().catch((err) => {
+                logger.warn(`[construction] deadline sweep failed: ${err.message}`);
+            });
         } catch (error) {
             logger.error(`[construction] pipeline sweep failed: ${error.message}`);
         }
     });
-    logger.info('[construction] pipeline cron scheduled (every 15 minutes)');
+    // Site-visit offers ring for a minute, so their sweep cannot wait fifteen.
+    cron.schedule('* * * * *', async () => {
+        try {
+            if (!(await isAnyModuleEnabled(['construction', 'amc']))) return;
+            const { expired } = await expireStalePackageOffers();
+            if (expired) logger.info(`[construction] ${expired} site visit(s) had offers lapse`);
+        } catch (error) {
+            logger.error(`[construction] offer sweep failed: ${error.message}`);
+        }
+    });
+    logger.info('[construction] pipeline cron scheduled (every 15 minutes, offers every minute)');
 }
 
 /**
@@ -122,7 +134,17 @@ export function startConstructionProjectCron() {
             logger.error(`[construction] project sweep failed: ${error.message}`);
         }
     });
-    logger.info('[construction] project cron scheduled (daily 03:00)');
+    // Mondays 09:00 India time, when customers will actually read it.
+    cron.schedule('0 9 * * 1', async () => {
+        try {
+            if (!(await isAnyModuleEnabled(['construction']))) return;
+            const { sent } = await sendWeeklySummaries();
+            if (sent) logger.info(`[construction] ${sent} weekly project update(s) sent`);
+        } catch (error) {
+            logger.error(`[construction] weekly update sweep failed: ${error.message}`);
+        }
+    }, { timezone: 'Asia/Kolkata' });
+    logger.info('[construction] project cron scheduled (daily 03:00, weekly updates Monday 09:00 IST)');
 }
 
 /**

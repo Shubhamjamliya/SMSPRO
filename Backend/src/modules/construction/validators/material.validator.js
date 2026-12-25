@@ -27,6 +27,8 @@ const objectId = z
 const materialBodySchema = z.object({
   name: z.string({ required_error: 'Material name is required' }).trim().min(1, 'Material name is required').max(160),
   brand: z.string().max(80).optional(),
+  // The brand record; '' or null clears it. When given, it decides the brand name.
+  brandId: z.union([objectId, z.literal(''), z.null()]).optional(),
   category: z.string({ required_error: 'Category is required' }).trim().min(1, 'Category is required').max(80),
   description: z.string().max(1000).optional(),
   image: z.string().max(1000).optional(),
@@ -199,4 +201,37 @@ export const validateAdminNoteDto = (body = {}) => {
   const result = schema.safeParse(body);
   if (!result.success) throw new ValidationError(firstIssue(result));
   return { adminNote: result.data.adminNote?.trim() ?? '' };
+};
+
+// ---------- Brands (admin) ----------
+
+const brandBodySchema = z.object({
+  name: z.string({ required_error: 'Brand name is required' }).trim().min(1, 'Brand name is required').max(80, 'Keep the brand name under 80 characters'),
+  logo: z.string().max(1000).optional(),
+  displayOrder: z.coerce.number().int().min(0).optional(),
+  status: z.enum(['active', 'inactive']).optional(),
+});
+
+const normalizeBrand = (data) => {
+  const out = { ...data };
+  if (out.name !== undefined) out.name = tidy(out.name);
+  if (out.logo !== undefined) out.logo = out.logo.trim();
+  return out;
+};
+
+export const validateCreateBrandDto = (body = {}) => {
+  const result = brandBodySchema.safeParse(body);
+  if (!result.success) throw new ValidationError(firstIssue(result));
+  return normalizeBrand({
+    ...result.data,
+    logo: result.data.logo ?? '',
+    displayOrder: result.data.displayOrder ?? 0,
+    status: result.data.status || 'active',
+  });
+};
+
+export const validateUpdateBrandDto = (body = {}) => {
+  const result = brandBodySchema.partial().safeParse(body);
+  if (!result.success) throw new ValidationError(firstIssue(result));
+  return normalizeBrand(result.data);
 };

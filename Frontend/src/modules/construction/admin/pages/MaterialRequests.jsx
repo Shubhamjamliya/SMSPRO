@@ -346,7 +346,7 @@ export default function MaterialRequests() {
       />
 
       <Dialog open={Boolean(selected)} onOpenChange={(open) => !open && setSelected(null)}>
-        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-2xl`}>
+        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-2xl lg:max-w-5xl lg:!max-h-[min(90dvh,820px)]`}>
           <DialogHeader className="shrink-0 border-b border-gray-100 px-4 py-3.5 pr-12 text-left sm:px-5">
             <DialogTitle className="text-base">
               Request {selected ? shortRef(selected) : ""}
@@ -354,8 +354,11 @@ export default function MaterialRequests() {
           </DialogHeader>
 
           {selected ? (
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
-              <div className="grid gap-3 text-sm sm:grid-cols-2">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 lg:flex lg:overflow-hidden">
+              {/* Two columns on a wide screen, each scrolling on its own: what was asked on the left, the quotation and delivery on the right. */}
+              <div className="grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:gap-x-6">
+              <div className="space-y-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
+              <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-1">
                 <div className="rounded-xl border border-gray-200 bg-gray-50/60 p-3">
                   <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Customer</p>
                   <p className="mt-1 font-semibold text-gray-900">{selected.contact?.name}</p>
@@ -467,6 +470,8 @@ export default function MaterialRequests() {
                 </div>
               ) : null}
 
+              </div>
+              <div className="space-y-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
               {/* Send / revise a quotation — before the customer has accepted. */}
               {["new", "quoted", "rejected"].includes(selected.status) ? (
                 <div className="rounded-xl border border-gray-200 p-3">
@@ -615,6 +620,8 @@ export default function MaterialRequests() {
                   </button>
                 )
               ) : null}
+              </div>
+              </div>
             </div>
           ) : null}
 

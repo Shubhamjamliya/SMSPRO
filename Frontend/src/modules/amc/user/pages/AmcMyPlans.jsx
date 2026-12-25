@@ -48,7 +48,10 @@ function PlanCard({ plan, onOpen }) {
         {plan.status === "pending_payment" ? (
           <p className="text-xs font-semibold text-amber-700">Pay to start your cover — tap to finish.</p>
         ) : plan.status === "cancelled" ? (
-          <p className="text-xs font-semibold text-rose-700">Cancelled — the refund is in your wallet.</p>
+          <p className="text-xs font-semibold text-rose-700">
+            Cancelled{plan.cancellation?.refunded > 0 ? ` · ₹${plan.cancellation.refunded} refunded to your wallet` : ""}
+            {plan.cancellation?.reason ? <span className="block font-medium text-slate-500">Reason: {plan.cancellation.reason}</span> : null}
+          </p>
         ) : (
           <div>
             <div className="flex items-center justify-between text-xs font-semibold">

@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { useLocation as useAppLocation } from "@food/hooks/useLocation";
 import { initRazorpayPayment } from "@food/utils/razorpay";
 import amcApi from "../services/api";
+import useProfileContact from "../services/useProfileContact";
 import { ConstructionPageShell, ConstructionPageHeader } from "@/modules/construction/user/components/ui";
 import SiteLocationPicker from "@/modules/construction/shared/SiteLocationPicker";
 import { serviceIcon, tierTheme } from "../../shared/serviceIcons";
@@ -56,6 +57,7 @@ export default function AmcBooking() {
     name: "", phone: "", city: "", area: "", address: "", lat: null, lng: null,
     state: "", pincode: "", landmark: "", startDate: "Next 30 Days", notes: "",
   });
+  useProfileContact(setInfo);
   const [submitting, setSubmitting] = useState(false);
   const [mapAvailable, setMapAvailable] = useState(null);
   const [pending, setPending] = useState(null);

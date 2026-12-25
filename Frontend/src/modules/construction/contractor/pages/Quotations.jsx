@@ -10,6 +10,7 @@ const errorMessage = (error, fallback) => error?.response?.data?.message || fall
 
 /** How the office's quotation on a site visit is described to the contractor. */
 const VISIT_QUOTE = {
+  pending_contractor: { label: "Needs your confirmation", tone: "bg-amber-50 text-amber-700" },
   sent: { label: "Sent to customer", tone: "bg-blue-50 text-blue-700" },
   accepted: { label: "Accepted", tone: "bg-emerald-50 text-emerald-700" },
   rejected: { label: "Declined", tone: "bg-red-50 text-red-700" },

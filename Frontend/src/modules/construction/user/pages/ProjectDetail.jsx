@@ -10,6 +10,7 @@ import constructionApi from "../services/api";
 import { useFlavor } from "../flavor";
 import { AmcVisitSchedule } from "../components/AmcQuoteView";
 import MoneyBar from "../../shared/MoneyBar";
+import WeeklySummaryCard from "../components/WeeklySummaryCard";
 import StageTimeline from "../../shared/StageTimeline";
 import DocumentVault from "../../shared/DocumentVault";
 import MessageThread from "../../shared/MessageThread";
@@ -255,6 +256,8 @@ export default function ProjectDetail() {
           </p>
         )}
 
+        {!tab && project.status === "active" && project.segment !== "amc" && <WeeklySummaryCard projectId={id} />}
+
         {!tab && (
           <ProjectMenu
             project={project}
@@ -409,8 +412,13 @@ export default function ProjectDetail() {
           <div>
             <p className="text-xs font-black uppercase tracking-wider text-slate-400">Payments</p>
             <p className="mt-1 text-sm font-extrabold text-slate-900">
-              {fullMoney(project.releasedAmount)} released of {fullMoney(project.agreedValue)}
+              {fullMoney(project.fundedAmount)} paid of {fullMoney(project.agreedValue)}
             </p>
+            {Number(project.releasedAmount) > 0 && (
+              <p className="mt-0.5 text-xs font-semibold text-emerald-700">
+                {fullMoney(project.releasedAmount)} released to contractor
+              </p>
+            )}
             {outstanding > 0.005 && (
               <p className="mt-0.5 text-xs font-bold text-amber-700">{fullMoney(outstanding)} still to pay</p>
             )}
@@ -546,12 +554,21 @@ export default function ProjectDetail() {
  * decoration.
  */
 function ProjectMenu({ project, stages, cashRequests, unread, missingDocs, openDisputes, onOpen }) {
+  const funded = Number(project.fundedAmount) || 0;
   const released = Number(project.releasedAmount) || 0;
   const agreed = Number(project.agreedValue) || 0;
   const awaitingApproval = (stages || []).filter((s) => s.status === "submitted_for_approval").length;
   const cashConfirming = (cashRequests || [])
     .filter((c) => PENDING_CASH.includes(c.status)).length;
   const paymentsPending = awaitingApproval + cashConfirming;
+
+  const paymentCaption = awaitingApproval > 0
+    ? `${awaitingApproval} stage${awaitingApproval === 1 ? "" : "s"} to approve`
+    : funded > 0 && released === 0
+      ? `${fullMoney(funded)} paid of ${fullMoney(agreed)}`
+      : funded > released
+        ? `${fullMoney(funded)} paid · ${fullMoney(released)} released`
+        : `${fullMoney(released)} released of ${fullMoney(agreed)}`;
 
   const CARDS = [
     {
@@ -567,9 +584,7 @@ function ProjectMenu({ project, stages, cashRequests, unread, missingDocs, openD
       label: "Payments",
       icon: Wallet,
       tone: "bg-amber-100 text-amber-700",
-      caption: awaitingApproval > 0
-        ? `${awaitingApproval} stage${awaitingApproval === 1 ? "" : "s"} to approve`
-        : `${fullMoney(released)} released of ${fullMoney(agreed)}`,
+      caption: paymentCaption,
       pending: paymentsPending,
     },
     {
@@ -820,6 +835,7 @@ function PayNowCard({ project, schedule, busy, onPay }) {
             } disabled:opacity-50`}
           >
             {busy ? "Processing…" : mode === "cash" ? "Raise Cash Request" : `Pay ${fullMoney(value)} Online`}
+            {busy ? "Processing…" : mode === "cash" ? (otpMode ? "Get cash OTP" : "Raise Cash Request") : `Pay ${fullMoney(value)} Online`}
           </button>
         </div>
       </div>

@@ -18,6 +18,9 @@ const matchingSchema = z.object({
   shortlistSize: z.coerce.number().int().min(1).max(20).optional(),
   leadResponseHours: z.coerce.number().int().min(1).max(336).optional(),
   dispatchRadiusKm: z.coerce.number().min(1).max(500).optional(),
+  maxDispatchWaves: z.coerce.number().int().min(1).max(10).optional(),
+  lastWaveRadiusMultiplier: z.coerce.number().min(1).max(5).optional(),
+  assignSlaHours: z.coerce.number().int().min(1).max(168).optional(),
 });
 
 const amcSchema = z.object({
@@ -44,12 +47,50 @@ const moneySchema = z.object({
   siteVisitAcceptanceFee: z.coerce.number().min(0).optional(),
 });
 
+const SEGMENTS = ['residential', 'commercial', 'budget_service', 'amc'];
+
+const stageTemplateSchema = z.object({
+  segment: z.enum(SEGMENTS),
+  stages: z.array(z.object({
+    name: z.string().trim().min(1, 'Every stage needs a name').max(120),
+    percentage: z.coerce.number().min(0, 'A stage percentage cannot be negative').max(100),
+    description: z.string().max(300).optional().default(''),
+    isAdvance: z.boolean().optional().default(false),
+  })).min(1, 'A stage plan needs at least one stage').max(20),
+});
+
+const quotationSchema = z.object({
+  gstPercent: z.coerce.number().min(0).max(28).optional(),
+  contingencyPercent: z.coerce.number().min(0).max(25).optional(),
+  maxDiscountPercent: z.coerce.number().min(0).max(100).optional(),
+  defaultValidDays: z.coerce.number().int().min(1).max(90).optional(),
+  enforceRateBands: z.boolean().optional(),
+  defaultTerms: z.string().max(5000).optional(),
+  defaultExclusions: z.array(z.string().max(200)).max(40).optional(),
+  stageTemplates: z.array(stageTemplateSchema).max(8).optional(),
+});
+
 const settingsSchema = z.object({
+  quotation: quotationSchema.optional(),
   stages: stagesSchema.optional(),
   matching: matchingSchema.optional(),
   amc: amcSchema.optional(),
   commission: commissionSchema.optional(),
   money: moneySchema.optional(),
+  notifications: z.object({ weeklyDigestEnabled: z.boolean().optional() }).optional(),
+  siteReport: z.object({
+    siteConditionOptions: z.array(z.string().max(60)).max(20).optional(),
+    // Blank lines typed in the admin box are dropped before they can fail the number check.
+    durationOptions: z.preprocess(
+      (v) => (Array.isArray(v) ? v.filter((x) => String(x).trim() !== '') : v),
+      z.array(z.coerce.number().int().min(1).max(3650)).max(12).optional(),
+    ),
+  }).optional(),
+  slas: z.object({
+    visitWithinHours: z.coerce.number().int().min(1).max(720).optional(),
+    quoteWithinHours: z.coerce.number().int().min(1).max(720).optional(),
+    payoutWithinHours: z.coerce.number().int().min(1).max(720).optional(),
+  }).optional(),
   documentTypes: z.array(z.string().max(120)).max(40).optional(),
 });
 
@@ -67,9 +108,29 @@ export const validateUpdateSettingsDto = (body = {}) => {
   }
   const data = result.data;
 
+  if (data.siteReport?.siteConditionOptions) {
+    data.siteReport.siteConditionOptions = trimList(data.siteReport.siteConditionOptions, 20);
+  }
+
   if (data.documentTypes !== undefined) {
     data.documentTypes = trimList(data.documentTypes, 40);
   }
+
+  if (data.quotation?.stageTemplates) {
+    const seen = new Set();
+    for (const template of data.quotation.stageTemplates) {
+      if (seen.has(template.segment)) throw new ValidationError(`${template.segment} has two stage plans`);
+      seen.add(template.segment);
+      const total = template.stages.reduce((sum, s) => sum + s.percentage, 0);
+      if (Math.abs(total - 100) > 0.01) {
+        throw new ValidationError(`The ${template.segment} stage plan adds up to ${Math.round(total * 100) / 100}%, it must be 100%`);
+      }
+    }
+  }
+  if (data.quotation?.defaultExclusions) {
+    data.quotation.defaultExclusions = data.quotation.defaultExclusions.map((s) => s.trim()).filter(Boolean);
+  }
+  if (data.quotation?.defaultTerms !== undefined) data.quotation.defaultTerms = data.quotation.defaultTerms.trim();
 
   return data;
 };

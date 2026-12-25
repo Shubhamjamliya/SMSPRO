@@ -11,6 +11,7 @@ import { getImageUrl } from "@/shared/utils/getImageUrl";
 import { shortDate, fullMoney } from "@/modules/construction/shared/format";
 import { CN_ADMIN_PAGE_CLASS } from "@/modules/construction/admin/utils/adminTheme";
 import QuotePanel from "../components/QuotePanel";
+import { inputDateTime, whenLabel } from "../../shared/schedule";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
@@ -56,11 +57,11 @@ function Photos({ label, urls }) {
 
 /** One visit: the office sets its date, and can close it if the contractor could not. */
 function VisitRow({ visit, running, run, busy }) {
-  const [date, setDate] = useState(dayInput(visit.date));
+  const [date, setDate] = useState(inputDateTime(visit.date));
   const [closing, setClosing] = useState(false);
   const [note, setNote] = useState("");
 
-  useEffect(() => setDate(dayInput(visit.date)), [visit.date]);
+  useEffect(() => setDate(inputDateTime(visit.date)), [visit.date]);
 
   const canSchedule = running && ["pending", "scheduled"].includes(visit.status);
   const canClose = ["scheduled", "in_progress"].includes(visit.status);
@@ -73,9 +74,9 @@ function VisitRow({ visit, running, run, busy }) {
         {canSchedule ? (
           <div className="flex items-center gap-2">
             <input
-              type="date"
+              type="datetime-local"
               value={date}
-              min={dayInput(Date.now())}
+              min={`${dayInput(Date.now())}T00:00`}
               onChange={(e) => setDate(e.target.value)}
               className={inputClass}
               aria-label={`Date of visit ${visit.sequence}`}
@@ -83,14 +84,14 @@ function VisitRow({ visit, running, run, busy }) {
             <Button
               size="sm"
               variant="outline"
-              disabled={busy || !date || date === dayInput(visit.date)}
-              onClick={() => run(() => amcAdminApi.scheduleMembershipVisit(visit.id, date), "Date saved. The customer has been told.")}
+              disabled={busy || !date || date === inputDateTime(visit.date)}
+              onClick={() => run(() => amcAdminApi.scheduleMembershipVisit(visit.id, new Date(date).toISOString()), "Time saved. The customer has been told.")}
             >
-              {visit.date ? "Change date" : "Set date"}
+              {visit.date ? "Change time" : "Set time"}
             </Button>
           </div>
         ) : visit.date ? (
-          <span className="inline-flex items-center gap-1 text-sm text-slate-600"><CalendarDays className="h-3.5 w-3.5" /> {shortDate(visit.date)}</span>
+          <span className="inline-flex items-center gap-1 text-sm text-slate-600"><CalendarDays className="h-3.5 w-3.5" /> {whenLabel(visit.date)}</span>
         ) : null}
         {visit.payout?.status === "paid" ? (
           <span className="text-xs font-semibold text-emerald-700">{fullMoney(visit.payout.amount)} paid to contractor</span>
@@ -220,7 +221,7 @@ function ServiceCard({ subscriptionId, service, visits, running, run, busy }) {
                 size="sm"
                 disabled={busy || !chosen}
                 onClick={async () => {
-                  const ok = await run(() => amcAdminApi.assignServiceContractor(subscriptionId, service.subcategoryId, chosen), "Contractor assigned");
+                  const ok = await run(() => amcAdminApi.assignServiceContractor(subscriptionId, service.subcategoryId, chosen), "Sent to the contractor — waiting for them to accept");
                   if (ok) setPanel("");
                 }}
               >

@@ -10,6 +10,7 @@ import { rupees, memberTheme } from "../components/MembershipBox";
 import { longDate, elapsedPercent, STATUS_CHIP } from "./AmcMyPlans";
 import PlanVisits from "../components/PlanVisits";
 import QuoteCard from "../components/QuoteCard";
+import CancelledNotice from "../../shared/CancelledNotice";
 
 const LIST_PATH = "/amc/my-plans";
 
@@ -175,9 +176,7 @@ export default function AmcMyPlanDetail() {
         ) : null}
 
         {cancelled ? (
-          <p className="rounded-2xl bg-rose-50 p-3.5 text-[13px] font-medium text-rose-800">
-            This plan was cancelled. The refund is in your wallet.
-          </p>
+          <CancelledNotice cancellation={plan.cancellation} />
         ) : expired ? (
           <p className="rounded-2xl bg-slate-100 p-3.5 text-[13px] font-medium text-slate-600">
             This plan ended on {longDate(plan.endsAt)}. You can pick a new plan from the AMC home screen.

@@ -73,7 +73,8 @@ export const OFFER_DECLINE_REASONS = ['too_far', 'no_capacity', 'not_my_type', '
  */
 export const VISIT_STAGES = ['assigned', 'on_the_way', 'arrived', 'report_submitted'];
 
-export const CONTRACT_STATUSES = ['none', 'sent', 'accepted', 'rejected', 'cancelled'];
+/** `pending_contractor`: priced by the office, not yet agreed by the contractor. The customer never sees it. */
+export const CONTRACT_STATUSES = ['none', 'pending_contractor', 'sent', 'accepted', 'rejected', 'cancelled'];
 
 export const SITE_ACCESS_LEVELS = ['easy', 'moderate', 'difficult'];
 
@@ -82,6 +83,22 @@ export const MAX_OTP_ATTEMPTS = 5;
 
 const pointSchema = new mongoose.Schema(
   { lat: { type: Number, default: null }, lng: { type: Number, default: null }, at: { type: Date, default: null } },
+  { _id: false },
+);
+
+/** One thing the contractor saw the job needs (a door, a window...). Quantity only: the office sets the price. */
+const siteMaterialSchema = new mongoose.Schema(
+  {
+    /** The rate card item it was picked from; null for a custom entry the contractor typed. */
+    itemId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    description: { type: String, required: true, trim: true, maxlength: 200 },
+    unit: { type: String, default: '', trim: true, maxlength: 40 },
+    /** Empty while the report is a draft; a submitted report has one on every line. */
+    quantity: { type: Number, default: null, min: 0 },
+    notes: { type: String, default: '', trim: true, maxlength: 300 },
+    /** Which floor it is for: "Ground floor", "1st floor"... Empty = the whole building. */
+    floor: { type: String, default: '', trim: true, maxlength: 40 },
+  },
   { _id: false },
 );
 
@@ -102,6 +119,7 @@ const visitReportSchema = new mongoose.Schema(
     observations: { type: String, default: '', trim: true, maxlength: 3000 },
     notesForOffice: { type: String, default: '', trim: true, maxlength: 1000 },
     photos: { type: [String], default: [] },
+    materials: { type: [siteMaterialSchema], default: [] },
     savedAt: { type: Date, default: null },
     submittedAt: { type: Date, default: null },
   },
@@ -123,13 +141,103 @@ const contractConfirmationSchema = new mongoose.Schema(
   { _id: false },
 );
 
+/** One priced line of an itemised quotation. Copied from the rate card, so later rate-card edits never touch it. */
+const quoteLineSchema = new mongoose.Schema(
+  {
+    itemId: { type: mongoose.Schema.Types.ObjectId, ref: 'ConstructionQuoteItem', default: null },
+    group: { type: String, default: '', trim: true },
+    costType: { type: String, enum: ['material', 'labour', 'composite', 'other'], default: 'composite' },
+    specification: { type: String, default: '', trim: true, maxlength: 200 },
+    description: { type: String, required: true, trim: true, maxlength: 200 },
+    unit: { type: String, default: '', trim: true },
+    quantity: { type: Number, required: true, min: 0 },
+    rate: { type: Number, required: true, min: 0 },
+    amount: { type: Number, required: true, min: 0 },
+    /** The rate fell outside the rate card's min/max when it was sent. Internal. */
+    outOfBand: { type: Boolean, default: false },
+  },
+  { _id: false },
+);
+
+/** A payment milestone of the quotation. These become the project's stages. */
+const quoteStageSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    percentage: { type: Number, required: true, min: 0, max: 100 },
+    amount: { type: Number, required: true, min: 0 },
+    description: { type: String, default: '', trim: true },
+    isAdvance: { type: Boolean, default: false },
+  },
+  { _id: false },
+);
+
+/** What an earlier revision said, kept when the office sends a new one. */
+const quoteRevisionSchema = new mongoose.Schema(
+  {
+    number: { type: String, default: '' },
+    revision: { type: Number, default: 0 },
+    mode: { type: String, default: 'lump_sum' },
+    price: { type: Number, default: 0 },
+    subtotal: { type: Number, default: null },
+    sentAt: { type: Date, default: null },
+    respondedAt: { type: Date, default: null },
+    status: { type: String, default: '' },
+    responseNote: { type: String, default: '' },
+    lineItems: { type: [quoteLineSchema], default: [] },
+    stages: { type: [quoteStageSchema], default: [] },
+    scope: { type: String, default: '' },
+    terms: { type: String, default: '' },
+    advanceAmount: { type: Number, default: null },
+    durationDays: { type: Number, default: null },
+    discountPercent: { type: Number, default: null },
+    contingencyPercent: { type: Number, default: null },
+    gstPercent: { type: Number, default: null },
+    inclusions: { type: [String], default: [] },
+    exclusions: { type: [String], default: [] },
+  },
+  { _id: false },
+);
+
 /** The office's offer once the report is in: a price and terms for the customer to accept. */
 const contractSchema = new mongoose.Schema(
   {
     status: { type: String, enum: CONTRACT_STATUSES, default: 'none' },
     number: { type: String, default: '' },
     revision: { type: Number, default: 0 },
+    /** 'itemised' = built from lineItems; 'lump_sum' = one number the office typed. */
+    mode: { type: String, enum: ['itemised', 'lump_sum'], default: 'lump_sum' },
+    /** The total the customer pays, GST included. For an itemised quotation this is computed, never typed. */
     price: { type: Number, default: 0, min: 0 },
+    lineItems: { type: [quoteLineSchema], default: [] },
+    subtotal: { type: Number, default: null, min: 0 },
+    /** The item total split by what it pays for, before discount, contingency and GST. */
+    costSummary: {
+      type: new mongoose.Schema(
+        {
+          material: { type: Number, default: 0 },
+          labour: { type: Number, default: 0 },
+          composite: { type: Number, default: 0 },
+          other: { type: Number, default: 0 },
+        },
+        { _id: false },
+      ),
+      default: null,
+    },
+    discountPercent: { type: Number, default: 0, min: 0 },
+    discountAmount: { type: Number, default: 0, min: 0 },
+    contingencyPercent: { type: Number, default: 0, min: 0 },
+    contingencyAmount: { type: Number, default: 0, min: 0 },
+    gstPercent: { type: Number, default: 0, min: 0 },
+    gstAmount: { type: Number, default: 0, min: 0 },
+    /** The payment plan; becomes the project's stages when the customer accepts. Empty on a lump-sum quotation. */
+    stages: { type: [quoteStageSchema], default: [] },
+    /** Earlier revisions, oldest first. */
+    history: { type: [quoteRevisionSchema], default: [] },
+    /** What the price covers and what it does not, one item per entry. */
+    inclusions: { type: [String], default: [] },
+    exclusions: { type: [String], default: [] },
+    /** How this differs from the last revision the customer saw — see `utils/quoteChanges.js`. */
+    changesFromPrevious: { type: mongoose.Schema.Types.Mixed, default: null },
     advanceAmount: { type: Number, default: 0, min: 0 },
     durationDays: { type: Number, default: null, min: 0 },
     scope: { type: String, default: '', trim: true, maxlength: 3000 },
@@ -156,6 +264,8 @@ const offerSchema = new mongoose.Schema(
     declineNote: { type: String, default: '', trim: true, maxlength: 500 },
     /** Why this contractor was picked, shown to the office when asking "why them?". */
     matchReasons: { type: [String], default: [] },
+    /** The office chose this contractor. They still accept or reject, and pay no acceptance fee. */
+    byOffice: { type: Boolean, default: false },
   },
   { _id: false },
 );
@@ -318,6 +428,11 @@ const packageRequestSchema = new mongoose.Schema(
       state: { type: String, enum: DISPATCH_STATES, default: 'not_sent' },
       /** How many times the request has been offered to a fresh batch of contractors. */
       rounds: { type: Number, default: 0 },
+      /** Which automatic batch is out. The last one looks beyond the normal radius. */
+      wave: { type: Number, default: 1 },
+      /** When the customer was told we are still looking; the assignment deadline runs from here. */
+      customerWaitNotifiedAt: { type: Date, default: null },
+      slaBreachedAt: { type: Date, default: null },
       lastDispatchedAt: { type: Date, default: null },
     },
     assignedBy: { type: String, enum: [...ASSIGNED_BY, ''], default: '' },
@@ -340,6 +455,17 @@ const packageRequestSchema = new mongoose.Schema(
       },
       report: { type: visitReportSchema, default: null },
     },
+    /**
+     * Video calls from the customer to the visiting contractor (see videoCall.service.js).
+     * `activeCallId` is the one-live-call lock; two misses set `escalatedAt`, which puts the
+     * booking in front of the office until they clear it.
+     */
+    videoSupport: {
+      activeCallId: { type: mongoose.Schema.Types.ObjectId, default: null },
+      missedCount: { type: Number, default: 0 },
+      escalatedAt: { type: Date, default: null },
+      resolvedAt: { type: Date, default: null },
+    },
     contract: { type: contractSchema, default: () => ({}) },
     /** AMC only — see `amcQuoteSchema`. Absent on every other kind of request. */
     amcQuote: { type: amcQuoteSchema, default: undefined },
@@ -351,6 +477,11 @@ const packageRequestSchema = new mongoose.Schema(
       index: true,
     },
     assignedAt: { type: Date, default: null },
+    /** When the office was alerted that a step on this request ran past its deadline. */
+    sla: {
+      visitAlertedAt: { type: Date, default: null },
+      quoteAlertedAt: { type: Date, default: null },
+    },
 
     /** Set once the contractor confirms the contract — see `project.service.js#createProjectFromPackageContract`. */
     projectId: {
@@ -374,6 +505,10 @@ const packageRequestSchema = new mongoose.Schema(
       refundedAt: { type: Date, default: null },
       refundTransactionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Transaction', default: null },
     },
+
+    /** Set when the office cancels the booking. */
+    cancelledAt: { type: Date, default: null },
+    cancelReason: { type: String, default: '', trim: true, maxlength: 300 },
 
     /** Internal only — never returned to the customer. */
     adminNote: { type: String, default: '', trim: true, maxlength: 1000 },

@@ -13,6 +13,7 @@ import { pickAddons } from './amcAddon.service.js';
 import { addMonths, ensureOrder, toCustomerSubscription } from './amcMembership.service.js';
 import { setUpSubscription } from './amcMembershipVisits.service.js';
 import { tell } from './amcMembershipJobs.service.js';
+import { earliestSlot, getInstantConfig, withinOpenHours } from '../utils/instant.js';
 
 /**
  * Booking one catalogue plan (RO repair → Silver). It is stored as the same kind of record
@@ -86,7 +87,10 @@ export const getPlanCheckout = async (planId, type, { lat, lng } = {}) => {
     throw new ValidationError('That service is not available in your area yet');
   }
   const terms = termsFor(plan, type);
+  const instant = type === 'inspection' ? await getInstantConfig() : null;
   return {
+    // The contractor's share is the office's business, not the customer's.
+    instant: instant ? { windowHours: instant.windowHours, charge: instant.charge, slotMinutes: instant.slotMinutes, openTime: instant.openTime, closeTime: instant.closeTime } : null,
     id: String(plan._id),
     type,
     name: `${service.name} · ${terms.name}`,
@@ -101,7 +105,9 @@ export const getPlanCheckout = async (planId, type, { lat, lng } = {}) => {
   };
 };
 
-const snapshotOf = ({ plan, service, category }, terms, { contact, site, location }) => ({
+const snapshotOf = ({ plan, service, category }, terms, { contact, site, location, schedule, instant }) => ({
+  schedule: schedule || { mode: '', at: null },
+  instant: instant || { charge: 0, contractorShare: 0 },
   plan: {
     name: `${service.name} · ${terms.name}`,
     tier: plan.tier,
@@ -148,7 +154,19 @@ export const bookPlan = async (customerId, planId, type, dto) => {
     throw new ValidationError('That service is not available at your address yet.');
   }
 
-  const terms = termsFor(found.plan, type);
+  let terms = termsFor(found.plan, type);
+  if (type === 'inspection' && dto.schedule) {
+    const config = await getInstantConfig();
+    if (dto.schedule.mode === 'instant') {
+      dto.schedule = { ...dto.schedule, windowHours: config.windowHours };
+      dto.instant = { charge: config.charge, contractorShare: config.contractorShare };
+      terms = { ...terms, price: round2(terms.price + config.charge), payNow: round2(terms.payNow + config.charge) };
+    } else if (dto.schedule.at < earliestSlot(config.windowHours)) {
+      throw new ValidationError(`Slots start ${config.windowHours} hours from now. To be visited sooner, choose Instant.`);
+    } else if (!withinOpenHours(dto.schedule.at, config)) {
+      throw new ValidationError('That time is outside our visiting hours. Choose another slot.');
+    }
+  }
   const free = terms.payNow <= 0;
   if (!free && !isRazorpayConfigured()) {
     throw new ValidationError('Online payment is not available right now. Please try again later.');
@@ -203,7 +221,8 @@ export const sendQuote = async (subscriptionId, { price, addons, deductFee = fal
   if (doc.quote?.status === 'accepted') throw new ValidationError('The customer has already paid for this price');
 
   const extras = round2(items.reduce((n, a) => n + a.price * a.qty, 0));
-  const feeDiscount = deductFee ? round2(doc.payment.amount || 0) : 0;
+  // Only the inspection fee can be given back; the instant charge paid for the speed.
+  const feeDiscount = deductFee ? Math.max(0, round2((doc.payment.amount || 0) - (doc.instant?.charge || 0))) : 0;
   const amount = round2(coverPrice + extras - feeDiscount);
   if (!(amount >= 1)) throw new ValidationError('The total has to be at least ₹1');
 

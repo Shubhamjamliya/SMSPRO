@@ -22,6 +22,7 @@ import {
   CN_DIALOG_CONTENT_CLASS,
 } from "../utils/adminTheme";
 
+import SelectBox from "../components/SelectBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 const EMPTY = {
@@ -295,14 +296,17 @@ export default function BudgetServices() {
       />
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-2xl`}>
+        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-2xl lg:max-w-5xl lg:!max-h-[min(90dvh,820px)]`}>
           <DialogHeader className="shrink-0 border-b border-gray-100 px-4 py-3.5 pr-12 text-left sm:px-5">
             <DialogTitle className="text-base">
               {editing ? "Edit service" : "Add budget friendly service"}
             </DialogTitle>
           </DialogHeader>
 
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 lg:flex lg:overflow-hidden">
+            {/* Two columns on a wide screen, each scrolling on its own: what it is and what it costs on the left, what it includes and how it is shown on the right. */}
+            <div className="grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:gap-x-6">
+            <div className="space-y-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
                 label={
@@ -324,7 +328,6 @@ export default function BudgetServices() {
                 disabled={saving}
               />
             </div>
-
             <div className="grid gap-3 sm:grid-cols-3">
               <Input
                 label="Starting price (₹)"
@@ -353,7 +356,6 @@ export default function BudgetServices() {
                 disabled={saving}
               />
             </div>
-
             <Input
               label="Site visiting fee (₹)"
               type="number"
@@ -384,7 +386,8 @@ export default function BudgetServices() {
                 disabled={saving}
               />
             </label>
-
+            </div>
+            <div className="space-y-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
             <ChipListEditor
               label="What's included"
               helperText="Each line becomes a tick on the card. Press Enter to add."
@@ -393,11 +396,10 @@ export default function BudgetServices() {
               onChange={(next) => setField("features", next)}
               disabled={saving}
             />
-
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">Status</span>
-                <select
+                <SelectBox
                   className={CN_ADMIN_SELECT_CLASS}
                   value={form.status}
                   onChange={(e) => setField("status", e.target.value)}
@@ -405,7 +407,7 @@ export default function BudgetServices() {
                 >
                   <option value="active">Active — shown in the app</option>
                   <option value="inactive">Inactive — hidden</option>
-                </select>
+                </SelectBox>
               </label>
               <Input
                 label="Display order"
@@ -416,7 +418,6 @@ export default function BudgetServices() {
                 disabled={saving}
               />
             </div>
-
             <MediaUploadField
               label="Image"
               helperText="Optional — shown on the card"
@@ -426,6 +427,8 @@ export default function BudgetServices() {
               accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
               disabled={saving}
             />
+            </div>
+            </div>
           </div>
 
           <DialogFooter className="shrink-0 gap-2 border-t border-gray-100 px-4 py-3 sm:px-5">

@@ -137,7 +137,6 @@ const SERVICE_HOME_PATHS = new Set([
   "/porter",
   "/taxi",
   "/services",
-  "/construction",
   "/amc",
   "/security",
   "/amc",

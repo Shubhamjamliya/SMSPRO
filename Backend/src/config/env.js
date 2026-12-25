@@ -163,6 +163,10 @@ export const config = {
     razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET,
     razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET, // ✅ NEW
 
+    // Agora (construction video calls). The certificate stays on the server; it signs call tokens.
+    agoraAppId: process.env.AGORA_APP_ID,
+    agoraAppCertificate: process.env.AGORA_APP_CERTIFICATE,
+
     // Email (SMTP) – for admin forgot password OTP etc.
     emailHost: process.env.EMAIL_HOST,
     emailPort: Number(process.env.EMAIL_PORT) || 587,

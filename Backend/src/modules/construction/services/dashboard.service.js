@@ -8,6 +8,7 @@ import { CashPaymentRequest } from '../models/cashPaymentRequest.model.js';
 import { PackageRequest } from '../models/packageRequest.model.js';
 import { MaterialRequest } from '../models/materialRequest.model.js';
 import { getSettings } from './settings.service.js';
+import { countOverdue } from './sla.service.js';
 
 /**
  * BRD A1 — the operations dashboard.
@@ -72,6 +73,10 @@ async function buildAttentionQueue(settings, packages, extras) {
     ConstructionProject.countDocuments({ status: 'on_hold', ...alive }),
   ]);
 
+  const overdue = await countOverdue();
+  const withContractor = await PackageRequest.countDocuments({
+    status: { $ne: 'lost' }, 'contract.status': 'pending_contractor',
+  });
   const frozenMoney = round2(liveDisputes.reduce((s, d) => s + (d.frozenAmount || 0), 0));
 
   const seg = (key) => packages.segments[key];
@@ -97,6 +102,38 @@ async function buildAttentionQueue(settings, packages, extras) {
       severity: 'critical',
       detail: `Submitted more than ${staleApprovalDays} days ago — the contractor is unpaid`,
       link: '/admin/construction/projects',
+    },
+    {
+      key: 'overdue_payouts',
+      label: 'Contractor payouts overdue',
+      count: overdue.payouts,
+      severity: 'critical',
+      detail: `Stage approved more than ${overdue.hours.payoutWithinHours} hours ago`,
+      link: '/admin/construction/payments/contractor',
+    },
+    {
+      key: 'overdue_quotes',
+      label: 'Quotations overdue',
+      count: overdue.quotes,
+      severity: 'critical',
+      detail: `Site report received more than ${overdue.hours.quoteWithinHours} hours ago`,
+      link: '/admin/construction/end-to-end/residential/quotations',
+    },
+    {
+      key: 'overdue_visits',
+      label: 'Site visits overdue',
+      count: overdue.visits,
+      severity: 'high',
+      detail: `Accepted more than ${overdue.hours.visitWithinHours} hours ago, no report yet`,
+      link: '/admin/construction/end-to-end/residential/requests',
+    },
+    {
+      key: 'quotes_with_contractor',
+      label: 'Quotations waiting for the contractor',
+      count: withContractor,
+      severity: 'medium',
+      detail: 'The customer sees them once the contractor confirms',
+      link: '/admin/construction/end-to-end/residential/quotations',
     },
     // The site visit flow: paid bookings and finished reports are customers waiting on the office.
     ...SEGMENTS.map((key) => ({
@@ -341,6 +378,7 @@ export const getDashboard = async ({ days = 30 } = {}) => {
           agreed: { $sum: '$agreedValue' },
           funded: { $sum: '$fundedAmount' },
           released: { $sum: '$releasedAmount' },
+          commission: { $sum: '$commission.collectedAmount' },
           refunded: { $sum: '$refundedAmount' },
         },
       },
@@ -375,12 +413,18 @@ export const getDashboard = async ({ days = 30 } = {}) => {
     ]),
   ]);
 
-  const m = money[0] || { agreed: 0, funded: 0, released: 0, refunded: 0 };
+  const m = money[0] || { agreed: 0, funded: 0, released: 0, refunded: 0, commission: 0 };
   const projects = countBy(projectStatus);
   const contractors = countBy(contractorCounts);
   const suspendedCount = await ContractorProfile.countDocuments({
     status: 'approved', isActive: false, ...alive,
   });
+  // "Approved" includes suspended contractors (suspension is a flag, not a status), so what can
+  // actually take work is approved AND not suspended; "online" is the ones who are also available.
+  const [activeCount, onlineCount] = await Promise.all([
+    ContractorProfile.countDocuments({ status: 'approved', isActive: { $ne: false }, ...alive }),
+    ContractorProfile.countDocuments({ status: 'approved', isActive: { $ne: false }, isOnline: { $ne: false }, ...alive }),
+  ]);
 
   // Fill in contractor names for the leaderboard.
   const contractorIds = topContractors.map((t) => t._id).filter(Boolean);
@@ -407,6 +451,8 @@ export const getDashboard = async ({ days = 30 } = {}) => {
       totalFunded: round2(m.funded),
       totalReleased: round2(m.released),
       totalRefunded: round2(m.refunded),
+      /** What the platform has kept from contractors so far: the platform's actual revenue. */
+      commissionEarned: round2(m.commission),
       /** What the platform is holding right now. The number ops watches. */
       currentlyHeld: round2(m.funded - m.released - m.refunded),
     },
@@ -422,6 +468,10 @@ export const getDashboard = async ({ days = 30 } = {}) => {
       onboarding: contractors.onboarding || 0,
       rejected: contractors.rejected || 0,
       suspended: suspendedCount,
+      // Approved and not suspended: the ones who can receive bookings.
+      active: activeCount,
+      // Of those, the ones whose availability switch is on.
+      online: onlineCount,
     },
 
     /** Residential and commercial site visits, from booking to an accepted quotation. */

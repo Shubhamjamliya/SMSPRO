@@ -10,6 +10,7 @@ import FormActions from "@/shared/components/admin/FormActions";
 import { fieldOpsApi } from "../../services/fieldOpsApi";
 import ZoneMapEditor from "../../components/ZoneMapEditor";
 
+import SelectBox from "../../components/SelectBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 /** A tick-list of categories. Both modules' lists are shown, because a zone covers both. */
@@ -292,10 +293,10 @@ export default function ZoneForm({ moduleKey = "construction" }) {
       <FormSection title="Visibility">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Status" helperText="An inactive zone stops matching customers and contractors.">
-            <select className={formInputClass} value={form.status} onChange={(e) => set("status", e.target.value)}>
+            <SelectBox className={formInputClass} value={form.status} onChange={(e) => set("status", e.target.value)}>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
-            </select>
+            </SelectBox>
           </FormField>
           <FormField label="Display order" helperText="Lower numbers win when two zones overlap.">
             <input

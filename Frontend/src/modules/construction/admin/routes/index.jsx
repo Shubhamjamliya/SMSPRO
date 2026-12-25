@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Loader from "@/modules/Food/components/Loader";
 
 const Categories = React.lazy(() => import("../pages/Categories"));
+const Brands = React.lazy(() => import("../pages/Brands"));
 const Services = React.lazy(() => import("../pages/Services"));
 const Settings = React.lazy(() => import("../pages/Settings"));
 const Contractors = React.lazy(() => import("../pages/Contractors"));
@@ -20,8 +21,12 @@ const ActivityLog = React.lazy(() => import("../pages/ActivityLog"));
 const Packages = React.lazy(() => import("../pages/Packages"));
 const Banners = React.lazy(() => import("../pages/Banners"));
 const PackageRequests = React.lazy(() => import("../pages/PackageRequests"));
+const AllBookings = React.lazy(() => import("../pages/AllBookings"));
+const BookingDetail = React.lazy(() => import("../pages/BookingDetail"));
 const PackageQuotations = React.lazy(() => import("../pages/PackageQuotations"));
+const PackageQuotationDetail = React.lazy(() => import("../pages/PackageQuotationDetail"));
 const BudgetServices = React.lazy(() => import("../pages/BudgetServices"));
+const QuotationSetup = React.lazy(() => import("../pages/QuotationSetup"));
 const Materials = React.lazy(() => import("../pages/Materials"));
 const MaterialRequests = React.lazy(() => import("../pages/MaterialRequests"));
 
@@ -74,14 +79,29 @@ function ConstructionAdminRoutesInner() {
         path="end-to-end/commercial/quotations"
         element={<PackageQuotations key="commercial" segment="commercial" />}
       />
+      <Route
+        path="end-to-end/residential/quotations/:id"
+        element={<PackageQuotationDetail key="residential" segment="residential" />}
+      />
+      <Route
+        path="end-to-end/commercial/quotations/:id"
+        element={<PackageQuotationDetail key="commercial" segment="commercial" />}
+      />
+      <Route
+        path="budget-friendly/quotations/:id"
+        element={<PackageQuotationDetail key="budget" segment="budget_service" />}
+      />
       <Route path="projects" element={<Projects />} />
       <Route path="projects/:id" element={<ProjectDetail />} />
       <Route path="disputes" element={<Disputes />} />
       <Route path="disputes/:disputeId" element={<DisputeDetail />} />
       <Route path="dashboard" element={<Dashboard />} />
+      <Route path="all-bookings" element={<AllBookings />} />
+      <Route path="all-bookings/:kind/:id" element={<BookingDetail />} />
       <Route path="payments" element={<Navigate to="/admin/construction/payments/contractor" replace />} />
       <Route path="payments/user" element={<PaymentControl key="user" section="user" />} />
       <Route path="payments/commission" element={<ContractorCommission />} />
+      <Route path="quotation-setup" element={<QuotationSetup />} />
       <Route path="dev-settings" element={<DevSettings />} />
       <Route path="payments/contractor" element={<PaymentControl key="contractor" section="contractor" />} />
       <Route path="reports" element={<Reports />} />
@@ -119,6 +139,7 @@ function ConstructionAdminRoutesInner() {
         element={<Navigate to="/admin/construction/budget-friendly/requests" replace />}
       />
       <Route path="materials" element={<Materials />} />
+      <Route path="brands" element={<Brands />} />
       <Route path="material-requests" element={<MaterialRequests />} />
       {/* Field operations. `new` before `:id` so it is never read as an id. */}
       <Route path="zones" element={<Zones moduleKey="construction" />} />

@@ -26,6 +26,7 @@ import {
   CN_DIALOG_CONTENT_CLASS,
 } from "../utils/adminTheme";
 
+import SelectBox from "../components/SelectBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 const SEGMENTS = {
@@ -381,14 +382,17 @@ export default function Packages({ segment }) {
       />
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-2xl`}>
+        <DialogContent className={`${CN_DIALOG_CONTENT_CLASS} max-w-2xl lg:max-w-5xl lg:!max-h-[min(90dvh,820px)]`}>
           <DialogHeader className="shrink-0 border-b border-gray-100 px-4 py-3.5 pr-12 text-left sm:px-5">
             <DialogTitle className="text-base">
               {editing ? "Edit package" : `Add ${config.noun} package`}
             </DialogTitle>
           </DialogHeader>
 
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 lg:flex lg:overflow-hidden">
+            {/* Two columns on a wide screen, each scrolling on its own; one column on a phone. */}
+            <div className="grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:gap-x-6">
+            <div className="space-y-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
                 label={
@@ -459,7 +463,7 @@ export default function Packages({ segment }) {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">Colour</span>
-                <select
+                <SelectBox
                   className={CN_ADMIN_SELECT_CLASS}
                   value={form.theme}
                   onChange={(e) => setField("theme", e.target.value)}
@@ -470,11 +474,11 @@ export default function Packages({ segment }) {
                       {option.label}
                     </option>
                   ))}
-                </select>
+                </SelectBox>
               </label>
               <label className="block text-sm">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">Icon</span>
-                <select
+                <SelectBox
                   className={CN_ADMIN_SELECT_CLASS}
                   value={form.icon}
                   onChange={(e) => setField("icon", e.target.value)}
@@ -485,10 +489,12 @@ export default function Packages({ segment }) {
                       {label}
                     </option>
                   ))}
-                </select>
+                </SelectBox>
               </label>
             </div>
 
+            </div>
+            <div className="space-y-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
             {isResidential ? (
               <>
                 <ChipListEditor
@@ -531,7 +537,7 @@ export default function Packages({ segment }) {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">Status</span>
-                <select
+                <SelectBox
                   className={CN_ADMIN_SELECT_CLASS}
                   value={form.status}
                   onChange={(e) => setField("status", e.target.value)}
@@ -539,7 +545,7 @@ export default function Packages({ segment }) {
                 >
                   <option value="active">Active — shown in the app</option>
                   <option value="inactive">Inactive — hidden</option>
-                </select>
+                </SelectBox>
               </label>
               <Input
                 label="Display order"
@@ -549,6 +555,8 @@ export default function Packages({ segment }) {
                 onChange={(e) => setField("displayOrder", e.target.value)}
                 disabled={saving}
               />
+            </div>
+            </div>
             </div>
           </div>
 

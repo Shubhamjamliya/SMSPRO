@@ -4,7 +4,7 @@ import { extractPerformer } from '../../../core/utils/performer.js';
 import { releaseHold, getHoldById } from '../../../core/wallet/hold.service.js';
 import { ConstructionProject } from '../models/constructionProject.model.js';
 import { ProjectStage } from '../models/projectStage.model.js';
-import { notifyAdmins } from './notify.service.js';
+import { notifyAdmins, tellCustomer } from './notify.service.js';
 import { ContractorProfile } from '../models/contractorProfile.model.js';
 import { touchProject, round2, reconcileProjectMoney } from './project.service.js';
 import { recordLedgerEntry } from './paymentLedger.service.js';
@@ -197,6 +197,13 @@ export const releaseRetention = async (projectId, { reqUser = null, force = fals
   });
 
   if (retentionPaidOut > 0) {
+    tellCustomer(project, {
+      source: 'PAYMENT_RELEASED',
+      title: 'Retention released',
+      message: `The defect period for ${project.projectNumber} is over. `
+        + `The ₹${retentionPaidOut.toLocaleString('en-IN')} held back has been released to your contractor and the project is closed.`,
+      metadata: { amount: retentionPaidOut },
+    });
     notifyAdmins({
       source: 'PAYMENT_RELEASED',
       title: 'Retention payout due',

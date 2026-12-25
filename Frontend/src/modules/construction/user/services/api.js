@@ -32,9 +32,19 @@ const constructionApi = {
     unwrap(await axiosInstance.get('/construction/package-requests'))?.requests || [],
   getMySiteVisit: async (id) =>
     unwrap(await axiosInstance.get(`/construction/package-requests/${id}`))?.request,
+  /** The quotation as a PDF (a Blob). */
+  downloadSiteVisitQuotation: async (id) =>
+    (await axiosInstance.get(`/construction/package-requests/${id}/quotation.pdf`, { responseType: 'blob' })).data,
   /** A fresh visit OTP — for when it was lost or the contractor used up their attempts. */
   regenerateVisitOtp: async (id) =>
     unwrap(await axiosInstance.post(`/construction/package-requests/${id}/visit-otp`))?.request,
+  // Video call to the contractor who is visiting the site.
+  startVideoCall: async (id) =>
+    unwrap(await axiosInstance.post(`/construction/package-requests/${id}/video-call`)),
+  getVideoCall: async (id, callId) =>
+    unwrap(await axiosInstance.get(`/construction/package-requests/${id}/video-call/${callId}`)),
+  endVideoCall: async (id, callId) =>
+    unwrap(await axiosInstance.post(`/construction/package-requests/${id}/video-call/${callId}/end`)),
   acceptSiteVisitContract: async (id, note = '') =>
     unwrap(await axiosInstance.post(`/construction/package-requests/${id}/contract/accept`, { note }))?.request,
   declineSiteVisitContract: async (id, note = '') =>
@@ -103,6 +113,8 @@ const constructionApi = {
   getProject: async (id) => unwrap(await axiosInstance.get(`/construction/projects/${id}`)),
   /** The payment schedule: what is held, what is paid, what is still to come. */
   getProjectMoney: async (id) => unwrap(await axiosInstance.get(`/construction/projects/${id}/money`)),
+  /** This week's progress: stages, photos, money and what is next. */
+  getProjectWeekly: async (id) => unwrap(await axiosInstance.get(`/construction/projects/${id}/weekly`)),
   /** Every payment on this project, online or cash — the same record the office sees. */
   getProjectLedger: async (id) =>
     unwrap(await axiosInstance.get(`/construction/projects/${id}/ledger`))?.entries || [],

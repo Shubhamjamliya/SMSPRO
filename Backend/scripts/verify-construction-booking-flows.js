@@ -250,6 +250,10 @@ try {
     assert.strictEqual(beforeAssign.offers.length, 0);
 
     const assigned = await assignContractor(commId, String(targetContractor._id), adminActor);
+    // Assigning sends the contractor the request; it is theirs once they accept.
+    await assignContractor(commId, String(targetContractor._id), adminActor);
+    await acceptOffer(String(targetContractor._id), commId);
+    const assigned = await PackageRequest.findById(commId).lean();
     assert.strictEqual(String(assigned.assignedContractorId), String(targetContractor._id));
     assert.strictEqual(assigned.visit.stage, 'assigned');
   });
@@ -354,12 +358,19 @@ try {
 
     const custAccepted = await acceptContract(tempUserId, freeReqId, {});
     assert.strictEqual(custAccepted.contract.status, 'accepted');
-
     const confirmed = await confirmContractByContractor(String(targetContractor._id), freeReqId);
     projectId = confirmed.project._id;
+    // The customer sees nothing until the contractor has agreed to the quotation.
+    const beforeConfirm = await getCustomerRequest(tempUserId, freeReqId);
+    await assert.rejects(() => acceptContract(tempUserId, freeReqId, {}), /no contract/i);
+
+    await confirmContractByContractor(String(targetContractor._id), freeReqId);
+    const custAccepted = await acceptContract(tempUserId, freeReqId, {});
+    assert.strictEqual(custAccepted.contract.status, 'accepted');
+    assert.ok(custAccepted.project, 'Expected the project to be created on acceptance');
+    projectId = new mongoose.Types.ObjectId(custAccepted.project.id);
     createdProjectIds.push(projectId);
 
-    const stages = await ProjectStage.find({ projectId }).sort({ sequence: 1 }).lean();
     assert.strictEqual(stages.length, 2);
     assert.strictEqual(stages[0].name, 'Advance');
     assert.strictEqual(stages[0].amount, 500000, 'Advance amount must preserve exact ₹5,00,000');

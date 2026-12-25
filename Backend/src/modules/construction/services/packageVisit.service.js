@@ -1,4 +1,5 @@
 import { getRoadRoute } from '../../../core/location/location.service.js';
+import { diffQuotes } from '../utils/quoteChanges.js';
 import { pinOfRequest } from '../utils/location.js';
 import crypto from 'node:crypto';
 import { ValidationError } from '../../../core/auth/errors.js';
@@ -9,6 +10,8 @@ import { ContractorProfile } from '../models/contractorProfile.model.js';
 import { PackageRequest, MAX_OTP_ATTEMPTS } from '../models/packageRequest.model.js';
 import { ConstructionProject } from '../models/constructionProject.model.js';
 import { notify, notifyAdmins } from './notify.service.js';
+import { getSettings } from './settings.service.js';
+import { buildItemisedQuotation, getQuotationSettings, listQuoteItems } from './quotation.service.js';
 import {
   adminRequestsLink,
   customerVisitLink,
@@ -16,6 +19,7 @@ import {
   customerProjectLink,
 } from '../utils/packageLinks.js';
 import { toContractorView, isCancelled, getAcceptanceFeeConfig } from './packageDispatch.service.js';
+import { customerVideoView } from './videoCall.service.js';
 import { creditWallet, debitWallet } from '../../../core/payments/wallet.service.js';
 import { toCustomerQuote } from '../../amc/services/amcQuote.view.js';
 import { createVisitSchedule, listVisitsForRequest, planVisitDates } from '../../amc/services/amcVisit.service.js';
@@ -115,6 +119,14 @@ const contractorDetailView = (request, contractorId, prospectiveFee = 0) => {
         price: request.contract.price,
         advanceAmount: request.contract.advanceAmount || 0,
         durationDays: request.contract.durationDays ?? null,
+        revision: request.contract.revision,
+        scope: request.contract.scope || '',
+        inclusions: request.contract.inclusions || [],
+        exclusions: request.contract.exclusions || [],
+        terms: request.contract.terms || '',
+        lineItems: (request.contract.lineItems || []).map(({ outOfBand, itemId, ...line }) => line),
+        stages: request.contract.stages || [],
+        changes: request.contract.changesFromPrevious || null,
         sentAt: request.contract.sentAt,
         validUntil: request.contract.validUntil || null,
         respondedAt: request.contract.respondedAt,
@@ -137,7 +149,35 @@ export const getContractorRequestDetail = async (contractorId, requestId) => {
   const mine = request?.offers?.find((o) => String(o.contractorId) === String(contractorId));
   if (!request || !mine) throw new ValidationError('This request is not available to you');
   const { amount: prospectiveFee } = await getAcceptanceFeeConfig();
-  return contractorDetailView(request, contractorId, prospectiveFee);
+  const settings = await getSettings();
+  return {
+    ...contractorDetailView(request, contractorId, prospectiveFee),
+    // The admin-set quick-pick choices for the report form.
+    reportOptions: {
+      siteConditions: settings.siteReport?.siteConditionOptions || [],
+      durations: settings.siteReport?.durationOptions || [],
+    },
+  };
+};
+
+/**
+ * The rate card items a contractor may pick from when listing site materials: whatever the admin
+ * keeps active on the rate card for this kind of project, as material or composite items. The rate is never sent:
+ * the contractor names what is needed, the office prices it.
+ */
+export const getContractorMaterialOptions = async (contractorId, requestId) => {
+  const request = await PackageRequest.findById(requestId).select('offers package.segment').lean();
+  const mine = request?.offers?.find((o) => String(o.contractorId) === String(contractorId));
+  if (!request || !mine) throw new ValidationError('This request is not available to you');
+  const items = await listQuoteItems({ status: 'active', segment: request.package?.segment || undefined });
+  // Labour and "other" lines are the office's to add when quoting; a site visit lists materials.
+  return items.filter((i) => ['material', 'composite'].includes(i.costType)).map((i) => ({
+    id: String(i._id),
+    name: i.name,
+    group: i.group,
+    specification: i.specification || '',
+    unit: i.unit || '',
+  }));
 };
 
 /**
@@ -383,15 +423,30 @@ export const saveVisitReport = async (contractorId, requestId, { report, submit 
 // ---------- Customer ----------
 
 const contractView = (contract) => (
-  contract?.status && contract.status !== 'none'
+  contract?.status && !['none', 'pending_contractor'].includes(contract.status)
     ? {
       status: contract.status,
       number: contract.number,
       revision: contract.revision,
       price: contract.price,
+      mode: contract.lineItems?.length ? 'itemised' : 'lump_sum',
+      // The breakdown behind the price. `outOfBand` is the office's own guard rail, so it is left out.
+      lineItems: (contract.lineItems || []).map(({ outOfBand, itemId, ...line }) => line),
+      subtotal: contract.subtotal ?? null,
+      costSummary: contract.costSummary || null,
+      discountPercent: contract.discountPercent || 0,
+      discountAmount: contract.discountAmount || 0,
+      contingencyPercent: contract.contingencyPercent || 0,
+      contingencyAmount: contract.contingencyAmount || 0,
+      gstPercent: contract.gstPercent || 0,
+      gstAmount: contract.gstAmount || 0,
+      stages: contract.stages || [],
+      changes: contract.changesFromPrevious || null,
       advanceAmount: contract.advanceAmount || 0,
       durationDays: contract.durationDays,
       scope: contract.scope || '',
+      inclusions: contract.inclusions || [],
+      exclusions: contract.exclusions || [],
       terms: contract.terms || '',
       sentAt: contract.sentAt,
       validUntil: contract.validUntil,
@@ -422,6 +477,14 @@ const publicReport = (r) => ({
   estimatedDurationDays: r.estimatedDurationDays ?? null,
   observations: r.observations || '',
   photos: r.photos || [],
+  // What was listed, never the rate card id behind it.
+  materials: (r.materials || []).map((m) => ({
+    description: m.description,
+    unit: m.unit || '',
+    quantity: m.quantity,
+    notes: m.notes || '',
+    floor: m.floor || '',
+  })),
   submittedAt: r.submittedAt || null,
 });
 
@@ -486,6 +549,14 @@ const toCustomerDetail = async (doc) => {
       }
       : null,
     contract: contractView(doc.contract),
+    videoCall: customerVideoView(doc, stage),
+    cancellation: doc.status === 'lost' || doc.payment?.status === 'refunded'
+      ? {
+        reason: doc.cancelReason || doc.payment?.refundNote || '',
+        at: doc.cancelledAt || doc.payment?.refundedAt || null,
+        refunded: doc.payment?.status === 'refunded' ? doc.payment.amount || 0 : 0,
+      }
+      : null,
     project: project
       ? {
         id: String(project._id),
@@ -544,8 +615,55 @@ export const regenerateOtp = async (customerId, requestId) => {
 
 // ---------- Office: the contract ----------
 
+/** What an earlier revision said, kept so a revised quotation never erases the one it replaced. */
+const revisionSnapshot = (contract) => ({
+  number: contract.number,
+  revision: contract.revision,
+  mode: contract.lineItems?.length ? 'itemised' : 'lump_sum',
+  price: contract.price,
+  subtotal: contract.subtotal ?? null,
+  sentAt: contract.sentAt || null,
+  respondedAt: contract.respondedAt || null,
+  status: contract.status,
+  responseNote: contract.responseNote || '',
+  lineItems: contract.lineItems || [],
+  stages: contract.stages || [],
+  scope: contract.scope || '',
+  terms: contract.terms || '',
+  advanceAmount: contract.advanceAmount ?? null,
+  durationDays: contract.durationDays ?? null,
+  discountPercent: contract.discountPercent ?? null,
+  contingencyPercent: contract.contingencyPercent ?? null,
+  gstPercent: contract.gstPercent ?? null,
+  inclusions: contract.inclusions || [],
+  exclusions: contract.exclusions || [],
+});
+
+/** The customer's "your quotation is ready" notice, saying how it moved if they saw an earlier one. */
+const tellContractReady = (request) => {
+  const { contract } = request;
+  const inr = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
+  const previous = request.package?.segment === 'amc' ? null : contract.history?.[contract.history.length - 1];
+  const change = previous ? Math.round((contract.price - (Number(previous.price) || 0)) * 100) / 100 : 0;
+  let changeText = '';
+  if (previous) {
+    changeText = change === 0
+      ? 'The total is unchanged. '
+      : `The total ${change > 0 ? 'went up' : 'came down'} by ${inr(Math.abs(change))}. `;
+  }
+  tell({
+    ownerType: 'USER',
+    ownerId: String(request.customerId),
+    title: previous ? 'Your revised contract is ready' : 'Your contract is ready',
+    message: `${request.package?.name || 'Package'} — ${inr(contract.price)}. ${changeText}`
+      + 'Review the price and terms and accept to go ahead.',
+    link: customerQuoteLink(request, request._id),
+    metadata: { packageRequestId: String(request._id), stage: 'contract_sent' },
+  });
+};
+
 export const sendContract = async (requestId, data, reqUser = null) => {
-  const request = await PackageRequest.findById(requestId).select('visit contract package site customerId assignedContractorId').lean();
+  const request = await PackageRequest.findById(requestId).select('visit contract package site status customerId assignedContractorId').lean();
   if (!request) throw new ValidationError('Request not found');
   if (stageOf(request) !== 'report_submitted' || !request.assignedContractorId) {
     throw new ValidationError('A contract can only be sent once the contractor has submitted the site visit report');
@@ -557,8 +675,54 @@ export const sendContract = async (requestId, data, reqUser = null) => {
   const now = new Date();
   const revision = (request.contract?.revision || 0) + 1;
   const number = `CON-${String(requestId).slice(-6).toUpperCase()}${revision > 1 ? `-R${revision}` : ''}`;
-  const validUntil = new Date(now.getTime() + data.validDays * 24 * 60 * 60 * 1000);
+  const validDays = data.validDays ?? (await getQuotationSettings()).defaultValidDays;
+  const validUntil = new Date(now.getTime() + validDays * 24 * 60 * 60 * 1000);
   const performer = extractPerformer(reqUser);
+
+  // ITEMISED: every figure is computed server-side from quantity x rate. LUMP SUM: the office's one number.
+  const itemised = data.lineItems?.length > 0
+    ? await buildItemisedQuotation(data, request.package?.segment || '')
+    : null;
+  const priced = itemised
+    ? {
+      mode: 'itemised',
+      price: itemised.total,
+      lineItems: itemised.lineItems,
+      subtotal: itemised.subtotal,
+      costSummary: itemised.costSummary,
+      discountPercent: itemised.discountPercent,
+      discountAmount: itemised.discountAmount,
+      contingencyPercent: itemised.contingencyPercent,
+      contingencyAmount: itemised.contingencyAmount,
+      gstPercent: itemised.gstPercent,
+      gstAmount: itemised.gstAmount,
+      stages: itemised.stages,
+      advanceAmount: itemised.advanceAmount,
+    }
+    : {
+      mode: 'lump_sum',
+      price: data.price,
+      lineItems: [],
+      subtotal: null,
+      costSummary: null,
+      discountPercent: 0,
+      discountAmount: 0,
+      contingencyPercent: 0,
+      contingencyAmount: 0,
+      gstPercent: 0,
+      gstAmount: 0,
+      stages: [],
+      advanceAmount: data.advanceAmount,
+    };
+
+  // AMC has its own quote approval, so its contract goes straight to the customer. Everything
+  // else is agreed by the contractor first.
+  const needsContractor = request.package?.segment !== 'amc';
+
+  // Only what the customer has actually seen is history; an unagreed draft is simply replaced.
+  const previous = request.contract?.status && !['none', 'pending_contractor'].includes(request.contract.status)
+    ? [...(request.contract.history || []), revisionSnapshot(request.contract)]
+    : (request.contract?.history || []);
 
   // Not accepted yet, checked again in the write so a customer accepting this very moment wins.
   const updated = await PackageRequest.findOneAndUpdate(
@@ -566,20 +730,35 @@ export const sendContract = async (requestId, data, reqUser = null) => {
     {
       $set: {
         contract: {
-          status: 'sent',
+          status: needsContractor ? 'pending_contractor' : 'sent',
           number,
           revision,
-          price: data.price,
-          advanceAmount: data.advanceAmount,
+          ...priced,
+          history: previous,
+          changesFromPrevious: needsContractor
+            ? diffQuotes(previous[previous.length - 1], {
+              ...priced,
+              durationDays: data.durationDays,
+              scope: data.scope,
+              terms: data.terms,
+              inclusions: data.inclusions,
+              exclusions: data.exclusions,
+            })
+            : null,
           durationDays: data.durationDays,
           scope: data.scope,
+          inclusions: data.inclusions || [],
+          exclusions: data.exclusions || [],
           terms: data.terms,
           sentAt: now,
           validUntil,
           respondedAt: null,
           responseNote: '',
+          contractorConfirmation: needsContractor
+            ? { status: 'pending', respondedAt: null, declineNote: '' }
+            : null,
         },
-        status: 'quoted',
+        ...(needsContractor ? {} : { status: 'quoted' }),
         updatedBy: performer,
       },
     },
@@ -587,25 +766,41 @@ export const sendContract = async (requestId, data, reqUser = null) => {
   ).lean();
   if (!updated) throw new ValidationError('The customer has already accepted a contract for this request');
 
-  tell({
-    ownerType: 'USER',
-    ownerId: String(request.customerId),
-    title: 'Your contract is ready',
-    message: `${updated.package?.name || 'Package'} — ₹${Number(data.price).toLocaleString('en-IN')}. Review the price and terms and accept to go ahead.`,
-    link: customerQuoteLink(updated, requestId),
-    metadata: { packageRequestId: String(requestId), stage: 'contract_sent' },
-  });
-  tell({
-    ownerType: 'CONTRACTOR',
-    ownerId: String(request.assignedContractorId),
-    title: 'Contract sent to the customer',
-    message: `The office has sent ${number} for the ${updated.site?.city} site. You will be told when they respond.`,
-    link: contractorLink(requestId),
-    metadata: { packageRequestId: String(requestId) },
-  });
+  if (needsContractor) {
+    tell({
+      ownerType: 'CONTRACTOR',
+      ownerId: String(request.assignedContractorId),
+      title: 'Check the quotation and confirm',
+      message: `${number} for the ${updated.site?.city} site — ₹${Number(priced.price).toLocaleString('en-IN')}. `
+        + 'The customer sees it once you confirm you can do the work at this price.',
+      link: contractorLink(requestId),
+      metadata: { packageRequestId: String(requestId) },
+    });
+    // The quotation they were looking at has just been withdrawn.
+    if (request.contract?.status === 'sent') {
+      tell({
+        ownerType: 'USER',
+        ownerId: String(request.customerId),
+        title: 'Your quotation is being updated',
+        message: 'Our team is revising your quotation. You will be told when the new one is ready.',
+        link: customerVisitLink(updated, requestId),
+        metadata: { packageRequestId: String(requestId) },
+      });
+    }
+  } else {
+    tellContractReady(updated);
+    tell({
+      ownerType: 'CONTRACTOR',
+      ownerId: String(request.assignedContractorId),
+      title: 'Contract sent to the customer',
+      message: `The office has sent ${number} for the ${updated.site?.city} site. You will be told when they respond.`,
+      link: contractorLink(requestId),
+      metadata: { packageRequestId: String(requestId) },
+    });
+  }
   await audit('package_request.contract_sent', {
     entityId: requestId,
-    after: { number, price: data.price, revision },
+    after: { number, price: priced.price, revision, mode: priced.mode, lines: priced.lineItems.length },
     performedBy: performer,
   });
   return updated;
@@ -615,11 +810,16 @@ export const sendContract = async (requestId, data, reqUser = null) => {
 
 const respond = async (customerId, requestId, accept, { note = '' } = {}) => {
   const now = new Date();
+  // The contractor agreed before the customer saw it, unless this quotation predates that step.
+  const current = await PackageRequest.findOne({ _id: requestId, customerId }).select('contract').lean();
+  const preAgreed = current?.contract?.contractorConfirmation?.status === 'accepted';
   const updated = await PackageRequest.findOneAndUpdate(
     {
       _id: requestId,
       customerId,
       'contract.status': 'sent',
+      // Exactly the revision that was read, so `preAgreed` still describes it.
+      'contract.revision': current?.contract?.revision,
       // An offer that lapsed can no longer be accepted; the office has to send it again.
       ...(accept ? { 'contract.validUntil': { $gt: now } } : {}),
     },
@@ -632,7 +832,9 @@ const respond = async (customerId, requestId, accept, { note = '' } = {}) => {
           status: 'won',
           // The customer saying yes is only half of it — the contractor still has
           // to confirm before work starts and their site-visit fee is refunded.
-          'contract.contractorConfirmation': { status: 'pending', respondedAt: null, declineNote: '' },
+          ...(preAgreed
+            ? {}
+            : { 'contract.contractorConfirmation': { status: 'pending', respondedAt: null, declineNote: '' } }),
         } : {}),
       },
     },
@@ -658,7 +860,7 @@ const respond = async (customerId, requestId, accept, { note = '' } = {}) => {
     source: 'NEW_LEAD',
     title: accept ? 'Contract accepted' : 'Contract declined',
     message: accept
-      ? `${updated.contact?.name} accepted ${updated.contract.number} (${ref}) for ₹${Number(updated.contract.price).toLocaleString('en-IN')}. Waiting for the contractor to confirm.`
+      ? `${updated.contact?.name} accepted ${updated.contract.number} (${ref}) for ₹${Number(updated.contract.price).toLocaleString('en-IN')}.${preAgreed ? '' : ' Waiting for the contractor to confirm.'}`
       : `${updated.contact?.name} declined ${updated.contract.number} (${ref})${note ? `: ${note}` : '.'}`,
     link: segmentPath(updated),
     metadata: { packageRequestId: String(requestId), segment: updated.package?.segment || '' },
@@ -667,10 +869,14 @@ const respond = async (customerId, requestId, accept, { note = '' } = {}) => {
     tell({
       ownerType: 'CONTRACTOR',
       ownerId: String(updated.assignedContractorId),
-      title: accept ? 'Customer accepted — confirm to proceed' : 'The customer declined the contract',
-      message: accept
-        ? `${updated.contract.number} accepted at ₹${Number(updated.contract.price).toLocaleString('en-IN')} for the ${updated.site?.city} site. Confirm it to start work — your site visit fee is refunded once you do.`
-        : `${updated.contract.number} was declined. The office will follow up with the customer.`,
+      title: !accept ? 'The customer declined the contract'
+        : (preAgreed ? 'Customer accepted — the project has started' : 'Customer accepted — confirm to proceed'),
+      message: !accept
+        ? `${updated.contract.number} was declined. The office will follow up with the customer.`
+        : `${updated.contract.number} accepted at ₹${Number(updated.contract.price).toLocaleString('en-IN')} for the ${updated.site?.city} site. `
+          + (preAgreed
+            ? 'You had already confirmed it, so nothing more is needed from you.'
+            : 'Confirm it to start work — your site visit fee is refunded once you do.'),
       link: contractorLink(requestId),
       metadata: { packageRequestId: String(requestId) },
     });
@@ -681,46 +887,32 @@ const respond = async (customerId, requestId, accept, { note = '' } = {}) => {
     performedBy: { userId: customerId, role: 'USER', actionAt: now },
   });
   logger.info(`[construction] contract ${updated.contract.number} ${accept ? 'accepted' : 'declined'}`);
+  if (accept && preAgreed) {
+    // The acceptance is already saved, so a failure here must reach the office, not the customer.
+    try {
+      await startProject(updated, String(updated.assignedContractorId));
+    } catch (error) {
+      logger.error(`[construction] project not created for ${requestId}: ${error.message}`);
+      notifyAdmins({
+        source: 'PROJECT_STATUS',
+        title: 'Project was not created',
+        message: `${updated.contract.number} (${ref}) was accepted but the project could not be created: ${error.message}`,
+        link: segmentPath(updated),
+        metadata: { packageRequestId: String(requestId) },
+      }).catch(() => {});
+    }
+  }
   return getCustomerRequest(customerId, requestId);
 };
 
 export const acceptContract = (customerId, requestId, body) => respond(customerId, requestId, true, body);
 export const declineContract = (customerId, requestId, body) => respond(customerId, requestId, false, body);
 
-// ---------- Contractor: confirm or decline the contract the customer accepted ----------
-
-/**
- * The second half of the handshake — see `respond()` above. Only now, once the
- * contractor genuinely confirms, is the site-visit acceptance fee refunded:
- * a contractor who never confirms (or declines) keeps paying for a visit that
- * did not turn into real, contractor-committed work. Idempotent: confirming
- * twice just returns the same already-refunded state rather than erroring.
- */
-export const confirmContractByContractor = async (contractorId, requestId) => {
-  const now = new Date();
+/** Both sides have committed: refund the contractor's visit fee, create the project, tell the customer. */
+const startProject = async (updated, contractorId) => {
   const { createProjectFromPackageContract } = await import('./project.service.js');
-
-  const existing = await PackageRequest.findOne({ _id: requestId, assignedContractorId: contractorId }).lean();
-  if (!existing) throw new ValidationError('This request is not assigned to you');
-  if (existing.contract?.contractorConfirmation?.status === 'accepted') {
-    const project = await createProjectFromPackageContract(requestId);
-    return { ...contractorDetailView(existing, contractorId), project };
-  }
-  if (existing.contract?.status !== 'accepted') {
-    throw new ValidationError('There is no accepted contract waiting for your confirmation');
-  }
-
-  const updated = await PackageRequest.findOneAndUpdate(
-    { _id: requestId, assignedContractorId: contractorId, 'contract.status': 'accepted' },
-    {
-      $set: {
-        'contract.contractorConfirmation': { status: 'accepted', respondedAt: now, declineNote: '' },
-      },
-    },
-    { new: true },
-  ).lean();
-  if (!updated) throw new ValidationError('There is no accepted contract waiting for your confirmation');
-
+  const requestId = updated._id;
+  const now = new Date();
   const ref = reference(requestId);
 
   // Earned back now that the contractor has genuinely committed. Best effort —
@@ -785,6 +977,92 @@ export const confirmContractByContractor = async (contractorId, requestId) => {
     metadata: { packageRequestId: String(requestId), projectId: project ? String(project._id) : '' },
   }).catch(() => {});
 
+  return project;
+};
+
+// ---------- Contractor: confirm or decline the contract ----------
+
+/**
+ * The contractor's half of the handshake. Normally it comes FIRST: the office's quotation
+ * waits in `pending_contractor` and only reaches the customer once confirmed here. A
+ * contract accepted before that step existed is still confirmed afterwards.
+ *
+ * The site-visit acceptance fee is refunded only when both sides have committed (see
+ * `startProject`). Idempotent: confirming twice returns the same state.
+ */
+export const confirmContractByContractor = async (contractorId, requestId, { revision } = {}) => {
+  const now = new Date();
+  const { createProjectFromPackageContract } = await import('./project.service.js');
+
+  const existing = await PackageRequest.findOne({ _id: requestId, assignedContractorId: contractorId }).lean();
+  if (!existing) throw new ValidationError('This request is not assigned to you');
+  if (existing.contract?.contractorConfirmation?.status === 'accepted') {
+    if (existing.contract.status !== 'accepted') return contractorDetailView(existing, contractorId);
+    const project = await createProjectFromPackageContract(requestId);
+    return { ...contractorDetailView(existing, contractorId), project };
+  }
+
+  if (existing.contract?.status === 'pending_contractor') {
+    if (revision && revision !== existing.contract.revision) {
+      throw new ValidationError('The office has revised this quotation. Reload and check it again.');
+    }
+    // The customer's time to answer starts now, not when the office wrote it.
+    const validFor = existing.contract.validUntil - existing.contract.sentAt;
+    const released = await PackageRequest.findOneAndUpdate(
+      {
+        _id: requestId,
+        assignedContractorId: contractorId,
+        status: { $ne: 'lost' },
+        'contract.status': 'pending_contractor',
+        'contract.revision': existing.contract.revision,
+        'contract.contractorConfirmation.status': 'pending',
+      },
+      {
+        $set: {
+          'contract.status': 'sent',
+          'contract.sentAt': now,
+          'contract.validUntil': new Date(now.getTime() + validFor),
+          'contract.contractorConfirmation': { status: 'accepted', respondedAt: now, declineNote: '' },
+          status: 'quoted',
+        },
+      },
+      { new: true },
+    ).lean();
+    if (!released) throw new ValidationError('This quotation is no longer waiting for your confirmation');
+
+    tellContractReady(released);
+    notifyAdmins({
+      source: 'PROJECT_STATUS',
+      title: 'Contractor confirmed the quotation',
+      message: `${released.contract.number} has now gone to the customer.`,
+      link: segmentPath(released),
+      metadata: { packageRequestId: String(requestId), segment: released.package?.segment || '' },
+    }).catch(() => {});
+    await audit('package_request.contract_confirmed_by_contractor', {
+      entityId: requestId,
+      after: { number: released.contract.number, sentToCustomer: true },
+      performedBy: { userId: contractorId, role: 'CONTRACTOR', actionAt: now },
+    });
+    return contractorDetailView(released, contractorId);
+  }
+
+  if (existing.contract?.status !== 'accepted') {
+    throw new ValidationError('There is no quotation waiting for your confirmation');
+  }
+
+  const updated = await PackageRequest.findOneAndUpdate(
+    { _id: requestId, assignedContractorId: contractorId, 'contract.status': 'accepted' },
+    {
+      $set: {
+        'contract.contractorConfirmation': { status: 'accepted', respondedAt: now, declineNote: '' },
+      },
+    },
+    { new: true },
+  ).lean();
+  if (!updated) throw new ValidationError('There is no accepted contract waiting for your confirmation');
+
+  const project = await startProject(updated, contractorId);
+
   await audit('package_request.contract_confirmed_by_contractor', {
     entityId: requestId,
     after: { number: updated.contract.number, projectId: project ? String(project._id) : null },
@@ -797,6 +1075,34 @@ export const confirmContractByContractor = async (contractorId, requestId) => {
 /** The contractor cannot take this on after all. The fee already charged is NOT refunded — see `respond()`'s doc comment. */
 export const declineContractByContractor = async (contractorId, requestId, { note = '' } = {}) => {
   const now = new Date();
+
+  // Turned down before the customer ever saw it: between the contractor and the office only.
+  const draft = await PackageRequest.findOneAndUpdate(
+    {
+      _id: requestId,
+      assignedContractorId: contractorId,
+      'contract.status': 'pending_contractor',
+      'contract.contractorConfirmation.status': 'pending',
+    },
+    { $set: { 'contract.contractorConfirmation': { status: 'declined', respondedAt: now, declineNote: note } } },
+    { new: true },
+  ).lean();
+  if (draft) {
+    notifyAdmins({
+      source: 'PROJECT_STATUS',
+      title: 'Contractor did not agree to the quotation',
+      message: `${draft.contract.number} has not gone to the customer${note ? `: ${note}` : '.'} Revise it and send it again.`,
+      link: segmentPath(draft),
+      metadata: { packageRequestId: String(requestId), segment: draft.package?.segment || '' },
+    }).catch(() => {});
+    await audit('package_request.contract_declined_by_contractor', {
+      entityId: requestId,
+      after: { number: draft.contract.number, note },
+      performedBy: { userId: contractorId, role: 'CONTRACTOR', actionAt: now },
+    });
+    return contractorDetailView(draft, contractorId);
+  }
+
   const updated = await PackageRequest.findOneAndUpdate(
     {
       _id: requestId,

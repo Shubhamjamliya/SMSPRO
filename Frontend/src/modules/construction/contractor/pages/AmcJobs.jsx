@@ -6,6 +6,7 @@ import ContractorShell from "../components/ContractorShell";
 import AddonPicker from "../components/AddonPicker";
 import { getImageUrl } from "@/shared/utils/getImageUrl";
 import { fullMoney, shortDate } from "../../shared/format";
+import { whenLabel } from "../../../amc/shared/schedule";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 const card = "rounded-xl border border-gray-200 bg-white p-4";
@@ -122,7 +123,7 @@ function Visit({ visit, run, busy }) {
           <p className="text-[12px] text-gray-500">Visit {visit.sequence} of {visit.totalForService} · {visit.planName}</p>
         </div>
         <div className="shrink-0 text-right">
-          <p className="text-[13px] font-bold text-gray-900">{visit.date ? shortDate(visit.date) : "Date pending"}</p>
+          <p className="text-[13px] font-bold text-gray-900">{visit.date ? whenLabel(visit.date) : "Date pending"}</p>
           <p className="text-[12px] font-semibold text-emerald-700">{fullMoney(visit.amount)}</p>
         </div>
       </div>
@@ -170,7 +171,7 @@ function Visit({ visit, run, busy }) {
       ) : visit.status === "pending" ? (
         <p className="mt-2.5 text-[12.5px] text-gray-500">The office will set the date. You will get a notification.</p>
       ) : visit.status === "scheduled" && !ready ? (
-        <p className="mt-2.5 text-[12.5px] text-gray-500">You can start this visit on {shortDate(visit.date)}.</p>
+        <p className="mt-2.5 text-[12.5px] text-gray-500">You can start this visit on {whenLabel(visit.date)}.</p>
       ) : ready ? (
         <div className="mt-3 space-y-3 border-t border-gray-100 pt-3">
           <PhotoStep label="1. Reached? Take the BEFORE photo" urls={visit.beforePhotos} onFile={photo("before")} busy={busy} />
