@@ -8,7 +8,7 @@ import { openUrl } from "../../components/construction/follow";
 import { useAction, useLoad } from "../../components/kit";
 import { GROUPS, relationLabel } from "../../components/security/groups";
 import { Avatar } from "../../components/security/parts";
-import TileMap from "../../components/security/TileMap";
+import LiveMap from "../../components/security/LiveMap";
 import { Bone, Button, Card, ConfirmSheet, ErrorState, SecPage, StatusPill, T, Tx } from "../../components/security/ui";
 import useFocusReload from "../../hooks/useFocusReload";
 import useLatest from "../../hooks/useLatest";
@@ -59,7 +59,7 @@ export default function FamilyLiveScreen({ group }) {
         <>
           {member.sharing ? (
             <View>
-              <TileMap key={centre} position={position} heading={position?.heading} height={340} />
+              <LiveMap key={centre} position={position} heading={position?.heading} height={340} />
               {position ? (
                 <Pressable accessibilityRole="button" accessibilityLabel="Centre on location" onPress={() => setCentre((n) => n + 1)} style={{ position: "absolute", right: 12, top: 12, width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "#fff", elevation: 4 }}>
                   <Locate size={18} color={T.ink} />

@@ -11,7 +11,7 @@ import { BatteryCharging, Bell, MapPin, Phone, Siren, Users } from "lucide-react
 import * as SosGuard from "../../../modules/sos-guard";
 import { Text, toast } from "../../components/ui";
 import { Card, EmptyState, Loader, Page, PrimaryButton, Section, SLATE, useLoad } from "../../components/kit";
-import TileMap from "../../components/security/TileMap";
+import LiveMap from "../../components/security/LiveMap";
 import useLocationShare from "../../hooks/useLocationShare";
 import { securityApi, timeAgo } from "../../api/security";
 import { subscribeToUserEvents } from "../../lib/socket";
@@ -216,7 +216,7 @@ export function SosScreen() {
           </View>
           {active?.lastLocation ? (
             <View style={{ marginTop: 12 }}>
-              <TileMap key={active.id} trail={active.trail || []} position={active.lastLocation} height={200} />
+              <LiveMap key={active.id} trail={active.trail || []} position={active.lastLocation} height={200} />
             </View>
           ) : null}
           <PrimaryButton tone="#15803D" style={{ marginTop: 12 }} loading={busy === "safe"} title="I'm safe" onPress={markSafe} />
@@ -393,7 +393,7 @@ export function SosLiveScreen() {
 
       {pos ? (
         <View style={{ marginTop: 12 }}>
-          <TileMap key={sos.id || sos._id} trail={sos.trail || []} position={pos} height={300} />
+          <LiveMap key={sos.id || sos._id} trail={sos.trail || []} position={pos} height={300} />
         </View>
       ) : null}
 
