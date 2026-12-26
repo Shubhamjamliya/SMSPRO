@@ -278,6 +278,51 @@ Check each file again before starting; login may need one or two more.
 
 ---
 
+## PHASE 5: Supplier price list
+
+A supplier keeps their own price for each material they sell. The office checks it before it is used. Off until switched on.
+
+**Two prices, never mixed.** The supplier's price is what the company pays. The customer's price stays on the material and only the office changes it. The supplier never sees the customer's price; the customer never sees the supplier's.
+
+| Step | Rule |
+|---|---|
+| Supplier enters or changes a price | Waits for approval. The old approved price stays in use meanwhile |
+| Small change | Approved by itself when within the admin's limit of the last price a person approved, so many small steps still get checked. 0 = check everything |
+| First price of an item | Always checked by a person |
+| Office approves | It approves the price it saw. If the supplier changed it since, it must look again |
+| Office rejects | With a reason, which the supplier sees |
+| Price gets old | After the admin's number of days it is not used until the supplier confirms it. They are reminded once |
+| Customer books | A nearby supplier with a current price for everything they sell on the booking is answered from the list at once. Others are asked as before |
+| Customer accepts | That order's price is fixed, as before |
+
+The price is for one unit, **with GST and delivery** inside the supplier's own delivery distance, so it compares directly with a booking's price.
+
+**Office buying price.** `buyingPrice` on each material (optional): what the company is ready to pay, with GST and delivery. It is used for a supplier with no usable price of their own: none entered, first one waiting or rejected, too old, or stopped. The supplier sees it and may send their own price or decline the order; until they answer, the office sees "not confirmed". It is hidden by default in the model, so customers and contractors can never receive it.
+
+- New `models/supplierPrice.model.js` (one row per supplier and material), `services/supplierPrice.service.js`.
+- Settings in `materialSupply`: `supplierPriceList` (false), `supplierPriceAutoPercent` (0), `supplierPriceValidDays` (7, 0 = never too old).
+- Supplier app: a **Prices** tab. Admin: a **Supplier Prices** page beside Suppliers. The Suppliers page says how many are waiting (a menu badge needs a line in the shared sidebar file).
+- Seeing and deciding prices needs the payments permission.
+
+**Phase 5 is done when** an approved price answers a booking by itself, a waiting, rejected or old one does not, and with the switch off nothing has changed.
+
+---
+
+## PHASE 6: First supplier to accept
+
+Off until switched on. **Do not switch it on for customers before step 2 or an advance is set:** without either, suppliers deliver before anybody has paid.
+
+1. **First to accept (built).** The checkout asks the server whether this basket can have a fixed price at this address: every item needs a nearby supplier whose usable price leaves the minimum margin. If so the customer sees one price with GST and delivery and books it; otherwise the booking is quoted as always. The booking starts as `accepted`, and once the advance (if any) is in, all those suppliers are offered it. Each item goes to whoever takes it first, and what nobody takes in time goes to the office.
+   - "First" is decided by the supplier order's own transaction, which never lets a booking be over-ordered.
+   - Files: `models/supplierOffer.model.js`, `services/firstAccept.service.js`. Settings: `firstAccept`, `firstAcceptMinutes`, `firstAcceptMaxTotal`.
+2. **Online payment** by the customer for a material booking.
+3. **Delivery OTP and supplier wallet:** credited only after the customer's OTP, and only from money the customer has paid; held for the admin's waiting time.
+4. **Withdrawals:** the supplier asks, the office approves and pays their bank.
+
+Steps 2 to 4 touch shared payment and wallet code. Show the changes and ask first.
+
+---
+
 ## Later, not now
 - Choosing the supplier automatically.
 - Online payment for material bookings, and automatic supplier payouts.

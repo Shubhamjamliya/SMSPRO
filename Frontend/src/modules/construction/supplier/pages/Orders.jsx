@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SupplierShell from "../components/SupplierShell";
+import OfferCard from "../components/OfferCard";
 import supplierApi, { errorMessage } from "../supplierApi";
 import { ORDER_STATUS } from "../../shared/supply";
 import { dateTime, fullMoney, shortDate } from "../../shared/format";
@@ -18,20 +19,32 @@ export default function SupplierOrders() {
   const [enquiries, setEnquiries] = useState([]);
   const [error, setError] = useState("");
 
+  const [offers, setOffers] = useState([]);
+
+  const load = useCallback(() => Promise.all([supplierApi.listOrders(), supplierApi.listEnquiries()])
+    .then(([rows, asked]) => { setOrders(rows); setEnquiries(asked.filter((e) => e.canAnswer)); setError(""); })
+    .catch((e) => setError(errorMessage(e, "Could not load your orders"))), []);
+  // Offers go to whoever is first, so they are looked for more often, and never hide the rest if they fail.
+  const loadOffers = useCallback(() => supplierApi.listOffers().then(setOffers).catch(() => {}), []);
   useEffect(() => {
-    const load = () => Promise.all([supplierApi.listOrders(), supplierApi.listEnquiries()])
-      .then(([rows, asked]) => { setOrders(rows); setEnquiries(asked.filter((e) => e.canAnswer)); setError(""); })
-      .catch((e) => setError(errorMessage(e, "Could not load your orders")));
     load();
-    const timer = setInterval(() => document.visibilityState === "visible" && load(), 45000);
-    return () => clearInterval(timer);
-  }, []);
+    loadOffers();
+    const visible = (fn) => () => document.visibilityState === "visible" && fn();
+    const timers = [setInterval(visible(load), 45000), setInterval(visible(loadOffers), 10000)];
+    return () => timers.forEach(clearInterval);
+  }, [load, loadOffers]);
 
   return (
     <SupplierShell title="Orders">
       {error ? <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
       {!orders && !error ? <div className="h-32 animate-pulse rounded-2xl bg-gray-100" /> : null}
-      {orders && !orders.length && !enquiries.length ? <p className="rounded-xl bg-white px-4 py-10 text-center text-sm text-gray-600">No orders yet. You will be told here when our office sends one.</p> : null}
+      {orders && !orders.length && !enquiries.length && !offers.length ? <p className="rounded-xl bg-white px-4 py-10 text-center text-sm text-gray-600">No orders yet. You will be told here when our office sends one.</p> : null}
+      {offers.length ? (
+        <section className="space-y-2">
+          <h2 className="text-sm font-bold text-gray-900">New orders near you ({offers.length})</h2>
+          {offers.map((o) => <OfferCard key={o.id} offer={o} onChanged={() => { loadOffers(); load(); }} />)}
+        </section>
+      ) : null}
       {enquiries.length ? (
         <section className="space-y-2">
           <h2 className="text-sm font-bold text-gray-900">Prices wanted ({enquiries.length})</h2>

@@ -486,6 +486,11 @@ export const offerToNext = async (order) => {
   const requestId = order.sourceId;
   const request = await MaterialRequest.findById(requestId).lean();
   if (!request || !['accepted', 'dispatched'].includes(request.status)) return;
+  if (request.sourcing?.mode === 'first') {
+    const { offerAfterRefusal } = await import('./firstAccept.service.js');
+    await offerAfterRefusal(order);
+    return;
+  }
   await SupplierEnquiry.updateOne({ requestId, supplierId: order.supplierId }, { $set: { status: 'declined', declineReason: 'Turned down the order' } });
   const [enquiries, { materialSupply: supply = {} }] = await Promise.all([SupplierEnquiry.find({ requestId }).lean(), getSettings()]);
 

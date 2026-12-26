@@ -244,6 +244,7 @@ const constructionAdminApi = {
     unwrap(await axiosInstance.post(`${BASE}/material-requests/${id}/quotation`, body))?.request,
   /** Suppliers' prices for a booking, best first for each item. */
   getSourcing: async (id) => unwrap(await axiosInstance.get(`${BASE}/material-requests/${id}/sourcing`)),
+  offerBookingAgain: async (id) => unwrap(await axiosInstance.post(`${BASE}/material-requests/${id}/offer-again`)),
   askSuppliers: async (id) => unwrap(await axiosInstance.post(`${BASE}/material-requests/${id}/sourcing/ask`)),
   replyForSupplier: async (enquiryId, body) => unwrap(await axiosInstance.post(`${BASE}/supplier-enquiries/${enquiryId}/reply`, body)),
   addBookingPayment: async (id, body) => unwrap(await axiosInstance.post(`${BASE}/material-requests/${id}/payments`, body))?.request,

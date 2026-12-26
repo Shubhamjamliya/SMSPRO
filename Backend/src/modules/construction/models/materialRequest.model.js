@@ -134,7 +134,13 @@ const materialRequestSchema = new mongoose.Schema(
     /** Asking suppliers for prices (supplierDispatch.service.js). Internal: never returned to the customer. */
     sourcing: {
       /** sending = a round is going out right now, so nobody may conclude yet that it came to nothing. */
-      state: { type: String, enum: ['off', 'sending', 'asking', 'ready', 'none'], default: 'off' },
+      state: { type: String, enum: ['off', 'sending', 'asking', 'ready', 'none', 'waiting', 'offering', 'taken'], default: 'off' },
+      /**
+       * 'first' = booked at a fixed price and given to the first supplier who accepts (firstAccept.service.js):
+       * waiting (for the advance) -> offering -> taken, or none when nobody took all of it.
+       */
+      mode: { type: String, enum: ['', 'first'], default: '' },
+      offersUntil: { type: Date, default: null },
       round: { type: Number, default: 0 },
       plan: {
         type: [new mongoose.Schema({

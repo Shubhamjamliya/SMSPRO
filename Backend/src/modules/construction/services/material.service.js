@@ -192,32 +192,52 @@ export const createMaterialRequest = async (customerId, data) => {
     };
   });
 
+  const estimatedTotal = round2(items.reduce((sum, line) => sum + line.lineTotal, 0));
+  // The customer pressed "Book for ₹X", so X must still be right, and still possible.
+  const fixed = data.fixedTotal != null;
+  if (fixed) {
+    const { canFixPrice } = await import('./firstAccept.service.js');
+    if (Math.abs(data.fixedTotal - estimatedTotal) > 0.005 || !await canFixPrice({ delivery: data.delivery, items })) {
+      throw new ValidationError('The price or the availability has just changed. Please check your order again.');
+    }
+  }
+  const now = new Date();
+
   const request = await MaterialRequest.create({
     customerId,
     contact: data.contact,
     delivery: data.delivery,
     notes: data.notes,
     items,
-    estimatedTotal: round2(items.reduce((sum, line) => sum + line.lineTotal, 0)),
-    status: 'new',
+    estimatedTotal,
+    // A fixed price was agreed by booking, so it is recorded as a quotation already accepted.
+    ...(fixed ? {
+      status: 'accepted',
+      quotation: {
+        status: 'accepted', itemsTotal: estimatedTotal, grandTotal: estimatedTotal, notes: 'Fixed price with GST and delivery.',
+        advancePercent: (await getSettings()).materialSupply?.bookingAdvancePercent || 0, sentAt: now, respondedAt: now,
+      },
+      sourcing: { mode: 'first' },
+    } : { status: 'new' }),
   });
 
   await audit('material_request', 'material_request.created', {
     entityId: request._id,
-    after: { items: items.length, estimatedTotal: request.estimatedTotal, city: data.delivery.city },
+    after: { items: items.length, estimatedTotal, fixedPrice: fixed, city: data.delivery.city },
   });
 
   notifyAdmins({
     source: 'NEW_LEAD',
-    title: 'New material request',
-    message: `${data.contact.name} asked for a quote on ${items.length} material${items.length === 1 ? '' : 's'} — ${shortRef(request._id)}, ${data.delivery.city}.`,
+    title: fixed ? 'New material booking' : 'New material request',
+    message: `${data.contact.name} ${fixed ? `booked ${items.length} material${items.length === 1 ? '' : 's'} for ₹${estimatedTotal.toLocaleString('en-IN')}` : `asked for a quote on ${items.length} material${items.length === 1 ? '' : 's'}`} — ${shortRef(request._id)}, ${data.delivery.city}.`,
     link: adminLink,
     metadata: { materialRequestId: String(request._id) },
   }).catch(() => {});
 
   // The booking is safe already: asking suppliers must neither slow it down nor undo it.
-  import('./supplierDispatch.service.js')
-    .then(({ startSourcing }) => startSourcing(request._id))
+  (fixed
+    ? import('./firstAccept.service.js').then(({ offerBooking }) => offerBooking(request._id))
+    : import('./supplierDispatch.service.js').then(({ startSourcing }) => startSourcing(request._id)))
     .catch((error) => logger.error(`[construction] suppliers not asked for ${shortRef(request._id)}: ${error.message}`));
 
   return toCustomerView(request.toObject());
@@ -490,6 +510,7 @@ export const cancelMaterialRequest = async (id, { reason }, reqUser = null) => {
   await request.save();
   await dropDrafts(id, performer, 'material_request');
   import('./supplierDispatch.service.js').then(({ closeEnquiries }) => closeEnquiries(id)).catch(() => {});
+  import('./firstAccept.service.js').then(({ closeOffers }) => closeOffers(id)).catch(() => {});
   if (paid > 0) {
     notifyAdmins({
       source: 'NEW_LEAD', title: 'Refund due', message: `${shortRef(id)} was cancelled. The customer had paid ₹${paid.toLocaleString('en-IN')}: settle what goes back to them.`, link: adminLink, metadata: { materialRequestId: String(id) },
@@ -554,6 +575,8 @@ export const addBookingPayment = async (id, data, reqUser = null) => {
   try {
     const { releaseWaitingOrders } = await import('./supplierDispatch.service.js');
     await releaseWaitingOrders(id);
+    const { offerBooking } = await import('./firstAccept.service.js');
+    if (updated.sourcing?.state === 'waiting') await offerBooking(id);
   } catch (error) {
     logger.error(`[construction] waiting orders not sent for ${shortRef(id)}: ${error.message}`);
   }

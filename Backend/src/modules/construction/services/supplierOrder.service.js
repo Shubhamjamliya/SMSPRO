@@ -212,6 +212,13 @@ export const getSupplyBoard = async (sourceType, sourceId) => {
   };
 };
 
+/** Lines of a customer's booking that no order covers at all, drafts included. */
+export const uncoveredLines = async (requestId) => {
+  const source = await loadSource('material_request', requestId);
+  if (!source.open) return [];
+  return lineProgress(source.lines, await ordersOf(source)).filter((l) => l.remaining >= l.quantity).map((l) => l.line);
+};
+
 /** Suppliers to choose from: those who sell what is needed first, then the nearest. */
 export const listSupplierChoices = async (sourceType, sourceId) => {
   const source = await loadSource(sourceType, sourceId);
@@ -703,12 +710,13 @@ const forSupplier = (order) => {
     payments: (order.payments || []).filter((p) => !p.voidedAt).map((p) => ({
       id: String(p._id), amount: p.amount, paidAt: p.paidAt, method: p.method, reference: p.reference,
     })),
-    sentAt: order.statusHistory?.find((h) => h.status === 'sent')?.at || null,
+    sentAt: order.statusHistory?.find((h) => ['sent', 'confirmed'].includes(h.status))?.at || null,
   };
 };
 
 /** A draft is the office still thinking, and a draft cancelled before it was sent was never theirs to see. */
-const OWN = (supplierId) => ({ supplierId, status: { $ne: 'draft' }, 'statusHistory.status': 'sent' });
+// Sent to them, or taken by them as the first to accept. Never one the office dropped as a draft.
+const OWN = (supplierId) => ({ supplierId, status: { $ne: 'draft' }, 'statusHistory.status': { $in: ['sent', 'confirmed'] } });
 
 const ownOrder = async (supplierId, orderId) => {
   const order = await SupplierOrder.findOne({ _id: orderId, ...OWN(supplierId) }).lean();
@@ -727,6 +735,11 @@ export const assertSupplierMayPrint = async (supplierId, orderId) => {
   const { status } = await ownOrder(supplierId, orderId);
   if (!['confirmed', 'dispatched', 'delivered'].includes(status)) throw new ValidationError('Accept the order first');
 };
+
+/** They accepted the offer, so the order made from it needs no second answer. */
+export const confirmTaken = (orderId, supplier) => getSettings().then(({ materialSupply }) => move(orderId, ['draft', 'sent'], 'confirmed', {
+  note: 'First to accept', set: { terms: materialSupply?.orderTerms || '' }, reqUser: performerOf(supplier), refusal: 'This order has just changed',
+}));
 
 export const acceptAsSupplier = async (supplier, orderId) => {
   await ownOrder(supplier.id, orderId);

@@ -78,6 +78,8 @@ const constructionApi = {
    * Asks for a quote on a basket of materials. Only ids and quantities are
    * trusted — the server looks up names and prices itself.
    */
+  /** { fixedPrice, total }: can this basket be booked at a fixed price for this address? */
+  checkBasket: async (body) => unwrap(await axiosInstance.post('/construction/material-requests/check', body)),
   createMaterialRequest: async (body) =>
     unwrap(await axiosInstance.post('/construction/material-requests', body))?.request,
 

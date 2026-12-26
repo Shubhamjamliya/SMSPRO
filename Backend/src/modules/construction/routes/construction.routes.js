@@ -123,6 +123,8 @@ import {
   cancelMaterialRequestController,
   getCustomerMaterialsController,
   createMaterialRequestController,
+  checkBasketController,
+  offerBookingAgainController,
   listMyMaterialRequestsController,
   getMyMaterialRequestController,
   acceptMaterialQuotationController,
@@ -177,6 +179,9 @@ import {
   supplierOrderPdfOwnController,
   supplierListEnquiriesController,
   supplierPricesController,
+  supplierOffersController,
+  supplierAcceptOfferController,
+  supplierDeclineOfferController,
   supplierSavePricesController,
   supplierConfirmPricesController,
   supplierGetEnquiryController,
@@ -466,6 +471,7 @@ router.get('/nearby-contractors', ...customerAuth, listNearbyContractorsControll
 router.get('/budget-services', ...customerAuth, getCustomerBudgetServicesController);
 router.get('/materials', ...customerAuth, getCustomerMaterialsController);
 router.post('/material-requests', ...customerAuth, createMaterialRequestController);
+router.post('/material-requests/check', ...customerAuth, checkBasketController);
 router.get('/material-requests', ...customerAuth, listMyMaterialRequestsController);
 router.get('/material-requests/:id', ...customerAuth, getMyMaterialRequestController);
 router.post('/material-requests/:id/quotation/accept', ...customerAuth, acceptMaterialQuotationController);
@@ -980,6 +986,13 @@ router.get(
   getSourcingController,
 );
 router.post(
+  '/admin/material-requests/:id/offer-again',
+  ...adminAuth,
+  checkPermission('construction::payments', 'edit'),
+  requireModuleEnabled,
+  offerBookingAgainController,
+);
+router.post(
   '/admin/material-requests/:id/sourcing/ask',
   ...adminAuth,
   checkPermission('construction::payments', 'edit'),
@@ -1188,6 +1201,9 @@ router.get('/material-supplier/notifications', ...supplierAny, supplierInboxCont
 router.post('/material-supplier/notifications/read', ...supplierAny, supplierInboxReadController);
 router.delete('/material-supplier/notifications', ...supplierAny, supplierInboxClearController);
 router.patch('/material-supplier/profile', ...supplierAuth, supplierProfileController);
+router.get('/material-supplier/offers', ...supplierAuth, supplierOffersController);
+router.post('/material-supplier/offers/:offerId/accept', ...supplierAuth, supplierAcceptOfferController);
+router.post('/material-supplier/offers/:offerId/decline', ...supplierAuth, supplierDeclineOfferController);
 router.get('/material-supplier/prices', ...supplierAuth, supplierPricesController);
 router.put('/material-supplier/prices', ...supplierAuth, supplierSavePricesController);
 router.post('/material-supplier/prices/confirm', ...supplierAuth, supplierConfirmPricesController);

@@ -15,6 +15,7 @@ import {
 import constructionAdminApi from "../services/adminApi";
 import SupplyPanel from "../components/SupplyPanel";
 import SourcingPanel from "../components/SourcingPanel";
+import OfferState from "../components/OfferState";
 import BookingPayments from "../components/BookingPayments";
 import { dateTime, fullMoney } from "../../shared/format";
 import {
@@ -560,8 +561,9 @@ export default function MaterialRequests() {
 
               {["accepted", "dispatched", "delivered"].includes(selected.status) ? (
                 <>
+                  <OfferState request={selected} onChanged={(next) => { if (next) setSelected(next); load(); }} />
                   <BookingPayments request={selected} onChanged={(next) => { setSelected(next); load(); }} />
-                  <SupplyPanel key={(selected.payments || []).length} sourceType="material-requests" sourceId={selected._id} />
+                  <SupplyPanel key={`${(selected.payments || []).length}-${selected.sourcing?.state || ""}`} sourceType="material-requests" sourceId={selected._id} />
                 </>
               ) : null}
 

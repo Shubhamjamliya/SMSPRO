@@ -150,7 +150,23 @@ export const validateMaterialRequestDto = (body = {}) => {
     },
     notes: d.notes?.trim() || '',
     items: [...merged].map(([materialId, quantity]) => ({ materialId, quantity })),
+    // Only when they were shown a fixed price and booked at it.
+    ...(body.fixedTotal != null && body.fixedTotal !== '' ? { fixedTotal: fixedTotalOf(body.fixedTotal) } : {}),
   };
+};
+
+const fixedTotalOf = (value) => {
+  const total = Number(value);
+  if (!(total > 0)) throw new ValidationError('The price has just changed. Please check your order again.');
+  return total;
+};
+
+/** The checkout asking whether this basket can have a fixed price there. No name or phone yet. */
+export const validateBasketDto = (body = {}) => {
+  const result = requestSchema.pick({ delivery: true, items: true }).safeParse(body);
+  if (!result.success) throw new ValidationError(firstIssue(result));
+  const { delivery: d, items } = result.data;
+  return { delivery: { city: tidy(d.city), pincode: d.pincode?.trim() || '', ...(d.lat != null && d.lng != null ? { lat: d.lat, lng: d.lng } : {}) }, items };
 };
 
 // ---------- Requests (admin: quotation) ----------

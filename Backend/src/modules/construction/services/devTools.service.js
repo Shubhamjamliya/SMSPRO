@@ -10,6 +10,7 @@ import { logger } from '../../../utils/logger.js';
 import { ConstructionProject } from '../models/constructionProject.model.js';
 import { ProjectStage } from '../models/projectStage.model.js';
 import { DailyUpdate } from '../models/dailyUpdate.model.js';
+import { SupplierOffer } from '../models/supplierOffer.model.js';
 import { StageSubmission } from '../models/stageSubmission.model.js';
 import { ProjectDispute } from '../models/projectDispute.model.js';
 import { ProjectDocument } from '../models/projectDocument.model.js';
@@ -40,7 +41,7 @@ export const CLEAR_CONFIRMATION = 'CLEAR ALL DATA';
 const GROUPS = [
   { key: 'requests', label: 'Requests, site visits & quotations', model: PackageRequest },
   { key: 'materials', label: 'Material orders', model: MaterialRequest },
-  { key: 'supplierOrders', label: 'Orders and price requests to material suppliers', models: [SupplierOrder, SupplierEnquiry] },
+  { key: 'supplierOrders', label: 'Orders and price requests to material suppliers', models: [SupplierOrder, SupplierEnquiry, SupplierOffer] },
   { key: 'projects', label: 'Projects', model: ConstructionProject },
   { key: 'stages', label: 'Stages & submitted work', models: [ProjectStage, StageSubmission, DailyUpdate] },
   { key: 'cash', label: 'Cash payment requests', model: CashPaymentRequest },

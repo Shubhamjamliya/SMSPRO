@@ -93,6 +93,30 @@ export default function MaterialsCheckout() {
     .filter((line) => line.material && line.qty > 0);
   const estimatedTotal = cartLines.reduce((sum, { material, qty }) => sum + material.price * qty, 0);
 
+  // One price with delivery, when a nearby supplier can do all of it. Asked again whenever the basket or address changes.
+  const [fixedTotal, setFixedTotal] = useState(null);
+  const basket = JSON.stringify({
+    delivery: {
+      city: customerInfo.city.trim(),
+      pincode: customerInfo.pincode.trim(),
+      ...(Number.isFinite(customerInfo.lat) && Number.isFinite(customerInfo.lng) ? { lat: customerInfo.lat, lng: customerInfo.lng } : {}),
+    },
+    items: cartLines.map(({ material, qty }) => ({ materialId: material._id, quantity: qty })),
+  });
+  const [recheck, setRecheck] = useState(0);
+  useEffect(() => {
+    setFixedTotal(null);
+    const body = JSON.parse(basket);
+    if (!body.items.length || !body.delivery.city) return undefined;
+    let live = true;
+    const timer = setTimeout(() => {
+      constructionApi.checkBasket(body)
+        .then((r) => { if (live) setFixedTotal(r?.fixedPrice ? r.total : null); })
+        .catch(() => {}); // the office quotes it, as always
+    }, 500);
+    return () => { live = false; clearTimeout(timer); };
+  }, [basket, recheck]);
+
   const stepFor = (material) => Math.max(1, Math.floor((material.minOrderQty || 1) / 10));
   const setQty = (materialId, raw) => setCart((c) => ({ ...c, [materialId]: raw }));
   const removeItem = (materialId) =>
@@ -176,6 +200,7 @@ export default function MaterialsCheckout() {
         },
         notes: customerInfo.notes.trim(),
         items: cartLines.map(({ material, qty }) => ({ materialId: material._id, quantity: qty })),
+        ...(fixedTotal ? { fixedTotal } : {}),
       });
       clearMaterialCart();
       setSent(request);
@@ -184,6 +209,7 @@ export default function MaterialsCheckout() {
       toast.error(error?.response?.data?.message || error?.message || "Could not send your request. Please try again.");
       // The catalogue may have changed under them (item removed, out of stock) — refresh it.
       constructionApi.getMaterials().then((rows) => setMaterials(rows || [])).catch(() => {});
+      setRecheck((n) => n + 1);
     } finally {
       setIsSubmitting(false);
     }
@@ -195,6 +221,29 @@ export default function MaterialsCheckout() {
         <ConstructionPageHeader title="Review & send" backTo={MATERIALS_PATH} />
         <div className="mx-auto w-full max-w-xl px-4 py-5">
           <p className="text-sm text-gray-500">Loading…</p>
+        </div>
+      </ConstructionPageShell>
+    );
+  }
+
+  if (sent?.status === "accepted") {
+    return (
+      <ConstructionPageShell showBottomNav={false}>
+        <ConstructionPageHeader title="Booked" backTo={MATERIALS_PATH} />
+        <div className="mx-auto w-full max-w-xl px-4 py-5">
+          <h1 className="text-lg font-semibold text-gray-900">Order {`#${String(sent._id).slice(-6).toUpperCase()}`} is booked</h1>
+          <p className="mt-2 text-sm text-gray-600">
+            {sent.money?.advanceDue > 0
+              ? `Please pay ${rupees(sent.money.advanceDue)} in advance. We start your delivery as soon as it is received.`
+              : "We are arranging a supplier near you and will tell you when it is on the way."}
+          </p>
+          <div className="mt-4 flex justify-between rounded-md border border-gray-200 bg-gray-50 p-4 text-sm font-semibold text-gray-900">
+            <span>Total with GST and delivery</span>
+            <span>{rupees(sent.quotation?.grandTotal)}</span>
+          </div>
+          <button type="button" onClick={() => navigate(`/construction/material-requests/${sent._id}`)} className={`${primaryButton} mt-5 w-full`}>
+            Track this order
+          </button>
         </div>
       </ConstructionPageShell>
     );
@@ -325,12 +374,14 @@ export default function MaterialsCheckout() {
               </div>
             ))}
             <div className="flex items-center justify-between bg-gray-50 p-3 text-sm">
-              <span className="font-semibold text-gray-700">Estimated total (list price)</span>
-              <span className="font-bold text-gray-900">{rupees(estimatedTotal)}</span>
+              <span className="font-semibold text-gray-700">{fixedTotal ? "Total with GST and delivery" : "Estimated total (list price)"}</span>
+              <span className="font-bold text-gray-900">{rupees(fixedTotal ?? estimatedTotal)}</span>
             </div>
           </div>
           <p className="text-xs text-gray-500">
-            This is an estimate at list price. Transport and any other charges are added by our team in the quotation.
+            {fixedTotal
+              ? "This is the full price. Nothing is added later, and you do not need to wait for a quotation."
+              : "This is an estimate at list price. Transport and any other charges are added by our team in the quotation."}
           </p>
 
           {/* Contact */}
@@ -461,7 +512,7 @@ export default function MaterialsCheckout() {
           </div>
 
           <button type="submit" disabled={isSubmitting} className={`${primaryButton} w-full`}>
-            {isSubmitting ? "Sending…" : "Send request"}
+            {isSubmitting ? "Sending…" : fixedTotal ? `Book for ${rupees(fixedTotal)}` : "Send request"}
           </button>
         </form>
       </div>

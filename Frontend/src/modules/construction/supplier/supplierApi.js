@@ -17,6 +17,10 @@ const supplierApi = {
   savePrices: async (items) => unwrap(await axiosInstance.put(`${BASE}/prices`, { items })),
   confirmPrices: async () => unwrap(await axiosInstance.post(`${BASE}/prices/confirm`)),
 
+  /** Fixed-price bookings nearby; the first to accept gets it. */
+  listOffers: async () => unwrap(await axiosInstance.get(`${BASE}/offers`))?.offers || [],
+  acceptOffer: async (id, lines) => unwrap(await axiosInstance.post(`${BASE}/offers/${id}/accept`, { lines })),
+  declineOffer: async (id) => unwrap(await axiosInstance.post(`${BASE}/offers/${id}/decline`)),
 
   listEnquiries: async () => unwrap(await axiosInstance.get(`${BASE}/enquiries`))?.enquiries || [],
   getEnquiry: async (id) => unwrap(await axiosInstance.get(`${BASE}/enquiries/${id}`))?.enquiry,

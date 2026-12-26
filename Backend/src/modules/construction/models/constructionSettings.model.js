@@ -366,6 +366,14 @@ const constructionSettingsSchema = new mongoose.Schema(
       suppliersPerRound: { type: Number, default: 5, min: 1, max: 20 },
       supplierRounds: { type: Number, default: 2, min: 1, max: 10 },
       supplierReplyHours: { type: Number, default: 2, min: 1, max: 72 },
+      /**
+       * Book at the listed price (with GST and delivery) and give it to the first nearby supplier who accepts.
+       * Needs `supplierPriceList`. Off = every booking is quoted by the office.
+       */
+      firstAccept: { type: Boolean, default: false },
+      firstAcceptMinutes: { type: Number, default: 15, min: 2, max: 240 },
+      /** Bookings above this are quoted by the office. 0 = no limit. */
+      firstAcceptMaxTotal: { type: Number, default: 0, min: 0 },
       supplierReplySort: { type: String, enum: ['price', 'distance', 'date'], default: 'price' },
       /** Money: what a customer pays on a booking before the chosen suppliers get their orders. 0 = nothing. */
       bookingAdvancePercent: { type: Number, default: 0, min: 0, max: 100 },

@@ -6,6 +6,7 @@ import * as orders from '../services/supplierOrder.service.js';
 import { orderPdfFor } from '../services/supplierOrderDocument.service.js';
 import { dismissAllInbox, listInbox, markInboxRead } from '../services/notify.service.js';
 import { getOwnEnquiry, listOwnEnquiries, replyAsSupplier } from '../services/supplierDispatch.service.js';
+import { acceptOffer, declineOffer, listOffers } from '../services/firstAccept.service.js';
 import { confirmOwnPrices, listOwnPrices, saveOwnPrices } from '../services/supplierPrice.service.js';
 import { validateSupplierSelfDto, validateBillDto, validateEnquiryReplyDto, validateOwnPricesDto } from '../validators/supplier.validator.js';
 import { validateObjectId, validateReasonDto } from '../validators/shared.validator.js';
@@ -79,6 +80,16 @@ export const supplierInboxReadController = wrap(async (req, res) => {
 });
 export const supplierInboxClearController = wrap(async (req, res) => (
   sendResponse(res, 200, 'Notifications cleared', await dismissAllInbox(req.supplier.id, 'MATERIAL_SUPPLIER'))));
+
+const offerId = (req) => validateObjectId(req.params.offerId, 'order id');
+export const supplierOffersController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'New orders', { offers: await listOffers(req.supplier.id) })));
+export const supplierAcceptOfferController = wrap(async (req, res) => {
+  const lines = Array.isArray(req.body?.lines) ? [...new Set(req.body.lines.map(Number))] : [];
+  return sendResponse(res, 200, 'The order is yours', await acceptOffer(req.supplier, offerId(req), lines));
+});
+export const supplierDeclineOfferController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Declined', await declineOffer(req.supplier, offerId(req)))));
 
 const enquiryId = (req) => validateObjectId(req.params.enquiryId, 'price request id');
 export const supplierListEnquiriesController = wrap(async (req, res) => (

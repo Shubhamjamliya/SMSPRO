@@ -2,10 +2,12 @@ import { sendResponse, sendError } from '../../../utils/response.js';
 import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { ValidationError } from '../../../core/auth/errors.js';
 import * as materials from '../services/material.service.js';
+import { checkBasket, offerAgain } from '../services/firstAccept.service.js';
 import {
   validateCreateMaterialDto,
   validateUpdateMaterialDto,
   validateMaterialRequestDto,
+  validateBasketDto,
   validateSendQuotationDto,
   validateQuotationResponseDto,
   validateDeliveryUpdateDto,
@@ -125,8 +127,16 @@ export const getCustomerMaterialsController = wrap(async (req, res) => {
 export const createMaterialRequestController = wrap(async (req, res) => {
   const data = validateMaterialRequestDto(req.body);
   const request = await materials.createMaterialRequest(req.user.userId, data);
-  return sendResponse(res, 201, 'Request received. Our team will review it shortly.', { request });
+  return sendResponse(res, 201, data.fixedTotal ? 'Booked' : 'Request received. Our team will review it shortly.', { request });
 });
+
+/** Can this basket be booked at a fixed price for this address? */
+export const checkBasketController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Price', await checkBasket(validateBasketDto(req.body)))
+));
+export const offerBookingAgainController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Offered to suppliers', await offerAgain(validateObjectId(req.params.id, 'request id'), req.user))
+));
 
 export const listMyMaterialRequestsController = wrap(async (req, res) => {
   const requests = await materials.listCustomerMaterialRequests(req.user.userId);
