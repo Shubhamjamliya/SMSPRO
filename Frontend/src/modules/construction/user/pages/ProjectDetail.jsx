@@ -12,6 +12,7 @@ import { AmcVisitSchedule } from "../components/AmcQuoteView";
 import MoneyBar from "../../shared/MoneyBar";
 import WeeklySummaryCard from "../components/WeeklySummaryCard";
 import DailyUpdateList from "../../shared/DailyUpdateList";
+import ProjectVideoCall from "../../shared/ProjectVideoCall";
 import StageTimeline from "../../shared/StageTimeline";
 import DocumentVault from "../../shared/DocumentVault";
 import MessageThread from "../../shared/MessageThread";
@@ -258,6 +259,7 @@ export default function ProjectDetail() {
         )}
 
         {!tab && project.status === "active" && project.segment !== "amc" && <WeeklySummaryCard projectId={id} />}
+        {!tab && project.segment !== "amc" && <ProjectVideoCall projectId={id} api={constructionApi} side="customer" />}
         {!tab && project.segment !== "amc" && <DailyUpdateList load={(q) => constructionApi.getDailyUpdates(id, q)} />}
 
         {!tab && (
@@ -358,6 +360,9 @@ export default function ProjectDetail() {
                 onApprove={() => setDialog({ kind: "approve", stage: activeStage })}
                 onReject={() => setDialog({ kind: "reject", stage: activeStage })}
               />
+            )}
+            {activeStage && project.segment !== "amc" && !["approved", "payment_released"].includes(activeStage.status) && (
+              <ProjectVideoCall projectId={id} api={constructionApi} side="customer" stage={activeStage} />
             )}
             {activeStage && (
               <DailyUpdateList

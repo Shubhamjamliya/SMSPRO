@@ -70,6 +70,15 @@ const constructionSettingsSchema = new mongoose.Schema(
       },
     },
 
+    /** Video calls between the customer and the contractor of a running project. Off until a kind of project is listed. */
+    videoCalls: {
+      segments: { type: [{ type: String, enum: ['residential', 'commercial', 'budget_service'] }], default: [] },
+      /** Calls can be started from `fromHour` until `toHour`, India time, 24-hour clock. */
+      fromHour: { type: Number, default: 9, min: 0, max: 23 },
+      toHour: { type: Number, default: 19, min: 1, max: 24 },
+      maxMinutes: { type: Number, default: 30, min: 5, max: 90 },
+    },
+
     /** The tap-to-pick choices on the contractor's site visit report. Contractors may still type their own. */
     siteReport: {
       siteConditionOptions: {

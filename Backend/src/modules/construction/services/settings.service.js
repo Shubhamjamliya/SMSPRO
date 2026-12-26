@@ -5,7 +5,7 @@ import { ConstructionSettings } from '../models/constructionSettings.model.js';
 const SINGLETON_KEY = 'construction';
 
 /** Sections an admin may update, and which permission action each one needs. */
-const SECTIONS = ['stages', 'matching', 'amc', 'commission', 'money', 'quotation', 'slas', 'notifications', 'siteReport', 'materialSupply', 'dailyUpdates'];
+const SECTIONS = ['stages', 'matching', 'amc', 'commission', 'money', 'quotation', 'slas', 'notifications', 'siteReport', 'materialSupply', 'dailyUpdates', 'videoCalls'];
 
 let cache = { at: 0, doc: null };
 const CACHE_MS = 10_000;
@@ -38,6 +38,7 @@ export const getSettings = async ({ force = false } = {}) => {
   doc.quotation = { ...new ConstructionSettings({}).toObject().quotation, ...(doc.quotation || {}) };
   doc.siteReport = { ...new ConstructionSettings({}).toObject().siteReport, ...(doc.siteReport || {}) };
   doc.dailyUpdates = { ...new ConstructionSettings({}).toObject().dailyUpdates, ...(doc.dailyUpdates || {}) };
+  doc.videoCalls = { ...new ConstructionSettings({}).toObject().videoCalls, ...(doc.videoCalls || {}) };
   const supplyDefaults = new ConstructionSettings({}).toObject().materialSupply;
   doc.materialSupply = {
     ...supplyDefaults,

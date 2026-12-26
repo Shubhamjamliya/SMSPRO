@@ -1,10 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
-import { LifeBuoy, Loader2, PhoneOff, Video } from "lucide-react";
-import AgoraCall from "../../shared/AgoraCall";
-
-const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
-const ENDED = ["declined", "missed", "cancelled", "ended"];
+import { LifeBuoy, Loader2, Video } from "lucide-react";
+import useOutgoingCall from "../../shared/useOutgoingCall";
 
 /**
  * "See your site live": the customer rings the contractor who is visiting. Shown while the
@@ -14,90 +9,19 @@ const ENDED = ["declined", "missed", "cancelled", "ended"];
 export default function VideoCallCard({ request, flavor, onChanged }) {
   const info = request.videoCall;
   const api = flavor.api;
-  const [phase, setPhase] = useState("idle"); // idle | starting | ringing | live
-  const [call, setCall] = useState(null);
-  const [join, setJoin] = useState(null);
-  const [left, setLeft] = useState(0);
-  const callRef = useRef(null);
-  callRef.current = call;
-
-  const close = useCallback(() => {
-    setPhase("idle");
-    setCall(null);
-    setJoin(null);
-  }, []);
-
-  const apply = useCallback((result) => {
-    const status = result.call.status;
-    setCall(result.call);
-    if (status === "accepted" && result.join) {
-      setJoin(result.join);
-      setPhase("live");
-    } else if (status === "ringing") {
-      setPhase("ringing");
-    } else if (ENDED.includes(status)) {
-      close();
-      if (status === "declined" || status === "missed") {
-        toast.error(
-          result.escalated
-            ? "Your contractor could not take the call. Our support team will reach you soon."
-            : "Your contractor did not answer. You can try again.",
-        );
-      }
-      onChanged?.();
-    }
-  }, [close, onChanged]);
-
-  // A page reload in the middle of a call picks it back up.
-  useEffect(() => {
-    if (!info?.activeCallId || phase !== "idle") return undefined;
-    let alive = true;
-    api.getVideoCall(request.id, info.activeCallId)
-      .then((r) => { if (alive && !ENDED.includes(r.call.status)) apply(r); })
-      .catch(() => {});
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [info?.activeCallId]);
-
-  // While it rings: ask the server every couple of seconds, and count down.
-  useEffect(() => {
-    if (phase !== "ringing" || !call) return undefined;
-    const poll = setInterval(async () => {
-      try {
-        apply(await api.getVideoCall(request.id, call.id));
-      } catch {
-        /* a dropped poll is retried on the next tick */
-      }
-    }, 2000);
-    const tick = setInterval(() => {
-      setLeft(Math.max(0, Math.ceil((new Date(call.ringExpiresAt) - Date.now()) / 1000)));
-    }, 500);
-    setLeft(Math.max(0, Math.ceil((new Date(call.ringExpiresAt) - Date.now()) / 1000)));
-    return () => {
-      clearInterval(poll);
-      clearInterval(tick);
-    };
-  }, [phase, call, api, request.id, apply]);
-
-  const start = async () => {
-    setPhase("starting");
-    try {
-      const result = await api.startVideoCall(request.id);
-      setCall(result.call);
-      setPhase("ringing");
-    } catch (error) {
-      toast.error(errorMessage(error, "Could not start the video call"));
-      close();
-      onChanged?.();
-    }
-  };
-
-  const hangUp = async () => {
-    const current = callRef.current;
-    close();
-    if (current) await api.endVideoCall(request.id, current.id).catch(() => {});
-    onChanged?.();
-  };
+  const { phase, start, overlay } = useOutgoingCall({
+    start: () => api.startVideoCall(request.id),
+    get: (callId) => api.getVideoCall(request.id, callId),
+    end: (callId) => api.endVideoCall(request.id, callId),
+    // A page reload in the middle of a call picks it back up.
+    resumeId: info?.activeCallId,
+    peerName: request.contractor?.name || "Your contractor",
+    remoteLabel: "your contractor",
+    noAnswer: (escalated) => (escalated
+      ? "Your contractor could not take the call. Our support team will reach you soon."
+      : "Your contractor did not answer. You can try again."),
+    onChanged,
+  });
 
   if (!info) return null;
 
@@ -136,34 +60,7 @@ export default function VideoCallCard({ request, flavor, onChanged }) {
         </div>
       ) : null}
 
-      {phase === "ringing" ? (
-        <div className="fixed inset-0 z-[200] flex flex-col items-center justify-center gap-4 bg-slate-950/95 px-6 text-center text-white">
-          <span className="flex h-20 w-20 animate-pulse items-center justify-center rounded-full bg-amber-500">
-            <Video className="h-9 w-9" />
-          </span>
-          <div>
-            <p className="text-lg font-extrabold">Calling {request.contractor?.name || "your contractor"}…</p>
-            <p className="mt-1 text-sm text-slate-300">Waiting for them to answer · {left}s</p>
-          </div>
-          <button
-            type="button"
-            onClick={hangUp}
-            aria-label="Cancel call"
-            className="mt-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-600 hover:bg-red-700"
-          >
-            <PhoneOff className="h-6 w-6" />
-          </button>
-        </div>
-      ) : null}
-
-      {phase === "live" && join ? (
-        <AgoraCall
-          join={join}
-          title={request.contractor?.name || "Your contractor"}
-          remoteLabel="your contractor"
-          onEnd={hangUp}
-        />
-      ) : null}
+      {overlay}
     </>
   );
 }

@@ -115,6 +115,16 @@ const constructionApi = {
   getProjectMoney: async (id) => unwrap(await axiosInstance.get(`/construction/projects/${id}/money`)),
   /** This week's progress: stages, photos, money and what is next. */
   getProjectWeekly: async (id) => unwrap(await axiosInstance.get(`/construction/projects/${id}/weekly`)),
+  // Video calls on a running project.
+  getCalls: async (id) => unwrap(await axiosInstance.get(`/construction/projects/${id}/video-calls`)),
+  startCall: async (id, stageId) => unwrap(await axiosInstance.post(`/construction/projects/${id}/video-calls`, { stageId })),
+  getCall: async (id, callId) => unwrap(await axiosInstance.get(`/construction/projects/${id}/video-calls/${callId}`)),
+  endCall: async (id, callId) => unwrap(await axiosInstance.post(`/construction/projects/${id}/video-calls/${callId}/end`)),
+  // The contractor's call, ringing on the customer's side.
+  getIncomingCall: async () => unwrap(await axiosInstance.get('/construction/video-calls/incoming')),
+  acceptCall: async (callId) => unwrap(await axiosInstance.post(`/construction/video-calls/${callId}/accept`)),
+  declineCall: async (callId) => unwrap(await axiosInstance.post(`/construction/video-calls/${callId}/decline`)),
+  finishCall: async (callId) => unwrap(await axiosInstance.post(`/construction/video-calls/${callId}/end`)),
   /** What the contractor sent from site, day by day: { updates, more }. */
   getDailyUpdates: async (id, params = {}) => unwrap(await axiosInstance.get(`/construction/projects/${id}/daily-updates`, { params })),
   /** Every payment on this project, online or cash — the same record the office sees. */

@@ -9,6 +9,7 @@ import AmcWorkPanel from "../components/AmcWorkPanel";
 import ProjectMaterials from "../components/ProjectMaterials";
 import DailyUpdateForm from "../components/DailyUpdateForm";
 import DailyUpdateList from "../../shared/DailyUpdateList";
+import ProjectVideoCall from "../../shared/ProjectVideoCall";
 import MoneyBar from "../../shared/MoneyBar";
 import StageTimeline from "../../shared/StageTimeline";
 import { PhotoPicker } from "../../shared/FilePicker";
@@ -148,6 +149,9 @@ export default function ProjectWorkspace() {
           openDisputes={openDisputes}
           onOpen={goTo}
         />
+      )}
+      {!section && project.segment !== "amc" && (
+        <div className="mt-4"><ProjectVideoCall projectId={id} api={contractorApi} side="contractor" /></div>
       )}
 
       {section === "materials" && <ProjectMaterials projectId={id} />}

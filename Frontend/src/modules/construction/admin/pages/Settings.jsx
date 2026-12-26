@@ -11,7 +11,8 @@ import { CN_ADMIN_PAGE_CLASS, CN_ADMIN_SELECT_CLASS } from "../utils/adminTheme"
 import SelectBox from "../components/SelectBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
-const DAILY_SEGMENTS = [["residential", "Residential"], ["commercial", "Commercial"], ["budget_service", "Budget friendly"]];
+const PROJECT_TYPES = [["residential", "Residential"], ["commercial", "Commercial"], ["budget_service", "Budget friendly"]];
+const hourLabel = (h) => `${h % 12 || 12}:00 ${h % 24 < 12 ? "am" : "pm"}`;
 const flip = (list = [], value) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
 
 /** Explains what a setting decides, so an admin is not guessing at consequences. */
@@ -123,6 +124,7 @@ export default function Settings() {
   const sl = settings.slas || {};
   const nt = settings.notifications || {};
   const du = settings.dailyUpdates || {};
+  const vc = settings.videoCalls || {};
   const sr = settings.siteReport || {};
 
   return (
@@ -317,7 +319,7 @@ export default function Settings() {
           <div>
             <p className="mb-2 text-sm font-medium text-gray-700">Ask for daily updates on</p>
             <div className="flex flex-wrap gap-x-6 gap-y-2">
-              {DAILY_SEGMENTS.map(([key, label]) => (
+              {PROJECT_TYPES.map(([key, label]) => (
                 <Toggle key={key} label={label} checked={(du.segments || []).includes(key)} onChange={() => setIn("dailyUpdates", "segments", flip(du.segments, key))} />
               ))}
             </div>
@@ -328,7 +330,7 @@ export default function Settings() {
             <Field label="Remind the contractor at">
               <SelectBox value={String(du.reminderHour ?? 18)} onChange={(e) => setIn("dailyUpdates", "reminderHour", Number(e.target.value))} className={CN_ADMIN_SELECT_CLASS}>
                 {Array.from({ length: 17 }, (_, i) => i + 6).map((h) => (
-                  <option key={h} value={h}>{`${h % 12 || 12}:00 ${h < 12 ? "am" : "pm"}`}</option>
+                  <option key={h} value={h}>{hourLabel(h)}</option>
                 ))}
               </SelectBox>
             </Field>
@@ -351,6 +353,35 @@ export default function Settings() {
           <Field label="Problems the contractor can tap (one per line)" hint="Only your office sees a problem. The contractor can also write their own.">
             <Textarea rows={5} value={(du.problemReasons || []).join("\n")} onChange={(e) => setIn("dailyUpdates", "problemReasons", e.target.value.split("\n"))} />
           </Field>
+        </div>
+      </SectionCard>
+
+      {/* ---------- Video calls ---------- */}
+      <SectionCard
+        title="Video calls on projects"
+        subtitle="The customer and the contractor can call each other while work is under way. Calls are not recorded."
+        action={<SaveButton section="videoCalls" label="Video calls" />}
+      >
+        <div className="space-y-5">
+          <div>
+            <p className="mb-2 text-sm font-medium text-gray-700">Allow video calls on</p>
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
+              {PROJECT_TYPES.map(([key, label]) => (
+                <Toggle key={key} label={label} checked={(vc.segments || []).includes(key)} onChange={() => setIn("videoCalls", "segments", flip(vc.segments, key))} />
+              ))}
+            </div>
+            <Hint>The call during a site visit is separate and always available.</Hint>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[["fromHour", "Calls open at", 0, 9], ["toHour", "Calls close at", 1, 19]].map(([key, label, first, usual]) => (
+              <Field key={key} label={label}>
+                <SelectBox value={String(vc[key] ?? usual)} onChange={(e) => setIn("videoCalls", key, Number(e.target.value))} className={CN_ADMIN_SELECT_CLASS}>
+                  {Array.from({ length: 24 }, (_, i) => i + first).map((h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
+                </SelectBox>
+              </Field>
+            ))}
+            <Input label="Longest call (minutes)" type="number" min={5} max={90} value={vc.maxMinutes ?? 30} onChange={(e) => setIn("videoCalls", "maxMinutes", e.target.value)} />
+          </div>
         </div>
       </SectionCard>
 

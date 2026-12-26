@@ -304,6 +304,8 @@ const constructionAdminApi = {
     const data = unwrap(await axiosInstance.get(`${BASE}/projects`, { params }));
     return { rows: data?.data || [], meta: data?.meta || { total: 0, page: 1, totalPages: 1 } };
   },
+  getProjectCalls: async (projectId) => unwrap(await axiosInstance.get(`${BASE}/projects/${projectId}/video-calls`)),
+  resolveProjectCalls: async (projectId) => unwrap(await axiosInstance.post(`${BASE}/projects/${projectId}/video-calls/resolve`)),
   getDailyBoard: async () => unwrap(await axiosInstance.get(`${BASE}/daily-updates`)),
   showDailyUpdate: async (updateId, shown) => unwrap(await axiosInstance.patch(`${BASE}/daily-updates/${updateId}`, { shown })),
   getDailyUpdates: async (projectId, params = {}) =>

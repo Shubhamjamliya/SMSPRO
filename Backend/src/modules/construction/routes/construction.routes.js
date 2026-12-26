@@ -62,6 +62,14 @@ import {
   declineContractController,
   sendPackageContractController,
   startVideoCallController,
+  customerIncomingCallController,
+  customerAcceptCallController,
+  customerDeclineCallController,
+  customerFinishCallController,
+  customerProjectCalls,
+  contractorProjectCalls,
+  adminProjectCallsController,
+  adminResolveProjectCallsController,
   getVideoCallController,
   endVideoCallController,
   incomingVideoCallController,
@@ -1325,6 +1333,15 @@ router.get('/projects/:id', ...customerLiveAuth, getMyProjectController);
 router.get('/projects/:id/money', ...customerLiveAuth, getMyProjectMoneyController);
 router.get('/projects/:id/weekly', ...customerLiveAuth, getMyProjectWeeklyController);
 router.get('/projects/:id/daily-updates', ...customerLiveAuth, listMyDailyUpdatesController);
+// Video calls on a running project; the contractor's call rings on the customer's phone.
+router.get('/video-calls/incoming', ...customerAuth, customerIncomingCallController);
+router.post('/video-calls/:callId/accept', ...customerAuth, customerAcceptCallController);
+router.post('/video-calls/:callId/decline', ...customerAuth, customerDeclineCallController);
+router.post('/video-calls/:callId/end', ...customerAuth, customerFinishCallController);
+router.get('/projects/:id/video-calls', ...customerLiveAuth, customerProjectCalls.state);
+router.post('/projects/:id/video-calls', ...customerLiveAuth, customerProjectCalls.start);
+router.get('/projects/:id/video-calls/:callId', ...customerLiveAuth, customerProjectCalls.get);
+router.post('/projects/:id/video-calls/:callId/end', ...customerLiveAuth, customerProjectCalls.end);
 router.get('/projects/:id/ledger', ...customerLiveAuth, getMyProjectLedgerController);
 router.post('/projects/:id/fund', ...customerLiveAuth, fundProjectController);
 router.post('/projects/:id/fund/order', ...customerLiveAuth, createProjectFundOrderController);
@@ -1340,6 +1357,10 @@ router.post('/stages/:stageId/reject', ...customerLiveAuth, rejectStageControlle
 router.get('/contractor/projects', ...contractorLiveAuth, listContractorProjectsController);
 router.get('/contractor/earnings', ...contractorLiveAuth, contractorEarningsController);
 router.get('/contractor/projects/:id', ...contractorLiveAuth, getContractorProjectController);
+router.get('/contractor/projects/:id/video-calls', ...contractorLiveAuth, contractorProjectCalls.state);
+router.post('/contractor/projects/:id/video-calls', ...contractorLiveAuth, contractorProjectCalls.start);
+router.get('/contractor/projects/:id/video-calls/:callId', ...contractorLiveAuth, contractorProjectCalls.get);
+router.post('/contractor/projects/:id/video-calls/:callId/end', ...contractorLiveAuth, contractorProjectCalls.end);
 router.get('/contractor/projects/:id/daily-updates', ...contractorLiveAuth, listContractorDailyUpdatesController);
 router.get('/contractor/projects/:id/materials', ...contractorLiveAuth, contractorMaterialsController);
 router.post('/contractor/projects/:id/materials/:orderId/receive', ...contractorLiveAuth, contractorReceiveController);
@@ -1366,6 +1387,18 @@ router.get(
   ...adminAuth,
   checkPermission('construction::projects', 'view'),
   adminListDailyUpdatesController,
+);
+router.get(
+  '/admin/projects/:id/video-calls',
+  ...adminAuth,
+  checkPermission('construction::projects', 'view'),
+  adminProjectCallsController,
+);
+router.post(
+  '/admin/projects/:id/video-calls/resolve',
+  ...adminAuth,
+  checkPermission('construction::projects', 'edit'),
+  adminResolveProjectCallsController,
 );
 router.get(
   '/admin/projects/stats',

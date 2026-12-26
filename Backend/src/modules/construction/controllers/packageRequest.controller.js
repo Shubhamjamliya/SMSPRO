@@ -23,6 +23,7 @@ import {
 } from '../validators/packageVisit.validator.js';
 import { validateObjectId } from '../validators/catalog.validator.js';
 import * as videoCalls from '../services/videoCall.service.js';
+import * as projectCalls from '../services/projectVideoCall.service.js';
 import { listAllBookings } from '../services/allBookings.service.js';
 import { getBookingDetail } from '../services/bookingDetail.service.js';
 import { cancelBooking } from '../services/bookingCancel.service.js';
@@ -248,23 +249,61 @@ export const endVideoCallController = wrap(async (req, res) => {
 });
 
 export const incomingVideoCallController = wrap(async (req, res) => (
-  sendResponse(res, 200, 'Incoming call', await videoCalls.getIncomingForContractor(req.user.userId))
+  sendResponse(res, 200, 'Incoming call', await videoCalls.getIncoming('contractor', req.user.userId))
 ));
 
 export const acceptVideoCallController = wrap(async (req, res) => {
   const callId = validateObjectId(req.params.callId, 'call id');
-  return sendResponse(res, 200, 'Call answered', await videoCalls.acceptCall(req.user.userId, callId));
+  return sendResponse(res, 200, 'Call answered', await videoCalls.answerCall('contractor', req.user.userId, callId));
 });
 
 export const declineVideoCallController = wrap(async (req, res) => {
   const callId = validateObjectId(req.params.callId, 'call id');
-  return sendResponse(res, 200, 'Call declined', await videoCalls.declineCall(req.user.userId, callId));
+  return sendResponse(res, 200, 'Call declined', await videoCalls.refuseCall('contractor', req.user.userId, callId));
 });
 
 export const contractorEndVideoCallController = wrap(async (req, res) => {
   const callId = validateObjectId(req.params.callId, 'call id');
-  return sendResponse(res, 200, 'Call ended', await videoCalls.endCallByContractor(req.user.userId, callId));
+  return sendResponse(res, 200, 'Call ended', await videoCalls.finishCall('contractor', req.user.userId, callId));
 });
+
+// The contractor's call from a running project, ringing on the customer's phone.
+export const customerIncomingCallController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Incoming call', await projectCalls.incomingForCustomer(req.user.userId))
+));
+
+/** The customer's three answers to a ringing call. */
+const customerCall = (action, message) => wrap(async (req, res) => {
+  const callId = validateObjectId(req.params.callId, 'call id');
+  return sendResponse(res, 200, message, await action('customer', req.user.userId, callId));
+});
+export const customerAcceptCallController = customerCall(videoCalls.answerCall, 'Call answered');
+export const customerDeclineCallController = customerCall(videoCalls.refuseCall, 'Call declined');
+export const customerFinishCallController = customerCall(videoCalls.finishCall, 'Call ended');
+
+/** The same four actions for the customer and the contractor of a project. */
+const forSide = (who) => {
+  const actor = (req) => ({ who, id: who === 'customer' ? req.user.userId : req.contractorId });
+  const project = (req) => validateObjectId(req.params.id, 'project id');
+  const call = (req) => validateObjectId(req.params.callId, 'call id');
+  return {
+    state: wrap(async (req, res) => sendResponse(res, 200, 'Video calls', await projectCalls.getState(actor(req), project(req)))),
+    start: wrap(async (req, res) => sendResponse(res, 200, 'Calling', await projectCalls.startProjectCall(actor(req), project(req), {
+      stageId: req.body?.stageId ? validateObjectId(req.body.stageId, 'stage id') : null,
+    }))),
+    get: wrap(async (req, res) => sendResponse(res, 200, 'Video call', await projectCalls.getProjectCall(actor(req), project(req), call(req)))),
+    end: wrap(async (req, res) => sendResponse(res, 200, 'Call ended', await projectCalls.endProjectCall(actor(req), project(req), call(req)))),
+  };
+};
+export const customerProjectCalls = forSide('customer');
+export const contractorProjectCalls = forSide('contractor');
+
+export const adminProjectCallsController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Video calls', await projectCalls.getForOffice(validateObjectId(req.params.id, 'project id')))
+));
+export const adminResolveProjectCallsController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Marked as handled', await projectCalls.resolveForProject(validateObjectId(req.params.id, 'project id')))
+));
 
 export const listAllBookingsController = wrap(async (req, res) => (
   sendResponse(res, 200, 'All bookings', await listAllBookings(req.query))

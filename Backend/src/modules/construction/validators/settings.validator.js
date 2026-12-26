@@ -119,6 +119,14 @@ const settingsSchema = z.object({
   amc: amcSchema.optional(),
   commission: commissionSchema.optional(),
   money: moneySchema.optional(),
+  // Both hours together, or a half-saved pair could close calling altogether.
+  videoCalls: z.object({
+    segments: z.array(z.enum(['residential', 'commercial', 'budget_service'])).max(3).optional(),
+    fromHour: z.coerce.number().int().min(0).max(23).optional(),
+    toHour: z.coerce.number().int().min(1).max(24).optional(),
+    maxMinutes: z.coerce.number().int().min(5).max(90).optional(),
+  }).refine((v) => (v.fromHour === undefined) === (v.toHour === undefined), 'Send both calling hours')
+    .refine((v) => v.fromHour === undefined || v.fromHour < v.toHour, 'Calling hours must end after they start').optional(),
   dailyUpdates: z.object({
     segments: z.array(z.enum(['residential', 'commercial', 'budget_service'])).max(3).optional(),
     minPhotos: z.coerce.number().int().min(0).max(10).optional(),

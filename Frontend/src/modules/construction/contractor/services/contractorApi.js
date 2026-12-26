@@ -133,6 +133,11 @@ const contractorApi = {
   /** BRD W15 — how far along, without asking for payment yet. */
   updateStageProgress: async (stageId, body) =>
     unwrap(await axiosInstance.patch(`${BASE}/stages/${stageId}/progress`, body))?.stage,
+  // Video calls on a running project.
+  getCalls: async (id) => unwrap(await axiosInstance.get(`${BASE}/projects/${id}/video-calls`)),
+  startCall: async (id, stageId) => unwrap(await axiosInstance.post(`${BASE}/projects/${id}/video-calls`, { stageId })),
+  getCall: async (id, callId) => unwrap(await axiosInstance.get(`${BASE}/projects/${id}/video-calls/${callId}`)),
+  endCall: async (id, callId) => unwrap(await axiosInstance.post(`${BASE}/projects/${id}/video-calls/${callId}/end`)),
   /** { config, updates, more }: whether daily updates are on for this project, and what was sent. */
   getDailyUpdates: async (projectId, params = {}) =>
     unwrap(await axiosInstance.get(`${BASE}/projects/${projectId}/daily-updates`, { params })),

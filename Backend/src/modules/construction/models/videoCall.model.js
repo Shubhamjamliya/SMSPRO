@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 export const VIDEO_CALL_STATUSES = ['ringing', 'accepted', 'declined', 'missed', 'cancelled', 'ended'];
 
 /**
- * One live video call between a customer and the contractor who is visiting their site.
+ * One live video call between a customer and their contractor: during the site visit, or on a running project.
  *
  * `ringing`  the customer pressed call; the contractor has `ringExpiresAt` to answer
  * `accepted` both are in the Agora channel
@@ -17,6 +17,13 @@ const videoCallSchema = new mongoose.Schema(
     requestId: { type: mongoose.Schema.Types.ObjectId, ref: 'PackageRequest', required: true, index: true },
     customerId: { type: mongoose.Schema.Types.ObjectId, required: true },
     contractorId: { type: mongoose.Schema.Types.ObjectId, ref: 'ContractorProfile', required: true, index: true },
+    /** Set for a call on a running project; empty for one during the site visit. */
+    projectId: { type: mongoose.Schema.Types.ObjectId, ref: 'ConstructionProject', default: null, index: true },
+    /** The stage the customer asked to see, if any. */
+    stageId: { type: mongoose.Schema.Types.ObjectId, ref: 'ProjectStage', default: null },
+    startedBy: { type: String, enum: ['customer', 'contractor'], default: 'customer' },
+    /** Copied from the settings when the call starts. Empty = the site-visit limit. */
+    maxMinutes: { type: Number, default: null },
     channel: { type: String, required: true },
     status: { type: String, enum: VIDEO_CALL_STATUSES, default: 'ringing', index: true },
     ringExpiresAt: { type: Date, required: true },

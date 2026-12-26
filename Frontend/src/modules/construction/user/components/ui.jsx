@@ -1,3 +1,4 @@
+import IncomingVideoCall from "./IncomingVideoCall";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -27,8 +28,12 @@ export function ConstructionPageShell({
   const notificationsPath =
     flavorForPath(pathname).key === "amc" ? "/amc/notifications" : "/construction/notifications";
 
+  // Asking for calls while signed out would send a visitor to the login page.
+  const mayRing = flavorForPath(pathname).key === "construction" && Boolean(localStorage.getItem("user_accessToken"));
+
   return (
     <AppMobileFrame bgClassName="bg-slate-50">
+      {mayRing ? <IncomingVideoCall /> : null}
       <div
         className={cn(
           "w-full flex-1 flex flex-col justify-between",

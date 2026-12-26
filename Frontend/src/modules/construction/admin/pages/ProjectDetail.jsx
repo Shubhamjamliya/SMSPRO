@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import DailyUpdateList from "../../shared/DailyUpdateList";
+import ProjectCalls from "../components/ProjectCalls";
 import constructionAdminApi from "../services/adminApi";
 import { CN_ADMIN_PAGE_CLASS } from "../utils/adminTheme";
 import MoneyBar from "../../shared/MoneyBar";
@@ -258,6 +259,8 @@ export default function AdminProjectDetail() {
           </section>
 
           <DailyUpdateList load={(params) => constructionAdminApi.getDailyUpdates(id, params)} />
+
+          <ProjectCalls projectId={id} />
 
           <LedgerPanel projectId={id} />
 

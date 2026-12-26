@@ -4,10 +4,11 @@ import { config } from '../../../config/env.js';
 import { ValidationError } from '../../../core/auth/errors.js';
 import { logger } from '../../../utils/logger.js';
 import { PackageRequest } from '../models/packageRequest.model.js';
+import { ProjectStage } from '../models/projectStage.model.js';
 import { ConstructionVideoCall } from '../models/videoCall.model.js';
-import { notify, notifyAdmins } from './notify.service.js';
+import { contractorName, notify, notifyAdmins } from './notify.service.js';
 import { isCancelled } from './packageDispatch.service.js';
-import { adminRequestsLink, customerVisitLink } from '../utils/packageLinks.js';
+import { adminRequestsLink, customerProjectLink, customerVisitLink } from '../utils/packageLinks.js';
 
 const { RtcTokenBuilder, RtcRole } = agora;
 
@@ -27,7 +28,6 @@ export const RING_SECONDS = 30;
 export const MAX_MISSES = 2;
 /** A call nobody hung up on (closed tab, dead phone) must not block the booking forever. */
 const MAX_CALL_MINUTES = 90;
-const TOKEN_SECONDS = 2 * 60 * 60;
 /** Agora needs a numeric uid per person in a channel. */
 const UID = { customer: 1, contractor: 2 };
 const CALL_STAGES = ['on_the_way', 'arrived'];
@@ -36,9 +36,13 @@ const reference = (id) => `#${String(id).slice(-6).toUpperCase()}`;
 
 export const isConfigured = () => Boolean(config.agoraAppId && config.agoraAppCertificate);
 
-const joinInfo = (call, who) => {
+const minutesAllowed = (call) => call.maxMinutes || MAX_CALL_MINUTES;
+
+export const joinInfo = (call, who) => {
   const uid = UID[who];
-  const expires = Math.floor(Date.now() / 1000) + TOKEN_SECONDS;
+  // The pass runs out just after the call must end, so the limit holds even if an app ignores it.
+  const from = call.answeredAt ? new Date(call.answeredAt).getTime() : Date.now() + RING_SECONDS * 2000;
+  const expires = Math.floor(from / 1000) + minutesAllowed(call) * 60 + 60;
   return {
     appId: config.agoraAppId,
     channel: call.channel,
@@ -55,9 +59,10 @@ const joinInfo = (call, who) => {
   };
 };
 
-const view = (call) => ({
+export const callView = (call) => ({
   id: String(call._id),
   status: call.status,
+  endsAt: call.answeredAt ? new Date(new Date(call.answeredAt).getTime() + minutesAllowed(call) * 60000) : null,
   ringExpiresAt: call.ringExpiresAt,
   secondsLeft: call.status === 'ringing'
     ? Math.max(0, Math.ceil((new Date(call.ringExpiresAt) - Date.now()) / 1000))
@@ -66,13 +71,18 @@ const view = (call) => ({
 
 // ---------- Settling: turn a call nobody answered into a miss, exactly once ----------
 
-const releaseLock = (requestId, callId) => PackageRequest.updateOne(
+export const releaseLock = (requestId, callId) => PackageRequest.updateOne(
   { _id: requestId, 'videoSupport.activeCallId': callId },
   { $set: { 'videoSupport.activeCallId': null } },
 );
 
 /** One more miss on the booking; the second one tells the office. */
 const countMiss = async (call) => {
+  // The customer not picking up is nobody's fault, and nothing the office has to act on.
+  if (call.startedBy === 'contractor') {
+    await releaseLock(call.requestId, call._id);
+    return;
+  }
   const request = await PackageRequest.findOneAndUpdate(
     { _id: call.requestId },
     { $inc: { 'videoSupport.missedCount': 1 }, $set: { 'videoSupport.activeCallId': null } },
@@ -89,11 +99,12 @@ const countMiss = async (call) => {
   if (!escalated) return;
 
   const ref = reference(call.requestId);
+  const job = call.projectId ? 'their project' : 'a site visit';
   notifyAdmins({
     source: 'NEW_LEAD',
     title: 'Customer could not reach their contractor on video',
-    message: `${request.contact?.name || 'A customer'} tried to video call the contractor on ${request.package?.name || 'a site visit'} (${ref}) ${MAX_MISSES} times with no answer. Please call them.`,
-    link: adminRequestsLink(request),
+    message: `${request.contact?.name || 'A customer'} tried to video call the contractor on ${request.package?.name || job} (${ref}) ${MAX_MISSES} times with no answer. Please call them.`,
+    link: call.projectId ? `/admin/construction/projects/${call.projectId}` : adminRequestsLink(request),
     metadata: { packageRequestId: String(call.requestId), videoSupport: 'escalated' },
   }).catch(() => {});
   notify({
@@ -102,14 +113,14 @@ const countMiss = async (call) => {
     source: 'NEW_LEAD',
     title: 'Our support team will reach you soon',
     message: 'Your contractor could not take the video call. Our support team has been told and will contact you shortly.',
-    link: customerVisitLink(request, call.requestId),
+    link: call.projectId ? customerProjectLink(request, call.projectId) : customerVisitLink(request, call.requestId),
     metadata: { packageRequestId: String(call.requestId) },
   }).catch(() => {});
   logger.info(`[construction] video support escalated for ${call.requestId}`);
 };
 
 /** Ringing past its time -> missed. Answered long ago and never ended -> ended. Safe to call any time. */
-const settleCall = async (callId) => {
+export const settleCall = async (callId) => {
   const now = new Date();
   const missed = await ConstructionVideoCall.findOneAndUpdate(
     { _id: callId, status: 'ringing', ringExpiresAt: { $lte: now } },
@@ -120,15 +131,20 @@ const settleCall = async (callId) => {
     await countMiss(missed);
     return;
   }
+  const open = await ConstructionVideoCall.findOne({ _id: callId, status: 'accepted' }).lean();
+  if (!open) return;
+  const { endsAt } = callView(open);
+  if (endsAt > now) return;
+  // It ended when its time was up, not when somebody next looked.
   const stale = await ConstructionVideoCall.findOneAndUpdate(
-    { _id: callId, status: 'accepted', answeredAt: { $lte: new Date(now - MAX_CALL_MINUTES * 60000) } },
-    { $set: { status: 'ended', endedAt: now } },
+    { _id: callId, status: 'accepted' },
+    { $set: { status: 'ended', endedAt: endsAt } },
     { new: true },
   ).lean();
   if (stale) await releaseLock(stale.requestId, stale._id);
 };
 
-const settleRequest = async (requestId) => {
+export const settleRequest = async (requestId) => {
   const request = await PackageRequest.findById(requestId).select('videoSupport.activeCallId').lean();
   if (request?.videoSupport?.activeCallId) await settleCall(request.videoSupport.activeCallId);
 };
@@ -209,18 +225,18 @@ export const startCall = async (customerId, requestId) => {
     metadata: { packageRequestId: String(requestId), videoCallId: String(callId) },
   }).catch(() => {});
 
-  return { call: view(call), join: joinInfo(call, 'customer') };
+  return { call: callView(call), join: joinInfo(call, 'customer') };
 };
 
 /** The customer's poll while ringing, and how a reloaded page rejoins a live call. */
 export const getCallForCustomer = async (customerId, requestId, callId) => {
   await settleCall(callId);
-  const call = await ConstructionVideoCall.findOne({ _id: callId, requestId, customerId }).lean();
+  const call = await ConstructionVideoCall.findOne({ _id: callId, requestId, customerId, projectId: null }).lean();
   if (!call) throw new ValidationError('Call not found');
   const live = ['ringing', 'accepted'].includes(call.status);
   const request = await PackageRequest.findById(requestId).select('videoSupport package visit status payment').lean();
   return {
-    call: view(call),
+    call: callView(call),
     join: live ? joinInfo(call, 'customer') : null,
     escalated: Boolean(request?.videoSupport?.escalatedAt),
   };
@@ -242,30 +258,43 @@ export const endCallByCustomer = async (customerId, requestId, callId) => {
 
 const customerFirstName = (request) => String(request?.contact?.name || 'Customer').trim().split(/\s+/)[0];
 
-/** The call ringing for this contractor right now, if any. */
-export const getIncomingForContractor = async (contractorId) => {
-  const ringing = await ConstructionVideoCall.find({ contractorId, status: 'ringing' }).lean();
+/** What each side is matched on, and whose calls ring for them. */
+const RINGS_FOR = {
+  contractor: (id) => ({ contractorId: id, startedBy: { $ne: 'contractor' } }),
+  customer: (id) => ({ customerId: id, startedBy: 'contractor' }),
+};
+
+/** The call ringing for this person right now, if any. */
+export const getIncoming = async (who, id) => {
+  const mine = { ...RINGS_FOR[who](id), status: 'ringing' };
+  const ringing = await ConstructionVideoCall.find(mine).select('_id').lean();
+  if (!ringing.length) return { call: null };
   await Promise.all(ringing.map((c) => settleCall(c._id)));
-  const call = await ConstructionVideoCall.findOne({
-    contractorId, status: 'ringing', ringExpiresAt: { $gt: new Date() },
-  }).sort({ createdAt: -1 }).lean();
+  const call = await ConstructionVideoCall.findOne({ ...mine, ringExpiresAt: { $gt: new Date() } })
+    .sort({ createdAt: -1 }).lean();
   if (!call) return { call: null };
-  const request = await PackageRequest.findById(call.requestId).select('contact.name package.name').lean();
+  const [request, contractor, stage] = await Promise.all([
+    PackageRequest.findById(call.requestId).select('contact.name package.name').lean(),
+    who === 'customer' ? contractorName(call.contractorId) : null,
+    call.stageId ? ProjectStage.findById(call.stageId).select('name').lean() : null,
+  ]);
   return {
     call: {
-      ...view(call),
+      ...callView(call),
       requestId: String(call.requestId),
       reference: reference(call.requestId),
       packageName: request?.package?.name || '',
+      stageName: stage?.name || '',
+      callerName: who === 'customer' ? contractor : customerFirstName(request),
       customerName: customerFirstName(request),
     },
   };
 };
 
-export const acceptCall = async (contractorId, callId) => {
+export const answerCall = async (who, id, callId) => {
   const now = new Date();
   const call = await ConstructionVideoCall.findOneAndUpdate(
-    { _id: callId, contractorId, status: 'ringing', ringExpiresAt: { $gt: now } },
+    { ...RINGS_FOR[who](id), _id: callId, status: 'ringing', ringExpiresAt: { $gt: now } },
     { $set: { status: 'accepted', answeredAt: now } },
     { new: true },
   ).lean();
@@ -273,12 +302,14 @@ export const acceptCall = async (contractorId, callId) => {
     await settleCall(callId);
     throw new ValidationError('This call has ended or was already answered');
   }
-  return { call: view(call), join: joinInfo(call, 'contractor') };
+  // A project runs for months: only misses in a row should bring in the office.
+  if (call.projectId) await PackageRequest.updateOne({ _id: call.requestId }, { $set: { 'videoSupport.missedCount': 0 } });
+  return { call: callView(call), join: joinInfo(call, who) };
 };
 
-export const declineCall = async (contractorId, callId) => {
+export const refuseCall = async (who, id, callId) => {
   const call = await ConstructionVideoCall.findOneAndUpdate(
-    { _id: callId, contractorId, status: 'ringing' },
+    { ...RINGS_FOR[who](id), _id: callId, status: 'ringing' },
     { $set: { status: 'declined', endedAt: new Date() } },
     { new: true },
   ).lean();
@@ -286,9 +317,10 @@ export const declineCall = async (contractorId, callId) => {
   return { ok: true };
 };
 
-export const endCallByContractor = async (contractorId, callId) => {
+/** Either side hangs up a call that was answered. */
+export const finishCall = async (who, id, callId) => {
   const call = await ConstructionVideoCall.findOneAndUpdate(
-    { _id: callId, contractorId, status: 'accepted' },
+    { [`${who}Id`]: id, _id: callId, status: 'accepted' },
     { $set: { status: 'ended', endedAt: new Date() } },
     { new: true },
   ).lean();
