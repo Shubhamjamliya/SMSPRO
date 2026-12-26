@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Pencil, Plus, Search, Trash2, Truck } from "lucide-react";
 import { PageHeader, AdminTable, StatusBadge } from "@/shared/components/admin";
@@ -27,6 +28,11 @@ export default function Suppliers() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [dialog, setDialog] = useState({ open: false, supplier: null });
+  const [toCheck, setToCheck] = useState(0);
+  useEffect(() => {
+    // Needs the payments permission; without it the page is simply as before.
+    constructionAdminApi.getSupplierPrices("waiting").then((d) => setToCheck(d.on ? d.prices.length : 0)).catch(() => {});
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -122,6 +128,11 @@ export default function Suppliers() {
         description="The shops the company buys material from. They never see what the customer pays."
         actions={<Button onClick={() => setDialog({ open: true, supplier: null })}><Plus className="mr-1.5 h-4 w-4" /> Add supplier</Button>}
       />
+      {toCheck ? (
+        <Link to="/admin/construction/supplier-prices" className="block rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+          {toCheck} supplier price{toCheck === 1 ? " is" : "s are"} waiting for your approval. Check {toCheck === 1 ? "it" : "them"} →
+        </Link>
+      ) : null}
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />

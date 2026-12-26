@@ -44,7 +44,13 @@ export default function SupplierEnquiry() {
         <section className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4">
           <p className="text-sm text-gray-700">Deliver to <b>{enquiry.area}</b>{enquiry.distanceKm != null ? `, about ${enquiry.distanceKm} km away` : ""}</p>
           {enquiry.status === "asked" ? <p className="text-xs text-gray-500">Please answer by {dateTime(enquiry.expiresAt)}.</p> : null}
-          {NOTE[enquiry.status] ? <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">{NOTE[enquiry.status]}</p> : null}
+          {NOTE[enquiry.status] ? (
+            <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">
+              {enquiry.status === "answered" && enquiry.reply?.officePrice
+                ? "This is our office's price, with delivery. Press Send price to agree, or change it first."
+                : NOTE[enquiry.status]}
+            </p>
+          ) : null}
           {enquiry.canAnswer ? (
             <EnquiryReplyForm key={enquiry.status} enquiry={enquiry} busy={busy} onSubmit={send} />
           ) : enquiry.items.map((i) => <p key={i.line} className="text-sm text-gray-700">{[i.name, i.brand].filter(Boolean).join(", ")}: {i.quantity} {i.unit}</p>)}

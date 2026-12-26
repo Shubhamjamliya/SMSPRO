@@ -3,11 +3,12 @@ import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { ValidationError } from '../../../core/auth/errors.js';
 import * as suppliers from '../services/supplier.service.js';
 import * as orders from '../services/supplierOrder.service.js';
+import * as prices from '../services/supplierPrice.service.js';
 import * as sourcing from '../services/supplierDispatch.service.js';
 import { addBookingPayment, voidBookingPayment } from '../services/material.service.js';
 import { orderPdfFor } from '../services/supplierOrderDocument.service.js';
 import {
-  validateCreateSupplierDto, validateUpdateSupplierDto, validateOrderDto, validateReceiptDto, validatePaymentDto, validateBillDto, validateEnquiryReplyDto,
+  validateCreateSupplierDto, validateUpdateSupplierDto, validateOrderDto, validateReceiptDto, validatePaymentDto, validateBillDto, validateEnquiryReplyDto, validatePriceDecisionDto,
 } from '../validators/supplier.validator.js';
 import { validateObjectId, validateReasonDto } from '../validators/shared.validator.js';
 
@@ -42,6 +43,19 @@ export const deleteSupplierController = wrap(async (req, res) => {
   const id = validateObjectId(req.params.id, 'supplier id');
   return sendResponse(res, 200, 'Supplier deleted', await suppliers.deleteSupplier(id, req.user));
 });
+
+// ---------- Suppliers' price lists ----------
+
+export const listSupplierPricesController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Supplier prices', await prices.listForOffice(String(req.query.status || 'waiting')))));
+export const decideSupplierPricesController = wrap(async (req, res) => {
+  const data = validatePriceDecisionDto(req.body);
+  return sendResponse(res, 200, data.approve ? 'Approved' : 'Not approved', await prices.decidePrices(data, req.user));
+});
+export const stopSupplierPriceController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Price no longer used', await prices.stopPrice(
+    validateObjectId(req.params.id, 'price id'), validateReasonDto(req.body, { required: true, label: 'reason' }), req.user,
+  ))));
 
 // ---------- Orders (office) ----------
 

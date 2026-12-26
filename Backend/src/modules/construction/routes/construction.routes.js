@@ -130,6 +130,9 @@ import {
 } from '../controllers/material.controller.js';
 import {
   listSuppliersController,
+  listSupplierPricesController,
+  decideSupplierPricesController,
+  stopSupplierPriceController,
   createSupplierController,
   updateSupplierController,
   deleteSupplierController,
@@ -173,6 +176,9 @@ import {
   supplierAddBillController,
   supplierOrderPdfOwnController,
   supplierListEnquiriesController,
+  supplierPricesController,
+  supplierSavePricesController,
+  supplierConfirmPricesController,
   supplierGetEnquiryController,
   supplierReplyEnquiryController,
   supplierInboxController,
@@ -834,6 +840,10 @@ router.get(
 // ---------- Admin: material suppliers and the company's orders to them ----------
 // The list is catalogue data. Orders carry buying prices and margins, so they need the payments permission.
 
+// Suppliers' own prices, checked by the office before they are used: money, like every other price here.
+router.get('/admin/supplier-prices', ...adminAuth, checkPermission('construction::payments', 'view'), listSupplierPricesController);
+router.post('/admin/supplier-prices/decide', ...adminAuth, checkPermission('construction::payments', 'edit'), requireModuleEnabled, decideSupplierPricesController);
+router.post('/admin/supplier-prices/:id/stop', ...adminAuth, checkPermission('construction::payments', 'edit'), stopSupplierPriceController);
 router.get(
   '/admin/suppliers',
   ...adminAuth,
@@ -1178,6 +1188,9 @@ router.get('/material-supplier/notifications', ...supplierAny, supplierInboxCont
 router.post('/material-supplier/notifications/read', ...supplierAny, supplierInboxReadController);
 router.delete('/material-supplier/notifications', ...supplierAny, supplierInboxClearController);
 router.patch('/material-supplier/profile', ...supplierAuth, supplierProfileController);
+router.get('/material-supplier/prices', ...supplierAuth, supplierPricesController);
+router.put('/material-supplier/prices', ...supplierAuth, supplierSavePricesController);
+router.post('/material-supplier/prices/confirm', ...supplierAuth, supplierConfirmPricesController);
 router.get('/material-supplier/enquiries', ...supplierAuth, supplierListEnquiriesController);
 router.get('/material-supplier/enquiries/:enquiryId', ...supplierAuth, supplierGetEnquiryController);
 router.post('/material-supplier/enquiries/:enquiryId/reply', ...supplierAuth, supplierReplyEnquiryController);

@@ -257,6 +257,160 @@ try {
     assert.deepEqual([next.status, next.subtotal], ['draft', 45000]);
   });
 
+  // ---------- suppliers' own price lists ----------
+  const priceSvc = await import(`${C}/services/supplierPrice.service.js`);
+  const { SupplierPrice } = await import(`${C}/models/supplierPrice.model.js`);
+  const { validateUpdateSettingsDto, validateMaterialSupplyMoneyDto } = await import(`${C}/validators/settings.validator.js`);
+  const [A, S] = [String(cementA._id), String(steelA._id)];
+  const list = (who, material, rate) => priceSvc.saveOwnPrices(who, dto.validateOwnPricesDto({ items: [{ materialId: String(material._id), rate }] }));
+  const own = async (who, material) => (await priceSvc.listOwnPrices(who)).items.find((i) => i.materialId === String(material._id));
+  const waiting = async () => (await priceSvc.listForOffice('waiting')).prices;
+  const decide = (rows, approve = true, reason = '') => priceSvc.decidePrices(dto.validatePriceDecisionDto({ items: rows.map((r) => ({ id: r.id, rate: r.rate })), approve, reason }));
+  const usable = async () => (await priceSvc.usablePrices([A], [cement._id])).get(A)?.get(String(cement._id)) || null;
+  const setList = (patch) => settingsSvc.updateSettings({ materialSupply: patch });
+
+  await check('price list off: nothing can be sent, and a booking is asked for as before', async () => {
+    assert.deepEqual(await priceSvc.listOwnPrices(A), { on: false, items: [] });
+    await assert.rejects(() => list(A, cement, 390), /not in use/);
+    assert.throws(() => validateMaterialSupplyMoneyDto({ supplierPriceAutoPercent: 50 }));
+    // Letting prices through unchecked is a money rule: the everyday route must not be able to set it.
+    assert.deepEqual(validateUpdateSettingsDto({ materialSupply: { supplierPriceAutoPercent: 5 } }).materialSupply, {});
+    await setList({ supplierPriceList: true, sendBookingsToSuppliers: false });
+  });
+
+  await check('a price waits, is not used, and shows the office its margin; the supplier never sees the customer price', async () => {
+    await list(A, cement, 390);
+    const mineNow = await own(A, cement);
+    assert.deepEqual([mineNow.rate, mineNow.waitingRate, mineNow.inUse], [null, 390, false]);
+    assert.ok(!JSON.stringify(await priceSvc.listOwnPrices(A)).includes('420'), 'customer price shown to the supplier');
+    const [row] = await waiting();
+    assert.deepEqual([row.supplier.name, row.oldRate, row.rate, row.customerPrice, row.marginPercent], ['Cement A', null, 390, 420, 7.1]);
+    assert.equal((await usable()), null);
+    await assert.rejects(() => list(A, steel, 50), /only price what you sell/);
+    assert.throws(() => dto.validateOwnPricesDto({ items: [{ materialId: String(cement._id), rate: 0 }] }), /more than zero/);
+    assert.throws(() => dto.validateOwnPricesDto({ items: [{ materialId: String(cement._id) }] }));
+  });
+
+  await check('the office approves only the price it saw; the old one stays in use while a new one waits', async () => {
+    const [seen] = await waiting();
+    await list(A, cement, 395);
+    await assert.rejects(() => decide([seen]), /changed or removed/);
+    await decide(await waiting());
+    assert.deepEqual([(await own(A, cement)).rate, (await waiting()).length], [395, 0]);
+    await list(A, cement, 410);
+    assert.equal((await usable()).rate, 395);
+    assert.throws(() => dto.validatePriceDecisionDto({ items: [{ id: seen.id, rate: 410 }], approve: false }), /Say why/);
+    await decide(await waiting(), false, 'Too high');
+    const after = await own(A, cement);
+    assert.deepEqual([after.rate, after.waitingRate, after.rejected], [395, null, { rate: 410, reason: 'Too high' }]);
+  });
+
+  await check('small changes pass by themselves, but cannot creep past what a person approved', async () => {
+    await setList({ supplierPriceAutoPercent: 2 });
+    await list(A, cement, 400);
+    assert.deepEqual([(await own(A, cement)).rate, (await waiting()).length], [400, 0]);
+    // 405 is close to 400, but too far from the 395 a person approved.
+    await list(A, cement, 405);
+    assert.deepEqual([(await own(A, cement)).rate, (await own(A, cement)).waitingRate], [400, 405]);
+    await list(A, cement, 400);
+    assert.equal((await waiting()).length, 0, 'going back to the approved price needs nobody');
+    await setList({ supplierPriceAutoPercent: 0 });
+  });
+
+  await check('a booking gets approved prices at once, even with asking switched off, and the order uses them', async () => {
+    const b = await book();
+    await until(async () => (await stateOf(b)) === 'ready', 'prices from the list');
+    const rows = await asked(b);
+    assert.deepEqual(rows.map((e) => [e.supplier.name, e.status, e.reply.byRole, e.reply.items[0].rate]), [['Cement A', 'answered', 'list', 400]]);
+    assert.equal((await dispatch.getSourcing(b)).lines[CEMENT].offers[0].fromList, true);
+    // The office may still ask the others, also for the item that has a list price.
+    await setList({ suppliersPerRound: 5 });
+    await dispatch.askMoreSuppliers(b);
+    const names = (await asked(b)).filter((e) => e.status === 'asked').map((e) => e.supplier.name);
+    assert.ok(names.includes('Cement B') && names.includes('Steel A'), names.join());
+    // A later change of the list does not move a booking already answered.
+    await list(A, cement, 380);
+    await decide(await waiting());
+    await quote(b, [pick(CEMENT, cementA)]);
+    await materials.acceptMaterialQuotation(uid, b, {});
+    assert.equal((await SupplierOrder.findOne({ sourceId: b, supplierId: cementA._id }).lean()).subtotal, 40000);
+  });
+
+  await check('an old price is not used until confirmed; the supplier is reminded once', async () => {
+    await SupplierPrice.updateMany({}, { $set: { confirmedAt: new Date(Date.now() - 8 * 86400000) } });
+    assert.equal((await own(A, cement)).inUse, false);
+    assert.equal((await usable()), null);
+    const runs = await Promise.all([priceSvc.remindOldPrices(), priceSvc.remindOldPrices()]);
+    assert.equal(runs[0].reminded + runs[1].reminded, 1);
+    await priceSvc.confirmOwnPrices(A);
+    assert.equal((await own(A, cement)).inUse, true);
+    assert.equal((await priceSvc.remindOldPrices()).reminded, 0);
+  });
+
+  await check('stopped by the office, or taken off by the supplier: not used any more', async () => {
+    const [row] = (await priceSvc.listForOffice('approved')).prices;
+    await priceSvc.stopPrice(row.id, 'Shop closed for repairs');
+    const after = await own(A, cement);
+    assert.deepEqual([after.rate, after.rejected.reason], [null, 'Shop closed for repairs']);
+    assert.equal((await usable()), null);
+    await list(S, steel, 60);
+    await decide(await waiting());
+    await list(S, steel, null);
+    assert.equal(await SupplierPrice.countDocuments({ supplierId: S }), 0);
+    await list(A, cement, 390);
+    await decide(await waiting());
+    await setList({ supplierPriceList: false });
+    assert.equal((await usable()), null, 'used while switched off');
+  });
+
+  await check('office buying price: stands in for a missing, rejected or old price, never for an approved one', async () => {
+    const { validateUpdateMaterialDto } = await import(`${C}/validators/material.validator.js`);
+    const setOffice = (material, buyingPrice) => materials.updateMaterial(String(material._id), validateUpdateMaterialDto({ buyingPrice }));
+    await setList({ supplierPriceList: true, sendBookingsToSuppliers: false });
+    await SupplierPrice.deleteMany({});
+    assert.throws(() => validateUpdateMaterialDto({ buyingPrice: 0 }), /more than zero/);
+    await setOffice(cement, 380);
+    assert.deepEqual(await usable(), { rate: 380, office: true });
+    await list(A, cement, 390);
+    assert.equal((await usable()).rate, 380, 'waiting');
+    await decide(await waiting(), false, 'Too high');
+    assert.equal((await usable()).rate, 380, 'rejected');
+    await list(A, cement, 385);
+    await decide(await waiting());
+    assert.deepEqual(await usable(), { rate: 385, office: false });
+    await list(A, cement, 399);
+    await decide(await waiting(), false, 'Too high');
+    assert.equal((await usable()).rate, 385, 'an older approved price stays');
+    await SupplierPrice.updateMany({}, { $set: { confirmedAt: new Date(Date.now() - 8 * 86400000) } });
+    assert.equal((await usable()).rate, 380, 'too old');
+    const seen = await own(A, cement);
+    assert.deepEqual([seen.officeRate, seen.inUse], [380, false]);
+    // Nobody but the office and suppliers may ever receive it.
+    for (const view of [await materials.listCustomerMaterials(), await ConstructionMaterial.find().lean()]) assert.ok(!JSON.stringify(view).includes('buyingPrice'));
+    assert.equal((await materials.listMaterials()).find((m) => m.name === 'OPC 53').buyingPrice, 380);
+    await materials.updateMaterial(String(cement._id), validateUpdateMaterialDto({ price: 425 }));
+    assert.equal((await usable()).rate, 380, 'lost when something else was edited');
+    await materials.updateMaterial(String(cement._id), validateUpdateMaterialDto({ price: 420 }));
+  });
+
+  await check('office price on a booking: shown as not confirmed, the supplier may agree or change it, and the order uses it', async () => {
+    const b = await book();
+    await until(async () => (await stateOf(b)) === 'ready', 'office price filled in');
+    const offers = async () => (await dispatch.getSourcing(b)).lines[CEMENT].offers;
+    assert.ok((await offers()).every((o) => o.rate === 380 && o.officePrice));
+    assert.equal((await dispatch.getOwnEnquiry(A, await mine(b, cementA))).reply.officePrice, true);
+    await dispatch.askMoreSuppliers(b);
+    await price(b, cementB, CEMENT, 380, { transportCharge: 0 });
+    assert.deepEqual((await offers()).map((o) => [o.supplierName, o.officePrice]).slice(0, 2), [['Cement B', false], ['Cement A', true]]);
+    await quote(b, [pick(CEMENT, cementA)]);
+    await materials.acceptMaterialQuotation(uid, b, {});
+    const order = await SupplierOrder.findOne({ sourceId: b, supplierId: cementA._id }).lean();
+    assert.equal(order.subtotal, 38000);
+    // They never agreed to it, so they can still say no and the next one gets it.
+    await orders.rejectAsSupplier({ id: A, name: 'Cement A' }, String(order._id), 'Too low');
+    assert.equal((await SupplierOrder.findOne({ sourceId: b, supplierId: cementB._id }).lean()).subtotal, 38000);
+  });
+
   console.log(`\nSUMMARY: PASSED: ${passed}  FAILED: ${failed}`);
   if (failed) process.exitCode = 1;
 } finally {

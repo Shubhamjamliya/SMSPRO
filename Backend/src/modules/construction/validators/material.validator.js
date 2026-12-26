@@ -33,6 +33,11 @@ const materialBodySchema = z.object({
   description: z.string().max(1000).optional(),
   image: z.string().max(1000).optional(),
   // A blank must be "missing", not 0 — z.coerce.number() would turn '' and null into ₹0.
+  /** Empty = none: suppliers without an approved price are then asked. */
+  buyingPrice: z.preprocess(
+    (v) => (v === '' ? null : v),
+    z.coerce.number({ invalid_type_error: 'Enter your buying price' }).positive('Your buying price must be more than zero').max(10000000).nullable(),
+  ).optional(),
   price: z.preprocess(
     (v) => (v === '' || v === null ? undefined : v),
     z.coerce

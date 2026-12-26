@@ -353,6 +353,12 @@ const constructionSettingsSchema = new mongoose.Schema(
       },
       /** May a shop the office has not added register itself in the supplier app? The office still approves everyone. */
       selfRegistration: { type: Boolean, default: false },
+      /** May suppliers keep a price list? The office approves every price before it is used. */
+      supplierPriceList: { type: Boolean, default: false },
+      /** Changes up to this much from the last price a person approved need nobody. 0 = check everything. */
+      supplierPriceAutoPercent: { type: Number, default: 0, min: 0, max: 20 },
+      /** Not used after this many days until the supplier confirms it. 0 = never too old. */
+      supplierPriceValidDays: { type: Number, default: 7, min: 0, max: 365 },
       /** Ask nearby suppliers for prices as soon as a customer books material? The office always quotes the customer. */
       sendBookingsToSuppliers: { type: Boolean, default: false },
       supplierSearchKm: { type: Number, default: 10, min: 1, max: 500 },

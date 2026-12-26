@@ -39,13 +39,15 @@ const supplierEnquirySchema = new mongoose.Schema(
           available: { type: Boolean, default: false },
           /** Rupees per unit INCLUDING GST: a booking's own prices are all-in, so the two can be compared. */
           rate: { type: Number, default: null, min: 0 },
+          /** The office's own buying price, which this supplier has not agreed to yet. */
+          office: { type: Boolean, default: false },
         }, { _id: false })],
         transportCharge: { type: Number, default: 0, min: 0 },
         deliveryDate: { type: Date, default: null },
         note: { type: String, default: '', trim: true, maxlength: 500 },
         at: { type: Date, default: Date.now },
-        /** 'office' = told over the phone and typed in by the office. */
-        byRole: { type: String, enum: ['supplier', 'office'], default: 'supplier' },
+        /** 'office' = told over the phone and typed in by the office; 'list' = from their approved price list. */
+        byRole: { type: String, enum: ['supplier', 'office', 'list'], default: 'supplier' },
       }, { _id: false }),
       default: null,
     },

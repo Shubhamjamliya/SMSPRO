@@ -138,3 +138,24 @@ export const validateEnquiryReplyDto = (body) => parse(z.object({
   deliveryDate: day,
   note: text(500).optional().default(''),
 }), body);
+
+const rate = number('a price').pipe(z.number().positive('A price must be more than zero').max(10000000, 'That price is too large'))
+  .transform((v) => Math.round(v * 100) / 100);
+
+export const validateOwnPricesDto = (body) => {
+  const { items } = parse(z.object({
+    items: z.array(z.object({ materialId: id('a material'), rate: rate.nullable() })).min(1, 'Nothing to save').max(500),
+  }), body);
+  if (new Set(items.map((i) => i.materialId)).size !== items.length) throw new ValidationError('An item is listed twice');
+  return items;
+};
+
+export const validatePriceDecisionDto = (body) => {
+  const data = parse(z.object({
+    items: z.array(z.object({ id: id('a price'), rate: z.number().positive() })).min(1, 'Choose a price').max(500),
+    approve: z.boolean(),
+    reason: text(300).optional().default(''),
+  }), body);
+  if (!data.approve && !data.reason) throw new ValidationError('Say why, so the supplier can put it right');
+  return data;
+};

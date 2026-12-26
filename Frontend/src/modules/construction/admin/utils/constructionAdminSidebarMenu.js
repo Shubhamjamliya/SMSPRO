@@ -143,6 +143,13 @@ export const constructionAdminSidebarMenu = [
       },
       {
         type: "link",
+        label: "Supplier Prices",
+        icon: "IndianRupee",
+        path: "/admin/construction/supplier-prices",
+        permissionKey: "list",
+      },
+      {
+        type: "link",
         label: "Requests",
         icon: "ClipboardList",
         path: "/admin/construction/material-requests",

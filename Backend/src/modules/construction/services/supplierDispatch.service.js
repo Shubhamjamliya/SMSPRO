@@ -7,6 +7,7 @@ import { SupplierEnquiry } from '../models/supplierEnquiry.model.js';
 import { SupplierOrder } from '../models/supplierOrder.model.js';
 import { getSettings } from './settings.service.js';
 import { notify, notifyAdmins } from './notify.service.js';
+import { usablePrices } from './supplierPrice.service.js';
 import { createOrder, markSent } from './supplierOrder.service.js';
 import { bookingMoney } from '../utils/supplierOrderMath.js';
 import { distanceKm } from '../utils/location.js';
@@ -54,7 +55,7 @@ const tellSupplier = (enquiry, title, message, link = `/material-supplier/enquir
 // ---------- Who to ask ----------
 
 /** Suppliers who sell at least one of `lines` and deliver to the booking's address, nearest first. */
-const matchSuppliers = async (request, lines, searchKm) => {
+export const matchSuppliers = async (request, lines, searchKm) => {
   const d = request.delivery || {};
   const pinned = Number.isFinite(d.lat) && Number.isFinite(d.lng);
   const suppliers = await MaterialSupplier
@@ -85,6 +86,43 @@ const answeredLines = (enquiries) => new Set(enquiries
   .flatMap((e) => e.reply.items.filter((i) => i.available).map((i) => i.line)));
 
 /**
+ * Nearby suppliers are answered at once, without being asked, where every item they sell on this booking
+ * has a price: their own approved one, or else the office's buying price. Others are asked as usual.
+ */
+const fillFromLists = async (request) => {
+  const { materialSupply: supply = {} } = await getSettings();
+  if (supply.supplierPriceList !== true || !SOURCING.includes(request.status)) return 0;
+  const lines = request.items.map((item, line) => ({ item, line }));
+  const already = new Set((await SupplierEnquiry.distinct('supplierId', { requestId: request._id })).map(String));
+  const matches = (await matchSuppliers(request, lines, supply.supplierSearchKm ?? 10))
+    .filter(({ supplier }) => !already.has(String(supplier._id))).slice(0, 50);
+  const prices = await usablePrices(matches.map((m) => m.supplier._id), request.items.map((i) => i.materialId).filter(Boolean));
+  let count = 0;
+  for (const { supplier, sells, km } of matches) {
+    const own = prices.get(String(supplier._id));
+    if (!own || !sells.every(({ item }) => own.has(String(item.materialId)))) continue;
+    try {
+      await SupplierEnquiry.create({
+        requestId: request._id,
+        supplierId: supplier._id,
+        supplier: { name: supplier.businessName, phone: supplier.phoneLast10 },
+        area: [request.delivery?.city, request.delivery?.pincode].filter(Boolean).join(' '),
+        distanceKm: km,
+        items: sells.map(({ item, line }) => ({ line, name: item.name, brand: item.brand, unit: item.unit, quantity: item.quantity })),
+        round: 0,
+        status: 'answered',
+        expiresAt: new Date(),
+        reply: { items: sells.map(({ item, line }) => ({ line, available: true, ...own.get(String(item.materialId)) })), byRole: 'list' },
+      });
+      count += 1;
+    } catch (error) {
+      if (error?.code !== 11000) throw error;
+    }
+  }
+  return count;
+};
+
+/**
  * Ask the next suppliers for every line nobody has priced yet. Returns how many were asked, or null
  * when something else has just moved this booking on.
  * The round number is claimed first, so two sweeps at once cannot both start the same round, and the
@@ -99,8 +137,15 @@ const askRound = async (request) => {
   );
   if (!claimed.modifiedCount) return null;
 
+  await fillFromLists(request);
   const existing = await SupplierEnquiry.find({ requestId: request._id }).lean();
-  const priced = answeredLines(existing);
+  // The first round still asks the others, so the office can compare; later ones only fill the gaps.
+  const priced = answeredLines(round ? existing : existing.filter((e) => e.reply?.byRole !== 'list'));
+  // Nobody has agreed to the office's own price yet, so give them the chance to say otherwise.
+  if (!round) {
+    existing.filter((e) => e.reply?.byRole === 'list' && e.reply.items.some((i) => i.office))
+      .forEach((e) => tellSupplier(e, 'A customer near you needs material', `Our price is used for ${e.area} unless you send your own. Please check it.`));
+  }
   const open = request.items.map((item, line) => ({ item, line })).filter(({ line }) => !priced.has(line));
   const already = new Set(existing.map((e) => String(e.supplierId)));
   const perItem = supply.suppliersPerRound ?? 5;
@@ -170,11 +215,17 @@ const advance = async (requestId) => {
   }
 };
 
-/** A new booking. Does nothing unless the office has switched it on. */
+/** A new booking. Asks nobody unless the office has switched it on. */
 export const startSourcing = async (requestId) => {
   const { materialSupply: supply = {} } = await getSettings();
-  if (supply.sendBookingsToSuppliers !== true) return;
   const request = await MaterialRequest.findById(requestId).lean();
+  if (supply.sendBookingsToSuppliers !== true) {
+    // Nobody is asked, but prices already approved are there when the office opens the booking.
+    if (request && !request.sourcing?.round && await fillFromLists(request)) {
+      await MaterialRequest.updateOne({ _id: requestId, 'sourcing.round': { $in: [0, null] } }, { $set: { 'sourcing.state': 'ready' } });
+    }
+    return;
+  }
   if (request && !request.sourcing?.round) {
     await askRound(request);
     await advance(requestId);
@@ -262,7 +313,7 @@ const forSupplier = (e) => ({
   items: e.items.map(({ line, name, brand, unit, quantity }) => ({ line, name, brand, unit, quantity })),
   expiresAt: e.expiresAt,
   reply: e.reply ? {
-    items: e.reply.items, transportCharge: e.reply.transportCharge, deliveryDate: e.reply.deliveryDate, note: e.reply.note,
+    items: e.reply.items, officePrice: e.reply.items.some((i) => i.office), transportCharge: e.reply.transportCharge, deliveryDate: e.reply.deliveryDate, note: e.reply.note,
   } : null,
   canAnswer: ['asked', 'answered', 'expired', 'declined'].includes(e.status),
   createdAt: e.createdAt,
@@ -323,8 +374,11 @@ const offersFor = (line, enquiries, sort, statuses = ['answered', 'won']) => enq
     deliveryDate: e.reply.deliveryDate,
     distanceKm: e.distanceKm,
     note: e.reply.note,
+    fromList: e.reply.byRole === 'list',
+    officePrice: item.office === true,
   }))
-  .sort((a, b) => (SORTS[sort] || SORTS.price)(a, b) || SORTS.price(a, b));
+  // At the same price, one the supplier agreed to comes first.
+  .sort((a, b) => (SORTS[sort] || SORTS.price)(a, b) || SORTS.price(a, b) || Number(a.officePrice) - Number(b.officePrice));
 
 /** Everything the office compares before quoting the customer. */
 export const getSourcing = async (requestId) => {

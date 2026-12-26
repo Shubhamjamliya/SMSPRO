@@ -72,6 +72,7 @@ export const listMaterials = async ({ category, status, search } = {}) => {
   }
   return ConstructionMaterial
     .find(filter)
+    .select('+buyingPrice')
     .sort({ category: 1, displayOrder: 1, name: 1 })
     .lean();
 };
@@ -93,14 +94,14 @@ export const createMaterial = async (rawData, reqUser = null) => {
   });
   await audit('material', 'material.created', {
     entityId: material._id,
-    after: { name: material.name, category: material.category, price: material.price },
+    after: { name: material.name, category: material.category, price: material.price, buyingPrice: material.buyingPrice },
     performedBy: performer,
   });
   return material.toObject();
 };
 
 export const updateMaterial = async (id, rawData, reqUser = null) => {
-  const material = await ConstructionMaterial.findOne({ _id: id, ...alive });
+  const material = await ConstructionMaterial.findOne({ _id: id, ...alive }).select('+buyingPrice');
   if (!material) throw new ValidationError('Material not found');
   const data = await resolveMaterialBrand(rawData, reqUser, material.brandId);
 
@@ -113,14 +114,14 @@ export const updateMaterial = async (id, rawData, reqUser = null) => {
     .some((key) => next[key].toLowerCase() !== (material[key] || '').toLowerCase());
   if (identityChanged) await assertNoDuplicate(next, { excludeId: id });
 
-  const before = { name: material.name, price: material.price, inStock: material.inStock, status: material.status };
+  const before = { name: material.name, price: material.price, buyingPrice: material.buyingPrice, inStock: material.inStock, status: material.status };
   const performer = extractPerformer(reqUser);
   Object.assign(material, data, { updatedBy: performer });
   await material.save();
   await audit('material', 'material.updated', {
     entityId: material._id,
     before,
-    after: { name: material.name, price: material.price, inStock: material.inStock, status: material.status },
+    after: { name: material.name, price: material.price, buyingPrice: material.buyingPrice, inStock: material.inStock, status: material.status },
     performedBy: performer,
   });
   return material.toObject();

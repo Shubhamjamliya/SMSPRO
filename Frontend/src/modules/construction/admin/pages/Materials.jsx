@@ -61,6 +61,7 @@ const EMPTY = {
   description: "",
   image: "",
   price: "",
+  buyingPrice: "",
   unit: "per bag (50 kg)",
   minOrderQty: 1,
   inStock: true,
@@ -173,6 +174,7 @@ export default function Materials() {
       description: row.description || "",
       image: row.image || "",
       price: row.price ?? "",
+      buyingPrice: row.buyingPrice ?? "",
       unit: row.unit || "per unit",
       minOrderQty: row.minOrderQty ?? 1,
       inStock: row.inStock !== false,
@@ -190,6 +192,9 @@ export default function Materials() {
     if (!form.category.trim()) nextErrors.category = "Choose or type a category";
     if (form.price === "" || Number.isNaN(Number(form.price)) || Number(form.price) < 0) {
       nextErrors.price = "Enter the price in rupees";
+    }
+    if (String(form.buyingPrice).trim() !== "" && !(Number(form.buyingPrice) > 0)) {
+      nextErrors.buyingPrice = "Enter a price above 0, or leave it empty";
     }
     if (!(Number(form.minOrderQty) > 0)) {
       nextErrors.minOrderQty = "Must be more than zero";
@@ -210,6 +215,7 @@ export default function Materials() {
         description: form.description.trim(),
         image: form.image || "",
         price: Number(form.price),
+        buyingPrice: String(form.buyingPrice).trim() === "" ? null : Number(form.buyingPrice),
         unit: form.unit.trim() || "per unit",
         minOrderQty: Number(form.minOrderQty),
         inStock: form.inStock,
@@ -307,6 +313,7 @@ export default function Materials() {
       header: "Price",
       cell: (row) => (
         <span className="text-sm font-semibold tabular-nums text-gray-900">
+          {row.buyingPrice ? <span className="float-right ml-2 text-xs text-gray-500">you pay {fullMoney(row.buyingPrice)}</span> : null}
           {fullMoney(row.price)}{" "}
           <span className="text-xs font-normal text-gray-500">{row.unit}</span>
         </span>
@@ -519,6 +526,25 @@ export default function Materials() {
                 onChange={(e) => setField("price", e.target.value)}
                 disabled={saving}
               />
+              <div>
+                <Input
+                  label="Your buying price (₹, optional)"
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={form.buyingPrice}
+                  error={errors.buyingPrice}
+                  onChange={(e) => setField("buyingPrice", e.target.value)}
+                />
+                <p className={`mt-1 text-xs ${Number(form.buyingPrice) > 0 && Number(form.price) > 0 && Number(form.buyingPrice) >= Number(form.price) ? "font-medium text-red-600" : "text-gray-500"}`}>
+                  {Number(form.buyingPrice) > 0 && Number(form.price) > 0
+                    ? Number(form.buyingPrice) >= Number(form.price)
+                      ? "You would earn nothing: customers do not pay more than this."
+                      : `You earn ${fullMoney(Math.round((form.price - form.buyingPrice) * 100) / 100)} on each.`
+                    : "What you pay a supplier, with GST and delivery, when they have no approved price."}
+                  {" "}Suppliers see it. Customers never do.
+                </p>
+              </div>
               <Input
                 label="Minimum quantity"
                 type="number"

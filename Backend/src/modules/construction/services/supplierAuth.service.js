@@ -110,7 +110,7 @@ export const endSupplierSession = async (supplierId, refreshToken) => {
 export const getSupplierProfile = async (supplierId) => {
   const supplier = await MaterialSupplier.findOne({ _id: supplierId, isDeleted: false }).lean();
   if (!supplier) throw new ValidationError('Supplier not found');
-  return supplierView(supplier);
+  return { ...supplierView(supplier), priceList: (await getSettings()).materialSupply?.supplierPriceList === true };
 };
 
 /** What there is to pick from in the forms. No prices. */

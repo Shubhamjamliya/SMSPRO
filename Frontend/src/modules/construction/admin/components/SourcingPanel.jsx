@@ -88,7 +88,9 @@ export default function SourcingPanel({ requestId, onPlan }) {
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Supplier prices</p>
-          <p className="mt-0.5 text-xs text-gray-600">{STATE[data.state]}</p>
+          <p className="mt-0.5 text-xs text-gray-600">
+            {data.state === "asking" && data.lines.some((l) => l.offers.length) ? "Some prices are here already. Others may still answer." : STATE[data.state]}
+          </p>
         </div>
         {data.canAsk ? (
           <Button size="sm" variant="outline" isLoading={busy && !typing} onClick={() => run(() => constructionAdminApi.askSuppliers(requestId), "Suppliers asked")}>
@@ -110,8 +112,9 @@ export default function SourcingPanel({ requestId, onPlan }) {
                   <span className={`tabular-nums ${o.rate * l.quantity > l.customerPays ? "text-red-600" : ""}`}>{fullMoney(round2(o.rate * l.quantity))}</span>
                 </span>
                 <span className="block text-xs text-gray-500">
-                  {[`${fullMoney(o.rate)} each`, `transport ${fullMoney(o.transportCharge)}`, o.deliveryDate ? `by ${shortDate(o.deliveryDate)}` : "", o.distanceKm != null ? `${o.distanceKm} km` : "", o.note].filter(Boolean).join(" · ")}
+                  {[`${fullMoney(o.rate)} each`, o.officePrice ? "delivery included" : o.fromList ? "approved price list, delivery included" : `transport ${fullMoney(o.transportCharge)}`, o.deliveryDate ? `by ${shortDate(o.deliveryDate)}` : "", o.distanceKm != null ? `${o.distanceKm} km` : "", o.note].filter(Boolean).join(" · ")}
                 </span>
+                {o.officePrice ? <span className="block text-xs font-medium text-amber-700">Your buying price. The supplier has not confirmed it.</span> : null}
               </span>
             </label>
           ))}

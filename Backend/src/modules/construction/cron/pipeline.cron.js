@@ -8,6 +8,7 @@ import { releaseDueRetentions, reconcileAllProjects } from '../services/handover
 import { recalculateAllScores } from '../services/score.service.js';
 import { notify } from '../services/notify.service.js';
 import { alertOverdue } from '../services/sla.service.js';
+import { remindOldPrices } from '../services/supplierPrice.service.js';
 import { sendDailyReminders } from '../services/dailyUpdate.service.js';
 import { sendWeeklySummaries } from '../services/weeklySummary.service.js';
 import { isAnyModuleEnabled } from '../../../core/modules/moduleEnabled.service.js';
@@ -139,6 +140,7 @@ export function startConstructionProjectCron() {
     cron.schedule('0 10 * * *', async () => {
         try {
             if (!(await isAnyModuleEnabled(['construction', 'amc']))) return;
+            await remindOldPrices().catch((error) => logger.error(`[construction] price reminder failed: ${error.message}`));
             const { reminded } = await remindWaitingCustomers();
             const { escalated, autoApproved } = await escalateStaleApprovals();
             if (reminded || escalated || autoApproved) {

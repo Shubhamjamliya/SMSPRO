@@ -177,6 +177,10 @@ const constructionAdminApi = {
 
   // ---------- Material suppliers and the company's orders to them ----------
   getSuppliers: async (params = {}) => unwrap(await axiosInstance.get(`${BASE}/suppliers`, { params }))?.suppliers || [],
+  /** `status`: "waiting" to be checked, or "approved". Answers { on, prices }. */
+  getSupplierPrices: async (status) => unwrap(await axiosInstance.get(`${BASE}/supplier-prices`, { params: { status } })),
+  decideSupplierPrices: async (body) => unwrap(await axiosInstance.post(`${BASE}/supplier-prices/decide`, body)),
+  stopSupplierPrice: async (id, reason) => unwrap(await axiosInstance.post(`${BASE}/supplier-prices/${id}/stop`, { reason })),
   createSupplier: async (body) => unwrap(await axiosInstance.post(`${BASE}/suppliers`, body))?.supplier,
   updateSupplier: async (id, body) => unwrap(await axiosInstance.patch(`${BASE}/suppliers/${id}`, body))?.supplier,
   deleteSupplier: async (id) => unwrap(await axiosInstance.delete(`${BASE}/suppliers/${id}`)),

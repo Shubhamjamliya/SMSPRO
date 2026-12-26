@@ -28,6 +28,7 @@ const PackageQuotationDetail = React.lazy(() => import("../pages/PackageQuotatio
 const BudgetServices = React.lazy(() => import("../pages/BudgetServices"));
 const QuotationSetup = React.lazy(() => import("../pages/QuotationSetup"));
 const DailyUpdates = React.lazy(() => import("../pages/DailyUpdates"));
+const SupplierPrices = React.lazy(() => import("../pages/SupplierPrices"));
 const Suppliers = React.lazy(() => import("../pages/Suppliers"));
 const MaterialSupplySettings = React.lazy(() => import("../pages/MaterialSupplySettings"));
 const Materials = React.lazy(() => import("../pages/Materials"));
@@ -106,6 +107,7 @@ function ConstructionAdminRoutesInner() {
       <Route path="payments/commission" element={<ContractorCommission />} />
       <Route path="quotation-setup" element={<QuotationSetup />} />
       <Route path="suppliers" element={<Suppliers />} />
+      <Route path="supplier-prices" element={<SupplierPrices />} />
       <Route path="daily-updates" element={<DailyUpdates />} />
       <Route path="material-supply" element={<MaterialSupplySettings />} />
       <Route path="dev-settings" element={<DevSettings />} />

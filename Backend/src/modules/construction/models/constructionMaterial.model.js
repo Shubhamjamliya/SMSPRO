@@ -33,6 +33,12 @@ const constructionMaterialSchema = new mongoose.Schema(
 
     /** Rupees per `unit`. Not forced to whole rupees — steel is priced per kg. */
     price: { type: Number, required: true, min: 0 },
+    /**
+     * What the office is ready to PAY a supplier for one unit, with GST and delivery. Used for a supplier
+     * with no approved price of their own. Not selected unless asked for by name ('+buyingPrice'), so it
+     * can never reach a customer or contractor by accident.
+     */
+    buyingPrice: { type: Number, default: null, min: 0, select: false },
     /** What the price is for, e.g. "per bag (50 kg)", "per kg", "per sq.ft". */
     unit: { type: String, default: 'per unit', trim: true, maxlength: 40 },
     /** Smallest quantity worth requesting; the app's quantity control starts here. */
