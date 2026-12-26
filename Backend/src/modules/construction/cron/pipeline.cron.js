@@ -1,3 +1,4 @@
+import { checkOpenPayments } from '../services/materialPayment.service.js';
 import { expireOffers } from '../services/firstAccept.service.js';
 import { expireEnquiries } from '../services/supplierDispatch.service.js';
 import cron from 'node-cron';
@@ -56,6 +57,7 @@ export function startConstructionPipelineCron() {
             if (expired) logger.info(`[construction] ${expired} site visit(s) had offers lapse`);
             await expireEnquiries();
             await expireOffers();
+            await checkOpenPayments();
         } catch (error) {
             logger.error(`[construction] offer sweep failed: ${error.message}`);
         }

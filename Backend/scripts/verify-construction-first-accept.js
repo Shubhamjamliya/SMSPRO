@@ -221,6 +221,35 @@ try {
     assert.equal(await SupplierOffer.countDocuments({ requestId: id }), 0);
   });
 
+  await check('paid online: offered only once paid in full, counted once, and found even if the app was closed', async () => {
+    const pay = await import(`${C}/services/materialPayment.service.js`);
+    const { config } = await import('../src/config/env.js');
+    const { createHmac } = await import('node:crypto');
+    Object.assign(config, { razorpayKeyId: 'rzp_test_x', razorpayKeySecret: 'secret' });
+    const sign = (o, p) => createHmac('sha256', 'secret').update(`${o}|${p}`).digest('hex');
+    const start = async (orderId, at = new Date()) => {
+      const id = await book(onlyCement, 42000);
+      await until(async () => (await state(id)) === 'waiting', 'waiting for the money');
+      await MaterialRequest.updateOne({ _id: id }, { $push: { online: { orderId, amount: pay.amountToPay(await read(id)), at } } });
+      return id;
+    };
+    const id = await start('order_1');
+    assert.equal(pay.amountToPay(await read(id)), 42000);
+    const good = { orderId: 'order_1', paymentId: 'pay_1', signature: sign('order_1', 'pay_1') };
+    await assert.rejects(() => pay.confirmPayment(uid, id, { ...good, signature: 'x' }), /verification/);
+    await assert.rejects(() => pay.confirmPayment(String(new mongoose.Types.ObjectId()), id, good), /not found/);
+    assert.equal(await SupplierOffer.countDocuments({ requestId: id }), 0);
+    await Promise.all([pay.confirmPayment(uid, id, good), pay.confirmPayment(uid, id, good), pay.confirmPayment(uid, id, good)]);
+    assert.deepEqual([(await read(id)).payments.length, await state(id)], [1, 'offering']);
+    assert.ok(!('online' in await materials.getCustomerMaterialRequest(uid, id)));
+    await assert.rejects(() => pay.openPayment(uid, id), /already paid/);
+    const closed = await start('order_2', new Date(Date.now() - 300000));
+    await pay.confirmPayment(uid, closed, good).then(() => assert.fail('paid with another booking\'s payment'), (e) => assert.match(e.message, /does not belong/));
+    assert.equal(await pay.checkOpenPayments(async () => ({ items: [{ id: 'pay_2', status: 'failed' }] })), 0);
+    const both2 = await Promise.all([1, 2].map(() => pay.checkOpenPayments(async () => ({ items: [{ id: 'pay_2', status: 'captured' }] }))));
+    assert.deepEqual([both2[0] + both2[1], (await read(closed)).payments.length, await state(closed)], [1, 1, 'offering']);
+  });
+
   console.log(`\nSUMMARY: PASSED: ${passed}  FAILED: ${failed}`);
   if (failed) process.exitCode = 1;
 } finally {

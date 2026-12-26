@@ -8,6 +8,7 @@ import { notify, notifyAdmins } from './notify.service.js';
 import { logger } from '../../../utils/logger.js';
 import { getSettings } from './settings.service.js';
 import { bookingMoney } from '../utils/supplierOrderMath.js';
+import { isRazorpayConfigured } from '../../food/orders/helpers/razorpay.helper.js';
 import { resolveMaterialBrand, attachBrandForCustomer } from './brand.service.js';
 
 const CONSTRUCTION_MODULE = 'construction';
@@ -22,7 +23,7 @@ const adminLink = '/admin/construction/material-requests';
 
 /** adminNote and everything about suppliers is internal — never part of what the customer sees. Adds `quotation.expired` so the app never has to guess a server clock. */
 const toCustomerView = (doc) => {
-  const { adminNote, sourcing, supplyVersion, updatedBy, payments, ...rest } = doc;
+  const { adminNote, sourcing, online, supplyVersion, updatedBy, payments, ...rest } = doc;
   if (['accepted', 'dispatched', 'delivered'].includes(rest.status)) {
     rest.money = bookingMoney(doc);
     rest.payments = (payments || []).filter((p) => !p.voidedAt)
@@ -215,7 +216,9 @@ export const createMaterialRequest = async (customerId, data) => {
       status: 'accepted',
       quotation: {
         status: 'accepted', itemsTotal: estimatedTotal, grandTotal: estimatedTotal, notes: 'Fixed price with GST and delivery.',
-        advancePercent: (await getSettings()).materialSupply?.bookingAdvancePercent || 0, sentAt: now, respondedAt: now,
+        // Paid in full before any supplier is asked, wherever the customer can pay online.
+        advancePercent: isRazorpayConfigured() ? 100 : (await getSettings()).materialSupply?.bookingAdvancePercent || 0,
+        sentAt: now, respondedAt: now,
       },
       sourcing: { mode: 'first' },
     } : { status: 'new' }),

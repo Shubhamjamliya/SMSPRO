@@ -86,6 +86,8 @@ const constructionApi = {
   // ---------- Following a material request ----------
   listMyMaterialRequests: async () =>
     unwrap(await axiosInstance.get('/construction/material-requests'))?.requests || [],
+  openMaterialPayment: async (id) => unwrap(await axiosInstance.post(`/construction/material-requests/${id}/pay`)),
+  confirmMaterialPayment: async (id, body) => unwrap(await axiosInstance.post(`/construction/material-requests/${id}/pay/confirm`, body))?.request,
   getMyMaterialRequest: async (id) =>
     unwrap(await axiosInstance.get(`/construction/material-requests/${id}`))?.request,
   acceptMaterialQuotation: async (id, note = '') =>

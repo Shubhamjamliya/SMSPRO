@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { CheckCircle2, MapPin, Truck, XCircle } from "lucide-react";
+import { initRazorpayPayment } from "@food/utils/razorpay";
 import constructionApi from "../services/api";
 import { ConstructionPageShell, ConstructionPageHeader } from "../components/ui";
 import { dateTime, fullMoney, shortDate } from "../../shared/format";
@@ -86,6 +87,31 @@ export default function MaterialRequestDetail() {
     if (ok) {
       setDeclining(false);
       setDeclineNote("");
+    }
+  };
+
+  const pay = async () => {
+    setBusy("pay");
+    try {
+      const { razorpay } = await constructionApi.openMaterialPayment(id);
+      await initRazorpayPayment({
+        key: razorpay.key, amount: razorpay.amount, currency: razorpay.currency, order_id: razorpay.orderId, name: razorpay.name, description: razorpay.description, notes: razorpay.notes,
+        handler: async (r) => {
+          try {
+            setRequest(await constructionApi.confirmMaterialPayment(id, { orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature }));
+            toast.success("Payment received. Thank you.");
+          } catch {
+            toast("We are confirming your payment. If money was taken, it will show here in a few minutes.");
+          } finally {
+            setBusy("");
+          }
+        },
+        onError: (e) => { setBusy(""); toast.error(e?.description || "Payment failed. You can try again."); },
+        onClose: () => { setBusy(""); toast("Payment not completed. You can try again anytime."); },
+      });
+    } catch (error) {
+      setBusy("");
+      toast.error(errorMessage(error, "Could not start the payment. Please try again."));
     }
   };
 
@@ -190,9 +216,14 @@ export default function MaterialRequestDetail() {
               <Row label="Paid">{fullMoney(request.money.paid)}</Row>
               <Row label="Still to pay" strong>{fullMoney(request.money.due)}</Row>
             </div>
-            {request.money.advanceDue > 0 ? (
-              <p className="mt-2 text-[13px] font-bold text-amber-800">Please pay {fullMoney(request.money.advanceDue)} in advance so we can start your delivery. Our team will contact you about how to pay.</p>
-            ) : request.money.due > 0 ? <p className="mt-2 text-[12px] text-slate-500">Our team will contact you about how to pay.</p> : null}
+            {request.money.due > 0 ? (
+              <>
+                {request.money.advanceDue > 0 ? <p className="mt-2 text-[13px] font-bold text-amber-800">We start your delivery as soon as this is paid.</p> : null}
+                <button type="button" onClick={pay} disabled={Boolean(busy)} className="mt-3 w-full rounded-lg bg-slate-900 py-3 text-sm font-extrabold text-white disabled:opacity-50">
+                  {busy === "pay" ? "Opening payment…" : `Pay ${fullMoney(request.money.advanceDue > 0 ? request.money.advanceDue : request.money.due)} online`}
+                </button>
+              </>
+            ) : null}
           </Block>
         ) : null}
 

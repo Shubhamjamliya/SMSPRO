@@ -131,6 +131,13 @@ const materialRequestSchema = new mongoose.Schema(
       })],
       default: [],
     },
+    /** Online checkouts that were opened (materialPayment.service.js). Internal. */
+    online: {
+      type: [new mongoose.Schema({
+        orderId: { type: String, required: true }, amount: { type: Number, required: true, min: 0 }, at: { type: Date, default: Date.now }, paidAt: { type: Date, default: null },
+      }, { _id: false })],
+      default: [],
+    },
     /** Asking suppliers for prices (supplierDispatch.service.js). Internal: never returned to the customer. */
     sourcing: {
       /** sending = a round is going out right now, so nobody may conclude yet that it came to nothing. */

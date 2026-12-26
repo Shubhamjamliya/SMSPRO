@@ -2,6 +2,7 @@ import { sendResponse, sendError } from '../../../utils/response.js';
 import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { ValidationError } from '../../../core/auth/errors.js';
 import * as materials from '../services/material.service.js';
+import { confirmPayment, openPayment } from '../services/materialPayment.service.js';
 import { checkBasket, offerAgain } from '../services/firstAccept.service.js';
 import {
   validateCreateMaterialDto,
@@ -128,6 +129,15 @@ export const createMaterialRequestController = wrap(async (req, res) => {
   const data = validateMaterialRequestDto(req.body);
   const request = await materials.createMaterialRequest(req.user.userId, data);
   return sendResponse(res, 201, data.fixedTotal ? 'Booked' : 'Request received. Our team will review it shortly.', { request });
+});
+
+export const openMaterialPaymentController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Payment', await openPayment(req.user.userId, validateObjectId(req.params.id, 'request id')))
+));
+export const confirmMaterialPaymentController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'request id');
+  await confirmPayment(req.user.userId, id, req.body);
+  return sendResponse(res, 200, 'Payment received', { request: await materials.getCustomerMaterialRequest(req.user.userId, id) });
 });
 
 /** Can this basket be booked at a fixed price for this address? */

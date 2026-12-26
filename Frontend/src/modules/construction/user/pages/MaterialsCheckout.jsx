@@ -234,7 +234,7 @@ export default function MaterialsCheckout() {
           <h1 className="text-lg font-semibold text-gray-900">Order {`#${String(sent._id).slice(-6).toUpperCase()}`} is booked</h1>
           <p className="mt-2 text-sm text-gray-600">
             {sent.money?.advanceDue > 0
-              ? `Please pay ${rupees(sent.money.advanceDue)} in advance. We start your delivery as soon as it is received.`
+              ? `Please pay ${rupees(sent.money.advanceDue)} to confirm it. We start your delivery as soon as it is received.`
               : "We are arranging a supplier near you and will tell you when it is on the way."}
           </p>
           <div className="mt-4 flex justify-between rounded-md border border-gray-200 bg-gray-50 p-4 text-sm font-semibold text-gray-900">
@@ -242,7 +242,7 @@ export default function MaterialsCheckout() {
             <span>{rupees(sent.quotation?.grandTotal)}</span>
           </div>
           <button type="button" onClick={() => navigate(`/construction/material-requests/${sent._id}`)} className={`${primaryButton} mt-5 w-full`}>
-            Track this order
+            {sent.money?.advanceDue > 0 ? "Pay now" : "Track this order"}
           </button>
         </div>
       </ConstructionPageShell>

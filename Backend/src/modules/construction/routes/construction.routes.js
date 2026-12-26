@@ -124,6 +124,8 @@ import {
   getCustomerMaterialsController,
   createMaterialRequestController,
   checkBasketController,
+  openMaterialPaymentController,
+  confirmMaterialPaymentController,
   offerBookingAgainController,
   listMyMaterialRequestsController,
   getMyMaterialRequestController,
@@ -473,6 +475,8 @@ router.get('/materials', ...customerAuth, getCustomerMaterialsController);
 router.post('/material-requests', ...customerAuth, createMaterialRequestController);
 router.post('/material-requests/check', ...customerAuth, checkBasketController);
 router.get('/material-requests', ...customerAuth, listMyMaterialRequestsController);
+router.post('/material-requests/:id/pay', ...customerAuth, openMaterialPaymentController);
+router.post('/material-requests/:id/pay/confirm', ...customerAuth, confirmMaterialPaymentController);
 router.get('/material-requests/:id', ...customerAuth, getMyMaterialRequestController);
 router.post('/material-requests/:id/quotation/accept', ...customerAuth, acceptMaterialQuotationController);
 router.post('/material-requests/:id/quotation/reject', ...customerAuth, rejectMaterialQuotationController);
