@@ -840,6 +840,11 @@ export const cancellationMaterial = async (projectId) => {
 export const openOrderNumbers = async (sourceType, sourceId) => (await SupplierOrder
   .find({ sourceType, sourceId, status: { $in: OPEN_ORDER_STATUSES } }).select('number').lean()).map((x) => x.number);
 
+/** A booking's orders that only the customer's code (or the office, with a reason) may call delivered. */
+export const codedOrderNumbers = async (requestId) => (await SupplierOrder
+  .find({ sourceType: 'material_request', sourceId: requestId, status: { $in: OPEN_ORDER_STATUSES }, 'deliveryOtp.required': true })
+  .select('number').lean()).map((x) => x.number);
+
 /** Drafts were never placed, so they simply go when the job does. */
 export const dropDrafts = (sourceId, performer, sourceType = 'project') => SupplierOrder.updateMany(
   { sourceType, sourceId, status: 'draft' },

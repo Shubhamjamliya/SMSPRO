@@ -228,6 +228,29 @@ try {
     await elapse(late.order);
     await assert.rejects(() => delivery.complain(uid, late.id, late.order, 'Too late now'), /no longer/);
   });
+  await check('the booking cannot be marked delivered while an order waits for its code', async () => {
+    const j = await job();
+    await materials.dispatchMaterialRequest(j.id, { trackingNote: '' }).catch(() => {});
+    await assert.rejects(() => materials.deliverMaterialRequest(j.id, { trackingNote: '' }), /waits for the customer/);
+    await deliver(j);
+    assert.equal((await materials.getCustomerMaterialRequest(uid, j.id)).status, 'delivered');
+  });
+
+  await check('an upheld complaint reopens the booking, so the balance can be replaced and paid once', async () => {
+    await clear();
+    const j = await job(50000);
+    await deliver(j);
+    await delivery.complain(uid, j.id, j.order, 'Ten bags were wet');
+    await delivery.resolveComplaint(j.order, dto.validateComplaintDecisionDto({ uphold: true, note: 'Ten were wet', items: [{ line: 0, received: 90, damaged: 10 }] }));
+    assert.equal((await materials.getCustomerMaterialRequest(uid, j.id)).status, 'dispatched');
+    const draft = await orders.createOrder('material_request', j.id, dto.validateOrderDto({ supplierId: shop.id, items: [{ line: 0, quantity: 10, buyRate: 400 }] }));
+    const again = { id: j.id, order: String(draft._id) };
+    await orders.markSent(again.order);
+    await orders.acceptAsSupplier(shop, again.order);
+    await orders.deliverAsSupplier(shop, again.order, { items: [{ line: 0, received: 10, damaged: 0 }], reason: '', note: '', photos: [], code: await codeOf(again) });
+    assert.equal((await materials.getCustomerMaterialRequest(uid, j.id)).status, 'delivered');
+    assert.deepEqual([await credited(j.order), await credited(again.order)], [36000, 4000]);
+  });
 } finally {
   await mongoose.connection.db?.dropDatabase();
   await mongoose.disconnect();

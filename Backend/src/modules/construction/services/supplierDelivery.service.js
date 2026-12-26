@@ -129,6 +129,27 @@ export const listComplaints = async () => {
   }));
 };
 
+/** A booking already called delivered goes back to "on the way", or no replacement could be ordered. */
+const reopenIfShort = async (order) => {
+  const orders = await SupplierOrder.find({ sourceType: 'material_request', sourceId: order.sourceId, status: { $nin: ['rejected', 'cancelled'] } }).lean();
+  const booking = await MaterialRequest.findById(order.sourceId).select('items status').lean();
+  if (booking?.status !== 'delivered') return;
+  // Only what this complaint took away counts: the office may have closed the booking short on purpose.
+  const short = order.items.some((item) => {
+    const arrived = orders.flatMap((o) => o.items).filter((i) => i.line === item.line).reduce((sum, i) => sum + (Number(i.received) || 0), 0);
+    return round3(arrived) < booking.items[item.line].quantity;
+  });
+  if (!short) return;
+  await MaterialRequest.updateOne(
+    { _id: order.sourceId, status: 'delivered' },
+    { $set: { status: 'dispatched', 'delivery.deliveredAt': null } },
+  );
+  await recordAudit({ module: 'construction', entityType: 'material_request', entityId: order.sourceId, action: 'material_request.reopened_after_complaint', after: { order: order.number } });
+  notifyAdmins({
+    source: 'MATERIAL_DELIVERY', title: 'A replacement may be needed', message: `${order.sourceLabel} is open again after the complaint on ${order.number}. Order the balance, or settle with the customer and mark it delivered.`, link: '/admin/construction/material-requests',
+  }).catch(() => {});
+};
+
 /**
  * Close a complaint. Upholding it takes the corrected quantities, and the wallet follows them;
  * dismissing it leaves the delivery as recorded.
@@ -162,6 +183,7 @@ export const resolveComplaint = async (orderId, { uphold, note, items }, reqUser
     entityId: orderId, before: { items: order.items }, after: { number: saved.number, uphold, note, items: saved.items }, performedBy: performer,
   });
   await syncCreditsSafely(saved.sourceId);
+  if (uphold) await reopenIfShort(saved);
   const booking = await MaterialRequest.findById(saved.sourceId).select('customerId').lean();
   if (booking) {
     notify({

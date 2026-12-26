@@ -463,6 +463,11 @@ export const dispatchMaterialRequest = async (id, data, reqUser = null) => {
 };
 
 export const deliverMaterialRequest = async (id, data, reqUser = null) => {
+  const { codedOrderNumbers } = await import('./supplierOrder.service.js');
+  const waiting = await codedOrderNumbers(id);
+  if (waiting.length) {
+    throw new ValidationError(`${waiting.join(', ')} still waits for the customer's code. Confirm that delivery on the order, or cancel it.`);
+  }
   const performer = extractPerformer(reqUser);
   const now = new Date();
   const updated = await MaterialRequest.findOneAndUpdate(
