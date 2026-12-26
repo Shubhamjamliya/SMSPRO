@@ -163,6 +163,15 @@ import {
   cancellationMaterialController,
   contractorMaterialsController,
   contractorReceiveController,
+  listDeliveriesController,
+  renewDeliveryCodeController,
+  deliveryComplaintController,
+  listWithdrawalsController,
+  checkWithdrawalBankController,
+  approveWithdrawalController,
+  payWithdrawalController,
+  rejectWithdrawalController,
+  resolveComplaintController,
 } from '../controllers/supplier.controller.js';
 import {
   supplierRequestOtpController,
@@ -191,6 +200,9 @@ import {
   supplierInboxController,
   supplierInboxReadController,
   supplierInboxClearController,
+  supplierDeliverController,
+  supplierWalletController,
+  supplierWithdrawController,
 } from '../controllers/supplierApp.controller.js';
 import { requireApprovedSupplier, requireSupplierAccount } from '../middleware/supplierGuard.middleware.js';
 import {
@@ -478,6 +490,9 @@ router.get('/material-requests', ...customerAuth, listMyMaterialRequestsControll
 router.post('/material-requests/:id/pay', ...customerAuth, openMaterialPaymentController);
 router.post('/material-requests/:id/pay/confirm', ...customerAuth, confirmMaterialPaymentController);
 router.get('/material-requests/:id', ...customerAuth, getMyMaterialRequestController);
+router.get('/material-requests/:id/deliveries', ...customerAuth, listDeliveriesController);
+router.post('/material-requests/:id/deliveries/:orderId/code', ...customerAuth, renewDeliveryCodeController);
+router.post('/material-requests/:id/deliveries/:orderId/complaint', ...customerAuth, deliveryComplaintController);
 router.post('/material-requests/:id/quotation/accept', ...customerAuth, acceptMaterialQuotationController);
 router.post('/material-requests/:id/quotation/reject', ...customerAuth, rejectMaterialQuotationController);
 
@@ -851,6 +866,12 @@ router.get(
 // The list is catalogue data. Orders carry buying prices and margins, so they need the payments permission.
 
 // Suppliers' own prices, checked by the office before they are used: money, like every other price here.
+router.get('/admin/supplier-withdrawals', ...adminAuth, checkPermission('construction::payments', 'view'), listWithdrawalsController);
+router.post('/admin/supplier-withdrawals/:id/check-bank', ...adminAuth, checkPermission('construction::payments', 'edit'), requireModuleEnabled, checkWithdrawalBankController);
+router.post('/admin/supplier-withdrawals/:id/approve', ...adminAuth, checkPermission('construction::payments', 'edit'), requireModuleEnabled, approveWithdrawalController);
+router.post('/admin/supplier-withdrawals/:id/paid', ...adminAuth, checkPermission('construction::payments', 'edit'), requireModuleEnabled, payWithdrawalController);
+router.post('/admin/supplier-withdrawals/:id/reject', ...adminAuth, checkPermission('construction::payments', 'edit'), requireModuleEnabled, rejectWithdrawalController);
+router.post('/admin/supplier-orders/:orderId/complaint', ...adminAuth, checkPermission('construction::payments', 'edit'), requireModuleEnabled, resolveComplaintController);
 router.get('/admin/supplier-prices', ...adminAuth, checkPermission('construction::payments', 'view'), listSupplierPricesController);
 router.post('/admin/supplier-prices/decide', ...adminAuth, checkPermission('construction::payments', 'edit'), requireModuleEnabled, decideSupplierPricesController);
 router.post('/admin/supplier-prices/:id/stop', ...adminAuth, checkPermission('construction::payments', 'edit'), stopSupplierPriceController);
@@ -1221,6 +1242,9 @@ router.post('/material-supplier/orders/:orderId/accept', ...supplierAuth, suppli
 router.post('/material-supplier/orders/:orderId/reject', ...supplierAuth, supplierRejectOrderController);
 router.post('/material-supplier/orders/:orderId/dispatch', ...supplierAuth, supplierDispatchOrderController);
 router.post('/material-supplier/orders/:orderId/bills', ...supplierAuth, supplierAddBillController);
+router.post('/material-supplier/orders/:orderId/deliver', ...supplierAuth, supplierDeliverController);
+router.get('/material-supplier/wallet', ...supplierAuth, supplierWalletController);
+router.post('/material-supplier/wallet/withdrawals', ...supplierAuth, supplierWithdrawController);
 
 // ---------- Contractor auth (BRD W1) ----------
 

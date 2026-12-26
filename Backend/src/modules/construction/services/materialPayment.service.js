@@ -75,6 +75,7 @@ const settle = async (id, orderId, paymentId) => {
     metadata: { materialRequestId: String(id) },
   }).catch(() => {});
   // The money is on record whatever happens next.
+  await (await import('./supplierWallet.service.js')).syncCreditsSafely(id);
   try {
     const { releaseWaitingOrders } = await import('./supplierDispatch.service.js');
     await releaseWaitingOrders(id);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SupplierShell from "../components/SupplierShell";
+import Wallet from "../components/Wallet";
 import supplierApi, { errorMessage } from "../supplierApi";
 import { fullMoney, shortDate } from "../../shared/format";
 
@@ -15,7 +16,7 @@ export default function SupplierPayments() {
 
   const delivered = (orders || []).filter((o) => o.status === "delivered");
   const owed = delivered.filter((o) => o.money.due > 0);
-  const paid = (orders || []).flatMap((o) => o.payments.map((p) => ({ ...p, orderId: o.id, number: o.number })))
+  const paid = (orders || []).flatMap((o) => o.payments.filter((p) => !p.wallet).map((p) => ({ ...p, orderId: o.id, number: o.number })))
     .sort((a, b) => new Date(b.paidAt) - new Date(a.paidAt));
 
   return (
@@ -23,6 +24,7 @@ export default function SupplierPayments() {
       {error ? <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
       {!orders ? (error ? null : <div className="h-32 animate-pulse rounded-2xl bg-gray-100" />) : (
         <>
+          <Wallet />
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-gray-200 bg-white p-4"><p className="text-xs text-gray-500">Owed for deliveries</p><p className="text-lg font-bold text-gray-900">{fullMoney(total(owed, (o) => o.money.due))}</p></div>
             <div className="rounded-2xl border border-gray-200 bg-white p-4"><p className="text-xs text-gray-500">Paid to you</p><p className="text-lg font-bold text-emerald-700">{fullMoney(total(paid, (p) => p.amount))}</p></div>

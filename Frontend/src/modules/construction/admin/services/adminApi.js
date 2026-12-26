@@ -178,6 +178,12 @@ const constructionAdminApi = {
   // ---------- Material suppliers and the company's orders to them ----------
   getSuppliers: async (params = {}) => unwrap(await axiosInstance.get(`${BASE}/suppliers`, { params }))?.suppliers || [],
   /** `status`: "waiting" to be checked, or "approved". Answers { on, prices }. */
+  getSupplierWithdrawals: async (status) => unwrap(await axiosInstance.get(`${BASE}/supplier-withdrawals`, { params: { status } })),
+  checkWithdrawalBank: async (id, bankKey) => unwrap(await axiosInstance.post(`${BASE}/supplier-withdrawals/${id}/check-bank`, { bankKey })),
+  approveWithdrawal: async (id) => unwrap(await axiosInstance.post(`${BASE}/supplier-withdrawals/${id}/approve`)),
+  payWithdrawal: async (id, reference) => unwrap(await axiosInstance.post(`${BASE}/supplier-withdrawals/${id}/paid`, { reference })),
+  rejectWithdrawal: async (id, reason) => unwrap(await axiosInstance.post(`${BASE}/supplier-withdrawals/${id}/reject`, { reason })),
+  resolveDeliveryComplaint: async (orderId, body) => unwrap(await axiosInstance.post(`${BASE}/supplier-orders/${orderId}/complaint`, body)),
   getSupplierPrices: async (status) => unwrap(await axiosInstance.get(`${BASE}/supplier-prices`, { params: { status } })),
   decideSupplierPrices: async (body) => unwrap(await axiosInstance.post(`${BASE}/supplier-prices/decide`, body)),
   stopSupplierPrice: async (id, reason) => unwrap(await axiosInstance.post(`${BASE}/supplier-prices/${id}/stop`, { reason })),

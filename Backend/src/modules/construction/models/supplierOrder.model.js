@@ -49,6 +49,8 @@ const paymentSchema = new mongoose.Schema(
     voidedAt: { type: Date, default: null },
     voidReason: { type: String, default: '', trim: true, maxlength: 300 },
     voidedBy: { type: actionPerformerSchema, default: null },
+    /** Credited to the supplier's wallet by the server, not money the office sent. */
+    wallet: { type: Boolean, default: false },
   },
 );
 
@@ -102,13 +104,33 @@ const supplierOrderSchema = new mongoose.Schema(
     receipt: {
       type: new mongoose.Schema({
         at: { type: Date, default: null },
-        byRole: { type: String, enum: ['contractor', 'office'], default: 'office' },
+        byRole: { type: String, enum: ['contractor', 'office', 'supplier'], default: 'office' },
         by: { type: actionPerformerSchema, default: null },
         reason: { type: String, default: '', trim: true, maxlength: 120 },
         note: { type: String, default: '', trim: true, maxlength: 1000 },
         photos: { type: [String], default: [] },
+        /** Why the office confirmed without the customer's delivery code. */
+        overrideReason: { type: String, default: '', trim: true, maxlength: 300 },
       }, { _id: false }),
       default: null,
+    },
+    /** Fixed when the order is placed. The code is shown to the customer and nobody else. */
+    deliveryOtp: {
+      required: { type: Boolean, default: false },
+      code: { type: String, select: false, default: undefined },
+      attempts: { type: Number, default: 0, min: 0 },
+    },
+    /** Fixed at delivery: paid through the wallet, and from when it may be taken out. */
+    walletEligible: { type: Boolean, default: false, index: true },
+    walletAvailableAt: { type: Date, default: null },
+    /** The customer's complaint about this delivery. An open one holds the money. */
+    complaint: {
+      status: { type: String, enum: ['', 'open', 'upheld', 'dismissed'], default: '' },
+      text: { type: String, default: '', trim: true, maxlength: 500 },
+      at: { type: Date, default: null },
+      resolution: { type: String, default: '', trim: true, maxlength: 500 },
+      resolvedAt: { type: Date, default: null },
+      resolvedBy: { type: actionPerformerSchema, default: null },
     },
     /** The supplier's own bills for this order. */
     bills: {

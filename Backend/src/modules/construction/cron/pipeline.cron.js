@@ -1,4 +1,5 @@
 import { checkOpenPayments } from '../services/materialPayment.service.js';
+import { sweepCredits } from '../services/supplierWallet.service.js';
 import { expireOffers } from '../services/firstAccept.service.js';
 import { expireEnquiries } from '../services/supplierDispatch.service.js';
 import cron from 'node-cron';
@@ -41,6 +42,9 @@ export function startConstructionPipelineCron() {
 
             await escalateUnassignedRequests().catch((err) => {
                 logger.warn(`[construction] unassigned request sweep failed: ${err.message}`);
+            });
+            await sweepCredits().catch((err) => {
+                logger.warn(`[construction] supplier wallet sweep failed: ${err.message}`);
             });
             await alertOverdue().catch((err) => {
                 logger.warn(`[construction] deadline sweep failed: ${err.message}`);

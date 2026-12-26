@@ -99,6 +99,35 @@ export const validateReceiptDto = (body) => parse(z.object({
   reason: text(120).optional().default(''),
   note: text(1000).optional().default(''),
   photos: z.array(z.string().trim().min(1).max(1000)).max(12).optional().default([]),
+  /** Only the office, confirming without the customer's code. */
+  overrideReason: text(300).optional().default(''),
+}), body);
+
+export const validateDeliveryDto = (body) => ({
+  ...validateReceiptDto(body),
+  code: parse(z.object({ code: z.string({ required_error: 'Enter the customer’s code' }).trim().regex(/^\d{6}$/, 'The code has 6 digits') }), body).code,
+});
+
+export const validateWithdrawalDto = (body) => parse(z.object({
+  amount: number('an amount').pipe(z.number().min(1, 'Ask for at least ₹1').max(MONEY_MAX)).transform((v) => Math.floor(v * 100) / 100),
+}), body).amount;
+
+export const validatePayoutDto = (body) => parse(z.object({
+  reference: text(120).min(3, 'Enter the bank reference of the payment'),
+}), body).reference;
+
+export const validateComplaintDto = (body) => parse(z.object({
+  text: text(500).min(3, 'Say what is wrong'),
+}), body).text;
+
+export const validateComplaintDecisionDto = (body) => parse(z.object({
+  uphold: z.boolean(),
+  note: text(500).min(3, 'Write a short answer: the customer and supplier will see it'),
+  items: z.array(z.object({
+    line: z.coerce.number().int().min(0),
+    received: number('how much is good').pipe(z.number().min(0, 'It cannot be negative')),
+    damaged: optionalNumber(10000000),
+  })).max(200).optional().default([]),
 }), body);
 
 export const validatePaymentDto = (body) => parse(z.object({

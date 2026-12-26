@@ -86,6 +86,9 @@ const constructionApi = {
   // ---------- Following a material request ----------
   listMyMaterialRequests: async () =>
     unwrap(await axiosInstance.get('/construction/material-requests'))?.requests || [],
+  getDeliveries: async (id) => unwrap(await axiosInstance.get(`/construction/material-requests/${id}/deliveries`))?.deliveries || [],
+  newDeliveryCode: async (id, orderId) => unwrap(await axiosInstance.post(`/construction/material-requests/${id}/deliveries/${orderId}/code`))?.deliveries || [],
+  complainAboutDelivery: async (id, orderId, text) => unwrap(await axiosInstance.post(`/construction/material-requests/${id}/deliveries/${orderId}/complaint`, { text }))?.deliveries || [],
   openMaterialPayment: async (id) => unwrap(await axiosInstance.post(`/construction/material-requests/${id}/pay`)),
   confirmMaterialPayment: async (id, body) => unwrap(await axiosInstance.post(`/construction/material-requests/${id}/pay/confirm`, body))?.request,
   getMyMaterialRequest: async (id) =>

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { CheckCircle2, MapPin, Truck, XCircle } from "lucide-react";
 import { initRazorpayPayment } from "@food/utils/razorpay";
 import constructionApi from "../services/api";
+import DeliveryCodes from "../components/DeliveryCodes";
 import { ConstructionPageShell, ConstructionPageHeader } from "../components/ui";
 import { dateTime, fullMoney, shortDate } from "../../shared/format";
 
@@ -226,6 +227,8 @@ export default function MaterialRequestDetail() {
             ) : null}
           </Block>
         ) : null}
+
+        <DeliveryCodes requestId={id} status={request.status} />
 
         <Block title="Deliver to">
           <p className="flex items-start gap-1.5 text-sm text-slate-700">

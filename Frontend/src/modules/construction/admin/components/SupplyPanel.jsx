@@ -199,6 +199,8 @@ function OrderCard({ order, reasons, onEdit, onChanged }) {
         {money.payable !== order.total && order.status === "delivered" ? <p className="text-xs text-gray-600">To pay for what arrived: {fullMoney(money.payable)}</p> : null}
         {money.paid > 0 ? <p className="text-xs text-gray-600">Paid {fullMoney(money.paid)}{money.due > 0 ? ` · ${fullMoney(money.due)} still owed` : ""}</p> : null}
         {money.toRecover > 0 ? <p className="text-xs font-semibold text-red-600">The supplier owes you {fullMoney(money.toRecover)} back</p> : null}
+        {order.receipt?.overrideReason ? <p className="text-xs text-amber-700">Confirmed without the customer's code: {order.receipt.overrideReason}</p> : null}
+        {order.complaint?.status === "open" ? <p className="text-xs font-semibold text-red-600">Customer complaint: {order.complaint.text}</p> : null}
         {order.overOrderReason ? <p className="text-xs text-amber-700">Ordered extra: {order.overOrderReason}</p> : null}
         {order.receipt?.reason ? <p className="text-xs text-amber-700">Delivery problem: {order.receipt.reason}{order.receipt.note ? `. ${order.receipt.note}` : ""}</p> : null}
         {order.receipt?.photos?.length ? (
@@ -218,7 +220,7 @@ function OrderCard({ order, reasons, onEdit, onChanged }) {
           {order.payments.map((p) => (
             <p key={p._id} className={p.voidedAt ? "text-gray-400 line-through" : ""}>
               {shortDate(p.paidAt)} · {fullMoney(p.amount)} · {p.method}{p.reference ? ` · ${p.reference}` : ""}
-              {!p.voidedAt ? (
+              {!p.voidedAt && !p.wallet ? (
                 <button type="button" className="ml-2 font-semibold text-red-600" onClick={() => {
                   const reason = window.prompt("Why is this payment entry wrong?");
                   if (reason?.trim()) run(() => api.voidSupplierPayment(order._id, p._id, reason.trim()), "Payment struck out");
@@ -233,7 +235,7 @@ function OrderCard({ order, reasons, onEdit, onChanged }) {
 
       {mode === "receive" ? (
         <div className="mt-3">
-          <ReceiveMaterialForm order={order} reasons={reasons} busy={busy} onCancel={() => setMode("")} onSubmit={(body) => run(() => api.receiveSupplierOrder(order._id, body), "Delivery recorded")} />
+          <ReceiveMaterialForm order={order} reasons={reasons} askOverride={order.deliveryOtp?.required === true} busy={busy} onCancel={() => setMode("")} onSubmit={(body) => run(() => api.receiveSupplierOrder(order._id, body), "Delivery recorded")} />
         </div>
       ) : mode === "bill" ? (
         <div className="mt-3 space-y-2">

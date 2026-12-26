@@ -47,6 +47,10 @@ const materialSupplierSchema = new mongoose.Schema(
       upi: { type: String, default: '', trim: true, maxlength: 80 },
     },
     notes: { type: String, default: '', trim: true, maxlength: 1000 },
+    /** Fingerprint of the bank details the office last checked before paying a withdrawal. */
+    bankCheckedKey: { type: String, default: '' },
+    /** Bumped by every withdrawal request, so two at once collide. */
+    walletVersion: { type: Number, default: 0 },
 
     status: { type: String, enum: SUPPLIER_STATUSES, default: 'approved', index: true },
     isActive: { type: Boolean, default: true, index: true },

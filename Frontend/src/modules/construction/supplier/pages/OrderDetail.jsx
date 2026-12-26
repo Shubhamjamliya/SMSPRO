@@ -5,9 +5,12 @@ import SupplierShell from "../components/SupplierShell";
 import supplierApi, { errorMessage } from "../supplierApi";
 import { statusLabel } from "./Orders";
 import { DocumentPicker } from "../../shared/FilePicker";
+import ReceiveMaterialForm from "../../shared/ReceiveMaterialForm";
 import { saveBlob } from "../../shared/downloadFile";
 import { fullMoney, shortDate } from "../../shared/format";
 
+// The office's own list is not sent to suppliers; these cover what can go wrong at a doorstep.
+const REASONS = ["Less than ordered", "Damaged on arrival", "Wrong item", "Poor quality"];
 const card = "space-y-2 rounded-2xl border border-gray-200 bg-white p-4";
 
 function Line({ label, children, strong }) {
@@ -113,12 +116,22 @@ export default function SupplierOrderDetail() {
         <section className={card}>
           <h2 className="text-sm font-bold text-gray-900">Payment</h2>
           <Line label="To be paid">{fullMoney(order.money.payable)}</Line>
-          {order.payments.map((p) => <Line key={p.id} label={`${shortDate(p.paidAt)} · ${p.method}${p.reference ? ` · ${p.reference}` : ""}`}>{fullMoney(p.amount)}</Line>)}
+          {order.payments.map((p) => <Line key={p.id} label={`${shortDate(p.paidAt)} · ${p.wallet ? "Added to wallet" : p.method}${p.reference ? ` · ${p.reference}` : ""}`}>{fullMoney(p.amount)}</Line>)}
           <Line label="Still owed to you" strong>{fullMoney(order.money.due)}</Line>
         </section>
       ) : null}
 
-      {asking ? (
+      {order.complaint ? (
+        <section className={card}>
+          <h2 className="text-sm font-bold text-amber-800">Customer complaint</h2>
+          <p className="text-sm text-gray-700">{order.complaint.text}</p>
+          <p className="text-sm text-gray-700">{order.complaint.status === "open" ? "The money for this delivery is on hold until our office decides." : `Office: ${order.complaint.answer}`}</p>
+        </section>
+      ) : null}
+
+      {asking === "deliver" ? (
+        <ReceiveMaterialForm order={order} reasons={REASONS} askCode busy={busy} onCancel={() => setAsking("")} onSubmit={(body) => run(() => supplierApi.deliver(id, body), "Delivery confirmed")} />
+      ) : asking ? (
         <section className={card}>
           <label className="block text-sm font-medium text-gray-700">
             {asking === "reject" ? "Why can't you supply this?" : "Vehicle number or driver's phone"}
@@ -140,6 +153,9 @@ export default function SupplierOrderDetail() {
         </div>
       ) : order.status === "confirmed" ? (
         <button type="button" onClick={() => setAsking("dispatch")} className="w-full rounded-xl bg-orange-600 py-3.5 text-sm font-semibold text-white">Material has left the shop</button>
+      ) : null}
+      {!asking && order.needsCode && ["confirmed", "dispatched"].includes(order.status) ? (
+        <button type="button" onClick={() => setAsking("deliver")} className="w-full rounded-xl bg-emerald-600 py-3.5 text-sm font-semibold text-white">Delivered: enter the customer's code</button>
       ) : null}
     </SupplierShell>
   );

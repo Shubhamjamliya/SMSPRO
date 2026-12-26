@@ -377,6 +377,12 @@ const constructionSettingsSchema = new mongoose.Schema(
       supplierReplySort: { type: String, enum: ['price', 'distance', 'date'], default: 'price' },
       /** Money: what a customer pays on a booking before the chosen suppliers get their orders. 0 = nothing. */
       bookingAdvancePercent: { type: Number, default: 0, min: 0, max: 100 },
+      /** A customer's material order is delivered only against a code the customer reads out. */
+      deliveryOtp: { type: Boolean, default: false },
+      /** Money: pay suppliers into a wallet for deliveries confirmed that way. */
+      supplierWallet: { type: Boolean, default: false },
+      /** Money: hours after delivery before wallet money can be taken out. Also the time to complain. */
+      walletHoldHours: { type: Number, default: 24, min: 0, max: 720 },
       /** What a supplier must upload to register. */
       supplierDocuments: { type: [String], default: ['GST certificate'] },
       orderTerms: {

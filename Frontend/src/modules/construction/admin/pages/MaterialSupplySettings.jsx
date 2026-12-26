@@ -50,8 +50,8 @@ const choiceOf = (rule) => CHOICES.find((c) => Object.entries(c.rule).every(([k,
 
 const KEYS = {
   rules: ["rules", "askCustomerAtBooking", "contractorSuggestions"],
-  money: ["discountBearer", "contractorSeesCompanyPrices", "commissionOnCompanyMaterial", "fundedWarningPercent", "minMarginPercent", "bookingAdvancePercent", "supplierPriceAutoPercent"],
-  orders: ["orderMessage", "orderTerms", "deliveryIssueReasons", "deliveryPhotoRequired", "recipeWastagePercent"],
+  money: ["discountBearer", "contractorSeesCompanyPrices", "commissionOnCompanyMaterial", "fundedWarningPercent", "minMarginPercent", "bookingAdvancePercent", "supplierPriceAutoPercent", "supplierWallet", "walletHoldHours"],
+  orders: ["orderMessage", "orderTerms", "deliveryIssueReasons", "deliveryPhotoRequired", "recipeWastagePercent", "deliveryOtp"],
   bookings: ["sendBookingsToSuppliers", "supplierSearchKm", "suppliersPerRound", "supplierRounds", "supplierReplyHours", "supplierReplySort", "firstAccept", "firstAcceptMinutes", "firstAcceptMaxTotal"],
   app: ["selfRegistration", "supplierDocuments", "supplierPriceList", "supplierPriceValidDays"],
   terms: ["terms"],
@@ -193,6 +193,8 @@ export default function MaterialSupplySettings() {
         minMarginPercent: supply.minMarginPercent ?? 0,
         bookingAdvancePercent: supply.bookingAdvancePercent ?? 0,
         supplierPriceAutoPercent: supply.supplierPriceAutoPercent ?? 0,
+        supplierWallet: supply.supplierWallet === true,
+        walletHoldHours: supply.walletHoldHours ?? 24,
       }));
 
   const asks = supply?.askCustomerAtBooking !== false;
@@ -366,6 +368,19 @@ export default function MaterialSupplySettings() {
                   </Example>
                 </div>
               </div>
+              <Check
+                label="Pay suppliers into a wallet for confirmed deliveries"
+                checked={supply.supplierWallet === true}
+                onChange={(v) => set({ supplierWallet: v })}
+                hint="Needs the delivery code (under Supplier orders and deliveries). Only good goods are credited, and never more than the customer has paid. The supplier asks to withdraw, and you pay their bank."
+              />
+              {supply.supplierWallet && !supply.deliveryOtp ? <p className="text-xs font-medium text-amber-700">Turn on the delivery code too, or nothing is credited.</p> : null}
+              {supply.supplierWallet ? (
+                <div className="max-w-sm">
+                  <Input label="Hours before wallet money can be withdrawn" type="number" min={0} max={720} value={supply.walletHoldHours ?? 24} onChange={(e) => set({ walletHoldHours: e.target.value })} />
+                  <Hint>The customer can complain during this time. 0 = no waiting, and no complaint.</Hint>
+                </div>
+              ) : null}
             </div>
           </Fold>
 
@@ -404,6 +419,12 @@ export default function MaterialSupplySettings() {
                   checked={supply.deliveryPhotoRequired !== false}
                   onChange={(v) => set({ deliveryPhotoRequired: v })}
                   hint="The office can always record a delivery without a photo."
+                />
+                <Check
+                  label="Confirm customers' material deliveries with a code"
+                  checked={supply.deliveryOtp === true}
+                  onChange={(v) => set({ deliveryOtp: v })}
+                  hint="Only the customer sees the code. The supplier types it in to confirm delivery. If it is lost, you can confirm with a reason. Applies to orders placed from now on."
                 />
               </div>
             </div>

@@ -575,6 +575,7 @@ export const addBookingPayment = async (id, data, reqUser = null) => {
     metadata: { materialRequestId: String(id) },
   }).catch(() => {});
   // The money is on record whatever happens next.
+  await (await import('./supplierWallet.service.js')).syncCreditsSafely(id);
   try {
     const { releaseWaitingOrders } = await import('./supplierDispatch.service.js');
     await releaseWaitingOrders(id);
@@ -595,5 +596,6 @@ export const voidBookingPayment = async (id, paymentId, reason, reqUser = null) 
   ).lean();
   if (!updated) throw new ValidationError('That payment was not found, or is already struck out');
   await audit('material_request', 'material_request.payment_voided', { entityId: id, after: { paymentId: String(paymentId), reason }, performedBy: performer });
+  await (await import('./supplierWallet.service.js')).syncCreditsSafely(id);
   return updated;
 };

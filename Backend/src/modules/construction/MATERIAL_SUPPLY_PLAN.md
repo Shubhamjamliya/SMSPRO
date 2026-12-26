@@ -316,10 +316,14 @@ Off until switched on. **Do not switch it on for customers before step 2 or an a
    - "First" is decided by the supplier order's own transaction, which never lets a booking be over-ordered.
    - Files: `models/supplierOffer.model.js`, `services/firstAccept.service.js`. Settings: `firstAccept`, `firstAcceptMinutes`, `firstAcceptMaxTotal`.
 2. **Online payment** by the customer for a material booking.
-3. **Delivery OTP and supplier wallet:** credited only after the customer's OTP, and only from money the customer has paid; held for the admin's waiting time.
-4. **Withdrawals:** the supplier asks, the office approves and pays their bank.
+3. **Delivery OTP and supplier wallet (built).** Off until switched on: `deliveryOtp`, `supplierWallet`, `walletHoldHours` (24).
+   - A booking's order placed while codes are on gets a 6-digit code, shown only to the customer. The supplier enters it with what arrived. Five wrong tries lock it until the customer asks for a new one. The office can confirm with a reason.
+   - A wallet credit is a payment on the supplier order marked `wallet`, so it can never be paid twice. Only good goods, less anything paid by hand; all of a booking's supplier payments stay within what the customer has paid. A struck-out customer payment takes credit back.
+   - Money can be taken out after the waiting time. The customer can complain during it, which holds the money until the office decides.
+   - Project orders are unchanged: the site confirms them and the office pays by hand.
+4. **Withdrawals (built).** The supplier asks (Payments screen), the office approves, pays the bank by hand and enters the reference (Supplier Withdrawals page). New or changed bank details must be marked checked first.
 
-Steps 2 to 4 touch shared payment and wallet code. Show the changes and ask first.
+Files: `services/supplierDelivery.service.js`, `services/supplierWallet.service.js`, `models/supplierWithdrawal.model.js`; checks in `scripts/verify-construction-supplier-wallet.js`. All inside construction: the core wallet and payment code are not used.
 
 ---
 

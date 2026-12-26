@@ -13,6 +13,8 @@ import { ContractorProfile } from '../models/contractorProfile.model.js';
 import { logger } from '../../../utils/logger.js';
 import { getSettings } from './settings.service.js';
 import { notify, notifyAdmins } from './notify.service.js';
+import { newCode, tellCustomerAboutCode, useCode } from './supplierDelivery.service.js';
+import { syncCreditsSafely } from './supplierWallet.service.js';
 import { distanceKm, pinOfRequest } from '../utils/location.js';
 import { addUpNeeds } from '../utils/recipe.js';
 import {
@@ -435,15 +437,22 @@ const move = async (orderId, from, to, { note = '', set = {}, reqUser = null, re
   return order;
 };
 
+/** A customer's order placed while delivery codes are on gets one. Frozen then: switching off later changes nothing. */
+const codeFor = (order, supply) => (order.sourceType === 'material_request' && supply?.deliveryOtp && !order.deliveryOtp?.required
+  ? { deliveryOtp: { required: true, code: newCode(), attempts: 0 } }
+  : {});
+
 /** The office has sent the order to the supplier (WhatsApp, phone, by hand). */
 export const markSent = async (orderId, reqUser) => {
   const draft = await SupplierOrder.findById(orderId).lean();
   if (!draft) throw new ValidationError('Order not found');
   if (!(await loadSource(draft.sourceType, draft.sourceId)).open) throw new ValidationError('This job is no longer under way');
   const { materialSupply } = await getSettings();
+  const code = codeFor(draft, materialSupply);
   const order = await move(orderId, ['draft'], 'sent', {
-    set: { terms: materialSupply?.orderTerms || '' }, reqUser, refusal: 'This order has already been sent',
+    set: { terms: materialSupply?.orderTerms || '', ...code }, reqUser, refusal: 'This order has already been sent',
   });
+  if (code.deliveryOtp) await tellCustomerAboutCode(order);
   tellSupplier(order, 'New order', `${order.number}: ${order.items.length} item(s) for ${order.deliveryArea || 'a site'}. Please accept or decline it.`);
   await tellContractor(order, 'Material has been ordered', `${order.items.length} item(s) are on order for ${order.sourceLabel}. Check them when they arrive.`);
   return forOffice(order);
@@ -536,13 +545,23 @@ const receive = async (order, data, { byRole, reqUser }) => {
     throw new ValidationError('Add at least one photo of what arrived');
   }
 
+  const at = new Date();
+  const coded = order.deliveryOtp?.required === true;
+  const overrideReason = coded && byRole === 'office' ? String(data.overrideReason || '').trim() : '';
+  if (coded && byRole === 'office' && !overrideReason) {
+    throw new ValidationError('The supplier confirms this with the customer’s code. To confirm it yourself, say why.');
+  }
   const saved = await move(order._id, OPEN_ORDER_STATUSES, 'delivered', {
-    note: short ? data.reason : '',
+    note: [short ? data.reason : '', overrideReason ? `Without the code: ${overrideReason}` : ''].filter(Boolean).join('. '),
     set: {
       items,
       receipt: {
-        at: new Date(), byRole, by: performer, reason: short ? data.reason : '', note: data.note, photos: data.photos,
+        at, byRole, by: performer, reason: short ? data.reason : '', note: data.note, photos: data.photos, overrideReason,
       },
+      ...(coded ? {
+        walletEligible: materialSupply?.supplierWallet === true,
+        walletAvailableAt: new Date(at.getTime() + (materialSupply?.walletHoldHours ?? 24) * 3600000),
+      } : {}),
     },
     reqUser,
     refusal: 'This order is not waiting for delivery',
@@ -559,13 +578,26 @@ const receive = async (order, data, { byRole, reqUser }) => {
     }).catch(() => {});
   }
   await syncBooking(saved);
+  if (saved.walletEligible) await syncCreditsSafely(saved.sourceId);
   return saved;
 };
 
 export const receiveByOffice = async (orderId, data, reqUser = null) => {
   const order = await SupplierOrder.findById(orderId).lean();
   if (!order) throw new ValidationError('Order not found');
-  return forOffice(await receive(order, data, { byRole: 'office', reqUser }));
+  await receive(order, data, { byRole: 'office', reqUser });
+  return forOffice(await SupplierOrder.findById(orderId).lean());
+};
+
+/** The supplier hands over the goods and types the code the customer reads out. */
+export const deliverAsSupplier = async (supplier, orderId, data) => {
+  const own = await ownOrder(supplier.id, orderId);
+  if (!own.deliveryOtp?.required) throw new ValidationError('Our office or the site confirms this delivery');
+  if (!['confirmed', 'dispatched'].includes(own.status)) throw new ValidationError('This order is not waiting for delivery');
+  await useCode(orderId, data.code);
+  const saved = await receive(own, data, { byRole: 'supplier', reqUser: performerOf(supplier) });
+  tellOffice(saved, 'Material delivered', `${saved.number} for ${saved.sourceLabel} was confirmed with the customer’s code${saved.receipt.reason ? `: ${saved.receipt.reason}` : '.'}`);
+  return getOwnOrder(supplier.id, orderId);
 };
 
 // ---------- Contractor ----------
@@ -637,18 +669,20 @@ export const addPayment = async (orderId, data, reqUser = null) => {
   await audit('supplier_order.payment_recorded', {
     entityId: orderId, after: { number: order.number, amount: data.amount, method: data.method, reference: data.reference }, performedBy: performer,
   });
+  if (order.sourceType === 'material_request') await syncCreditsSafely(order.sourceId);
   return forOffice(updated);
 };
 
 export const voidPayment = async (orderId, paymentId, reason, reqUser = null) => {
   const performer = extractPerformer(reqUser);
   const updated = await SupplierOrder.findOneAndUpdate(
-    { _id: orderId, payments: { $elemMatch: { _id: paymentId, voidedAt: null } } },
+    { _id: orderId, payments: { $elemMatch: { _id: paymentId, voidedAt: null, wallet: { $ne: true } } } },
     { $set: { 'payments.$.voidedAt': new Date(), 'payments.$.voidReason': reason, 'payments.$.voidedBy': performer } },
     { new: true },
   ).lean();
   if (!updated) throw new ValidationError('That payment was not found, or is already struck out');
   await audit('supplier_order.payment_voided', { entityId: orderId, after: { number: updated.number, paymentId: String(paymentId), reason }, performedBy: performer });
+  if (updated.sourceType === 'material_request') await syncCreditsSafely(updated.sourceId);
   return forOffice(updated);
 };
 
@@ -688,8 +722,10 @@ const forSupplier = (order) => {
     id: String(order._id),
     number: order.number,
     status: order.status,
+    needsCode: order.deliveryOtp?.required === true,
+    complaint: order.complaint?.status ? { status: order.complaint.status, text: order.complaint.text, answer: order.complaint.resolution } : null,
     items: order.items.map((i) => ({
-      name: i.name, brand: i.brand, specification: i.specification, unit: i.unit, quantity: i.quantity, rate: i.buyRate, amount: i.amount, received: i.received, damaged: i.damaged,
+      line: i.line, name: i.name, brand: i.brand, specification: i.specification, unit: i.unit, quantity: i.quantity, rate: i.buyRate, amount: i.amount, received: i.received, damaged: i.damaged,
     })),
     subtotal: order.subtotal,
     transportCharge: order.transportCharge || 0,
@@ -708,7 +744,7 @@ const forSupplier = (order) => {
     bills: (order.bills || []).map((b) => ({ id: String(b._id), url: b.url, at: b.at })),
     money,
     payments: (order.payments || []).filter((p) => !p.voidedAt).map((p) => ({
-      id: String(p._id), amount: p.amount, paidAt: p.paidAt, method: p.method, reference: p.reference,
+      id: String(p._id), amount: p.amount, paidAt: p.paidAt, method: p.method, reference: p.reference, wallet: p.wallet === true,
     })),
     sentAt: order.statusHistory?.find((h) => ['sent', 'confirmed'].includes(h.status))?.at || null,
   };
@@ -737,9 +773,16 @@ export const assertSupplierMayPrint = async (supplierId, orderId) => {
 };
 
 /** They accepted the offer, so the order made from it needs no second answer. */
-export const confirmTaken = (orderId, supplier) => getSettings().then(({ materialSupply }) => move(orderId, ['draft', 'sent'], 'confirmed', {
-  note: 'First to accept', set: { terms: materialSupply?.orderTerms || '' }, reqUser: performerOf(supplier), refusal: 'This order has just changed',
-}));
+export const confirmTaken = async (orderId, supplier) => {
+  const [{ materialSupply }, draft] = await Promise.all([getSettings(), SupplierOrder.findById(orderId).lean()]);
+  if (!draft) throw new ValidationError('Order not found');
+  const code = codeFor(draft, materialSupply);
+  const order = await move(orderId, ['draft', 'sent'], 'confirmed', {
+    note: 'First to accept', set: { terms: materialSupply?.orderTerms || '', ...code }, reqUser: performerOf(supplier), refusal: 'This order has just changed',
+  });
+  if (code.deliveryOtp) await tellCustomerAboutCode(order);
+  return order;
+};
 
 export const acceptAsSupplier = async (supplier, orderId) => {
   await ownOrder(supplier.id, orderId);

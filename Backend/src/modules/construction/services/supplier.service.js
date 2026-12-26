@@ -101,6 +101,11 @@ export const deleteSupplier = async (id, reqUser = null) => {
   if (open > 0) {
     throw new ValidationError(`This supplier has ${open} unfinished order${open === 1 ? '' : 's'}. Finish or cancel ${open === 1 ? 'it' : 'them'} first, or switch the supplier off.`);
   }
+  const { walletOf } = await import('./supplierWallet.service.js');
+  const wallet = await walletOf(id);
+  if (wallet.available || wallet.held || wallet.reserved) {
+    throw new ValidationError('This supplier still has money in their wallet. Pay it out first, or switch the supplier off.');
+  }
   const performer = extractPerformer(reqUser);
   Object.assign(supplier, { isDeleted: true, deletedAt: new Date(), deletedBy: performer });
   await supplier.save();

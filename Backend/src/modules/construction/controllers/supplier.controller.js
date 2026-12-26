@@ -5,10 +5,13 @@ import * as suppliers from '../services/supplier.service.js';
 import * as orders from '../services/supplierOrder.service.js';
 import * as prices from '../services/supplierPrice.service.js';
 import * as sourcing from '../services/supplierDispatch.service.js';
+import * as wallet from '../services/supplierWallet.service.js';
+import * as delivery from '../services/supplierDelivery.service.js';
 import { addBookingPayment, voidBookingPayment } from '../services/material.service.js';
 import { orderPdfFor } from '../services/supplierOrderDocument.service.js';
 import {
   validateCreateSupplierDto, validateUpdateSupplierDto, validateOrderDto, validateReceiptDto, validatePaymentDto, validateBillDto, validateEnquiryReplyDto, validatePriceDecisionDto,
+  validatePayoutDto, validateComplaintDto, validateComplaintDecisionDto,
 } from '../validators/supplier.validator.js';
 import { validateObjectId, validateReasonDto } from '../validators/shared.validator.js';
 
@@ -126,3 +129,31 @@ export const voidBookingPaymentController = wrap(async (req, res) => {
   const paymentId = validateObjectId(req.params.paymentId, 'payment id');
   return sendResponse(res, 200, 'Payment struck out', { request: await voidBookingPayment(requestId(req), paymentId, reason, req.user) });
 });
+
+// ---------- Delivery codes and complaints (customer) ----------
+
+export const listDeliveriesController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Deliveries', { deliveries: await delivery.listDeliveries(req.user.userId, requestId(req)) })));
+export const renewDeliveryCodeController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'New code', { deliveries: await delivery.renewCode(req.user.userId, requestId(req), orderId(req)) })));
+export const deliveryComplaintController = wrap(async (req, res) => (
+  sendResponse(res, 201, 'Complaint sent', { deliveries: await delivery.complain(req.user.userId, requestId(req), orderId(req), validateComplaintDto(req.body)) })));
+
+// ---------- Supplier withdrawals and complaints (office) ----------
+
+const withdrawalId = (req) => validateObjectId(req.params.id, 'request id');
+export const listWithdrawalsController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Withdrawals', {
+    withdrawals: await wallet.listWithdrawals(String(req.query.status || 'open')),
+    complaints: await delivery.listComplaints(),
+  })));
+export const checkWithdrawalBankController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Bank details checked', await wallet.markBankChecked(withdrawalId(req), String(req.body?.bankKey || ''), req.user))));
+export const approveWithdrawalController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Approved', await wallet.approveWithdrawal(withdrawalId(req), req.user))));
+export const payWithdrawalController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Recorded as paid', await wallet.payWithdrawal(withdrawalId(req), validatePayoutDto(req.body), req.user))));
+export const rejectWithdrawalController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Rejected', await wallet.rejectWithdrawal(withdrawalId(req), validateReasonDto(req.body, { required: true, label: 'reason' }), req.user))));
+export const resolveComplaintController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Complaint closed', await delivery.resolveComplaint(orderId(req), validateComplaintDecisionDto(req.body), req.user))));

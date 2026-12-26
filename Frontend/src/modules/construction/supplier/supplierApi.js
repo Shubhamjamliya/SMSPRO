@@ -31,6 +31,10 @@ const supplierApi = {
   accept: async (id) => unwrap(await axiosInstance.post(`${BASE}/orders/${id}/accept`))?.order,
   reject: async (id, reason) => unwrap(await axiosInstance.post(`${BASE}/orders/${id}/reject`, { reason }))?.order,
   dispatch: async (id, note) => unwrap(await axiosInstance.post(`${BASE}/orders/${id}/dispatch`, { note }))?.order,
+  deliver: async (id, body) => unwrap(await axiosInstance.post(`${BASE}/orders/${id}/deliver`, body))?.order,
+  /** { on, available, held, reserved, paidOut, hasBank, withdrawals } */
+  getWallet: async () => unwrap(await axiosInstance.get(`${BASE}/wallet`)),
+  withdraw: async (amount) => unwrap(await axiosInstance.post(`${BASE}/wallet/withdrawals`, { amount })),
   addBill: async (id, url) => unwrap(await axiosInstance.post(`${BASE}/orders/${id}/bills`, { url }))?.order,
   downloadPdf: async (id) => (await axiosInstance.get(`${BASE}/orders/${id}/order.pdf`, { responseType: "blob" })).data,
 

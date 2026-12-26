@@ -83,6 +83,7 @@ const materialSupplySchema = z.object({
   askCustomerAtBooking: z.boolean().optional(),
   recipeWastagePercent: z.coerce.number().min(0).max(50).optional(),
   deliveryPhotoRequired: z.boolean().optional(),
+  deliveryOtp: z.boolean().optional(),
   deliveryIssueReasons: z.array(z.string().max(120)).max(20).optional(),
   selfRegistration: z.boolean().optional(),
   supplierPriceList: z.boolean().optional(),
@@ -114,6 +115,8 @@ const materialSupplyMoneySchema = z.object({
   fundedWarningPercent: z.coerce.number().min(0).max(100).optional(),
   minMarginPercent: z.coerce.number().min(0).max(100).optional(),
   bookingAdvancePercent: z.coerce.number().min(0).max(100).optional(),
+  supplierWallet: z.boolean().optional(),
+  walletHoldHours: z.coerce.number().int().min(0).max(720).optional(),
   // Lets a price through unchecked, so it sits with the money rules.
   supplierPriceAutoPercent: z.coerce.number().min(0).max(20).optional(),
 });

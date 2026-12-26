@@ -150,6 +150,13 @@ export const constructionAdminSidebarMenu = [
       },
       {
         type: "link",
+        label: "Supplier Withdrawals",
+        icon: "IndianRupee",
+        path: "/admin/construction/supplier-withdrawals",
+        permissionKey: "list",
+      },
+      {
+        type: "link",
         label: "Requests",
         icon: "ClipboardList",
         path: "/admin/construction/material-requests",
