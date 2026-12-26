@@ -94,3 +94,21 @@ export const readRateList = (text) => {
     };
   });
 };
+
+const RECIPE_COLUMNS = {
+  item: /work item|item/i, name: /^material/i, category: /category/i, unit: /^unit/i, quantity: /quantity|qty/i, rate: /price|rate/i,
+};
+
+/** Recipes as a list: one row per material, with the work item it belongs to on every row. */
+export const readRecipes = (text) => {
+  const table = parseTable(text);
+  const head = table.findIndex((r) => Object.values(RECIPE_COLUMNS).every((rx) => r.some((cell) => rx.test(cell))));
+  if (head < 0) throw new Error("The heading row was not found. It needs: Work Item, Material, Category, Unit, Quantity, Usual Price.");
+  const at = Object.fromEntries(Object.entries(RECIPE_COLUMNS).map(([key, rx]) => [key, table[head].findIndex((cell) => rx.test(cell))]));
+  return table.slice(head + 1).filter((r) => r[at.item] && r[at.name]).map((r) => Object.fromEntries(
+    Object.entries(at).map(([key, index]) => [key, ["quantity", "rate"].includes(key) ? (r[index] || "").replace(/[₹,\s]/g, "") : r[index] || ""]),
+  ));
+};
+
+/** What the materials in one unit of work cost at their usual prices. */
+export const recipeCost = (recipe) => round2((recipe || []).reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.rate) || 0), 0));

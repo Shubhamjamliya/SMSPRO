@@ -41,6 +41,25 @@ const constructionQuoteItemSchema = new mongoose.Schema(
     labourRate: { type: Number, default: null, min: 0 },
     labourMinRate: { type: Number, default: null, min: 0 },
     labourMaxRate: { type: Number, default: null, min: 0 },
+    /**
+     * The materials in ONE unit of this work ("0.23 bag of cement per cu.ft"), for `composite` items.
+     * Quantities decide what is bought, so they count only once someone has checked them: until
+     * `recipeChecked`, nothing outside the rate card uses them.
+     */
+    recipe: {
+      type: [new mongoose.Schema({
+        name: { type: String, required: true, trim: true, maxlength: 120 },
+        /** The material category a supplier sells it under: Cement, Steel… */
+        category: { type: String, default: '', trim: true, maxlength: 80 },
+        unit: { type: String, required: true, trim: true, maxlength: 40 },
+        quantity: { type: Number, required: true, min: 0 },
+        /** Its usual price per unit. Never charged: it shares the job's material money out over the list. */
+        rate: { type: Number, required: true, min: 0 },
+      }, { _id: false })],
+      default: [],
+    },
+    recipeChecked: { type: Boolean, default: false },
+    recipeCheckedBy: { type: actionPerformerSchema, default: null },
     /** Project kinds this item is offered for. Empty = every kind. */
     segments: {
       type: [{ type: String, enum: ['residential', 'commercial', 'budget_service', 'amc'] }],

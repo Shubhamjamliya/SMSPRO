@@ -14,6 +14,7 @@ import { logger } from '../../../utils/logger.js';
 import { getSettings } from './settings.service.js';
 import { notify, notifyAdmins } from './notify.service.js';
 import { distanceKm, pinOfRequest } from '../utils/location.js';
+import { addUpNeeds } from '../utils/recipe.js';
 import {
   bookingMoney, lineProgress, netCost, orderTotals, paymentState, round2, round3,
 } from '../utils/supplierOrderMath.js';
@@ -24,6 +25,28 @@ const audit = (action, extra) => recordAudit({
 });
 
 // ---------- The job an order is for ----------
+
+/** Where the numbers of recipe materials start, well clear of any quotation line. */
+const RECIPE_LINES = 10000;
+
+/**
+ * The company's lines of a quotation as things a shop can sell. A line with a recipe becomes its
+ * materials, added up over the whole job; its money is shared over them by their usual prices.
+ * An accepted quotation never changes, so neither do these numbers, and orders can point at them.
+ */
+const buyable = (lines) => {
+  const plain = lines.filter((l) => !l.needs?.length);
+  const needs = lines.filter((l) => l.needs?.length).flatMap((l) => {
+    const cost = l.needs.reduce((s, n) => s + n.quantity * n.rate, 0);
+    return l.needs.map((n) => ({ ...n, sell: cost > 0 ? (l.sell * n.quantity * n.rate) / cost : l.sell / l.needs.length }));
+  });
+  return [
+    ...plain.map(({ needs: _needs, ...l }) => l),
+    ...addUpNeeds(needs).map((n, i) => ({
+      line: RECIPE_LINES + i, name: n.name, brand: '', category: n.category, specification: '', unit: n.unit, quantity: n.quantity, sell: n.sell,
+    })),
+  ];
+};
 
 /**
  * What the company must buy for a job, and where it goes.
@@ -58,7 +81,8 @@ const loadSource = async (sourceType, sourceId) => {
       area: [site.area, site.city].filter(Boolean).join(', '),
       pin: pinOfRequest(request),
       siteContact: [contractor?.businessName, contractor?.phone].filter(Boolean).join(', '),
-      lines: company.map((l) => ({
+      lines: buyable(company.map((l) => ({
+        needs: l.needs,
         line: l.line,
         name: l.description,
         brand: '',
@@ -66,7 +90,7 @@ const loadSource = async (sourceType, sourceId) => {
         unit: l.unit || '',
         quantity: l.quantity,
         sell: listed > 0 ? round2((l.amount / listed) * netValue) : 0,
-      })),
+      }))),
     };
   }
   const request = await MaterialRequest.findById(sourceId).lean();

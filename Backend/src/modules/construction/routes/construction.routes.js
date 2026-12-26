@@ -93,6 +93,7 @@ import {
   listQuoteItemsController,
   createQuoteItemController,
   importRateListController,
+  importRecipesController,
   updateQuoteItemController,
   updateQuoteItemStatusController,
   deleteQuoteItemController,
@@ -774,6 +775,13 @@ router.post(
   checkPermission('construction::settings', 'edit'),
   requireModuleEnabled,
   importRateListController,
+);
+router.post(
+  '/admin/quotation/items/recipes',
+  ...adminAuth,
+  checkPermission('construction::settings', 'edit'),
+  requireModuleEnabled,
+  importRecipesController,
 );
 router.patch(
   '/admin/quotation/items/:id',

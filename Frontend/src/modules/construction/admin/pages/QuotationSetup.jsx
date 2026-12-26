@@ -15,6 +15,8 @@ import {
 import constructionAdminApi from "../services/adminApi";
 import ComboBox from "../components/ComboBox";
 import RateListImport from "../components/RateListImport";
+import RecipeImport from "../components/RecipeImport";
+import RecipeEditor from "../components/RecipeEditor";
 import { fullMoney } from "../../shared/format";
 import {
   CN_ADMIN_PAGE_CLASS,
@@ -70,6 +72,8 @@ const EMPTY_ITEM = {
   labourRate: "",
   labourMinRate: "",
   labourMaxRate: "",
+  recipe: [],
+  recipeChecked: false,
   segments: [],
   status: "active",
   displayOrder: 0,
@@ -167,6 +171,8 @@ function RateCard() {
       labourRate: row.labourRate ?? "",
       labourMinRate: row.labourMinRate ?? "",
       labourMaxRate: row.labourMaxRate ?? "",
+      recipe: row.recipe || [],
+      recipeChecked: Boolean(row.recipeChecked),
       segments: row.segments || [],
       status: row.status || "active",
       displayOrder: row.displayOrder ?? 0,
@@ -188,6 +194,7 @@ function RateCard() {
     const both = form.costType === "composite";
     if (both && form.labourRate === "" && (form.labourMinRate !== "" || form.labourMaxRate !== "")) next.labourRate = "Enter the rate without material";
     if (both && form.labourRate !== "" && Number(form.labourRate) > Number(form.rate)) next.labourRate = "Must not be above the rate with material";
+    if (both && form.recipe.some((r) => !r.name.trim() || !r.unit.trim() || !(Number(r.quantity) > 0) || !(Number(r.rate) > 0))) next.recipe = "Fill in the name, unit, quantity and usual price of every material";
     setErrors(next);
     if (Object.keys(next).length) {
       toast.error(Object.values(next)[0]);
@@ -207,6 +214,7 @@ function RateCard() {
         minRate: form.minRate === "" ? null : Number(form.minRate),
         maxRate: form.maxRate === "" ? null : Number(form.maxRate),
         ...Object.fromEntries(["labourRate", "labourMinRate", "labourMaxRate"].map((k) => [k, both && form[k] !== "" ? Number(form[k]) : null])),
+        ...(both ? { recipe: form.recipe, recipeChecked: form.recipeChecked } : {}),
         segments: form.segments,
         status: form.status,
         displayOrder: Number(form.displayOrder) || 0,
@@ -258,6 +266,7 @@ function RateCard() {
             {row.group} · {COST_TYPE_LABEL[row.costType] || "Work with materials included"}
             {row.specification ? ` · ${row.specification}` : ""}
           </p>
+          {row.recipe?.length ? <p className={`text-xs font-semibold ${row.recipeChecked ? "text-emerald-700" : "text-amber-700"}`}>{row.recipeChecked ? "Material recipe checked" : "Draft recipe: engineer to check"}</p> : null}
         </div>
       ),
     },
@@ -346,6 +355,7 @@ function RateCard() {
           ))}
         </SelectBox>
         <RateListImport existing={rows} onImported={load} />
+        <RecipeImport onImported={load} />
         <Button onClick={openCreate}>
           <Plus className="mr-1.5 h-4 w-4" /> Add item
         </Button>
@@ -481,6 +491,17 @@ function RateCard() {
                       ))}
                     </div>
                     <Hint>Used when the company or the customer supplies the material: the contractor gets this rate, and the rest is the material.</Hint>
+                    <div className="mt-3">
+                      <RecipeEditor
+                        recipe={form.recipe}
+                        unit={form.unit}
+                        checked={form.recipeChecked}
+                        materialShare={form.labourRate !== "" && form.rate !== "" ? round2(Number(form.rate) - Number(form.labourRate)) : null}
+                        disabled={saving}
+                        onChange={(value) => setField("recipe", value)}
+                        onChecked={(value) => setField("recipeChecked", value)}
+                      />
+                    </div>
                   </div>
                 ) : null}
                 <div>

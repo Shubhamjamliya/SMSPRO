@@ -258,6 +258,79 @@ try {
     assert.equal((await orders.getSupplyBoard('material_request', id)).profit.margin, -4020);
   });
 
+  await check('recipes: a draft changes nothing; a checked one turns the work into cement and steel, on both sides', async () => {
+    const quotes = await import(`${C}/services/quotation.service.js`);
+    const { validateRecipeListDto } = await import(`${C}/validators/quotation.validator.js`);
+    const { ConstructionQuoteItem } = await import(`${C}/models/constructionQuoteItem.model.js`);
+    const base = { group: 'S', costType: 'composite', unit: 'sq.ft', status: 'active', segments: [] };
+    const slab = await quotes.createQuoteItem({ ...base, name: 'Slab', rate: 270, labourRate: 65 });
+    const wall = await quotes.createQuoteItem({ ...base, name: 'Wall', rate: 100, labourRate: 20 });
+    const row = (item, name, unit, quantity, rate) => ({ item, name, unit, quantity, rate, category: name });
+    const list = [row('Slab', 'Cement', 'bag', 0.1, 400), row('slab', 'Steel', 'kg', 1, 60), row('Wall', 'Cement', 'bag', 0.02, 400), row('Wall', 'Brick', 'nos', 5, 9)];
+    const load = (rows) => quotes.importRecipes(validateRecipeListDto({ rows }));
+    await assert.rejects(() => load([...list, row('Rooof', 'Cement', 'bag', 1, 1)]), /Not on the rate card.*Rooof/);
+    assert.throws(() => validateRecipeListDto({ rows: [list[0], list[0]] }), /twice/);
+    assert.deepEqual(await load(list), { saved: 2, kept: 0 });
+
+    const build = async (by) => {
+      const _id = new mongoose.Types.ObjectId();
+      await PackageRequest.collection.insertOne({
+        _id, customerId: customer._id, status: 'contacted', package: { name: 'G', segment: 'residential', packageId: new mongoose.Types.ObjectId() }, site: { address: 'P', city: 'Indore', area: 'V', totalBuiltUpArea: 1, floors: 1 },
+        contact: { name: 'O', phone: '9990000001' }, payment: { status: 'not_required' }, assignedContractorId: contractor._id, offers: [{ contractorId: contractor._id, status: 'accepted' }], visit: { stage: 'report_submitted' }, contract: { status: 'none' }, createdAt: new Date(),
+      });
+      const half = (card, costType, rate, suppliedBy, quantity) => ({ itemId: String(card._id), description: `${card.name} – ${costType}`, costType, rate, suppliedBy, quantity, unit: 'sq.ft' });
+      await visit.sendContract(String(_id), {
+        lineItems: [half(slab, 'material', 205, by, 1000), half(slab, 'labour', 65, 'contractor', 1000), half(wall, 'material', 80, by, 500), half(wall, 'labour', 20, 'contractor', 500)],
+        stages: [{ name: 'All', percentage: 100, isAdvance: true }], gstPercent: 18, contingencyPercent: 0, discountPercent: 0, durationDays: 9, scope: '', terms: 'T', validDays: 7,
+      });
+      await visit.confirmContractByContractor(cid, String(_id));
+      return { id: String(_id), project: (await visit.acceptContract(uid, String(_id), {})).project.id };
+    };
+    const names = (rows) => rows.map((l) => `${l.quantity} ${l.unit} ${l.name || l.description}`);
+    const draft = await build('company');
+    assert.deepEqual(names((await orders.getSupplyBoard('project', draft.project)).lines), ['1000 sq.ft Slab – material', '500 sq.ft Wall – material']);
+
+    await quotes.updateQuoteItem(slab._id, { recipeChecked: true });
+    await quotes.updateQuoteItem(wall._id, { recipeChecked: true });
+    // The draft project keeps what it was sold with.
+    assert.equal((await orders.getSupplyBoard('project', draft.project)).lines.length, 2);
+
+    await settingsSvc.updateSettings({ materialSupply: { recipeWastagePercent: 5, rules: [{ segment: 'residential', companyEnabled: true, customerEnabled: true, defaultSupplier: 'company' }] } });
+    const { project } = await build('company');
+    const board = await orders.getSupplyBoard('project', project);
+    // Cement: (1000 x 0.1 + 500 x 0.02) + 5% = 115.5, and bags are whole.
+    assert.deepEqual(names(board.lines), ['116 bag Cement', '1050 kg Steel', '2625 nos Brick']);
+    assert.ok(Math.abs(board.lines.reduce((s, l) => s + l.sell, 0) - 245000) < 0.05, 'the material money was not fully shared out');
+    const cement = await suppliers.createSupplier(dto.validateCreateSupplierDto({ businessName: 'Only Cement', phone: '9990007001', categories: ['Cement'] }));
+    // Both cement shops are matched on the recipe's cement, so both come before the shops that sell none of it.
+    const choices = await orders.listSupplierChoices('project', project);
+    const sells = (name) => choices.find((c) => c.name === name).sells;
+    assert.deepEqual([sells('Near Cement'), sells('Only Cement')], [1, 1]);
+    assert.ok(choices.every((c, i) => !i || choices[i - 1].sells >= c.sells), 'best match first');
+    const made = await orders.createOrder('project', project, order(cement, [item(board.lines[0].line, 100, 390)]));
+    assert.match((await orders.getOrder(made._id)).message, /Cement: 100 bag/);
+    await orders.markSent(made._id);
+    await orders.receiveByOffice(made._id, receipt([{ line: board.lines[0].line, received: 100 }]));
+    assert.deepEqual((await orders.getContractorMaterials(cid, project)).lines.map((l) => l.received), [100, 0, 0]);
+    const settle = (await orders.cancellationMaterial(project)).delivered;
+    assert.equal(settle, 0, 'nothing was funded, so nothing can be kept');
+
+    const own = await build('customer');
+    const view = await visit.getCustomerRequest(uid, own.id);
+    assert.deepEqual(names(view.contract.customerMaterials), ['116 bag Cement', '1050 kg Steel', '2625 nos Brick']);
+    for (const seen of [view.contract, (await visit.getContractorRequestDetail(cid, own.id)).contract]) assert.ok(!/"needs"|"sell"/.test(JSON.stringify(seen)));
+
+    // Changing a quantity, or what one unit means, takes the tick away; an import never overwrites a checked one.
+    assert.deepEqual(await load(list), { saved: 0, kept: 2 });
+    const tick = async (id) => (await ConstructionQuoteItem.findById(id).lean()).recipeChecked;
+    await quotes.updateQuoteItem(slab._id, { recipe: [{ name: 'Cement', category: '', unit: 'bag', quantity: 0.2, rate: 400 }] });
+    assert.equal(await tick(slab._id), false);
+    await quotes.updateQuoteItem(wall._id, { rate: 101 });
+    assert.equal(await tick(wall._id), true);
+    await quotes.updateQuoteItem(wall._id, { unit: 'cu.ft' });
+    assert.equal(await tick(wall._id), false);
+  });
+
   await check('a supplier with unfinished orders cannot be deleted; a switched-off one cannot be ordered from', async () => {
     await assert.rejects(() => suppliers.deleteSupplier(near._id), /unfinished order/);
     await suppliers.updateSupplier(near._id, dto.validateUpdateSupplierDto({ isActive: false }));

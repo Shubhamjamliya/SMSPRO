@@ -1,6 +1,7 @@
 import { getRoadRoute } from '../../../core/location/location.service.js';
 import { diffQuotes } from '../utils/quoteChanges.js';
 import { contractorSideOf } from '../utils/supplySplit.js';
+import { shoppingList } from '../utils/recipe.js';
 import { pinOfRequest } from '../utils/location.js';
 import crypto from 'node:crypto';
 import { ValidationError } from '../../../core/auth/errors.js';
@@ -141,8 +142,8 @@ const contractorDetailView = (request, contractorId, prospectiveFee = 0) => {
         inclusions: contract.inclusions || [],
         exclusions: contract.exclusions || [],
         terms: contract.terms || '',
-        lineItems: (contract.lineItems || []).map(({ outOfBand, itemId, ...line }) => line),
-        customerMaterials: (contract.customerMaterials || []).map(({ itemId, ...line }) => line),
+        lineItems: (contract.lineItems || []).map(({ outOfBand, itemId, needs, ...line }) => line),
+        customerMaterials: shoppingList(contract.customerMaterials || []),
         supplyTerms: contract.supplyTerms || '',
         /** True = `price` and the stage amounts are the contractor's part; the company buys the rest. */
         companySupplies: contract.contractorValue != null,
@@ -465,7 +466,7 @@ const contractView = (contract) => (
       price: contract.price,
       mode: contract.lineItems?.length ? 'itemised' : 'lump_sum',
       // The breakdown behind the price. `outOfBand` is the office's own guard rail, so it is left out.
-      lineItems: (contract.lineItems || []).map(({ outOfBand, itemId, ...line }) => line),
+      lineItems: (contract.lineItems || []).map(({ outOfBand, itemId, needs, ...line }) => line),
       subtotal: contract.subtotal ?? null,
       costSummary: contract.costSummary || null,
       discountPercent: contract.discountPercent || 0,
@@ -476,7 +477,7 @@ const contractView = (contract) => (
       gstAmount: contract.gstAmount || 0,
       // How the money is shared with the contractor is not the customer's business.
       stages: (contract.stages || []).map(({ contractorAmount, ...stage }) => stage),
-      customerMaterials: (contract.customerMaterials || []).map(({ itemId, ...line }) => line),
+      customerMaterials: shoppingList(contract.customerMaterials || []),
       supplyTerms: contract.supplyTerms || '',
       changes: contract.changesFromPrevious || null,
       advanceAmount: contract.advanceAmount || 0,

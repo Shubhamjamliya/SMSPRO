@@ -315,6 +315,8 @@ const constructionSettingsSchema = new mongoose.Schema(
       fundedWarningPercent: { type: Number, default: 100, min: 0, max: 100 },
       /** Money: warn when an order leaves less than this margin. */
       minMarginPercent: { type: Number, default: 0, min: 0, max: 100 },
+      /** Added to every material worked out from a recipe, for cutting, breakage and spillage. */
+      recipeWastagePercent: { type: Number, default: 5, min: 0, max: 50 },
       /** Must the contractor photograph what arrives? The office may always record a delivery without one. */
       deliveryPhotoRequired: { type: Boolean, default: true },
       deliveryIssueReasons: {

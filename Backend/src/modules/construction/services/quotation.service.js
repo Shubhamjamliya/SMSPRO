@@ -11,6 +11,7 @@ import { getSettings } from './settings.service.js';
 import { getSupplyConfig, supplierForChoice } from './materialSupply.service.js';
 import { resolveCommissionRule, stageCommission } from './commission.service.js';
 import { splitStageAmounts } from '../utils/supplySplit.js';
+import { needsFor } from '../utils/recipe.js';
 
 const CONSTRUCTION_MODULE = 'construction';
 const alive = { isDeleted: { $ne: true } };
@@ -117,6 +118,7 @@ export const computeQuotation = (input, { limits, rateBands = new Map() } = {}) 
       amount: round2(quantity * rate),
       outOfBand: Boolean(below || above),
       suppliedBy: line.suppliedBy === 'company' ? 'company' : 'contractor',
+      ...(line.needs?.length ? { needs: line.needs } : {}),
     };
   });
 
@@ -202,6 +204,22 @@ export const computeQuotation = (input, { limits, rateBands = new Map() } = {}) 
   };
 };
 
+/**
+ * Work out the real materials behind the material half of a work item, from its checked recipe. Only
+ * where the company or the customer buys them: a contractor buys their own way.
+ */
+const withNeeds = async (lines) => {
+  const bought = lines.filter((l) => l.costType === 'material' && l.itemId && ['company', 'customer'].includes(l.suppliedBy));
+  if (!bought.length) return lines;
+  const items = await ConstructionQuoteItem
+    .find({ _id: { $in: bought.map((l) => l.itemId) }, costType: 'composite', recipeChecked: true }).select('recipe').lean();
+  const recipes = new Map(items.map((i) => [String(i._id), i.recipe]));
+  const wastage = (await getSettings()).materialSupply?.recipeWastagePercent ?? 5;
+  return lines.map((l) => (bought.includes(l) && recipes.get(String(l.itemId))?.length
+    ? { ...l, needs: needsFor(recipes.get(String(l.itemId)), Number(l.quantity), wastage) }
+    : l));
+};
+
 /** Take what the customer buys off the priced lines, and refuse a supplier this project type does not allow. */
 export const separateCustomerMaterials = (lines, allowed) => {
   const lineItems = [];
@@ -229,6 +247,7 @@ export const separateCustomerMaterials = (lines, allowed) => {
       specification: line.specification || '',
       unit: line.unit || '',
       quantity: Number(line.quantity),
+      ...(line.needs?.length ? { needs: line.needs } : {}),
     });
   });
   return { lineItems, customerMaterials };
@@ -276,7 +295,7 @@ export const supplyTermsFor = (terms, { lineItems = [], customerMaterials = [] }
 export const buildItemisedQuotation = async (input, segment) => {
   const q = await getQuotationSettings();
   const supply = await getSupplyConfig(segment);
-  const { lineItems, customerMaterials } = separateCustomerMaterials(input.lineItems, supply.allowed);
+  const { lineItems, customerMaterials } = separateCustomerMaterials(await withNeeds(input.lineItems), supply.allowed);
 
   const itemIds = [...new Set(lineItems.map((l) => l.itemId).filter(Boolean))];
   const rateBands = new Map();
@@ -357,8 +376,21 @@ const withoutStrayLabour = (item) => (item.costType === 'composite' && item.labo
   ? item
   : { ...item, labourRate: null, labourMinRate: null, labourMaxRate: null });
 
+const sameRecipe = (a, b) => JSON.stringify((a || []).map((r) => [r.name, r.category || '', r.unit, r.quantity, r.rate]))
+  === JSON.stringify((b || []).map((r) => [r.name, r.category || '', r.unit, r.quantity, r.rate]));
+
+/** Whoever changes a recipe has to say it is checked again; an old tick never covers new quantities. */
+const recipeFields = (data, item, performer) => {
+  if (data.recipe === undefined && data.recipeChecked === undefined) return {};
+  const recipe = data.recipe ?? item?.recipe ?? [];
+  const changed = !item || !sameRecipe(recipe, item.recipe);
+  const checked = Boolean(recipe.length) && (changed ? data.recipeChecked === true : data.recipeChecked ?? item.recipeChecked);
+  const keepsTick = checked && !changed && item?.recipeChecked;
+  return { recipe, recipeChecked: checked, recipeCheckedBy: checked ? (keepsTick ? item.recipeCheckedBy : performer) : null };
+};
+
 export const createQuoteItem = async (input, reqUser = null) => {
-  const data = withoutStrayLabour(input);
+  const data = { ...withoutStrayLabour(input), ...recipeFields(input, null, extractPerformer(reqUser)) };
   assertBand(data);
   await assertNoDuplicate(data);
   const performer = extractPerformer(reqUser);
@@ -395,7 +427,9 @@ export const updateQuoteItem = async (id, data, reqUser = null) => {
 
   const before = { name: item.name, rate: item.rate, status: item.status };
   const performer = extractPerformer(reqUser);
-  Object.assign(item, data, {
+  // A recipe is per unit of work, so a new unit makes the old quantities wrong.
+  const newUnit = data.unit !== undefined && data.unit !== item.unit && data.recipeChecked !== true;
+  Object.assign(item, data, recipeFields(data, item.toObject(), performer), newUnit ? { recipeChecked: false } : {}, {
     labourRate: next.labourRate, labourMinRate: next.labourMinRate, labourMaxRate: next.labourMaxRate, updatedBy: performer,
   });
   await item.save();
@@ -443,6 +477,7 @@ export const importRateList = async (rows, reqUser = null) => {
       updatedBy: performer,
     };
     if (item) {
+      if (item.unit !== row.unit) item.recipeChecked = false; // its quantities were per the old unit
       Object.assign(item, fields);
       if (item.isModified(Object.keys(fields).filter((k) => k !== 'updatedBy'))) updated += 1;
       await item.save();
@@ -456,6 +491,34 @@ export const importRateList = async (rows, reqUser = null) => {
   }
   await audit('quote_item.list_imported', { entityId: null, after: { rows: rows.length, created, updated }, performedBy: performer });
   return { created, updated, unchanged: rows.length - created - updated };
+};
+
+/**
+ * Load draft recipes. They always arrive unchecked, and never replace one somebody has already
+ * checked. Every work item must exist, so a misspelt name is noticed rather than lost.
+ */
+export const importRecipes = async (entries, reqUser = null) => {
+  const items = await ConstructionQuoteItem.find({ ...alive, costType: 'composite' });
+  const byName = new Map(items.map((i) => [i.name.toLowerCase(), i]));
+  const missing = entries.filter((e) => !byName.has(e.item.toLowerCase())).map((e) => e.item);
+  if (missing.length) {
+    throw new ValidationError(`Not on the rate card as work with materials: ${missing.slice(0, 5).join('; ')}${missing.length > 5 ? ` and ${missing.length - 5} more` : ''}`);
+  }
+  const performer = extractPerformer(reqUser);
+  let saved = 0;
+  let kept = 0;
+  for (const entry of entries) {
+    const item = byName.get(entry.item.toLowerCase());
+    if (item.recipeChecked) {
+      kept += 1;
+      continue;
+    }
+    Object.assign(item, { recipe: entry.recipe, recipeChecked: false, recipeCheckedBy: null, updatedBy: performer });
+    await item.save();
+    saved += 1;
+  }
+  await audit('quote_item.recipes_imported', { entityId: null, after: { saved, kept }, performedBy: performer });
+  return { saved, kept };
 };
 
 export const deleteQuoteItem = async (id, reqUser = null) => {

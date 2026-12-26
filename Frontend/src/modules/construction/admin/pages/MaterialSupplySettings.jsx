@@ -229,7 +229,7 @@ export default function MaterialSupplySettings() {
           <SectionCard
             title="Supplier orders and deliveries"
             subtitle="What is sent to a supplier, and what is asked when material arrives."
-            action={saveButton("orders", () => saveSection("orders", ["orderMessage", "orderTerms", "deliveryIssueReasons", "deliveryPhotoRequired"]))}
+            action={saveButton("orders", () => saveSection("orders", ["orderMessage", "orderTerms", "deliveryIssueReasons", "deliveryPhotoRequired", "recipeWastagePercent"]))}
           >
             <div className="grid gap-4 lg:grid-cols-2">
               <label className="block text-sm">
@@ -246,6 +246,10 @@ export default function MaterialSupplySettings() {
                   <span className="mb-1.5 block text-sm font-medium text-gray-700">Delivery problems to choose from (one per line)</span>
                   <Textarea rows={4} value={(supply.deliveryIssueReasons || []).join("\n")} onChange={(e) => set({ deliveryIssueReasons: e.target.value.split("\n") })} />
                 </label>
+                <div>
+                  <Input label="Extra for waste on recipe materials (%)" type="number" min={0} max={50} value={supply.recipeWastagePercent ?? 5} onChange={(e) => set({ recipeWastagePercent: e.target.value })} />
+                  <Hint>Added to the cement, steel and so on worked out from your rate card recipes. Used by new quotations.</Hint>
+                </div>
                 <Check
                   label="The contractor must add a photo of each delivery"
                   checked={supply.deliveryPhotoRequired !== false}

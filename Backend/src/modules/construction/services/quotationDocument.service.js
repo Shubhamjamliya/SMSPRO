@@ -2,6 +2,7 @@ import PDFDocument from 'pdfkit';
 import { ValidationError } from '../../../core/auth/errors.js';
 import { PackageRequest } from '../models/packageRequest.model.js';
 import { ContractorProfile } from '../models/contractorProfile.model.js';
+import { shoppingList } from '../utils/recipe.js';
 
 const GROUP_ORDER = [
   ['material', 'Materials required'],
@@ -107,7 +108,7 @@ export const renderQuotationPdf = (request, contractor) => new Promise((resolve,
   if (c.customerMaterials?.length) {
     heading('You will buy (not part of this price)');
     doc.font('Helvetica').fontSize(9.5).fillColor('#222');
-    c.customerMaterials.forEach((m) => {
+    shoppingList(c.customerMaterials).forEach((m) => {
       ensure(30);
       doc.text(`• ${m.description}${m.specification ? ` (${m.specification})` : ''} - ${qty(m.quantity)} ${m.unit || ''}`, L, doc.y, { width: W });
     });

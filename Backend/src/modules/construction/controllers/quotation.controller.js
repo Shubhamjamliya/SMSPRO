@@ -3,7 +3,7 @@ import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { ValidationError } from '../../../core/auth/errors.js';
 import * as quotation from '../services/quotation.service.js';
 import { quotationPdfFor } from '../services/quotationDocument.service.js';
-import { validateCreateQuoteItemDto, validateRateListDto, validateUpdateQuoteItemDto } from '../validators/quotation.validator.js';
+import { validateCreateQuoteItemDto, validateRateListDto, validateRecipeListDto, validateUpdateQuoteItemDto } from '../validators/quotation.validator.js';
 import { validateObjectId, validateStatusDto } from '../validators/catalog.validator.js';
 
 const wrap = (fn) => asyncHandler(async (req, res, next) => {
@@ -36,6 +36,9 @@ export const importRateListController = wrap(async (req, res) => {
   const result = await quotation.importRateList(validateRateListDto(req.body), req.user);
   return sendResponse(res, 200, 'Rate list imported', result);
 });
+
+export const importRecipesController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Recipes imported', await quotation.importRecipes(validateRecipeListDto(req.body), req.user))));
 
 export const updateQuoteItemController = wrap(async (req, res) => {
   const id = validateObjectId(req.params.id, 'item id');

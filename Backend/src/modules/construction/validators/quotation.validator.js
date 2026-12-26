@@ -23,7 +23,17 @@ const bandEdge = (label) => z.preprocess(
   z.coerce.number({ invalid_type_error: `${label} must be a number` }).min(0, `${label} cannot be negative`).max(1000000000).nullable(),
 );
 
+const recipeRow = z.object({
+  name: z.string().trim().min(1, 'Every material needs a name').max(120),
+  category: z.string().trim().max(80).optional().default(''),
+  unit: z.string().trim().min(1, 'Every material needs a unit').max(40),
+  quantity: money('The quantity', { required: true }).pipe(z.number().gt(0, 'Every material needs a quantity above zero')),
+  rate: money('The usual price', { required: true }).pipe(z.number().gt(0, 'Every material needs a usual price')),
+});
+
 const itemSchema = z.object({
+  recipe: z.array(recipeRow).max(30, 'A recipe can hold 30 materials').optional(),
+  recipeChecked: z.boolean().optional(),
   name: z.string({ required_error: 'Item name is required' }).trim().min(1, 'Item name is required').max(160),
   group: z.string({ required_error: 'Group is required' }).trim().min(1, 'Group is required').max(80),
   description: z.string().max(500).optional(),
@@ -67,6 +77,8 @@ export const validateCreateQuoteItemDto = (body = {}) => {
     labourRate: d.labourRate ?? null,
     labourMinRate: d.labourMinRate ?? null,
     labourMaxRate: d.labourMaxRate ?? null,
+    recipe: d.recipe ?? [],
+    recipeChecked: Boolean(d.recipeChecked && d.recipe?.length),
     segments: d.segments ?? [],
     displayOrder: d.displayOrder ?? 0,
     status: d.status || 'active',
@@ -111,4 +123,25 @@ export const validateRateListDto = (body = {}) => {
     seen.add(key);
     return row;
   });
+};
+
+/** Recipe rows, one material each, gathered under the work item they belong to. */
+export const validateRecipeListDto = (body = {}) => {
+  const rows = Array.isArray(body.rows) ? body.rows : [];
+  if (!rows.length) throw new ValidationError('There are no materials in this list');
+  if (rows.length > 3000) throw new ValidationError('Import at most 3,000 rows at a time');
+  const byItem = new Map();
+  rows.forEach((raw, index) => {
+    const result = recipeRow.extend({ item: z.string().trim().min(1, 'The work item is missing') }).safeParse(raw);
+    if (!result.success) throw new ValidationError(`Row ${index + 1}: ${result.error.errors[0].message}`);
+    const { item, ...material } = result.data;
+    const key = tidy(item).toLowerCase();
+    const entry = byItem.get(key) || { item: tidy(item), recipe: [] };
+    if (entry.recipe.some((r) => r.name.toLowerCase() === material.name.toLowerCase())) {
+      throw new ValidationError(`Row ${index + 1}: ${material.name} is listed twice for ${entry.item}`);
+    }
+    entry.recipe.push(material);
+    byItem.set(key, entry);
+  });
+  return [...byItem.values()];
 };

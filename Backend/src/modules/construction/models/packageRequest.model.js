@@ -143,6 +143,18 @@ const contractConfirmationSchema = new mongoose.Schema(
   { _id: false },
 );
 
+/** Materials worked out from the rate card's checked recipe when the quotation was sent. Internal. */
+const needSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true },
+    category: { type: String, default: '' },
+    unit: { type: String, default: '' },
+    quantity: { type: Number, required: true, min: 0 },
+    rate: { type: Number, default: 0, min: 0 },
+  },
+  { _id: false },
+);
+
 /** One priced line of an itemised quotation. Copied from the rate card, so later rate-card edits never touch it. */
 const quoteLineSchema = new mongoose.Schema(
   {
@@ -159,6 +171,7 @@ const quoteLineSchema = new mongoose.Schema(
     outOfBand: { type: Boolean, default: false },
     /** Who buys it. 'company' only ever sits on a material line; customer-bought items are not lines at all. */
     suppliedBy: { type: String, enum: ['contractor', 'company'], default: 'contractor' },
+    needs: { type: [needSchema], default: undefined },
   },
   { _id: false },
 );
@@ -172,6 +185,7 @@ const customerMaterialSchema = new mongoose.Schema(
     specification: { type: String, default: '', trim: true, maxlength: 200 },
     unit: { type: String, default: '', trim: true },
     quantity: { type: Number, required: true, min: 0 },
+    needs: { type: [needSchema], default: undefined },
   },
   { _id: false },
 );

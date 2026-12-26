@@ -519,6 +519,13 @@ function ItemisedBuilder({ config, state, setState, report }) {
                   {line.suggested && line.suggested !== "contractor" ? ` (contractor suggests: ${SUPPLIER_LABEL[line.suggested].toLowerCase()} supplies)` : ""}
                 </button>
               ) : null}
+              {canSplit(cardOf(line)) && line.costType === "material" && line.suppliedBy !== "contractor" ? (
+                <p className={`mt-1.5 text-xs ${cardOf(line).recipeChecked ? "text-gray-600" : "font-semibold text-amber-600"}`}>
+                  {cardOf(line).recipeChecked
+                    ? `To buy: ${cardOf(line).recipe.map((r) => `${round2(r.quantity * (Number(line.quantity) || 0))} ${r.unit} ${r.name}`).join(", ")}, plus the allowance for waste`
+                    : "No checked recipe, so the order can only say the name of this work. Add the recipe on the rate card, or add cement, steel and so on as their own items."}
+                </p>
+              ) : null}
               {line.splitFrom && line.rate === "" && !customerBuys ? (
                 <p className="mt-1.5 text-xs font-semibold text-amber-600">Enter a rate. Material and labour together were {fullMoney(line.splitFrom)} per {line.unit || "unit"}.</p>
               ) : null}
