@@ -162,6 +162,13 @@ export const constructionAdminSidebarMenu = [
         path: "/admin/construction/projects",
         permissionKey: "list",
       },
+      {
+        type: "link",
+        label: "Daily Updates",
+        icon: "Camera",
+        path: "/admin/construction/daily-updates",
+        permissionKey: "list",
+      },
     ],
   },
   {

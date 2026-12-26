@@ -133,6 +133,9 @@ const contractorApi = {
   /** BRD W15 — how far along, without asking for payment yet. */
   updateStageProgress: async (stageId, body) =>
     unwrap(await axiosInstance.patch(`${BASE}/stages/${stageId}/progress`, body))?.stage,
+  /** { config, updates, more }: whether daily updates are on for this project, and what was sent. */
+  getDailyUpdates: async (projectId, params = {}) =>
+    unwrap(await axiosInstance.get(`${BASE}/projects/${projectId}/daily-updates`, { params })),
   /** BRD W16 — the photographs are what unlock the payment. */
   submitStage: async (stageId, body) =>
     unwrap(await axiosInstance.post(`${BASE}/stages/${stageId}/submit`, body)),

@@ -9,6 +9,7 @@ import { FoodNotification } from '../../../core/notifications/models/notificatio
 import { logger } from '../../../utils/logger.js';
 import { ConstructionProject } from '../models/constructionProject.model.js';
 import { ProjectStage } from '../models/projectStage.model.js';
+import { DailyUpdate } from '../models/dailyUpdate.model.js';
 import { StageSubmission } from '../models/stageSubmission.model.js';
 import { ProjectDispute } from '../models/projectDispute.model.js';
 import { ProjectDocument } from '../models/projectDocument.model.js';
@@ -41,7 +42,7 @@ const GROUPS = [
   { key: 'materials', label: 'Material orders', model: MaterialRequest },
   { key: 'supplierOrders', label: 'Orders and price requests to material suppliers', models: [SupplierOrder, SupplierEnquiry] },
   { key: 'projects', label: 'Projects', model: ConstructionProject },
-  { key: 'stages', label: 'Stages & submitted work', models: [ProjectStage, StageSubmission] },
+  { key: 'stages', label: 'Stages & submitted work', models: [ProjectStage, StageSubmission, DailyUpdate] },
   { key: 'cash', label: 'Cash payment requests', model: CashPaymentRequest },
   { key: 'paymentLedger', label: 'Payment ledger entries (online & cash)', model: ConstructionPaymentLedger },
   { key: 'disputes', label: 'Disputes', model: ProjectDispute },

@@ -3,11 +3,12 @@ import cron from 'node-cron';
 import {
     expireStalePackageOffers, remindExpiringPackageOffers, escalateUnassignedRequests,
 } from '../services/packageDispatch.service.js';
-import { escalateStaleApprovals, findDelayedStages, markStagesAlerted } from '../services/stage.service.js';
+import { escalateStaleApprovals, remindWaitingCustomers, findDelayedStages, markStagesAlerted } from '../services/stage.service.js';
 import { releaseDueRetentions, reconcileAllProjects } from '../services/handover.service.js';
 import { recalculateAllScores } from '../services/score.service.js';
 import { notify } from '../services/notify.service.js';
 import { alertOverdue } from '../services/sla.service.js';
+import { sendDailyReminders } from '../services/dailyUpdate.service.js';
 import { sendWeeklySummaries } from '../services/weeklySummary.service.js';
 import { isAnyModuleEnabled } from '../../../core/modules/moduleEnabled.service.js';
 import { logger } from '../../../utils/logger.js';
@@ -62,7 +63,7 @@ export function startConstructionPipelineCron() {
 /**
  * Daily project sweep — the jobs that keep money and schedules honest.
  *
- *   Stale approvals   BRD Q13. A customer who goes quiet must not be able to
+ *   Stale approvals   (10:00 India time.) BRD Q13. A customer who goes quiet must not be able to
  *                     withhold a contractor's payment indefinitely, so the stage
  *                     is flagged for supervisor review. Auto-approval only runs
  *                     if the platform has explicitly opted into it.
@@ -83,8 +84,7 @@ export function startConstructionProjectCron() {
         try {
             if (!(await isAnyModuleEnabled(['construction', 'amc']))) return;
 
-            const [approvals, retentions, reconciliation] = await Promise.all([
-                escalateStaleApprovals(),
+            const [retentions, reconciliation] = await Promise.all([
                 releaseDueRetentions(),
                 reconcileAllProjects({ repair: false }),
             ]);
@@ -119,10 +119,9 @@ export function startConstructionProjectCron() {
             }
             await markStagesAlerted(delayed.map((s) => s._id));
 
-            if (approvals.escalated || approvals.autoApproved || retentions.released || delayed.length) {
+            if (retentions.released || delayed.length) {
                 logger.info(
-                    `[construction] project sweep: ${approvals.escalated} escalated, `
-                    + `${approvals.autoApproved} auto-approved, ${retentions.released} retention(s) released, `
+                    `[construction] project sweep: ${retentions.released} retention(s) released, `
                     + `${delayed.length} delay alert(s)`,
                 );
             }
@@ -136,6 +135,29 @@ export function startConstructionProjectCron() {
             logger.error(`[construction] project sweep failed: ${error.message}`);
         }
     });
+    // 10:00 India time: these reach people's phones, so not in the night with the rest.
+    cron.schedule('0 10 * * *', async () => {
+        try {
+            if (!(await isAnyModuleEnabled(['construction', 'amc']))) return;
+            const { reminded } = await remindWaitingCustomers();
+            const { escalated, autoApproved } = await escalateStaleApprovals();
+            if (reminded || escalated || autoApproved) {
+                logger.info(`[construction] waiting approvals: ${reminded} reminded, ${escalated} escalated, ${autoApproved} auto-approved`);
+            }
+        } catch (error) {
+            logger.error(`[construction] approval sweep failed: ${error.message}`);
+        }
+    }, { timezone: 'Asia/Kolkata' });
+    // Hourly: the office picks the hour, and a restart must not lose the day's reminder.
+    cron.schedule('5 6-22 * * *', async () => {
+        try {
+            if (!(await isAnyModuleEnabled(['construction']))) return;
+            const { sent } = await sendDailyReminders();
+            if (sent) logger.info(`[construction] ${sent} daily update reminder(s) sent`);
+        } catch (error) {
+            logger.error(`[construction] daily reminder sweep failed: ${error.message}`);
+        }
+    }, { timezone: 'Asia/Kolkata' });
     // Mondays 09:00 India time, when customers will actually read it.
     cron.schedule('0 9 * * 1', async () => {
         try {

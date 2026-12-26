@@ -228,6 +228,11 @@ import {
   getMyProjectController,
   getMyProjectMoneyController,
   getMyProjectWeeklyController,
+  listMyDailyUpdatesController,
+  listContractorDailyUpdatesController,
+  adminListDailyUpdatesController,
+  adminDailyBoardController,
+  adminShowDailyUpdateController,
   getMyProjectLedgerController,
   fundProjectController,
   createProjectFundOrderController,
@@ -1319,6 +1324,7 @@ router.get('/projects/pending-approvals', ...customerLiveAuth, listPendingApprov
 router.get('/projects/:id', ...customerLiveAuth, getMyProjectController);
 router.get('/projects/:id/money', ...customerLiveAuth, getMyProjectMoneyController);
 router.get('/projects/:id/weekly', ...customerLiveAuth, getMyProjectWeeklyController);
+router.get('/projects/:id/daily-updates', ...customerLiveAuth, listMyDailyUpdatesController);
 router.get('/projects/:id/ledger', ...customerLiveAuth, getMyProjectLedgerController);
 router.post('/projects/:id/fund', ...customerLiveAuth, fundProjectController);
 router.post('/projects/:id/fund/order', ...customerLiveAuth, createProjectFundOrderController);
@@ -1334,6 +1340,7 @@ router.post('/stages/:stageId/reject', ...customerLiveAuth, rejectStageControlle
 router.get('/contractor/projects', ...contractorLiveAuth, listContractorProjectsController);
 router.get('/contractor/earnings', ...contractorLiveAuth, contractorEarningsController);
 router.get('/contractor/projects/:id', ...contractorLiveAuth, getContractorProjectController);
+router.get('/contractor/projects/:id/daily-updates', ...contractorLiveAuth, listContractorDailyUpdatesController);
 router.get('/contractor/projects/:id/materials', ...contractorLiveAuth, contractorMaterialsController);
 router.post('/contractor/projects/:id/materials/:orderId/receive', ...contractorLiveAuth, contractorReceiveController);
 router.get('/contractor/stages/:stageId', ...contractorLiveAuth, getStageForContractorController);
@@ -1342,6 +1349,24 @@ router.post('/contractor/stages/:stageId/submit', ...contractorLiveAuth, submitS
 
 // ---------- Admin (BRD A5, A6, A7) ----------
 
+router.get(
+  '/admin/daily-updates',
+  ...adminAuth,
+  checkPermission('construction::projects', 'view'),
+  adminDailyBoardController,
+);
+router.patch(
+  '/admin/daily-updates/:id',
+  ...adminAuth,
+  checkPermission('construction::projects', 'edit'),
+  adminShowDailyUpdateController,
+);
+router.get(
+  '/admin/projects/:id/daily-updates',
+  ...adminAuth,
+  checkPermission('construction::projects', 'view'),
+  adminListDailyUpdatesController,
+);
 router.get(
   '/admin/projects/stats',
   ...adminAuth,

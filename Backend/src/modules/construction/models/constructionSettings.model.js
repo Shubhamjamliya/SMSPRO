@@ -38,6 +38,8 @@ const constructionSettingsSchema = new mongoose.Schema(
         enum: ['customer_only', 'customer_or_supervisor', 'supervisor_required'],
         default: 'customer_or_supervisor',
       },
+      /** Remind the customer once after this many days without an answer. 0 = never. */
+      approvalReminderDays: { type: Number, default: 2, min: 0, max: 90 },
       approvalEscalationDays: { type: Number, default: 7, min: 1, max: 90 },
       /** 0 = never auto-approve. A last-resort backstop, off by default. */
       autoApproveAfterDays: { type: Number, default: 0, min: 0, max: 365 },
@@ -49,6 +51,23 @@ const constructionSettingsSchema = new mongoose.Schema(
     notifications: {
       /** A Monday summary to every customer with work under way. */
       weeklyDigestEnabled: { type: Boolean, default: true },
+    },
+
+    /** The contractor's daily photos and note from site. Off until a kind of project is listed. */
+    dailyUpdates: {
+      segments: { type: [{ type: String, enum: ['residential', 'commercial', 'budget_service'] }], default: [] },
+      minPhotos: { type: Number, default: 1, min: 0, max: 10 },
+      /** Must the office check each update before the customer sees it? */
+      officeChecksFirst: { type: Boolean, default: false },
+      remind: { type: Boolean, default: true },
+      /** Hour of the day in India, 24-hour clock. */
+      reminderHour: { type: Number, default: 18, min: 6, max: 22 },
+      /** Weekdays with no reminder. 0 = Sunday. */
+      offDays: { type: [Number], default: [0] },
+      problemReasons: {
+        type: [String],
+        default: ['Rain', 'Material is late', 'Not enough workers', 'Waiting for a decision', 'Machine broke down'],
+      },
     },
 
     /** The tap-to-pick choices on the contractor's site visit report. Contractors may still type their own. */

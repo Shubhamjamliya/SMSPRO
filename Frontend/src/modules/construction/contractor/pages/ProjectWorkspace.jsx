@@ -7,6 +7,8 @@ import contractorApi from "../services/contractorApi";
 import ContractorShell from "../components/ContractorShell";
 import AmcWorkPanel from "../components/AmcWorkPanel";
 import ProjectMaterials from "../components/ProjectMaterials";
+import DailyUpdateForm from "../components/DailyUpdateForm";
+import DailyUpdateList from "../../shared/DailyUpdateList";
 import MoneyBar from "../../shared/MoneyBar";
 import StageTimeline from "../../shared/StageTimeline";
 import { PhotoPicker } from "../../shared/FilePicker";
@@ -17,6 +19,7 @@ import {
   fullMoney,
   dateTime,
   shortDate,
+  isSentBack,
   PROJECT_STATUS_LABEL,
   PROJECT_STATUS_TONE,
 } from "../../shared/format";
@@ -269,7 +272,7 @@ function ProjectMenu({ project, stages, unread, missingDocs, openDisputes, onOpe
   ) * 100) / 100;
   const doneCount = stages.filter((s) => ["approved", "payment_released"].includes(s.status)).length;
   const awaitingPayout = stages.filter((s) => s.status === "approved").length;
-  const rejectedCount = stages.filter((s) => s.status === "rejected").length;
+  const rejectedCount = stages.filter(isSentBack).length;
 
   const CARDS = [
     {
@@ -362,7 +365,9 @@ function ProjectMenu({ project, stages, unread, missingDocs, openDisputes, onOpe
 
 
 function StageWorkPanel({ stage, project, isCurrent, blockedBy, onDone, onError }) {
-  const [notes, setNotes] = useState(stage.notes || "");
+  const [notes, setNotes] = useState("");
+  const [daily, setDaily] = useState(null); // { config, updates }: null until loaded
+  const [dailyVersion, setDailyVersion] = useState(0);
   const [photos, setPhotos] = useState([]);
   const [progress, setProgress] = useState(Number(stage.progressPercent) || 0);
   const [busy, setBusy] = useState("");
@@ -376,10 +381,39 @@ function StageWorkPanel({ stage, project, isCurrent, blockedBy, onDone, onError 
     : Math.round(((Number(stage.amount) || 0) * retentionPct) / 100 * 100) / 100;
   const payable = Math.round(((Number(stage.amount) || 0) - retained) * 100) / 100;
 
+  const loadDaily = useCallback(async () => {
+    try {
+      const result = await contractorApi.getDailyUpdates(project._id, { stageId: stage._id });
+      setDaily(result);
+      if (!result.config.enabled) {
+        // Whatever is typed while this loads is kept.
+        const today = result.updates.find((u) => u.day === result.config.today);
+        setNotes((typed) => typed || today?.note || "");
+      }
+    } catch {
+      // The plain form still works without it.
+      setDaily({ config: { enabled: false }, updates: [] });
+    }
+  }, [project._id, stage._id]);
+  useEffect(() => { loadDaily(); }, [loadDaily]);
+
+  useEffect(() => { setProgress(Number(stage.progressPercent) || 0); }, [stage.progressPercent]);
+
+  const dailyOn = Boolean(daily?.config?.enabled);
+  const todays = dailyOn ? daily.updates.find((u) => u.day === daily.config.today) : null;
+  const sitePhotos = [...new Set((daily?.updates || []).flatMap((u) => u.photos || []))];
+
+  const dailySaved = async () => {
+    await loadDaily();
+    setDailyVersion((v) => v + 1);
+    await onDone("Today's update is saved.");
+  };
+
   const saveProgress = async () => {
     setBusy("progress");
     try {
       await contractorApi.updateStageProgress(stage._id, { progressPercent: progress, notes });
+      setDailyVersion((v) => v + 1);
       await onDone("Progress saved. The customer can see it.");
     } catch (err) {
       onError(err?.response?.data?.message || "Could not save progress");
@@ -388,11 +422,14 @@ function StageWorkPanel({ stage, project, isCurrent, blockedBy, onDone, onError 
     }
   };
 
+  // Submitting claims the whole stage, so it stays locked until the stage is marked finished.
+  const marked = dailyOn ? Number(stage.progressPercent) || 0 : progress;
+
   const submit = async () => {
     setBusy("submit");
     try {
       await contractorApi.submitStage(stage._id, {
-        progressPercent: 100,
+        progressPercent: marked,
         notes: notes.trim(),
         photos,
       });
@@ -422,7 +459,7 @@ function StageWorkPanel({ stage, project, isCurrent, blockedBy, onDone, onError 
         <p className="mt-1 text-xs text-gray-500">Target date {shortDate(stage.targetDate)}</p>
       )}
 
-      {stage.status === "rejected" && stage.rejectionReason && (
+      {isSentBack(stage) && (
         <div className="mt-4 rounded-xl bg-rose-50 px-3.5 py-3">
           <p className="text-xs font-medium text-rose-900">The customer sent this back</p>
           <p className="mt-1 text-sm leading-relaxed text-rose-800">{stage.rejectionReason}</p>
@@ -466,9 +503,26 @@ function StageWorkPanel({ stage, project, isCurrent, blockedBy, onDone, onError 
         </p>
       )}
 
-      {canSubmit && (
+      {canSubmit && dailyOn && (
+        <DailyUpdateForm
+          key={todays?._id || "new"}
+          stage={stage}
+          config={daily.config}
+          saved={todays}
+          onSaved={dailySaved}
+          onError={onError}
+        />
+      )}
+
+      {canSubmit && daily && (
         <div className="mt-5 space-y-4 border-t border-gray-100 pt-5">
-          <div>
+          {dailyOn && (
+            <div>
+              <h3 className="text-sm font-semibold text-gray-900">Finished this stage?</h3>
+              <p className="mt-0.5 text-xs text-gray-500">Send it to the customer to approve. This is what gets you paid.</p>
+            </div>
+          )}
+          <div className={dailyOn ? "hidden" : ""}>
             <label htmlFor="progress" className="block text-xs font-medium text-gray-700">
               How far along is this stage? {progress}%
             </label>
@@ -511,38 +565,78 @@ function StageWorkPanel({ stage, project, isCurrent, blockedBy, onDone, onError 
               <PhotoPicker
                 values={photos}
                 onChange={setPhotos}
-                max={10}
+                max={20}
                 folder="construction/stages"
                 label="Add site photographs"
               />
             </div>
+            {sitePhotos.length > 0 && (
+              <div className="mt-3">
+                <p className="text-xs font-medium text-gray-700">Or tap photos from your daily updates</p>
+                <div className="mt-1.5 flex gap-2 overflow-x-auto p-1">
+                  {sitePhotos.map((url, i) => {
+                    const on = photos.includes(url);
+                    return (
+                      <button
+                        key={url}
+                        type="button"
+                        aria-pressed={on}
+                        aria-label={`Daily photo ${i + 1}`}
+                        disabled={!on && photos.length >= 20}
+                        onClick={() => setPhotos(on ? photos.filter((p) => p !== url) : [...photos, url])}
+                        className={`shrink-0 rounded-lg ring-2 disabled:opacity-40 ${on ? "ring-orange-500" : "ring-transparent"}`}
+                      >
+                        <img src={url} alt="" loading="lazy" className="h-16 w-16 rounded-lg object-cover" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={saveProgress}
-              disabled={Boolean(busy)}
-              className="rounded-xl border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 disabled:opacity-50"
-            >
-              {busy === "progress" ? "Saving…" : "Save progress"}
-            </button>
+            {!dailyOn && (
+              <button
+                type="button"
+                onClick={saveProgress}
+                disabled={Boolean(busy)}
+                className="rounded-xl border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 disabled:opacity-50"
+              >
+                {busy === "progress" ? "Saving…" : "Save progress"}
+              </button>
+            )}
             <button
               type="button"
               onClick={submit}
-              disabled={photos.length === 0 || Boolean(busy)}
+              disabled={marked < 100 || photos.length === 0 || Boolean(busy)}
               className="flex-1 rounded-xl bg-gray-900 px-4 py-3 text-sm font-medium text-white disabled:opacity-50"
             >
               {busy === "submit" ? "Submitting…" : "Submit for approval"}
             </button>
           </div>
-          {photos.length === 0 && (
+          {marked < 100 && (
+            <p className="text-center text-xs text-gray-500">
+              This stage is marked {marked}% done.{" "}
+              {dailyOn ? "When all the work is finished, send today's update at 100% to submit it." : "Move the slider to 100% when all the work is finished to submit it."}
+            </p>
+          )}
+          {marked >= 100 && photos.length === 0 && (
             <p className="text-center text-xs text-gray-500">
               Add at least one photograph to submit this stage.
             </p>
           )}
         </div>
       )}
+
+      <div className="mt-5">
+        <DailyUpdateList
+          stageId={String(stage._id)}
+          title="What you sent"
+          version={dailyVersion}
+          load={(q) => contractorApi.getDailyUpdates(project._id, q)}
+        />
+      </div>
     </section>
   );
 }

@@ -4,6 +4,8 @@ import { ValidationError } from '../../../core/auth/errors.js';
 import { getWeeklySummary } from '../services/weeklySummary.service.js';
 import * as projectService from '../services/project.service.js';
 import * as stageService from '../services/stage.service.js';
+import * as dailyService from '../services/dailyUpdate.service.js';
+import { validateDailyUpdateDto } from '../validators/dailyUpdate.validator.js';
 import * as handoverService from '../services/handover.service.js';
 import { projectForCustomer, stageForCustomer } from '../utils/supplySplit.js';
 import { validateObjectId, validateReasonDto } from '../validators/shared.validator.js';
@@ -185,11 +187,41 @@ export const getContractorProjectController = wrap(async (req, res) => {
 /** BRD W15 — record how far along a stage is. */
 export const updateStageProgressController = wrap(async (req, res) => {
   const stageId = validateObjectId(req.params.stageId, 'stage id');
-  const stage = await stageService.updateProgress(req.contractorId, stageId, {
-    progressPercent: req.body?.progressPercent,
-    notes: req.body?.notes,
-  });
+  const stage = await stageService.updateProgress(req.contractorId, stageId, validateDailyUpdateDto(req.body));
   return sendResponse(res, 200, 'Progress saved', { stage });
+});
+
+// ==================== Daily updates ====================
+
+const dailyQuery = (req) => ({
+  before: String(req.query.before || ''),
+  stageId: req.query.stageId ? validateObjectId(req.query.stageId, 'stage id') : null,
+});
+
+export const listMyDailyUpdatesController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'project id');
+  return sendResponse(res, 200, 'Daily updates', await dailyService.listForCustomer(req.user.userId, id, dailyQuery(req)));
+});
+
+export const listContractorDailyUpdatesController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'project id');
+  return sendResponse(res, 200, 'Daily updates', await dailyService.listForContractor(req.contractorId, id, dailyQuery(req)));
+});
+
+export const adminListDailyUpdatesController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'project id');
+  return sendResponse(res, 200, 'Daily updates', await dailyService.listForOffice(id, dailyQuery(req)));
+});
+
+export const adminDailyBoardController = wrap(async (req, res) => (
+  sendResponse(res, 200, 'Daily updates', await dailyService.getOfficeBoard())
+));
+
+export const adminShowDailyUpdateController = wrap(async (req, res) => {
+  const id = validateObjectId(req.params.id, 'update id');
+  if (typeof req.body?.shown !== 'boolean') throw new ValidationError('Say whether the customer may see it');
+  const update = await dailyService.setShownToCustomer(id, req.body.shown, req.user);
+  return sendResponse(res, 200, req.body.shown ? 'The customer can see it now' : 'Hidden from the customer', { update });
 });
 
 /** BRD W16 — submit for approval, with the evidence that unlocks payment. */

@@ -11,6 +11,9 @@ import { CN_ADMIN_PAGE_CLASS, CN_ADMIN_SELECT_CLASS } from "../utils/adminTheme"
 import SelectBox from "../components/SelectBox";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
+const DAILY_SEGMENTS = [["residential", "Residential"], ["commercial", "Commercial"], ["budget_service", "Budget friendly"]];
+const flip = (list = [], value) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
+
 /** Explains what a setting decides, so an admin is not guessing at consequences. */
 function Hint({ children }) {
   return (
@@ -119,6 +122,7 @@ export default function Settings() {
   const mn = settings.money || {};
   const sl = settings.slas || {};
   const nt = settings.notifications || {};
+  const du = settings.dailyUpdates || {};
   const sr = settings.siteReport || {};
 
   return (
@@ -152,7 +156,15 @@ export default function Settings() {
           </Field>
 
           <Input
-            label="Escalate to supervisor after (days)"
+            label="Remind the customer after (days, 0 = never)"
+            type="number"
+            min={0}
+            max={90}
+            value={st.approvalReminderDays ?? 2}
+            onChange={(e) => setIn("stages", "approvalReminderDays", e.target.value)}
+          />
+          <Input
+            label="Alert our office after (days)"
             type="number"
             min={1}
             max={90}
@@ -292,6 +304,53 @@ export default function Settings() {
             />
             <span className="mt-1 block text-xs text-gray-500">For example 7 shows as "1 week" and 30 as "1 month".</span>
           </label>
+        </div>
+      </SectionCard>
+
+      {/* ---------- Daily updates ---------- */}
+      <SectionCard
+        title="Daily updates from site"
+        subtitle="The contractor sends photos and a short note each working day. It never releases money."
+        action={<SaveButton section="dailyUpdates" label="Daily updates" />}
+      >
+        <div className="space-y-5">
+          <div>
+            <p className="mb-2 text-sm font-medium text-gray-700">Ask for daily updates on</p>
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
+              {DAILY_SEGMENTS.map(([key, label]) => (
+                <Toggle key={key} label={label} checked={(du.segments || []).includes(key)} onChange={() => setIn("dailyUpdates", "segments", flip(du.segments, key))} />
+              ))}
+            </div>
+            <Hint>With all three off, contractors can still save a percentage and a note.</Hint>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input label="Fewest photos a day" type="number" min={0} max={10} value={du.minPhotos ?? 1} onChange={(e) => setIn("dailyUpdates", "minPhotos", e.target.value)} />
+            <Field label="Remind the contractor at">
+              <SelectBox value={String(du.reminderHour ?? 18)} onChange={(e) => setIn("dailyUpdates", "reminderHour", Number(e.target.value))} className={CN_ADMIN_SELECT_CLASS}>
+                {Array.from({ length: 17 }, (_, i) => i + 6).map((h) => (
+                  <option key={h} value={h}>{`${h % 12 || 12}:00 ${h < 12 ? "am" : "pm"}`}</option>
+                ))}
+              </SelectBox>
+            </Field>
+          </div>
+          <Toggle label="Send the reminder when nothing has come in" checked={du.remind !== false} onChange={(v) => setIn("dailyUpdates", "remind", v)} />
+          <Toggle
+            label="Our office checks each update before the customer sees it"
+            checked={du.officeChecksFirst}
+            onChange={(v) => setIn("dailyUpdates", "officeChecksFirst", v)}
+            hint="Updates then wait on the Daily Updates page until someone presses Show to customer."
+          />
+          <div>
+            <p className="mb-2 text-sm font-medium text-gray-700">Weekly off days (no reminder)</p>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label, day) => (
+                <Toggle key={label} label={label} checked={(du.offDays || []).includes(day)} onChange={() => setIn("dailyUpdates", "offDays", flip(du.offDays, day))} />
+              ))}
+            </div>
+          </div>
+          <Field label="Problems the contractor can tap (one per line)" hint="Only your office sees a problem. The contractor can also write their own.">
+            <Textarea rows={5} value={(du.problemReasons || []).join("\n")} onChange={(e) => setIn("dailyUpdates", "problemReasons", e.target.value.split("\n"))} />
+          </Field>
         </div>
       </SectionCard>
 

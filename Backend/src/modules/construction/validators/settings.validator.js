@@ -9,6 +9,7 @@ const stagesSchema = z.object({
   stageApprovalMode: z
     .enum(['customer_only', 'customer_or_supervisor', 'supervisor_required'])
     .optional(),
+  approvalReminderDays: z.coerce.number().int().min(0).max(90).optional(),
   approvalEscalationDays: z.coerce.number().int().min(1).max(90).optional(),
   autoApproveAfterDays: z.coerce.number().int().min(0).max(365).optional(),
   delayAlertAfterDays: z.coerce.number().int().min(0).max(90).optional(),
@@ -118,6 +119,15 @@ const settingsSchema = z.object({
   amc: amcSchema.optional(),
   commission: commissionSchema.optional(),
   money: moneySchema.optional(),
+  dailyUpdates: z.object({
+    segments: z.array(z.enum(['residential', 'commercial', 'budget_service'])).max(3).optional(),
+    minPhotos: z.coerce.number().int().min(0).max(10).optional(),
+    officeChecksFirst: z.boolean().optional(),
+    remind: z.boolean().optional(),
+    reminderHour: z.coerce.number().int().min(6).max(22).optional(),
+    offDays: z.array(z.coerce.number().int().min(0).max(6)).max(7).optional(),
+    problemReasons: z.array(z.string().max(80)).max(20).optional(),
+  }).optional(),
   notifications: z.object({ weeklyDigestEnabled: z.boolean().optional() }).optional(),
   siteReport: z.object({
     siteConditionOptions: z.array(z.string().max(60)).max(20).optional(),
@@ -151,6 +161,10 @@ export const validateUpdateSettingsDto = (body = {}) => {
 
   if (data.siteReport?.siteConditionOptions) {
     data.siteReport.siteConditionOptions = trimList(data.siteReport.siteConditionOptions, 20);
+  }
+
+  if (data.dailyUpdates?.problemReasons) {
+    data.dailyUpdates.problemReasons = [...new Set(trimList(data.dailyUpdates.problemReasons, 20))];
   }
 
   if (data.documentTypes !== undefined) {

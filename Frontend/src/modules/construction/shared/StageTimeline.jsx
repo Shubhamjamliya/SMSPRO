@@ -1,5 +1,6 @@
 import {
   fullMoney,
+  isSentBack,
   shortDate,
   STAGE_STATUS_LABEL,
   STAGE_STATUS_LABEL_CONTRACTOR,
@@ -88,7 +89,7 @@ export default function StageTimeline({ stages = [], side = "customer", onSelect
                 </p>
               )}
 
-              {stage.status === "rejected" && stage.rejectionReason && (
+              {isSentBack(stage) && (
                 <p className="mt-2 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 border border-rose-100">
                   Correction Requested: {stage.rejectionReason}
                 </p>

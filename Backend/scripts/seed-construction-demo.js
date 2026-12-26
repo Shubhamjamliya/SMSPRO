@@ -363,6 +363,7 @@ async function run() {
   const oldStages = await M.Stage.find({ projectId: oldProject._id }).sort({ sequence: 1 });
   for (const st of oldStages) {
     await stageService.submitStage(builderA._id, st._id, {
+      progressPercent: 100,
       notes: 'Completed as agreed.',
       photos: ['https://res.cloudinary.com/demo/image/upload/sample.jpg'],
     });

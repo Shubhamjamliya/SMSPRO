@@ -16,12 +16,18 @@ import { logger } from '../../../utils/logger.js';
 import { notify, notifyAdmins, tellCustomer } from './notify.service.js';
 import { customerProjectBase } from '../utils/packageLinks.js';
 import { recordLedgerEntry } from './paymentLedger.service.js';
+import { checkDaily, isDailyOn, saveDaily } from './dailyUpdate.service.js';
 
 const alive = { isDeleted: { $ne: true } };
 
 const pushStatus = (stage, status, reason, performer = null) => {
   stage.status = status;
   stage.statusHistory.push({ status, reason: reason || '', at: new Date(), by: performer });
+};
+
+const setProgress = (stage, percent) => {
+  if (percent >= 100 && stage.progressPercent < 100) stage.progressBefore = stage.progressPercent;
+  stage.progressPercent = percent;
 };
 
 /** A project must be live before any stage work counts. */
@@ -37,8 +43,8 @@ const assertProjectWorkable = (project) => {
   }
 };
 
-/** BRD W15 — record progress on a stage without submitting it. */
-export const updateProgress = async (contractorId, stageId, { progressPercent, notes }) => {
+/** BRD W15 — record progress on a stage without submitting it, with the note and photos of the day. */
+export const updateProgress = async (contractorId, stageId, data) => {
   const stage = await ProjectStage.findOne({ _id: stageId, contractorId });
   if (!stage) throw new ValidationError('Stage not found');
   if (['approved', 'payment_released'].includes(stage.status)) {
@@ -48,9 +54,13 @@ export const updateProgress = async (contractorId, stageId, { progressPercent, n
   const project = await ConstructionProject.findById(stage.projectId);
   assertProjectWorkable(project);
 
-  stage.progressPercent = Math.min(100, Math.max(0, Number(progressPercent) || 0));
-  if (stage.status === 'pending') pushStatus(stage, 'in_progress', 'Work started');
-  await stage.save();
+  const daily = await checkDaily(project, data);
+  if (!(daily.enabled && data.noWork)) {
+    if (data.progressPercent !== undefined) setProgress(stage, data.progressPercent);
+    if (stage.status === 'pending') pushStatus(stage, 'in_progress', 'Work started');
+    await stage.save();
+  }
+  await saveDaily(project, stage, data, daily);
 
   project.lastActivityAt = new Date();
   await project.save();
@@ -95,6 +105,15 @@ export const submitStage = async (contractorId, stageId, { progressPercent, note
     );
   }
 
+  // Submitting claims the whole stage and its whole payment, so a part-done one is refused.
+  // With daily updates on, the percentage the customer has been shown is the one that counts.
+  const marked = isDailyOn(await getSettings(), project.segment) ? stage.progressPercent : Number(progressPercent ?? stage.progressPercent);
+  if (!(marked >= 100)) {
+    throw new ValidationError(
+      `This stage is marked ${Math.max(0, marked || 0)}% done. Mark it 100% when all the work is finished, then submit it.`,
+    );
+  }
+
   // The stage's own money must actually be sitting there, or approving it would
   // promise a payment the project cannot make.
   const paidStages = await ProjectStage.find({ projectId: stage.projectId, status: 'payment_released' })
@@ -119,15 +138,18 @@ export const submitStage = async (contractorId, stageId, { progressPercent, note
     stageId: stage._id,
     contractorId,
     attempt: previousAttempts + 1,
-    progressPercent: Number(progressPercent) || 100,
+    progressPercent: 100,
     notes: String(notes || '').trim(),
     photos: (photos || []).map((p) => (typeof p === 'string'
       ? { url: p, caption: '', capturedAt: null }
       : { url: p.url, caption: p.caption || '', capturedAt: p.capturedAt || null })),
   });
 
-  stage.progressPercent = submission.progressPercent;
+  setProgress(stage, 100);
   stage.submittedAt = new Date();
+  // Each submission gets its own reminder and its own alert to the office.
+  stage.approvalRemindedAt = null;
+  stage.escalatedAt = null;
   stage.rejectionReason = '';
   pushStatus(stage, 'submitted_for_approval', `Submission #${submission.attempt}`);
   await stage.save();
@@ -639,6 +661,8 @@ export const rejectStage = async (stageId, { actorId, reqUser = null, reason }) 
   const performer = extractPerformer(reqUser);
   stage.rejectedAt = new Date();
   stage.rejectionReason = rejectionReason;
+  // Not finished after all: it has to be marked 100 again before it can be resubmitted.
+  stage.progressPercent = stage.progressBefore > 0 && stage.progressBefore < 100 ? stage.progressBefore : 90;
   pushStatus(stage, 'in_progress', rejectionReason, performer);
   await stage.save();
 
@@ -731,6 +755,46 @@ export const getStage = async (stageId, { customerId, contractorId } = {}) => {
 };
 
 /**
+ * Stages that have waited `days` for an answer and not been marked with `field` yet; marks them.
+ * Claimed one by one, so a second server running the same timer, or an answer that comes in just
+ * now, never leads to a message. Projects on hold are left for when they resume.
+ */
+const claimWaiting = async (field, days) => {
+  const waiting = { status: 'submitted_for_approval', submittedAt: { $lt: new Date(Date.now() - days * 86400000) }, [field]: null };
+  const stages = await ProjectStage.find(waiting).select('_id projectId name').lean();
+  const projects = new Map((await ConstructionProject
+    .find({ _id: { $in: stages.map((s) => s.projectId) }, status: 'active', ...alive })
+    .select('projectNumber segment customerId').lean()).map((p) => [String(p._id), p]));
+  const claimed = [];
+  for (const stage of stages) {
+    const project = projects.get(String(stage.projectId));
+    if (!project) continue;
+    const mark = await ProjectStage.updateOne({ ...waiting, _id: stage._id }, { $set: { [field]: new Date() } });
+    if (mark.modifiedCount) claimed.push({ stage, project });
+  }
+  return claimed;
+};
+
+/** One polite reminder per submission. Pointless where only the office may approve. */
+export const remindWaitingCustomers = async () => {
+  const { stages = {} } = await getSettings();
+  const days = Number(stages.approvalReminderDays ?? 2);
+  if (!(days > 0) || stages.stageApprovalMode === 'supervisor_required') return { reminded: 0 };
+  let reminded = 0;
+  for (const { stage, project } of await claimWaiting('approvalRemindedAt', days)) {
+    if (project.segment === 'amc') continue;
+    await tellCustomer(project, {
+      source: 'STAGE_SUBMITTED',
+      title: 'Your contractor is waiting for you',
+      message: `"${stage.name}" is finished and needs your answer. Look at the photos, then approve it or send it back with a reason.`,
+      metadata: { stageId: String(stage._id) },
+    });
+    reminded += 1;
+  }
+  return { reminded };
+};
+
+/**
  * BRD Q13 — escalate stages the customer has gone quiet on.
  *
  * Deliberately does NOT approve anything. It flags the stage so your team can
@@ -742,20 +806,20 @@ export const escalateStaleApprovals = async () => {
   const settings = await getSettings();
   const days = Number(settings.stages?.approvalEscalationDays) || 7;
   const autoDays = Number(settings.stages?.autoApproveAfterDays) || 0;
-  const cutoff = new Date(Date.now() - days * 86400000);
+  const mode = settings.stages?.stageApprovalMode || 'customer_or_supervisor';
 
-  const stale = await ProjectStage.find({
-    status: 'submitted_for_approval',
-    submittedAt: { $lt: cutoff },
-    escalatedAt: null,
-  }).select('_id projectId name submittedAt').lean();
-
-  if (stale.length) {
-    await ProjectStage.updateMany(
-      { _id: { $in: stale.map((s) => s._id) } },
-      { $set: { escalatedAt: new Date() } },
-    );
-    logger.info(`[construction] ${stale.length} stage(s) escalated for supervisor review`);
+  let escalated = 0;
+  for (const { stage, project } of await claimWaiting('escalatedAt', days)) {
+    escalated += 1;
+    if (project.segment === 'amc') continue;
+    await notifyAdmins({
+      source: 'STAGE_SUBMITTED',
+      title: `No answer from the customer: ${project.projectNumber}`,
+      message: `"${stage.name}" has waited ${days} day${days === 1 ? '' : 's'} for approval, and the contractor is not paid until then. `
+        + `${mode === 'customer_only' ? 'Call the customer.' : 'Call the customer, or check the work and approve it for them.'}`,
+      link: `/admin/construction/projects/${project._id}`,
+      metadata: { projectId: String(project._id), stageId: String(stage._id) },
+    });
   }
 
   let autoApproved = 0;
@@ -776,7 +840,7 @@ export const escalateStaleApprovals = async () => {
     }
   }
 
-  return { escalated: stale.length, autoApproved };
+  return { escalated, autoApproved };
 };
 
 /** BRD C18 — a stage past its target date, flagged once for both sides. */

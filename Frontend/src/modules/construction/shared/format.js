@@ -56,6 +56,9 @@ export const PROJECT_STATUS_TONE = {
   cancelled: "bg-rose-50 text-rose-700 ring-rose-200",
 };
 
+/** Sent back by the customer and not submitted again yet: the stage is "in progress" and keeps their reason. */
+export const isSentBack = (stage) => ["in_progress", "rejected"].includes(stage.status) && Boolean(stage.rejectionReason);
+
 export const STAGE_STATUS_LABEL = {
   pending: "Not started",
   in_progress: "Under way",

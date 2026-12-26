@@ -1,10 +1,12 @@
 import { ConstructionProject } from '../models/constructionProject.model.js';
 import { ProjectStage } from '../models/projectStage.model.js';
 import { StageSubmission } from '../models/stageSubmission.model.js';
+import { DailyUpdate } from '../models/dailyUpdate.model.js';
 import { ValidationError } from '../../../core/auth/errors.js';
 import { logger } from '../../../utils/logger.js';
 import { getSettings } from './settings.service.js';
 import { tellCustomer } from './notify.service.js';
+import { indiaNow } from './dailyUpdate.service.js';
 
 /**
  * "What happened on my project this week": one message a week instead of the customer having
@@ -21,11 +23,13 @@ const within = (date, since) => Boolean(date) && new Date(date) >= since;
 
 const buildSummary = async (project) => {
   const since = new Date(Date.now() - 7 * DAY);
-  const [stages, submissions] = await Promise.all([
+  const [stages, submissions, daily] = await Promise.all([
     ProjectStage.find({ projectId: project._id }).sort({ sequence: 1 })
       .select('name amount status progressPercent targetDate submittedAt approvedAt releasedAt').lean(),
     StageSubmission.find({ projectId: project._id, createdAt: { $gte: since } })
       .sort({ createdAt: -1 }).select('stageId photos').lean(),
+    DailyUpdate.find({ projectId: project._id, day: { $gt: indiaNow(since).day }, visibleToCustomer: true, noWork: false })
+      .sort({ day: -1 }).select('stageId photos').lean(),
   ]);
 
   // Weighted by value: a large stage moves the project further than a small one.
@@ -33,10 +37,14 @@ const buildSummary = async (project) => {
   const earned = stages.reduce((sum, s) => sum
     + (Number(s.amount) || 0) * (DONE.includes(s.status) ? 100 : Number(s.progressPercent) || 0) / 100, 0);
 
-  const submitted = new Set(submissions.map((s) => String(s.stageId)));
+  const submitted = new Set([...submissions, ...daily].map((s) => String(s.stageId)));
   const worked = stages.filter((s) => submitted.has(String(s._id))
     || within(s.approvedAt, since) || within(s.releasedAt, since));
-  const photos = submissions.flatMap((s) => s.photos || []);
+  // A daily photo reused in the submission is counted once.
+  const photos = [...new Map([
+    ...submissions.flatMap((s) => s.photos || []),
+    ...daily.flatMap((d) => d.photos.map((url) => ({ url, caption: '' }))),
+  ].reverse().map((p) => [p.url, p])).values()].reverse();
   const open = stages.filter((s) => !DONE.includes(s.status));
   const next = open[0] || null;
 

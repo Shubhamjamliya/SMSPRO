@@ -234,6 +234,10 @@ const constructionProjectSchema = new mongoose.Schema(
     expectedCompletionAt: { type: Date, default: null },
     stagesCompletedAt: { type: Date, default: null },
     weeklyDigestSentAt: { type: Date, default: null },
+    /** YYYY-MM-DD: the last day the customer was told about a daily update, and the contractor reminded to send one. */
+    // No defaults: on an older project a default is written by the next save(), over the mark just made.
+    dailyUpdateToldDay: { type: String },
+    dailyReminderDay: { type: String },
     handedOverAt: { type: Date, default: null },
     closedAt: { type: Date, default: null },
 

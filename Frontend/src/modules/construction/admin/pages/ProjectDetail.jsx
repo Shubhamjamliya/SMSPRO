@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import DailyUpdateList from "../../shared/DailyUpdateList";
 import constructionAdminApi from "../services/adminApi";
 import { CN_ADMIN_PAGE_CLASS } from "../utils/adminTheme";
 import MoneyBar from "../../shared/MoneyBar";
@@ -213,6 +214,9 @@ export default function AdminProjectDetail() {
                             Submitted {dateTime(s.submittedAt)}
                           </p>
                         )}
+                        {s.escalatedAt && s.status === "submitted_for_approval" && (
+                          <p className="text-xs font-medium text-red-600">The customer has not answered. Call them.</p>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right text-gray-900">
                         {fullMoney(s.amount)}
@@ -231,6 +235,9 @@ export default function AdminProjectDetail() {
                         >
                           {STAGE_STATUS_LABEL[s.status] || s.status}
                         </span>
+                        {s.status === "in_progress" && (
+                          <p className="mt-1.5 text-xs text-gray-500">{Number(s.progressPercent) || 0}% done</p>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right">
                         {s.status === "submitted_for_approval" && !terminal && (
@@ -249,6 +256,8 @@ export default function AdminProjectDetail() {
               </table>
             </div>
           </section>
+
+          <DailyUpdateList load={(params) => constructionAdminApi.getDailyUpdates(id, params)} />
 
           <LedgerPanel projectId={id} />
 

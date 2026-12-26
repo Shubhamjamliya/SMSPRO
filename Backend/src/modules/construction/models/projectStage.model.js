@@ -74,6 +74,9 @@ const projectStageSchema = new mongoose.Schema(
     /** Contractor's own view of how far along this stage is (BRD W15). */
     progressPercent: { type: Number, default: 0, min: 0, max: 100 },
 
+    /** Where it stood before it was marked 100: a stage the customer sends back returns to this. */
+    progressBefore: { type: Number, default: 0, min: 0, max: 100 },
+
     submittedAt: { type: Date, default: null },
     approvedAt: { type: Date, default: null },
     approvedBy: { type: actionPerformerSchema, default: null },
@@ -120,6 +123,8 @@ const projectStageSchema = new mongoose.Schema(
      * indefinitely. Set when the escalation window opens.
      */
     escalatedAt: { type: Date, default: null },
+    /** When the customer was reminded that this submission waits for them. */
+    approvalRemindedAt: { type: Date, default: null },
 
     /** BRD C18 — set once a delay alert has gone out, so it is not repeated. */
     delayAlertedAt: { type: Date, default: null },
