@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { formatDateTime, formatDuration, formatKm, securityApi, timeAgo } from "../../api/security";
 import { useAction, useLoad } from "../../components/kit";
 import { Avatar, DriverStatus } from "../../components/security/parts";
-import TileMap from "../../components/security/TileMap";
+import LiveMap from "../../components/security/LiveMap";
 import { Bone, Button, Card, ConfirmSheet, DashedNote, ErrorState, Row, Rows, SecPage, Section, Sheet, T, Tx } from "../../components/security/ui";
 import VehiclePicker from "../../components/security/VehiclePicker";
 import { refreshSecurity } from "../../components/shell/securityStore";
@@ -105,7 +105,7 @@ export default function DriverLiveScreen() {
       ) : (
         <>
           <View style={{ marginHorizontal: 16, marginTop: 16 }}>
-            <TileMap key={`${centre}-${replay?.session?.id || "live"}`} trail={mapTrail} position={replay ? null : position} heading={position?.heading} follow={!replay} />
+            <LiveMap key={`${centre}-${replay?.session?.id || "live"}`} trail={mapTrail} position={replay ? null : position} heading={position?.heading} follow={!replay} />
             {!replay && !mapTrail.length && !position ? (
               <View pointerEvents="none" style={styles.cover}>
                 <Tx head s={15} w="700" style={{ textAlign: "center" }}>{driver.onDuty ? "Waiting for first location…" : "Off duty"}</Tx>

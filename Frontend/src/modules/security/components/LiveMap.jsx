@@ -1,84 +1,146 @@
-import React, { useEffect, useMemo, useRef } from "react";
-import { MapContainer, TileLayer, Polyline, CircleMarker, Marker, useMap } from "react-leaflet";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import React, { useEffect, useRef, useState } from "react";
+import { MapPin } from "lucide-react";
+import { getGoogleMapsApiKey } from "@food/utils/googleMapsApiKey";
+import { loadGoogleMaps } from "@core/services/googleMapsLoader";
 
-const INDIA = [22.5, 79];
+const INDIA = { lat: 22.5, lng: 79 };
+const ARROW = "M12 2 L19 20 L12 16 L5 20 Z";
 
-/** A DivIcon avoids Leaflet's default marker images, which break under bundlers. */
-const driverIcon = (heading) =>
-  L.divIcon({
-    className: "",
-    iconSize: [44, 44],
-    iconAnchor: [22, 22],
-    html: `
-      <div style="position:relative;width:44px;height:44px">
-        <span style="position:absolute;inset:0;border-radius:9999px;background:rgba(201,160,74,.28);animation:secPulse 1.8s ease-out infinite"></span>
-        <span style="position:absolute;inset:9px;border-radius:9999px;background:#1C1A17;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center">
-          <svg width="14" height="14" viewBox="0 0 24 24" style="transform:rotate(${Number.isFinite(heading) ? heading : 0}deg)">
-            <path d="M12 2 L19 20 L12 16 L5 20 Z" fill="#E8C27A"/>
-          </svg>
-        </span>
-      </div>
-      <style>@keyframes secPulse{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.4);opacity:0}}</style>`,
-  });
-
-function FitView({ points, follow, position }) {
-  const map = useMap();
-  const fitted = useRef(false);
-
-  useEffect(() => {
-    if (fitted.current) return;
-    if (points.length > 1) {
-      map.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 16 });
-      fitted.current = true;
-    } else if (position) {
-      map.setView(position, 16);
-      fitted.current = true;
-    }
-  }, [map, points, position]);
-
-  useEffect(() => {
-    if (follow && position && fitted.current) map.panTo(position, { animate: true });
-  }, [map, follow, position]);
-
-  return null;
-}
+const toLatLng = (p) => ({ lat: p.lat, lng: p.lng });
 
 /**
- * Live driver map: the trail so far, the start point, and a pulsing marker at
- * the latest fix. `follow` keeps the marker in view as new positions arrive.
+ * Live driver map (Google Maps): the trail so far, the start point, and a
+ * marker at the latest fix. `follow` keeps the marker in view as new positions
+ * arrive. Change `recenterKey` to fit the view again.
  */
 export default function LiveMap({ trail = [], position = null, heading = null, follow = true, height = 320, recenterKey = 0 }) {
-  const points = useMemo(() => trail.map((p) => [p.lat, p.lng]), [trail]);
-  const pos = position ? [position.lat, position.lng] : points[points.length - 1] || null;
-  const start = points[0];
+  const elRef = useRef(null);
+  const mapRef = useRef(null);
+  const drawn = useRef({});
+  const fitted = useRef(false);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  return (
-    <div className="relative overflow-hidden rounded-[22px]" style={{ height }}>
-      <MapContainer
-        key={recenterKey}
-        center={pos || INDIA}
-        zoom={pos ? 15 : 4}
-        scrollWheelZoom
-        zoomControl={false}
-        attributionControl={false}
-        style={{ height: "100%", width: "100%" }}
-      >
-        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} />
-        {points.length > 1 ? (
-          <>
-            <Polyline positions={points} pathOptions={{ color: "#ffffff", weight: 8, opacity: 0.9 }} />
-            <Polyline positions={points} pathOptions={{ color: "#1C1A17", weight: 4.5, opacity: 0.9 }} />
-          </>
-        ) : null}
-        {start && points.length > 1 ? (
-          <CircleMarker center={start} radius={6} pathOptions={{ color: "#fff", weight: 2.5, fillColor: "#16A34A", fillOpacity: 1 }} />
-        ) : null}
-        {pos ? <Marker position={pos} icon={driverIcon(heading)} /> : null}
-        <FitView points={points} follow={follow} position={pos} />
-      </MapContainer>
-      <span className="pointer-events-none absolute bottom-1 right-2 z-[400] text-[9px] text-black/50">© OpenStreetMap</span>
-    </div>
-  );
+  const points = trail.map(toLatLng);
+  const pos = position ? toLatLng(position) : points[points.length - 1] || null;
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const key = await getGoogleMapsApiKey();
+        if (!key) throw new Error("no key");
+        await loadGoogleMaps(key);
+        if (cancelled || !elRef.current || !window.google?.maps) return;
+        mapRef.current = new window.google.maps.Map(elRef.current, {
+          center: INDIA,
+          zoom: 4,
+          disableDefaultUI: true,
+          zoomControl: true,
+          gestureHandling: "greedy",
+          clickableIcons: false,
+        });
+        setReady(true);
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      Object.values(drawn.current).forEach((o) => o?.setMap(null));
+      drawn.current = {};
+    };
+  }, []);
+
+  useEffect(() => {
+    fitted.current = false;
+  }, [recenterKey]);
+
+  // Redraw on every change; the map itself is created once.
+  useEffect(() => {
+    const google = window.google;
+    const map = mapRef.current;
+    if (!ready || !google?.maps || !map) return;
+    const d = drawn.current;
+
+    if (points.length > 1) {
+      d.halo ||= new google.maps.Polyline({ map, strokeColor: "#ffffff", strokeOpacity: 0.9, strokeWeight: 8, zIndex: 1 });
+      d.line ||= new google.maps.Polyline({ map, strokeColor: "#1C1A17", strokeOpacity: 0.9, strokeWeight: 4.5, zIndex: 2 });
+      d.halo.setPath(points);
+      d.line.setPath(points);
+      d.start ||= new google.maps.Marker({
+        map,
+        zIndex: 3,
+        clickable: false,
+        icon: { path: google.maps.SymbolPath.CIRCLE, scale: 6, fillColor: "#16A34A", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2.5 },
+      });
+      d.start.setPosition(points[0]);
+    } else {
+      ["halo", "line", "start"].forEach((k) => {
+        d[k]?.setMap(null);
+        delete d[k];
+      });
+    }
+
+    if (pos) {
+      d.dot ||= new google.maps.Marker({
+        map,
+        zIndex: 4,
+        clickable: false,
+        icon: { path: google.maps.SymbolPath.CIRCLE, scale: 11, fillColor: "#1C1A17", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 3 },
+      });
+      d.arrow ||= new google.maps.Marker({ map, zIndex: 5, clickable: false });
+      d.dot.setPosition(pos);
+      d.arrow.setPosition(pos);
+      d.arrow.setIcon({
+        path: ARROW,
+        fillColor: "#E8C27A",
+        fillOpacity: 1,
+        strokeWeight: 0,
+        scale: 0.6,
+        anchor: new google.maps.Point(12, 12),
+        rotation: Number.isFinite(heading) ? heading : 0,
+      });
+    } else {
+      ["dot", "arrow"].forEach((k) => {
+        d[k]?.setMap(null);
+        delete d[k];
+      });
+    }
+
+    if (!fitted.current) {
+      if (points.length > 1) {
+        const bounds = new google.maps.LatLngBounds();
+        points.forEach((p) => bounds.extend(p));
+        map.fitBounds(bounds, 40);
+        google.maps.event.addListenerOnce(map, "idle", () => {
+          if (map.getZoom() > 16) map.setZoom(16);
+        });
+        fitted.current = true;
+      } else if (pos) {
+        map.setCenter(pos);
+        map.setZoom(16);
+        fitted.current = true;
+      }
+    } else if (follow && pos) {
+      map.panTo(pos);
+    }
+  });
+
+  if (failed) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-2 rounded-[22px] bg-[#EEE7DC] p-4 text-center" style={{ height }}>
+        <MapPin size={22} className="text-[#6B635A]" />
+        {pos ? (
+          <a href={`https://maps.google.com/?q=${pos.lat},${pos.lng}`} target="_blank" rel="noreferrer" className="text-[14px] font-bold underline">
+            Open the location in Google Maps
+          </a>
+        ) : (
+          <p className="text-[13px] text-[#6B635A]">Map unavailable.</p>
+        )}
+      </div>
+    );
+  }
+
+  return <div ref={elRef} className="relative overflow-hidden rounded-[22px] bg-[#EEE7DC]" style={{ height }} />;
 }

@@ -15,7 +15,7 @@ Modules: hub (`/`), login, profile, Food (delivery, dining, invoices), Groceries
 | Android package | `com.smspro.user` (`app.config.js`) |
 | API base | `EXPO_PUBLIC_API_BASE_URL` in `mobile-user/.env` (live: `https://smsproventure.tech/api/v1`) |
 | Socket | `EXPO_PUBLIC_SOCKET_URL` in `.env` (live: `https://smsproventure.tech`) |
-| Google Maps key | `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` in `mobile-user/.env` (copied from `Backend/.env`; unrestricted, replace with an Android-only key). QR Security uses OpenStreetMap tiles and needs no key. |
+| Google Maps key | `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` in `mobile-user/.env` (copied from `Backend/.env`; unrestricted, replace with an Android-only key). QR Security maps (SOS, family, driver) use it too. |
 | Firebase / push | `mobile-user/google-services.json` (git-ignored; from Firebase project `smspro-90d55`). EAS builds need it as the `GOOGLE_SERVICES_JSON` file variable. |
 | Razorpay | public key comes from the server per order; no secret in the app |
 | Test login | see `CONVERSION_CHECKLIST.md` → "Test account" |
