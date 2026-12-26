@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Info, Save } from "lucide-react";
+import { ChevronDown, Info, Save } from "lucide-react";
 import { PageHeader, SectionCard } from "@/shared/components/admin";
 import Button from "@/shared/components/ui/Button";
 import Input from "@/shared/components/ui/Input";
@@ -17,6 +17,68 @@ const SEGMENTS = [
   { value: "budget_service", label: "Budget friendly" },
 ];
 
+/**
+ * The three usual answers to "who brings the material?". Each one stands for a set of the saved switches,
+ * so nothing new is stored. `example` is the user's own roof slab rate: 270 with material, 65 without.
+ */
+const CHOICES = [
+  {
+    key: "contractor",
+    label: "Contractor",
+    text: "The contractor buys everything. Your office cannot pick another supplier in the quotation.",
+    example: "Roof slab ₹270: all of it is the contractor's.",
+    rule: { companyEnabled: false, customerEnabled: false, defaultSupplier: "contractor" },
+  },
+  {
+    key: "company",
+    label: "Our company",
+    text: "You buy it. The contractor is paid only for the work.",
+    example: "Roof slab ₹270: ₹65 contractor, ₹205 your material.",
+    rule: { companyEnabled: true, customerEnabled: false, defaultSupplier: "company" },
+  },
+  {
+    key: "customer",
+    label: "Customer decides when booking",
+    text: "With material: you supply it. Without material: they buy it and pay only for the work.",
+    example: "Roof slab: ₹270 with material, ₹65 without.",
+    rule: { companyEnabled: true, customerEnabled: true, defaultSupplier: "company" },
+  },
+];
+
+/** Which of the three a project type is on; "" for a mix saved before the page offered only these. */
+const choiceOf = (rule) => CHOICES.find((c) => Object.entries(c.rule).every(([k, v]) => rule[k] === v))?.key || "";
+
+const KEYS = {
+  rules: ["rules", "askCustomerAtBooking", "contractorSuggestions"],
+  money: ["discountBearer", "contractorSeesCompanyPrices", "commissionOnCompanyMaterial", "fundedWarningPercent", "minMarginPercent", "bookingAdvancePercent", "supplierPriceAutoPercent"],
+  orders: ["orderMessage", "orderTerms", "deliveryIssueReasons", "deliveryPhotoRequired", "recipeWastagePercent"],
+  bookings: ["sendBookingsToSuppliers", "supplierSearchKm", "suppliersPerRound", "supplierRounds", "supplierReplyHours", "supplierReplySort", "firstAccept", "firstAcceptMinutes", "firstAcceptMaxTotal"],
+  app: ["selfRegistration", "supplierDocuments", "supplierPriceList", "supplierPriceValidDays"],
+  terms: ["terms"],
+};
+
+/** A section that stays closed until it is needed; closed, it says in one line how it is set now. */
+function Fold({ title, now, changed, action, children }) {
+  return (
+    <details className="group rounded-2xl border border-slate-200 bg-slate-50/50">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold text-gray-900">
+            {title}
+            {changed ? <span className="ml-2 text-xs font-medium text-amber-700">Not saved yet</span> : null}
+          </span>
+          <span className="mt-0.5 block text-xs leading-relaxed text-gray-500">{now}</span>
+        </span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-gray-500 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="border-t border-slate-200 p-5">
+        {children}
+        <div className="mt-5 flex justify-end">{action}</div>
+      </div>
+    </details>
+  );
+}
+
 const TERMS = [
   ["contractor", "When the contractor supplies material"],
   ["company", "When the company supplies material"],
@@ -32,7 +94,20 @@ function Hint({ children }) {
   );
 }
 
-function Check({ label, checked, onChange, hint }) {
+/** What a setting does in rupees, for the way it is set right now. */
+function Example({ children }) {
+  return (
+    <span className="mt-1.5 block rounded-lg bg-slate-100 px-3 py-2 text-xs font-normal leading-relaxed text-gray-700">
+      <span className="font-semibold">Example: </span>{children}
+    </span>
+  );
+}
+
+const inr = (n) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+/** What was typed, kept inside the box's own limits so an example never shows nonsense. */
+const percent = (value, usual) => Math.min(100, Math.max(0, Number(value ?? usual) || 0));
+
+function Check({ label, checked, onChange, hint, example }) {
   return (
     <label className="flex cursor-pointer items-start gap-2.5">
       <input
@@ -44,6 +119,7 @@ function Check({ label, checked, onChange, hint }) {
       <span className="text-sm font-medium text-gray-700">
         {label}
         {hint ? <Hint>{hint}</Hint> : null}
+        {example ? <Example>{example}</Example> : null}
       </span>
     </label>
   );
@@ -60,6 +136,7 @@ const ruleFor = (supply, segment) => ({
 /** Who buys the material on a job, and the office's rules for it. Changes reach new quotations only. */
 export default function MaterialSupplySettings() {
   const [supply, setSupply] = useState(null);
+  const [stored, setStored] = useState(null); // as last loaded or saved, to tell what is still unsaved
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState("");
 
@@ -67,7 +144,7 @@ export default function MaterialSupplySettings() {
     setFailed(false);
     constructionAdminApi
       .getSettings()
-      .then((s) => setSupply(s?.materialSupply || {}))
+      .then((s) => { setSupply(s?.materialSupply || {}); setStored(s?.materialSupply || {}); })
       .catch((error) => {
         setFailed(true);
         toast.error(errorMessage(error, "Could not load material supply settings"));
@@ -79,8 +156,6 @@ export default function MaterialSupplySettings() {
 
   const setRule = (segment, patch) => {
     const next = { ...ruleFor(supply, segment), ...patch };
-    // Switching a supplier off cannot leave it as the default.
-    if (next.defaultSupplier !== "contractor" && !next[`${next.defaultSupplier}Enabled`]) next.defaultSupplier = "contractor";
     set({ rules: SEGMENTS.map((s) => (s.value === segment ? next : ruleFor(supply, s.value))) });
   };
 
@@ -89,7 +164,9 @@ export default function MaterialSupplySettings() {
     setSaving(card);
     try {
       const saved = await request();
-      set(Object.fromEntries(keys.map((k) => [k, saved?.[k]])));
+      const fresh = Object.fromEntries(keys.map((k) => [k, saved?.[k]]));
+      set(fresh);
+      setStored((s) => ({ ...s, ...fresh }));
       toast.success("Saved. New quotations will use this.");
     } catch (error) {
       toast.error(errorMessage(error, "Could not save"));
@@ -98,15 +175,16 @@ export default function MaterialSupplySettings() {
     }
   };
 
-  const saveSection = (card, keys) =>
-    save(card, keys, async () => {
-      const patch = Object.fromEntries(keys.map((k) => [k, supply[k]]));
+  const changed = (card) => KEYS[card].some((k) => JSON.stringify(supply[k]) !== JSON.stringify(stored[k]));
+
+  const saveSection = (card) =>
+    save(card, KEYS[card], async () => {
+      const patch = Object.fromEntries(KEYS[card].map((k) => [k, supply[k]]));
       return (await constructionAdminApi.updateSettings({ materialSupply: patch }))?.materialSupply;
     });
 
-  const saveMoney = () => {
-    const keys = ["discountBearer", "contractorSeesCompanyPrices", "commissionOnCompanyMaterial", "fundedWarningPercent", "minMarginPercent", "bookingAdvancePercent"];
-    return save("money", keys, () =>
+  const saveMoney = () =>
+    save("money", KEYS.money, () =>
       constructionAdminApi.updateMaterialSupplyMoney({
         discountBearer: supply.discountBearer || "shared",
         contractorSeesCompanyPrices: supply.contractorSeesCompanyPrices === true,
@@ -114,11 +192,17 @@ export default function MaterialSupplySettings() {
         fundedWarningPercent: supply.fundedWarningPercent ?? 100,
         minMarginPercent: supply.minMarginPercent ?? 0,
         bookingAdvancePercent: supply.bookingAdvancePercent ?? 0,
+        supplierPriceAutoPercent: supply.supplierPriceAutoPercent ?? 0,
       }));
+
+  const asks = supply?.askCustomerAtBooking !== false;
+  const choose = (segment, choice) => {
+    setRule(segment, choice.rule);
+    if (choice.key === "customer") set({ askCustomerAtBooking: true });
   };
 
   const saveButton = (card, onClick) => (
-    <Button size="sm" isLoading={saving === card} disabled={Boolean(saving) && saving !== card} onClick={onClick}>
+    <Button size="sm" isLoading={saving === card} disabled={(Boolean(saving) && saving !== card) || !changed(card)} onClick={onClick}>
       <Save className="mr-1.5 h-3.5 w-3.5" /> Save
     </Button>
   );
@@ -128,7 +212,7 @@ export default function MaterialSupplySettings() {
       <PageHeader
         eyebrow="Construction · Configuration"
         title="Material Supply"
-        description="Who buys the material on a job: the contractor, the company or the customer. Changes apply to new quotations only; agreed prices and contractor pay never change."
+        description="Decide who brings the material. Changes reach new quotations only; prices already agreed never change."
       />
 
       {failed ? <Button variant="outline" size="sm" onClick={load}>Try again</Button> : null}
@@ -137,54 +221,81 @@ export default function MaterialSupplySettings() {
       {supply ? (
         <>
           <SectionCard
-            title="Who can supply material"
-            subtitle="Set for each kind of project. The contractor can always supply. AMC is not affected."
-            action={saveButton("rules", () => saveSection("rules", ["rules", "askCustomerAtBooking", "contractorSuggestions"]))}
+            title="Who brings the material?"
+            subtitle="Pick one for each kind of project. Your office can still change it in a quotation, as each choice says."
+            action={saveButton("rules", () => saveSection("rules"))}
           >
-            <div className="space-y-3">
+            {changed("rules") ? <p className="mb-3 text-sm font-medium text-amber-700">Not saved yet. Press Save to use your changes.</p> : null}
+            <div className="space-y-5">
               {SEGMENTS.map((s) => {
-                const rule = ruleFor(supply, s.value);
+                const picked = choiceOf(ruleFor(supply, s.value));
                 return (
-                  <div key={s.value} className="grid items-center gap-3 rounded-xl border border-gray-200 p-3 sm:grid-cols-[140px_1fr_1fr_220px]">
-                    <p className="text-sm font-semibold text-gray-900">{s.label}</p>
-                    <Check label="Company can supply" checked={rule.companyEnabled} onChange={(v) => setRule(s.value, { companyEnabled: v })} />
-                    <Check label="Customer can supply" checked={rule.customerEnabled} onChange={(v) => setRule(s.value, { customerEnabled: v })} />
-                    <label className="block text-xs font-medium text-gray-600">
-                      <span className="mb-1 block">Usual supplier</span>
-                      <SelectBox
-                        className={CN_ADMIN_SELECT_CLASS}
-                        value={rule.defaultSupplier}
-                        onChange={(e) => setRule(s.value, { defaultSupplier: e.target.value })}
-                      >
-                        <option value="contractor">Contractor</option>
-                        {rule.companyEnabled ? <option value="company">Company</option> : null}
-                        {rule.customerEnabled ? <option value="customer">Customer</option> : null}
-                      </SelectBox>
-                    </label>
-                  </div>
+                  <fieldset key={s.value}>
+                    <legend className="mb-2 text-sm font-semibold text-gray-900">
+                      {s.label}
+                      {picked ? null : <span className="ml-2 text-xs font-medium text-gray-500">Set up differently before. It stays that way until you pick one.</span>}
+                      {picked === "customer" && !asks ? <span className="ml-2 text-xs font-medium text-amber-700">Customers are not asked now (see More options), so your office picks in the quotation.</span> : null}
+                    </legend>
+                    <div className="grid gap-3 lg:grid-cols-3">
+                      {CHOICES.map((c) => (
+                        <label
+                          key={c.key}
+                          className={`flex cursor-pointer gap-3 rounded-xl border p-3.5 ${picked === c.key ? "border-[#FF6A00] bg-orange-50/60" : "border-gray-200 bg-white hover:border-gray-300"}`}
+                        >
+                          <input
+                            type="radio"
+                            name={`supply-${s.value}`}
+                            checked={picked === c.key}
+                            onChange={() => choose(s.value, c)}
+                            className="mt-0.5 h-4 w-4 shrink-0 accent-[#FF6A00]"
+                          />
+                          <span className="text-xs leading-relaxed text-gray-600">
+                            <span className="block text-sm font-semibold text-gray-900">{c.label}</span>
+                            {c.text}
+                            <span className="mt-1.5 block text-gray-500">{c.example}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
                 );
               })}
-              <Check
-                label="Ask the customer &quot;with or without material&quot; when they book"
-                checked={supply.askCustomerAtBooking !== false}
-                onChange={(v) => set({ askCustomerAtBooking: v })}
-                hint="Asked only where the customer can supply. With material starts the quotation with the company supplying (or the contractor, if the company can't). The office can always change it."
-              />
-              <Check
-                label="Let the contractor suggest who supplies each material"
-                checked={supply.contractorSuggestions !== false}
-                onChange={(v) => set({ contractorSuggestions: v })}
-                hint="Shown in the site visit report. The office always decides in the quotation."
-              />
             </div>
+
+            <details className="mt-5 border-t border-gray-200 pt-4">
+              <summary className="cursor-pointer text-sm font-medium text-gray-700">More options</summary>
+              <div className="mt-4 space-y-4">
+                <Check
+                  label="Let the contractor suggest who supplies each material"
+                  checked={supply.contractorSuggestions !== false}
+                  onChange={(v) => set({ contractorSuggestions: v })}
+                  hint="Shown in the site visit report. Your office always decides in the quotation."
+                />
+                <Check
+                  label="Ask customers &quot;with or without material&quot; when they book"
+                  checked={asks}
+                  onChange={(v) => set({ askCustomerAtBooking: v })}
+                  hint="Asked only for project types where the customer can supply. Off: nobody is asked, and your office picks in the quotation."
+                />
+              </div>
+            </details>
           </SectionCard>
 
-          <SectionCard
+          <Fold
             title="Money"
-            subtitle="Used when the company supplies material. Needs the payments permission to change."
+            now={[
+              supply.discountBearer === "company" ? "Discount carried by the company" : "Discount shared",
+              supply.commissionOnCompanyMaterial ? "commission also on your material" : "no commission on your material",
+              Number(supply.bookingAdvancePercent) > 0 ? `${supply.bookingAdvancePercent}% advance on material bookings` : "no advance on material bookings",
+            ].join(" · ")}
+            changed={changed("money")}
             action={saveButton("money", saveMoney)}
           >
+            <p className="mb-4 text-xs text-gray-500">Used when the company supplies material. Needs the payments permission to change.</p>
             <div className="space-y-4">
+              <p className="text-sm text-gray-700">
+                The examples use a <span className="font-semibold">₹10,00,000 job</span>: ₹4,00,000 is the contractor's work and ₹6,00,000 is your material.
+              </p>
               <label className="block max-w-md text-sm font-medium text-gray-700">
                 <span className="mb-1.5 block">Who carries a discount</span>
                 <SelectBox
@@ -196,41 +307,79 @@ export default function MaterialSupplySettings() {
                   <option value="company">Company only</option>
                 </SelectBox>
                 <Hint>Shared: each side gives up the same percentage of its part. Company only: the contractor's part is not reduced.</Hint>
+                <Example>
+                  you give 10% off.{" "}
+                  {supply.discountBearer === "company"
+                    ? "The contractor still gets ₹4,00,000, and your material drops from ₹6,00,000 to ₹5,00,000."
+                    : "The contractor gets ₹3,60,000 instead of ₹4,00,000, and your material drops from ₹6,00,000 to ₹5,40,000."}
+                </Example>
               </label>
               <Check
                 label="Show the contractor the price of company material"
                 checked={supply.contractorSeesCompanyPrices}
                 onChange={(v) => set({ contractorSeesCompanyPrices: v })}
                 hint="Off: they see the item and quantity, and what they will earn. On: the quotation also shows them what the customer pays."
+                example={supply.contractorSeesCompanyPrices ? "they see \"Cement, 500 bags, ₹2,00,000\"." : "they see \"Cement, 500 bags\", with no price."}
               />
               <Check
                 label="Count company material in the contractor's commission"
                 checked={supply.commissionOnCompanyMaterial}
                 onChange={(v) => set({ commissionOnCompanyMaterial: v })}
                 hint="Off: commission is only on the contractor's own part. On: it is worked out on the whole stage, so the contractor pays more."
+                example={supply.commissionOnCompanyMaterial
+                  ? "at 10% commission, the contractor pays ₹1,00,000 out of their ₹4,00,000."
+                  : "at 10% commission, the contractor pays ₹40,000 out of their ₹4,00,000."}
               />
               <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
                 <div>
                   <Input label="Warn until the customer has paid (% of supplier orders)" type="number" min={0} max={100} value={supply.fundedWarningPercent ?? 100} onChange={(e) => set({ fundedWarningPercent: e.target.value })} />
-                  <Hint>Warns when you would be buying with your own money. 0 = never warn.</Hint>
+                  <Hint>Warns when you would be buying with your own money. 0 = never warn. It does not stop the order.</Hint>
+                  <Example>
+                    {percent(supply.fundedWarningPercent, 100) > 0
+                      ? `you order ₹5,00,000 of material. You are warned until the customer has paid ${inr(5000 * percent(supply.fundedWarningPercent, 100))} towards material. On this job, 60% of each payment counts as material.`
+                      : "you order ₹5,00,000 of material before the customer has paid anything, and there is no warning."}
+                  </Example>
                 </div>
                 <div>
                   <Input label="Warn below this margin (%)" type="number" min={0} max={100} value={supply.minMarginPercent ?? 0} onChange={(e) => set({ minMarginPercent: e.target.value })} />
-                  <Hint>0 = warn only when an order loses money.</Hint>
+                  <Hint>0 = warn only when an order loses money. It does not stop the order.</Hint>
+                  <Example>
+                    {`the customer pays ₹2,00,000 for cement. You are warned if buying it costs you more than ${inr(2000 * (100 - percent(supply.minMarginPercent, 0)))}.`}
+                  </Example>
                 </div>
                 <div>
                   <Input label="Advance on a customer's material booking (%)" type="number" min={0} max={100} value={supply.bookingAdvancePercent ?? 0} onChange={(e) => set({ bookingAdvancePercent: e.target.value })} />
                   <Hint>Suppliers get their orders once this is paid. 0 = as soon as the customer accepts.</Hint>
+                  <Example>
+                    {percent(supply.bookingAdvancePercent, 0) > 0
+                      ? `a customer books only material, for ₹50,000. They pay ${inr(500 * percent(supply.bookingAdvancePercent, 0))} before suppliers get the order.`
+                      : "a customer books only material, for ₹50,000. Suppliers get the order before the customer has paid anything."}
+                  </Example>
+                </div>
+                <div>
+                  <Input label="Supplier price changes that need no check (%)" type="number" min={0} max={20} value={supply.supplierPriceAutoPercent ?? 0} onChange={(e) => set({ supplierPriceAutoPercent: e.target.value })} />
+                  <Hint>Only with supplier price lists (see Supplier app). 0 = you check every change.</Hint>
+                  <Example>
+                    {percent(supply.supplierPriceAutoPercent, 0) > 0
+                      ? `you approved cement at ₹360. A new price from ${inr(3.6 * (100 - percent(supply.supplierPriceAutoPercent, 0)))} to ${inr(3.6 * (100 + percent(supply.supplierPriceAutoPercent, 0)))} is used without asking you.`
+                      : "you approved cement at ₹360. A new price of ₹362 waits for you, and ₹360 is used until then."}
+                  </Example>
                 </div>
               </div>
             </div>
-          </SectionCard>
+          </Fold>
 
-          <SectionCard
+          <Fold
             title="Supplier orders and deliveries"
-            subtitle="What is sent to a supplier, and what is asked when material arrives."
-            action={saveButton("orders", () => saveSection("orders", ["orderMessage", "orderTerms", "deliveryIssueReasons", "deliveryPhotoRequired", "recipeWastagePercent"]))}
+            now={[
+              "WhatsApp message and order terms",
+              supply.deliveryPhotoRequired !== false ? "delivery photo needed" : "delivery photo optional",
+              `${supply.recipeWastagePercent ?? 5}% extra for waste`,
+            ].join(" · ")}
+            changed={changed("orders")}
+            action={saveButton("orders", () => saveSection("orders"))}
           >
+            <p className="mb-4 text-xs text-gray-500">What is sent to a supplier, and what is asked when material arrives.</p>
             <div className="grid gap-4 lg:grid-cols-2">
               <label className="block text-sm">
                 <span className="mb-1.5 block text-sm font-medium text-gray-700">WhatsApp message</span>
@@ -258,13 +407,43 @@ export default function MaterialSupplySettings() {
                 />
               </div>
             </div>
-          </SectionCard>
+          </Fold>
 
-          <SectionCard
+          <Fold
             title="Customers' material bookings"
-            subtitle="Ask nearby suppliers for a price when a customer books material. You always choose the supplier and send the quotation."
-            action={saveButton("bookings", () => saveSection("bookings", ["sendBookingsToSuppliers", "supplierSearchKm", "suppliersPerRound", "supplierRounds", "supplierReplyHours", "supplierReplySort"]))}
+            now={supply.firstAccept && supply.supplierPriceList ? "Fixed price, and the first supplier to accept gets the order" : supply.sendBookingsToSuppliers
+              ? `Suppliers within ${supply.supplierSearchKm ?? 10} km are asked for prices automatically`
+              : "Suppliers are asked only when you press the button on a request"}
+            changed={changed("bookings")}
+            action={saveButton("bookings", () => saveSection("bookings"))}
           >
+            <p className="mb-4 text-xs text-gray-500">Ask nearby suppliers for a price when a customer books material. You always choose the supplier and send the quotation.</p>
+            <div className="mb-5 space-y-3 border-b border-gray-200 pb-5">
+              <Check
+                label="Give the order to the first supplier who accepts"
+                checked={supply.firstAccept}
+                onChange={(v) => set({ firstAccept: v })}
+                hint="The customer books at your listed price with GST and delivery, without waiting for a quotation. Only suppliers with a usable price that leaves your minimum margin are offered it. If there is none nearby, the booking comes to you as now."
+              />
+              {supply.firstAccept && !supply.supplierPriceList ? (
+                <p className="text-sm font-medium text-red-600">This does nothing until you turn on &quot;Let suppliers keep a price list&quot; under Supplier app.</p>
+              ) : null}
+              {supply.firstAccept && !(Number(supply.bookingAdvancePercent) > 0) ? (
+                <p className="text-sm font-medium text-red-600">No advance is set, so suppliers would deliver before the customer has paid anything. Set one under Money first.</p>
+              ) : null}
+              {supply.firstAccept ? (
+                <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+                  <div>
+                    <Input label="Minutes to accept" type="number" min={2} max={240} value={supply.firstAcceptMinutes ?? 15} onChange={(e) => set({ firstAcceptMinutes: e.target.value })} />
+                    <Hint>After that it comes to your office.</Hint>
+                  </div>
+                  <div>
+                    <Input label="Largest order (₹, 0 = no limit)" type="number" min={0} value={supply.firstAcceptMaxTotal ?? 0} onChange={(e) => set({ firstAcceptMaxTotal: e.target.value })} />
+                    <Hint>Bigger bookings are quoted by your office.</Hint>
+                  </div>
+                </div>
+              ) : null}
+            </div>
             <Check
               label="Ask suppliers automatically"
               checked={supply.sendBookingsToSuppliers}
@@ -286,14 +465,30 @@ export default function MaterialSupplySettings() {
                 <Hint>Also decides who is next when a supplier declines an order.</Hint>
               </label>
             </div>
-          </SectionCard>
+          </Fold>
 
-          <SectionCard
+          <Fold
             title="Supplier app"
-            subtitle="Suppliers you have added can already sign in with their phone number. You always approve who gets orders."
-            action={saveButton("app", () => saveSection("app", ["selfRegistration", "supplierDocuments"]))}
+            now={[supply.selfRegistration ? "New suppliers can register; you approve each one" : "Only suppliers you add can sign in", supply.supplierPriceList ? "price lists on" : "no price lists"].join(" · ")}
+            changed={changed("app")}
+            action={saveButton("app", () => saveSection("app"))}
           >
+            <p className="mb-4 text-xs text-gray-500">Suppliers you have added can already sign in with their phone number. You always approve who gets orders.</p>
             <div className="grid gap-4 lg:grid-cols-2">
+              <div className="space-y-4">
+                <Check
+                  label="Let suppliers keep a price list"
+                  checked={supply.supplierPriceList}
+                  onChange={(v) => set({ supplierPriceList: v })}
+                  hint="They enter their own prices in their app. You approve each one before it is used, and approved prices show at once when a customer books. They never see what the customer pays."
+                />
+                {supply.supplierPriceList ? (
+                  <div className="max-w-xs">
+                    <Input label="Ask them to confirm prices every (days)" type="number" min={0} max={365} value={supply.supplierPriceValidDays ?? 7} onChange={(e) => set({ supplierPriceValidDays: e.target.value })} />
+                    <Hint>An older price is not used until they confirm it. 0 = prices never get too old.</Hint>
+                  </div>
+                ) : null}
+              </div>
               <Check
                 label="Let new suppliers register themselves"
                 checked={supply.selfRegistration}
@@ -305,13 +500,15 @@ export default function MaterialSupplySettings() {
                 <Textarea rows={3} value={(supply.supplierDocuments || []).join("\n")} onChange={(e) => set({ supplierDocuments: e.target.value.split("\n") })} />
               </label>
             </div>
-          </SectionCard>
+          </Fold>
 
-          <SectionCard
+          <Fold
             title="Quotation terms"
-            subtitle="Added after a quotation's own terms, for each kind of supply it uses. Leave a box empty to add nothing."
-            action={saveButton("terms", () => saveSection("terms", ["terms"]))}
+            now={"Text added to a quotation, depending on who supplies"}
+            changed={changed("terms")}
+            action={saveButton("terms", () => saveSection("terms"))}
           >
+            <p className="mb-4 text-xs text-gray-500">Added after a quotation's own terms, for each kind of supply it uses. Leave a box empty to add nothing.</p>
             <div className="grid gap-4 lg:grid-cols-3">
               {TERMS.map(([key, label]) => (
                 <label key={key} className="block text-sm">
@@ -325,7 +522,7 @@ export default function MaterialSupplySettings() {
                 </label>
               ))}
             </div>
-          </SectionCard>
+          </Fold>
         </>
       ) : null}
     </div>
