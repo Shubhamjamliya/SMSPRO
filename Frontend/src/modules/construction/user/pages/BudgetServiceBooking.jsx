@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { initRazorpayPayment } from "@food/utils/razorpay";
+import MaterialChoice from "../components/MaterialChoice";
 import constructionApi from "../services/api";
 import { ConstructionPageShell, ConstructionPageHeader } from "../components/ui";
 import SiteLocationPicker from "../../shared/SiteLocationPicker";
@@ -75,6 +76,7 @@ export default function BudgetServiceBooking() {
     pincode: "",
     landmark: "",
     startDate: "Next 30 Days",
+    materialChoice: "",
     notes: "",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -232,6 +234,7 @@ export default function BudgetServiceBooking() {
         areaPerFloor,
         floors: floorCount,
         startWindow: customerInfo.startDate,
+        materialChoice: customerInfo.materialChoice,
         notes: customerInfo.notes.trim(),
       });
       if (razorpay) {
@@ -609,6 +612,12 @@ export default function BudgetServiceBooking() {
               </select>
             </div>
           </div>
+
+          <MaterialChoice
+            segment={"budget_service"}
+            value={customerInfo.materialChoice}
+            onChange={(materialChoice) => setCustomerInfo((c) => ({ ...c, materialChoice }))}
+          />
 
           <div>
             <label htmlFor="notes" className={labelClass}>

@@ -38,6 +38,10 @@ const { renderQuotationPdf } = await import(`${C}/services/quotationDocument.ser
 const { splitStageAmounts } = await import(`${C}/utils/supplySplit.js`);
 const { stageCommission } = await import(`${C}/services/commission.service.js`);
 const settingsDto = await import(`${C}/validators/settings.validator.js`);
+const { ConstructionPackage } = await import(`${C}/models/constructionPackage.model.js`);
+const { createPackageRequest } = await import(`${C}/services/packageRequest.service.js`);
+const { validateRateListDto } = await import(`${C}/validators/quotation.validator.js`);
+const { ConstructionQuoteItem } = await import(`${C}/models/constructionQuoteItem.model.js`);
 const { validateVisitReportDto } = await import(`${C}/validators/packageVisit.validator.js`);
 
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -406,6 +410,66 @@ try {
     assert.deepEqual([seen.contract.changes.priceFrom, seen.contract.changes.priceTo], [400000, 410000]);
     assert.ok(!/600000|610000|1000000|1020000/.test(JSON.stringify(seen.contract)));
   });
+  await check('with or without material: asked only where allowed, starts the quotation, and the office can still change it', async () => {
+    const pkg = await ConstructionPackage.create({ segment: 'residential', name: 'Asked', price: 2000 });
+    const book = async (materialChoice) => (await createPackageRequest(uid, {
+      packageId: String(pkg._id), contact: { name: 'A', phone: '9990000001' }, city: 'Nowhere', areaPerFloor: 1000, floors: 1, startWindow: 'Immediately', materialChoice,
+    })).request;
+    const starts = async (id) => {
+      const { supply } = await quotes.getQuotationConfig('residential', id);
+      return [supply.customerChoice, supply.startSupplier];
+    };
+    assert.deepEqual((await settingsSvc.getPublicSettings()).materialChoiceFor, ['residential', 'commercial', 'budget_service']);
+    const [without, withMaterial, unsure] = [await book('without'), await book('with'), await book('')];
+    assert.equal(without.materialChoice, 'without');
+    assert.deepEqual(await starts(without.id), ['without', 'customer']);
+    assert.deepEqual(await starts(withMaterial.id), ['with', 'company']);
+    assert.deepEqual(await starts(unsure.id), ['', '']);
+
+    // The customer asked for "without"; the office quotes with company material all the same.
+    await PackageRequest.updateOne({ _id: without.id }, { $set: { assignedContractorId: contractor._id, 'visit.stage': 'report_submitted' } });
+    await visit.sendContract(without.id, quoteBody(MIXED));
+    assert.equal((await PackageRequest.findById(without.id).lean()).contract.companyMaterialValue, 600000);
+
+    const rules = (patch) => settingsSvc.updateSettings({ materialSupply: { rules: [{ segment: 'residential', companyEnabled: true, customerEnabled: true, defaultSupplier: 'contractor', ...patch }] } });
+    await rules({ companyEnabled: false });
+    assert.deepEqual(await starts(withMaterial.id), ['with', 'contractor']);
+    await rules({ customerEnabled: false });
+    assert.equal((await book('without')).materialChoice, '', 'kept an answer to a question nobody was asked');
+    assert.deepEqual(await starts(without.id), ['without', '']);
+    await rules({});
+    await settingsSvc.updateSettings({ materialSupply: { askCustomerAtBooking: false } });
+    assert.deepEqual((await settingsSvc.getPublicSettings()).materialChoiceFor, []);
+  });
+
+  await check('rate list: both rates load, a second import changes nothing, and a bad row stops all of it', async () => {
+    const row = (name, without, withM, group = 'Stage 3') => ({ name, group, unit: 'sq.ft', withoutMin: without[0], withoutMax: without[1], withMin: withM[0], withMax: withM[1] });
+    const list = [row('Roof slab', [55, 75], [245, 295]), row('Site survey', [1500, 3000], [1500, 3000], 'Stage 1')];
+    const load = (rows) => quotes.importRateList(validateRateListDto({ rows }));
+    assert.deepEqual(await load(list), { created: 2, updated: 0, unchanged: 0 });
+    const [slab, survey] = await Promise.all(['Roof slab', 'Site survey'].map((name) => ConstructionQuoteItem.findOne({ name }).lean()));
+    assert.deepEqual([slab.costType, slab.rate, slab.labourRate, slab.labourMinRate, slab.labourMaxRate], ['composite', 270, 65, 55, 75]);
+    assert.deepEqual([survey.costType, survey.rate, survey.labourRate], ['other', 2250, null]);
+    await quotes.updateQuoteItem(slab._id, { rate: 280 });
+    assert.deepEqual(await load(list), { created: 0, updated: 0, unchanged: 2 });
+    assert.equal((await ConstructionQuoteItem.findById(slab._id).lean()).rate, 280, 'the office\'s own rate was lost');
+    assert.deepEqual(await load([row('Roof slab', [60, 80], [300, 340])]), { created: 0, updated: 1, unchanged: 0 });
+    assert.equal((await ConstructionQuoteItem.findById(slab._id).lean()).rate, 320);
+    assert.throws(() => validateRateListDto({ rows: [list[0], row('Wrong', [90, 95], [50, 60])] }), /Row 2 \(Wrong\).*higher/);
+    assert.throws(() => validateRateListDto({ rows: [list[0], list[0]] }), /twice/);
+    await assert.rejects(() => quotes.updateQuoteItem(slab._id, { labourRate: 500 }), /cannot be more/);
+  });
+  await check('rate list: each half of a split item is held to its own range, and the contractor earns the labour rate', async () => {
+    const slab = await ConstructionQuoteItem.findOne({ name: 'Roof slab' }).lean();
+    const half = (costType, suppliedBy, rate) => ({ ...line(costType, rate, suppliedBy), itemId: String(slab._id), quantity: 1000 });
+    const id = await newRequest();
+    await visit.sendContract(id, quoteBody([half('material', 'company', 250), half('labour', 'contractor', 70)]));
+    const { contract } = await PackageRequest.findById(id).lean();
+    assert.deepEqual([contract.price, contract.contractorValue, contract.lineItems.map((l) => l.outOfBand)], [320000, 70000, [false, false]]);
+    await visit.sendContract(id, quoteBody([half('material', 'company', 290), half('labour', 'contractor', 95)]));
+    assert.deepEqual((await PackageRequest.findById(id).lean()).contract.lineItems.map((l) => l.outOfBand), [true, true]);
+  });
+
   await check('a stage that would pay the contractor nothing is refused in the quotation', async () => {
     await setSupplySettings({ commissionOnCompanyMaterial: true });
     const id = await newRequest();

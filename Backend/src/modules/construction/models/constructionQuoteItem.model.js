@@ -33,6 +33,14 @@ const constructionQuoteItemSchema = new mongoose.Schema(
     rate: { type: Number, required: true, min: 0 },
     minRate: { type: Number, default: null, min: 0 },
     maxRate: { type: Number, default: null, min: 0 },
+    /**
+     * A work item's price WITHOUT its materials, for `composite` items only. `rate` above is the price
+     * with them, so the material's own share is the difference. Null = never priced apart, and the
+     * office types both halves when it splits the item. The limits work like minRate / maxRate.
+     */
+    labourRate: { type: Number, default: null, min: 0 },
+    labourMinRate: { type: Number, default: null, min: 0 },
+    labourMaxRate: { type: Number, default: null, min: 0 },
     /** Project kinds this item is offered for. Empty = every kind. */
     segments: {
       type: [{ type: String, enum: ['residential', 'commercial', 'budget_service', 'amc'] }],

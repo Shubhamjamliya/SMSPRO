@@ -1,0 +1,61 @@
+﻿Sr.,Stage / Category,Service / Work Item (कार्य विवरण),Unit,Without Material Min (₹),Without Material Max (₹),With Material Min (₹),With Material Max (₹)
+1,Stage 1: Planning & Approvals,Site Survey & Plot Leveling Measurement,Per Visit,1500,3000,1500,3000
+2,Stage 1: Planning & Approvals,Soil Testing (Geotechnical Report),Per Test,8000,15000,8000,15000
+3,Stage 1: Planning & Approvals,2D Floor Plan & Vastu Layout Design,Per Sq. Ft.,5,10,5,10
+4,Stage 1: Planning & Approvals,3D Front Elevation Architectural Design,Per View,4500,12000,4500,12000
+5,Stage 1: Planning & Approvals,3D Interior Design (Per Room Working Drawing),Per Room,6000,15000,6000,15000
+6,Stage 1: Planning & Approvals,Structural Drawing & Detailed BOQ Estimation,Per Sq. Ft.,10,18,10,18
+7,Stage 1: Planning & Approvals,LDA / Nagar Nigam Map Approval Service Fee,Per Sq. Ft.,25,45,25,45
+8,Stage 2: Excavation & Foundation,Plot Cleaning & JCB Excavation (मिट्टी खुदाई),Per Cubic Ft.,12,18,15,22
+9,Stage 2: Excavation & Foundation,Anti-Termite Soil Chemical Treatment (दीमक रोधी),Per Sq. Ft.,4,6,10,16
+10,Stage 2: Excavation & Foundation,Foundation Brick Soling & PCC (1:4:8),Per Cubic Ft.,22,30,115,145
+11,Stage 2: Excavation & Foundation,"RCC Footing, Pedestal & Plinth Beam Casting",Per Cubic Ft.,48,65,245,295
+12,Stage 2: Excavation & Foundation,Foundation 9-Inch Red Brick Masonry (नींव की चिनाई),Per Cubic Ft.,28,38,180,220
+13,Stage 2: Excavation & Foundation,Soil / Morang Backfilling & Compaction (भराई),Per Cubic Ft.,6,10,32,46
+14,Stage 2: Excavation & Foundation,DPC (Damp Proof Course) & Plinth Waterproofing,Per Sq. Ft.,12,18,48,68
+15,Stage 3: Superstructure & RCC,RCC Pillar (Column) & Beam Shuttering + Casting,Per Cubic Ft.,55,75,265,325
+16,Stage 3: Superstructure & RCC,"Roof Slab (लेंटर) Shuttering, Steel Binding & Casting",Per Sq. Ft.,55,75,245,295
+17,Stage 3: Superstructure & RCC,9-Inch Outer Wall Red Brick Masonry (अव्वल ईंट),Per Cubic Ft.,28,38,185,225
+18,Stage 3: Superstructure & RCC,4.5-Inch Partition Brick Wall Masonry,Per Sq. Ft.,16,22,88,112
+19,Stage 3: Superstructure & RCC,AAC Block Masonry (8-Inch / 4-Inch),Per Sq. Ft.,18,25,95,145
+20,Stage 3: Superstructure & RCC,Lintel & Chhajja RCC Casting,Per Cubic Ft.,48,65,240,290
+21,Stage 3: Superstructure & RCC,RCC Staircase (जीना) Shuttering & Casting,Per Sq. Ft.,85,115,325,395
+22,Stage 3: Superstructure & RCC,Roof Parapet Wall (मुंडेर) & Mumty Construction,Per Sq. Ft.,25,35,165,205
+23,Stage 4: Electrical & Plumbing,Wall Chasing / Jhiri Cutting (झिरी कटाई),Per Running Ft.,15,25,18,28
+24,Stage 4: Electrical & Plumbing,Concealed Electrical Conduit Piping & Metal Boxes,Per Sq. Ft.,22,32,68,98
+25,Stage 4: Electrical & Plumbing,Concealed Plumbing Piping (CPVC / UPVC / SWR),Per Sq. Ft.,25,35,78,118
+26,Stage 4: Electrical & Plumbing,Underground RCC Water Tank Construction,Per Litre,35,50,135,175
+27,Stage 4: Electrical & Plumbing,Septic Tank & Soak Pit Construction,Per Cubic Ft.,30,45,115,155
+28,Stage 4: Electrical & Plumbing,Rainwater Harvesting Pit & Piping Setup,Per Unit,4500,7500,18000,28000
+29,Stage 5: Plaster & Waterproofing,Internal Wall & Ceiling Cement Plaster (12mm),Per Sq. Ft.,15,22,48,66
+30,Stage 5: Plaster & Waterproofing,External Wall Double-Coat Plaster (15-18mm),Per Sq. Ft.,20,28,64,86
+31,Stage 5: Plaster & Waterproofing,Bathroom & Balcony Sunken Chemical Waterproofing,Per Sq. Ft.,25,35,78,118
+32,Stage 5: Plaster & Waterproofing,Roof 5-to-7 Coat Chemical & Heat-Proof Coating,Per Sq. Ft.,18,28,68,112
+33,Stage 5: Plaster & Waterproofing,Overhead Water Tank (1000L) & Pump Installation,Per Tank,1500,2500,8800,13000
+34,Stage 6: Flooring & Tiling,Floor Leveling & Cement Screeding (कच्चा फर्श),Per Sq. Ft.,10,15,32,45
+35,Stage 6: Flooring & Tiling,Vitrified Floor Tiles Fitting (2x2 / 2x4 ft),Per Sq. Ft.,18,26,78,128
+36,Stage 6: Flooring & Tiling,Bathroom & Kitchen Wall Dado Tiles Fitting,Per Sq. Ft.,20,28,72,118
+37,Stage 6: Flooring & Tiling,Granite Flooring / Staircase / Kitchen Counter,Per Sq. Ft.,45,65,165,265
+38,Stage 6: Flooring & Tiling,Indian / Italian Marble Laying + Mirror Polish,Per Sq. Ft.,55,85,185,450
+39,Stage 6: Flooring & Tiling,Parking Heavy-Duty Tiles / Interlocking Paver,Per Sq. Ft.,18,25,68,108
+40,"Stage 7: Doors, Windows & Grill",Chaukhat (Frame) Installation (Sal / WPC / Iron),Per Frame,600,1000,3600,8500
+41,"Stage 7: Doors, Windows & Grill",Flush Door Fitting with Locks & Hardware,Per Door,800,1200,4800,8500
+42,"Stage 7: Doors, Windows & Grill",Teak (सागौन) Wood Main Entrance Door,Per Door,2500,4500,18500,36000
+43,"Stage 7: Doors, Windows & Grill",WPC Waterproof Bathroom Door with Frame,Per Door,700,1100,5200,8200
+44,"Stage 7: Doors, Windows & Grill",UPVC / Aluminium Sliding Windows with Mesh,Per Sq. Ft.,45,70,330,560
+45,"Stage 7: Doors, Windows & Grill","MS Iron Main Gate, Window Grill & Safety Railing",Per Kg,22,32,95,125
+46,"Stage 7: Doors, Windows & Grill",SS-304 Stainless Steel Staircase & Balcony Railing,Per Running Ft.,150,220,650,950
+47,"Stage 8: Putty, Paint & Ceiling",2-Coat Wall Putty + 1-Coat Primer Application,Per Sq. Ft.,8,12,21,29
+48,"Stage 8: Putty, Paint & Ceiling",Interior Emulsion Painting (2 Coats),Per Sq. Ft.,7,11,19,29
+49,"Stage 8: Putty, Paint & Ceiling",Luxury Designer Texture / Stencil Accent Wall,Per Sq. Ft.,25,45,68,125
+50,"Stage 8: Putty, Paint & Ceiling",Exterior Weather-Shield Emulsion Paint (2 Coats),Per Sq. Ft.,10,15,25,38
+51,"Stage 8: Putty, Paint & Ceiling",POP / Gypsum False Ceiling with GI Channel,Per Sq. Ft.,35,50,88,138
+52,"Stage 8: Putty, Paint & Ceiling",Wood Melamine / PU Polish & Metal Enamel Paint,Per Sq. Ft.,18,30,48,88
+53,Stage 9: Final Fittings & Handover,"Electrical Wiring (FRLS), MCB DB, Switches & Lights",Per Sq. Ft.,18,28,68,115
+54,Stage 9: Final Fittings & Handover,Sanitaryware & CP Bath Fittings (Complete Set),Per Bathroom,3500,6000,18500,46000
+55,Stage 9: Final Fittings & Handover,Modular Kitchen (BWP/HDHMR + Soft-Close + Chimney),Per Sq. Ft.,350,500,1480,2450
+56,Stage 9: Final Fittings & Handover,Modular Wardrobe / Almirah (Laminate / Acrylic),Per Sq. Ft.,300,450,1280,2150
+57,Stage 9: Final Fittings & Handover,CCTV Security System (4 HD Cameras + DVR + HDD),Per Set,2000,3500,14800,22500
+58,Stage 9: Final Fittings & Handover,On-Grid Solar Rooftop Plant (3 kW Complete),Per System,12000,18000,165000,195000
+59,Stage 9: Final Fittings & Handover,"Boundary Wall (5 ft Height, 9-Inch Brick + Plaster)",Per Running Ft.,280,380,1380,1780
+60,Stage 9: Final Fittings & Handover,Post-Construction Deep Cleaning & Handover,Per Sq. Ft.,4,7,7,11

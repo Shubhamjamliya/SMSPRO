@@ -301,6 +301,8 @@ const constructionSettingsSchema = new mongoose.Schema(
         }],
         default: [],
       },
+      /** Ask the customer "with or without material" while booking? Only where the customer may supply it. */
+      askCustomerAtBooking: { type: Boolean, default: true },
       /** May the contractor suggest who supplies each material in the site report? */
       contractorSuggestions: { type: Boolean, default: true },
       /** Money: who carries the discount on a job with company material. 'shared' = in proportion. */

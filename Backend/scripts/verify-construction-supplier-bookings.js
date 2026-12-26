@@ -170,7 +170,7 @@ try {
     await until(async () => (await asked(late)).length === 2, 'first round');
     const lapse = () => SupplierEnquiry.updateMany({ requestId: late, status: 'asked' }, { expiresAt: new Date(0) });
     await lapse();
-    await Promise.all([dispatch.expireEnquiries(), dispatch.expireEnquiries(), dispatch.expireEnquiries()]);
+    await Promise.all(Array.from({ length: 8 }, () => dispatch.expireEnquiries()));
     const rows = await asked(late);
     assert.deepEqual(rows.map((e) => [e.supplier.name, e.status]), [['Cement A', 'expired'], ['Cement B', 'asked'], ['Steel A', 'expired']]);
     assert.equal(await stateOf(late), 'asking');
@@ -180,6 +180,19 @@ try {
     await price(late, steelA, STEEL, 61); // late, but better than nothing
     assert.equal(await stateOf(late), 'ready');
     await assert.rejects(() => dispatch.askMoreSuppliers(late), /no other supplier/);
+  });
+
+  await check('a round cut off halfway is picked up again', async () => {
+    const cut = await book();
+    await until(async () => (await asked(cut)).length === 2 && (await stateOf(cut)) === 'asking', 'first round');
+    await SupplierEnquiry.updateMany({ requestId: cut }, { status: 'declined' });
+    const setState = (updatedAt) => MaterialRequest.collection.updateOne({ _id: new mongoose.Types.ObjectId(cut) }, { $set: { 'sourcing.state': 'sending', updatedAt } });
+    await setState(new Date());
+    await dispatch.expireEnquiries();
+    assert.equal(await stateOf(cut), 'sending', 'a round still going out was interrupted');
+    await setState(new Date(Date.now() - 180000));
+    await dispatch.expireEnquiries();
+    assert.deepEqual([await stateOf(cut), (await asked(cut)).some((e) => e.supplier.name === 'Cement B' && e.status === 'asked')], ['asking', true]);
   });
 
   await check('nobody nearby: the office is told, and it still works by hand', async () => {

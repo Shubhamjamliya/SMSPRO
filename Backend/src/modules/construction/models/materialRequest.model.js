@@ -133,7 +133,8 @@ const materialRequestSchema = new mongoose.Schema(
     },
     /** Asking suppliers for prices (supplierDispatch.service.js). Internal: never returned to the customer. */
     sourcing: {
-      state: { type: String, enum: ['off', 'asking', 'ready', 'none'], default: 'off' },
+      /** sending = a round is going out right now, so nobody may conclude yet that it came to nothing. */
+      state: { type: String, enum: ['off', 'sending', 'asking', 'ready', 'none'], default: 'off' },
       round: { type: Number, default: 0 },
       plan: {
         type: [new mongoose.Schema({

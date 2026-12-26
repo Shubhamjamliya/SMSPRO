@@ -209,6 +209,8 @@ const constructionAdminApi = {
   },
   createQuoteItem: async (body) =>
     unwrap(await axiosInstance.post(`${BASE}/quotation/items`, body))?.item,
+  /** `{ created, updated, unchanged }`. All rows are checked first, so a bad list changes nothing. */
+  importRateList: async (rows) => unwrap(await axiosInstance.post(`${BASE}/quotation/items/import`, { rows })),
   updateQuoteItem: async (id, body) =>
     unwrap(await axiosInstance.patch(`${BASE}/quotation/items/${id}`, body))?.item,
   deleteQuoteItem: async (id) => unwrap(await axiosInstance.delete(`${BASE}/quotation/items/${id}`)),

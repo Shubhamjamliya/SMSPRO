@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import constructionAdminApi from "../services/adminApi";
 import ComboBox from "../components/ComboBox";
+import RateListImport from "../components/RateListImport";
 import { fullMoney } from "../../shared/format";
 import {
   CN_ADMIN_PAGE_CLASS,
@@ -66,6 +67,9 @@ const EMPTY_ITEM = {
   rate: "",
   minRate: "",
   maxRate: "",
+  labourRate: "",
+  labourMinRate: "",
+  labourMaxRate: "",
   segments: [],
   status: "active",
   displayOrder: 0,
@@ -160,6 +164,9 @@ function RateCard() {
       rate: row.rate ?? "",
       minRate: row.minRate ?? "",
       maxRate: row.maxRate ?? "",
+      labourRate: row.labourRate ?? "",
+      labourMinRate: row.labourMinRate ?? "",
+      labourMaxRate: row.labourMaxRate ?? "",
       segments: row.segments || [],
       status: row.status || "active",
       displayOrder: row.displayOrder ?? 0,
@@ -178,6 +185,9 @@ function RateCard() {
     }
     if (form.minRate !== "" && form.rate !== "" && Number(form.rate) < Number(form.minRate)) next.rate = "Rate is below the minimum";
     if (form.maxRate !== "" && form.rate !== "" && Number(form.rate) > Number(form.maxRate)) next.rate = "Rate is above the maximum";
+    const both = form.costType === "composite";
+    if (both && form.labourRate === "" && (form.labourMinRate !== "" || form.labourMaxRate !== "")) next.labourRate = "Enter the rate without material";
+    if (both && form.labourRate !== "" && Number(form.labourRate) > Number(form.rate)) next.labourRate = "Must not be above the rate with material";
     setErrors(next);
     if (Object.keys(next).length) {
       toast.error(Object.values(next)[0]);
@@ -196,6 +206,7 @@ function RateCard() {
         rate: Number(form.rate),
         minRate: form.minRate === "" ? null : Number(form.minRate),
         maxRate: form.maxRate === "" ? null : Number(form.maxRate),
+        ...Object.fromEntries(["labourRate", "labourMinRate", "labourMaxRate"].map((k) => [k, both && form[k] !== "" ? Number(form[k]) : null])),
         segments: form.segments,
         status: form.status,
         displayOrder: Number(form.displayOrder) || 0,
@@ -256,6 +267,7 @@ function RateCard() {
       cell: (row) => (
         <span className="text-sm font-semibold tabular-nums text-gray-900">
           {fullMoney(row.rate)} <span className="text-xs font-normal text-gray-500">/ {row.unit}</span>
+          {row.labourRate != null ? <span className="block text-xs font-normal text-gray-500">{fullMoney(row.labourRate)} without material</span> : null}
         </span>
       ),
     },
@@ -303,7 +315,7 @@ function RateCard() {
         <StatusBadge status={row.status} />
       </div>
       <p className="mt-2 text-sm font-semibold tabular-nums text-gray-900">
-        {fullMoney(row.rate)} <span className="text-xs font-normal text-gray-500">/ {row.unit}</span>
+        {fullMoney(row.rate)} <span className="text-xs font-normal text-gray-500">/ {row.unit}{row.labourRate != null ? ` · ${fullMoney(row.labourRate)} without material` : ""}</span>
       </p>
       <div className="mt-3 flex gap-1.5 border-t border-gray-200/80 pt-2">
         <Button size="sm" variant="outline" className="h-8 flex-1 text-xs" onClick={() => openEdit(row)}>
@@ -333,6 +345,7 @@ function RateCard() {
             </option>
           ))}
         </SelectBox>
+        <RateListImport existing={rows} onImported={load} />
         <Button onClick={openCreate}>
           <Plus className="mr-1.5 h-4 w-4" /> Add item
         </Button>
@@ -405,7 +418,7 @@ function RateCard() {
               <div className="space-y-4 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Input
-                    label="Rate (₹) *"
+                    label={form.costType === "composite" ? "Rate with material (₹) *" : "Rate (₹) *"}
                     type="number"
                     min={0}
                     step="0.01"
@@ -460,6 +473,16 @@ function RateCard() {
                     "Refuse out-of-range rates" under Defaults to block it instead.
                   </Hint>
                 </div>
+                {form.costType === "composite" ? (
+                  <div>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      {[["labourRate", "Rate without material (₹)", "Not set"], ["labourMinRate", "Lowest allowed (₹)", "No limit"], ["labourMaxRate", "Highest allowed (₹)", "No limit"]].map(([key, label, placeholder]) => (
+                        <Input key={key} label={label} type="number" min={0} step="0.01" placeholder={placeholder} value={form[key]} error={errors[key]} onChange={(e) => setField(key, e.target.value)} disabled={saving} />
+                      ))}
+                    </div>
+                    <Hint>Used when the company or the customer supplies the material: the contractor gets this rate, and the rest is the material.</Hint>
+                  </div>
+                ) : null}
                 <div>
                   <span className="mb-1.5 block text-sm font-medium text-gray-700">Offered for</span>
                   <div className="flex flex-wrap gap-2">

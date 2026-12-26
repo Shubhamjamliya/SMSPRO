@@ -10,6 +10,7 @@ import { PhotoPicker } from "../../shared/FilePicker";
 import ContractorShell from "../components/ContractorShell";
 import AmcQuoteForm from "../components/AmcQuoteForm";
 import MaterialsByFloor from "../components/MaterialsByFloor";
+import { MATERIAL_CHOICE_LABEL } from "../../shared/supply";
 import RouteCard from "../components/RouteCard";
 import QuoteChanges from "../../shared/QuoteChanges";
 import QuoteScope from "../../shared/QuoteScope";
@@ -495,6 +496,7 @@ export default function PackageRequestDetail() {
               : ""}
             {`wants to start: ${request.startWindow}`}
           </p>
+          {request.materialChoice ? <p className="font-semibold text-gray-900">Customer wants it {MATERIAL_CHOICE_LABEL[request.materialChoice].toLowerCase()}</p> : null}
           {request.package?.segment === "amc" ? (
             <div className="rounded-lg bg-slate-50 px-3 py-2.5">
               {request.site?.propertyType ? (

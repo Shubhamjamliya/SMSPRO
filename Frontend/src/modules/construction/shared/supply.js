@@ -14,3 +14,6 @@ export const ORDER_STATUS = {
   rejected: { label: "Supplier declined", tone: "danger" },
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
+
+/** What the customer asked for when booking. */
+export const MATERIAL_CHOICE_LABEL = { with: "With material", without: "Without material" };

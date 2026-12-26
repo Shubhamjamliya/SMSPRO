@@ -92,6 +92,7 @@ import {
 import {
   listQuoteItemsController,
   createQuoteItemController,
+  importRateListController,
   updateQuoteItemController,
   updateQuoteItemStatusController,
   deleteQuoteItemController,
@@ -764,6 +765,15 @@ router.post(
   checkPermission('construction::settings', 'create'),
   requireModuleEnabled,
   createQuoteItemController,
+);
+// Creates and changes many items at once, so it needs both rights.
+router.post(
+  '/admin/quotation/items/import',
+  ...adminAuth,
+  checkPermission('construction::settings', 'create'),
+  checkPermission('construction::settings', 'edit'),
+  requireModuleEnabled,
+  importRateListController,
 );
 router.patch(
   '/admin/quotation/items/:id',

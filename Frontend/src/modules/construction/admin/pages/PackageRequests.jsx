@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { MATERIAL_CHOICE_LABEL } from "../../shared/supply";
 import constructionAdminApi from "../services/adminApi";
 import { SiteVisitSection, VISIT_STAGE_TEXT } from "../components/PackageQuotation";
 import RequestTimeline from "../components/RequestTimeline";
@@ -600,6 +601,7 @@ export default function PackageRequests({ segment = "residential", api = constru
                     </a>
                   ) : null}
                   <p className="mt-0.5 text-xs text-gray-500">Wants to start: {selected.startWindow}</p>
+                  {selected.materialChoice ? <p className="mt-0.5 text-xs font-semibold text-gray-700">{MATERIAL_CHOICE_LABEL[selected.materialChoice]}</p> : null}
                 </div>
               </div>
 

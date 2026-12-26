@@ -97,6 +97,7 @@ const visitDetail = async (d) => {
       { label: 'Segment', value: words(d.package?.segment) },
       { label: 'Visit stage', value: contractor ? words(visit.stage || 'assigned') : 'Not assigned' },
       { label: 'Wants to start', value: d.startWindow },
+      ...(d.materialChoice ? [{ label: 'Material', value: d.materialChoice === 'with' ? 'With material' : 'Without material' }] : []),
       { label: 'Property type', value: d.site?.propertyType },
       { label: 'Built-up area', value: d.site?.totalBuiltUpArea ? `${d.site.totalBuiltUpArea} sq.ft` : '' },
       { label: 'Floors', value: d.site?.floors },

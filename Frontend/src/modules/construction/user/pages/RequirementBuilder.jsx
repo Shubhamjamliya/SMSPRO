@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { initRazorpayPayment } from "@food/utils/razorpay";
+import MaterialChoice from "../components/MaterialChoice";
+import { MATERIAL_CHOICE_LABEL } from "../../shared/supply";
 import constructionApi from "../services/api";
 import { ConstructionPageShell, ConstructionPageHeader } from "../components/ui";
 import { toDisplayPackage } from "../../shared/packageTheme";
@@ -76,6 +78,7 @@ export default function RequirementBuilder() {
     pincode: "",
     landmark: "",
     startDate: "Next 30 Days",
+    materialChoice: "",
     notes: "",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -260,6 +263,7 @@ export default function RequirementBuilder() {
         areaPerFloor,
         floors: floorCount,
         startWindow: customerInfo.startDate,
+        materialChoice: customerInfo.materialChoice,
         notes: customerInfo.notes.trim(),
       });
       if (razorpay) {
@@ -298,7 +302,8 @@ export default function RequirementBuilder() {
 *Phone:* ${customerInfo.phone || "N/A"}
 *Location:* ${customerInfo.address || customerInfo.city || "N/A"}${
   Number.isFinite(customerInfo.lat) ? `\n*Map pin:* https://www.google.com/maps?q=${customerInfo.lat},${customerInfo.lng}` : ""}
-*Start Date:* ${customerInfo.startDate}
+*Start Date:* ${customerInfo.startDate}${
+  customerInfo.materialChoice ? `\n*Material:* ${MATERIAL_CHOICE_LABEL[customerInfo.materialChoice]}` : ""}
 ${customerInfo.notes ? `*Notes:* ${customerInfo.notes}` : ""}`;
 
     const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
@@ -720,6 +725,12 @@ ${customerInfo.notes ? `*Notes:* ${customerInfo.notes}` : ""}`;
               </select>
             </div>
           </div>
+
+          <MaterialChoice
+            segment={segment}
+            value={customerInfo.materialChoice}
+            onChange={(materialChoice) => setCustomerInfo((c) => ({ ...c, materialChoice }))}
+          />
 
           <div>
             <label htmlFor="notes" className={labelClass}>

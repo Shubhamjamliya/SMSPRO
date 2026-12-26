@@ -79,6 +79,7 @@ const materialSupplySchema = z.object({
     defaultSupplier: z.enum(['contractor', 'company', 'customer']).optional().default('contractor'),
   })).max(3).optional(),
   contractorSuggestions: z.boolean().optional(),
+  askCustomerAtBooking: z.boolean().optional(),
   deliveryPhotoRequired: z.boolean().optional(),
   deliveryIssueReasons: z.array(z.string().max(120)).max(20).optional(),
   selfRegistration: z.boolean().optional(),

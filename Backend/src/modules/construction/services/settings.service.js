@@ -100,6 +100,8 @@ export const updateSettings = async (patch, reqUser = null) => {
  * deliberately not exposed.
  */
 export const getPublicSettings = async () => {
+  // Loaded here: that file reads its settings from this one.
+  const { segmentsAskingCustomer } = await import('./materialSupply.service.js');
   const s = await getSettings();
   return {
     stages: {
@@ -116,5 +118,7 @@ export const getPublicSettings = async () => {
       siteVisitAcceptanceFee: s.money?.siteVisitAcceptanceFeeEnabled ? s.money?.siteVisitAcceptanceFee : 0,
     },
     documentTypes: s.documentTypes || [],
+    /** Kinds of project where the customer is asked "with or without material" while booking. */
+    materialChoiceFor: segmentsAskingCustomer(s),
   };
 };

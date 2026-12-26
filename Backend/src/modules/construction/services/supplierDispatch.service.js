@@ -87,14 +87,15 @@ const answeredLines = (enquiries) => new Set(enquiries
 /**
  * Ask the next suppliers for every line nobody has priced yet. Returns how many were asked, or null
  * when something else has just moved this booking on.
- * The round number is claimed first, so two sweeps at once cannot both start the same round.
+ * The round number is claimed first, so two sweeps at once cannot both start the same round, and the
+ * booking is `sending` until the last supplier is asked, so neither can call the round a failure early.
  */
 const askRound = async (request) => {
   const { materialSupply: supply = {} } = await getSettings();
   const round = request.sourcing?.round || 0;
   const claimed = await MaterialRequest.updateOne(
     { _id: request._id, status: { $in: SOURCING }, ...(round ? { 'sourcing.round': round } : { 'sourcing.round': { $in: [0, null] } }) },
-    { $set: { 'sourcing.round': round + 1, 'sourcing.state': 'asking' } },
+    { $set: { 'sourcing.round': round + 1, 'sourcing.state': 'sending' } },
   );
   if (!claimed.modifiedCount) return null;
 
@@ -129,6 +130,7 @@ const askRound = async (request) => {
       if (error?.code !== 11000) throw error; // asked already, by a sweep running beside this one
     }
   }
+  await MaterialRequest.updateOne({ _id: request._id, 'sourcing.state': 'sending' }, { $set: { 'sourcing.state': 'asking' } });
   await audit('material_request.suppliers_asked', request._id, { round: round + 1, suppliers: count });
   return count;
 };
@@ -149,7 +151,15 @@ const advance = async (requestId) => {
   const complete = request.items.every((_, line) => priced.has(line));
   if (!complete) {
     const { materialSupply: supply = {} } = await getSettings();
-    if (request.sourcing.round < (supply.supplierRounds ?? 2) && await askRound(request) !== 0) return;
+    if (request.sourcing.round < (supply.supplierRounds ?? 2)) {
+      const asked = await askRound(request);
+      if (asked === null) return; // another sweep has taken it from here
+      // Look again: someone may have answered while the round was still going out.
+      if (asked > 0) {
+        await advance(requestId);
+        return;
+      }
+    }
   }
   if (priced.size) {
     await finish(request, 'ready', 'Supplier prices are in', complete
@@ -184,11 +194,20 @@ export const askMoreSuppliers = async (requestId) => {
     await MaterialRequest.updateOne({ _id: requestId }, { $set: { 'sourcing.state': waiting ? 'asking' : answered ? 'ready' : 'none' } });
     throw new ValidationError('There is no other supplier nearby who sells the items still without a price');
   }
+  await advance(requestId);
   return getSourcing(requestId);
 };
 
 /** Every minute: enquiries nobody answered in time. */
 export const expireEnquiries = async () => {
+  // A round cut off halfway (a restart, say) would wait for ever: pick it up again after two minutes.
+  const stuck = await MaterialRequest
+    .find({ 'sourcing.state': 'sending', updatedAt: { $lte: new Date(Date.now() - 120000) } }).select('_id').limit(100).lean();
+  for (const { _id } of stuck) {
+    await MaterialRequest.updateOne({ _id, 'sourcing.state': 'sending' }, { $set: { 'sourcing.state': 'asking' } });
+    await advance(_id).catch((error) => logger.warn(`[construction] sourcing ${_id} failed: ${error.message}`));
+  }
+
   const late = await SupplierEnquiry.find({ status: 'asked', expiresAt: { $lte: new Date() } }).select('requestId').limit(500).lean();
   if (!late.length) return 0;
   await SupplierEnquiry.updateMany({ _id: { $in: late.map((e) => e._id) }, status: 'asked' }, { $set: { status: 'expired' } });
@@ -315,7 +334,7 @@ export const getSourcing = async (requestId) => {
     SupplierEnquiry.find({ requestId }).sort({ createdAt: 1 }).lean(), getSettings(),
   ]);
   return {
-    state: request.sourcing?.state || 'off',
+    state: request.sourcing?.state === 'sending' ? 'asking' : request.sourcing?.state || 'off',
     canAsk: SOURCING.includes(request.status),
     lines: request.items.map((item, line) => ({
       line,

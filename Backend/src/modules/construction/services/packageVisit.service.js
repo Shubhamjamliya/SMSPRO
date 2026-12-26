@@ -563,6 +563,7 @@ const toCustomerDetail = async (doc) => {
     estimatedCost: doc.estimatedCost,
     visitingFee: doc.visitingFee || 0,
     startWindow: doc.startWindow,
+    materialChoice: doc.materialChoice || '',
     status: doc.status,
     payment: { status: doc.payment?.status || 'not_required', amount: doc.payment?.amount || 0 },
     createdAt: doc.createdAt,

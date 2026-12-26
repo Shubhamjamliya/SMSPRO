@@ -33,6 +33,9 @@ const itemSchema = z.object({
   rate: money('Rate', { required: true }),
   minRate: bandEdge('Minimum rate').optional(),
   maxRate: bandEdge('Maximum rate').optional(),
+  labourRate: bandEdge('Rate without material').optional(),
+  labourMinRate: bandEdge('Minimum rate without material').optional(),
+  labourMaxRate: bandEdge('Maximum rate without material').optional(),
   segments: z.array(z.enum(SEGMENTS)).max(4).optional(),
   displayOrder: z.coerce.number().int().min(0).optional(),
   status: z.enum(['active', 'inactive']).optional(),
@@ -61,6 +64,9 @@ export const validateCreateQuoteItemDto = (body = {}) => {
     specification: d.specification ?? '',
     minRate: d.minRate ?? null,
     maxRate: d.maxRate ?? null,
+    labourRate: d.labourRate ?? null,
+    labourMinRate: d.labourMinRate ?? null,
+    labourMaxRate: d.labourMaxRate ?? null,
     segments: d.segments ?? [],
     displayOrder: d.displayOrder ?? 0,
     status: d.status || 'active',
@@ -71,4 +77,38 @@ export const validateUpdateQuoteItemDto = (body = {}) => {
   const result = itemSchema.partial().safeParse(body);
   if (!result.success) throw new ValidationError(firstIssue(result));
   return normalize(result.data);
+};
+
+/** One row of a rate list: a work item with its price range with and without material. */
+const importRowSchema = z.object({
+  name: z.string().trim().min(1, 'the work item has no name').max(160, 'the name is over 160 characters'),
+  group: z.string().trim().min(1, 'the stage or category is missing').max(80, 'the category is over 80 characters'),
+  description: z.string().trim().max(500).optional().default(''),
+  unit: z.string().trim().min(1, 'the unit is missing').max(40),
+  withMin: money('the lowest rate with material', { required: true }),
+  withMax: money('the highest rate with material', { required: true }),
+  withoutMin: bandEdge('the lowest rate without material'),
+  withoutMax: bandEdge('the highest rate without material'),
+});
+
+export const validateRateListDto = (body = {}) => {
+  const rows = Array.isArray(body.rows) ? body.rows : [];
+  if (!rows.length) throw new ValidationError('There are no rates in this list');
+  if (rows.length > 500) throw new ValidationError('Import at most 500 items at a time');
+  const seen = new Set();
+  return rows.map((raw, index) => {
+    const result = importRowSchema.safeParse(raw);
+    const fail = (message) => { throw new ValidationError(`Row ${index + 1}${raw?.name ? ` (${String(raw.name).slice(0, 60)})` : ''}: ${message}`); };
+    if (!result.success) fail(result.error.errors[0].message);
+    const row = { ...result.data, name: tidy(result.data.name), group: tidy(result.data.group), unit: tidy(result.data.unit) };
+    if ((row.withoutMin === null) !== (row.withoutMax === null)) fail('give both the lowest and highest rate without material, or neither');
+    if (row.withMin > row.withMax || (row.withoutMin ?? 0) > (row.withoutMax ?? 0)) fail('the lowest rate is above the highest');
+    if (row.withoutMin !== null && (row.withoutMin > row.withMin || row.withoutMax > row.withMax)) {
+      fail('the rate without material is higher than the rate with material');
+    }
+    const key = `${row.group}|${row.name}`.toLowerCase();
+    if (seen.has(key)) fail('this item is in the list twice');
+    seen.add(key);
+    return row;
+  });
 };

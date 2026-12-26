@@ -3,7 +3,7 @@ import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { ValidationError } from '../../../core/auth/errors.js';
 import * as quotation from '../services/quotation.service.js';
 import { quotationPdfFor } from '../services/quotationDocument.service.js';
-import { validateCreateQuoteItemDto, validateUpdateQuoteItemDto } from '../validators/quotation.validator.js';
+import { validateCreateQuoteItemDto, validateRateListDto, validateUpdateQuoteItemDto } from '../validators/quotation.validator.js';
 import { validateObjectId, validateStatusDto } from '../validators/catalog.validator.js';
 
 const wrap = (fn) => asyncHandler(async (req, res, next) => {
@@ -30,6 +30,11 @@ export const listQuoteItemsController = wrap(async (req, res) => {
 export const createQuoteItemController = wrap(async (req, res) => {
   const item = await quotation.createQuoteItem(validateCreateQuoteItemDto(req.body), req.user);
   return sendResponse(res, 201, 'Rate card item created', { item });
+});
+
+export const importRateListController = wrap(async (req, res) => {
+  const result = await quotation.importRateList(validateRateListDto(req.body), req.user);
+  return sendResponse(res, 200, 'Rate list imported', result);
 });
 
 export const updateQuoteItemController = wrap(async (req, res) => {

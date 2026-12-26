@@ -11,7 +11,8 @@ import { CN_ADMIN_SELECT_CLASS } from "../utils/adminTheme";
 import { saveBlob } from "../../shared/downloadFile";
 import QuoteChanges from "../../shared/QuoteChanges";
 import QuoteScope from "../../shared/QuoteScope";
-import { SUPPLIER_LABEL } from "../../shared/supply";
+import { MATERIAL_CHOICE_LABEL, SUPPLIER_LABEL } from "../../shared/supply";
+import { bandFor, canSplit, splitIntoHalves } from "../utils/rateCard";
 
 import SelectBox from "./SelectBox";
 export const COST_TYPE_SECTIONS = [
@@ -374,7 +375,12 @@ function ItemisedBuilder({ config, state, setState, report }) {
   const d = config.defaults;
   const supply = config.supply || { allowed: ["contractor"], defaultSupplier: "contractor" };
   const canChoose = supply.allowed.length > 1;
+  // What the customer asked for when booking comes before the usual supplier of this kind of project.
+  const usual = supply.startSupplier || supply.defaultSupplier;
   const materialLines = state.lines.filter((l) => l.costType === "material");
+  const cardOf = (line) => (line.itemId ? itemById.get(String(line.itemId)) : null);
+  // Work items whose price without material is known: they can follow the choice below by themselves.
+  const splittable = state.lines.filter((l) => l.costType === "composite" && canSplit(cardOf(l)));
   // The one supplier every material line shares, or "" when they differ.
   const jobSupplier = materialLines.length && materialLines.every((l) => l.suppliedBy === materialLines[0].suppliedBy)
     ? materialLines[0].suppliedBy
@@ -384,21 +390,23 @@ function ItemisedBuilder({ config, state, setState, report }) {
 
   const setLine = (i, patch) => setState((s) => ({ ...s, lines: s.lines.map((l, idx) => (idx === i ? { ...l, ...patch } : l)) }));
   const setCostType = (i, costType) =>
-    setLine(i, { costType, suppliedBy: costType === "material" ? supply.defaultSupplier : "contractor" });
+    setLine(i, { costType, suppliedBy: costType === "material" ? usual : "contractor" });
   const setJobSupplier = (by) =>
-    setState((s) => ({ ...s, lines: s.lines.map((l) => (l.costType === "material" ? { ...l, suppliedBy: by } : l)) }));
-  // One rate covers both halves of a work item, so splitting it clears the rate: the office prices each half.
+    setState((s) => ({
+      ...s,
+      lines: s.lines.flatMap((l) => {
+        if (l.costType === "material") return [{ ...l, suppliedBy: by }];
+        // The contractor supplying everything needs no split: their rate already includes the material.
+        return by !== "contractor" && l.costType === "composite" && canSplit(cardOf(l)) ? splitIntoHalves(l, cardOf(l), by) : [l];
+      }),
+    }));
   const splitLine = (i) =>
     setState((s) => ({
       ...s,
       lines: s.lines.flatMap((l, idx) => {
         if (idx !== i) return [l];
-        const half = { ...l, itemId: null, rate: "", splitFrom: l.rate };
-        const by = supply.allowed.includes(l.suggested) ? l.suggested : supply.defaultSupplier;
-        return [
-          { ...half, costType: "material", description: `${l.description} – material`, suppliedBy: by },
-          { ...half, costType: "labour", description: `${l.description} – labour`, suppliedBy: "contractor" },
-        ];
+        const by = !supply.startSupplier && supply.allowed.includes(l.suggested) ? l.suggested : usual;
+        return splitIntoHalves(l, cardOf(l), by);
       }),
     }));
   const setStage = (i, patch) => setState((s) => ({ ...s, stages: s.stages.map((x, idx) => (idx === i ? { ...x, ...patch } : x)) }));
@@ -406,15 +414,15 @@ function ItemisedBuilder({ config, state, setState, report }) {
   const addFromCard = (id) => {
     const item = itemById.get(id);
     if (!item) return;
-    setState((s) => ({
-      ...s,
-      lines: [...s.lines, { itemId: item._id, group: item.group, costType: item.costType || "composite", specification: item.specification || "", description: item.name, unit: item.unit, quantity: "1", rate: String(item.rate), suppliedBy: item.costType === "material" ? supply.defaultSupplier : "contractor" }],
-    }));
+    const line = { itemId: item._id, group: item.group, costType: item.costType || "composite", specification: item.specification || "", description: item.name, unit: item.unit, quantity: "1", rate: String(item.rate), suppliedBy: item.costType === "material" ? usual : "contractor" };
+    // Where someone else usually supplies the material, a work item arrives already split.
+    const lines = usual !== "contractor" && canSplit(item) ? splitIntoHalves(line, item, usual) : [line];
+    setState((s) => ({ ...s, lines: [...s.lines, ...lines] }));
   };
 
   const band = (line) => {
-    const item = line.itemId ? itemById.get(String(line.itemId)) : null;
-    if (!item || line.rate === "") return null;
+    const item = bandFor(cardOf(line), line.costType);
+    if (!item || line.rate === "" || line.suppliedBy === "customer") return null;
     const r = Number(line.rate);
     if (item.minRate != null && r < item.minRate) return `Below ₹${item.minRate}`;
     if (item.maxRate != null && r > item.maxRate) return `Above ₹${item.maxRate}`;
@@ -439,7 +447,7 @@ function ItemisedBuilder({ config, state, setState, report }) {
                 key={by}
                 type="button"
                 aria-pressed={jobSupplier === by}
-                disabled={!materialLines.length}
+                disabled={!materialLines.length && !splittable.length}
                 onClick={() => setJobSupplier(by)}
                 className={`rounded-full border px-3 py-1 text-xs font-semibold disabled:opacity-50 ${jobSupplier === by ? "border-[#FF6A00] bg-[#FF6A00]/10 text-[#FF6A00]" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}`}
               >
@@ -448,9 +456,13 @@ function ItemisedBuilder({ config, state, setState, report }) {
             ))}
             {materialLines.length && !jobSupplier ? <span className="text-xs text-gray-500">Mixed: set on each item</span> : null}
           </div>
+          {supply.customerChoice ? (
+            <p className="mt-1.5 text-xs font-semibold text-sky-700">The customer asked for: {MATERIAL_CHOICE_LABEL[supply.customerChoice].toLowerCase()}. You can change it.</p>
+          ) : null}
           <p className="mt-1.5 text-xs text-gray-500">
             {materialLines.length
-              ? "Sets every material item. You can still change one item below."
+              ? `Sets every material item${splittable.length ? ", and splits work items whose rate without material is known" : ""}. You can still change one item below.`
+              : splittable.length ? "Choose who supplies. Company or customer splits each work item by its two rates."
               : "There are no material items yet. A \"work item\" has material and labour in one rate, so split it first."}
           </p>
         </div>
@@ -463,8 +475,11 @@ function ItemisedBuilder({ config, state, setState, report }) {
           const choices = supply.allowed.includes(line.suppliedBy || "contractor") ? supply.allowed : [...supply.allowed, line.suppliedBy];
           return (
             <div key={i} className="rounded-xl border border-gray-200 p-2.5">
-              <div className="grid gap-2 sm:grid-cols-[1fr_80px_90px_110px_auto]">
-                <Input label={i === 0 ? "Work item" : undefined} value={line.description} onChange={(e) => setLine(i, { description: e.target.value })} placeholder="Description" />
+              <div className="grid gap-2 sm:grid-cols-[90px_100px_1fr_auto]">
+                {/* Its own row: work item names are long. */}
+                <div className="sm:col-span-4">
+                  <Input label={i === 0 ? "Work item" : undefined} value={line.description} onChange={(e) => setLine(i, { description: e.target.value })} placeholder="Description" />
+                </div>
                 <Input label={i === 0 ? "Qty" : undefined} inputMode="decimal" value={line.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} />
                 <Input label={i === 0 ? "Unit" : undefined} value={line.unit} onChange={(e) => setLine(i, { unit: e.target.value })} />
                 <Input label={i === 0 ? "Rate (₹)" : undefined} inputMode="decimal" disabled={customerBuys} value={customerBuys ? "" : line.rate} onChange={(e) => setLine(i, { rate: e.target.value })} />
@@ -654,18 +669,17 @@ export function ContractPanel({ request, onChanged, api = constructionAdminApi }
             ? stateFromContract(selected.contract)
             : {
                 // The contractor's site materials arrive as lines: priced from the rate card when picked from it, blank when typed.
-                lines: (selected.visit?.report?.materials || []).map((m) => {
+                lines: (selected.visit?.report?.materials || []).flatMap((m) => {
                   // Picked from the rate card: carry its group, type and current rate (the admin can change it).
                   const card = m.itemId ? (cfg.items || []).find((i) => String(i._id) === String(m.itemId)) : null;
                   const costType = card?.costType || "material";
                   const suggested = m.suggestedSupplier || "";
                   const allowed = cfg.supply?.allowed || ["contractor"];
-                  return {
+                  const by = cfg.supply?.startSupplier || (allowed.includes(suggested) ? suggested : cfg.supply?.defaultSupplier || "contractor");
+                  const line = {
                     suggested,
-                    // Start from the contractor's suggestion, else the usual supplier for this kind of project.
-                    suppliedBy: costType !== "material"
-                      ? "contractor"
-                      : allowed.includes(suggested) ? suggested : cfg.supply?.defaultSupplier || "contractor",
+                    // Start from what the customer asked for, else the contractor's suggestion, else the usual supplier.
+                    suppliedBy: costType === "material" ? by : "contractor",
                     itemId: card ? String(card._id) : null,
                     group: card?.group || "",
                     costType,
@@ -675,6 +689,7 @@ export function ContractPanel({ request, onChanged, api = constructionAdminApi }
                     quantity: m.quantity ? String(m.quantity) : "",
                     rate: card ? String(card.rate) : "",
                   };
+                  return by !== "contractor" && canSplit(card) ? splitIntoHalves(line, card, by) : [line];
                 }),
                 discountPercent: "0",
                 contingencyPercent: String(d.contingencyPercent ?? 0),

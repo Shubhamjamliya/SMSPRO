@@ -8,7 +8,7 @@ import { extractPerformer } from '../../../core/utils/performer.js';
 import { ConstructionQuoteItem } from '../models/constructionQuoteItem.model.js';
 import { ConstructionSettings } from '../models/constructionSettings.model.js';
 import { getSettings } from './settings.service.js';
-import { getSupplyConfig } from './materialSupply.service.js';
+import { getSupplyConfig, supplierForChoice } from './materialSupply.service.js';
 import { resolveCommissionRule, stageCommission } from './commission.service.js';
 import { splitStageAmounts } from '../utils/supplySplit.js';
 
@@ -57,6 +57,19 @@ export const stageTemplateFor = (quotationSettings, segment) => {
 // ---------- The calculation ----------
 
 /**
+ * The allowed range for a line. A work item split into its two halves is held to each half's own
+ * range: labour to the price without material, material to what is left of the price with it.
+ */
+export const bandFor = (item, costType) => {
+  if (!item) return null;
+  if (item.costType !== 'composite' || !['labour', 'material'].includes(costType)) return item;
+  if (item.labourRate == null) return null; // halves the rate card knows nothing about
+  if (costType === 'labour') return { minRate: item.labourMinRate, maxRate: item.labourMaxRate };
+  const rest = (all, labour) => (all != null && labour != null ? round2(all - labour) : null);
+  return { minRate: rest(item.minRate, item.labourMinRate), maxRate: rest(item.maxRate, item.labourMaxRate) };
+};
+
+/**
  * Turn what the office typed into the figures the customer is bound by.
  *
  *   subtotal      = sum of (quantity x rate) per line
@@ -72,7 +85,7 @@ export const stageTemplateFor = (quotationSettings, segment) => {
  * With company-supplied lines the total is also divided: `contractorValue` is the contractor's
  * part and the rest is the company's material. Without any, both stay null.
  *
- * Pure: no database. `rateBands` maps a rate-card item id to { minRate, maxRate }.
+ * Pure: no database. `rateBands` maps a rate-card item id to its rates (see `bandFor`).
  */
 export const computeQuotation = (input, { limits, rateBands = new Map() } = {}) => {
   const lines = (input.lineItems || []).map((line, index) => {
@@ -83,7 +96,7 @@ export const computeQuotation = (input, { limits, rateBands = new Map() } = {}) 
     }
     const quantity = Number(line.quantity);
     const rate = Number(line.rate);
-    const band = line.itemId ? rateBands.get(String(line.itemId)) : null;
+    const band = line.itemId ? bandFor(rateBands.get(String(line.itemId)), line.costType) : null;
     const below = band && band.minRate != null && rate < band.minRate;
     const above = band && band.maxRate != null && rate > band.maxRate;
     if ((below || above) && limits.enforceRateBands) {
@@ -268,8 +281,8 @@ export const buildItemisedQuotation = async (input, segment) => {
   const itemIds = [...new Set(lineItems.map((l) => l.itemId).filter(Boolean))];
   const rateBands = new Map();
   if (itemIds.length) {
-    const items = await ConstructionQuoteItem.find({ _id: { $in: itemIds } }).select('minRate maxRate').lean();
-    items.forEach((i) => rateBands.set(String(i._id), { minRate: i.minRate, maxRate: i.maxRate }));
+    const items = await ConstructionQuoteItem.find({ _id: { $in: itemIds } }).select('costType minRate maxRate labourRate labourMinRate labourMaxRate').lean();
+    items.forEach((i) => rateBands.set(String(i._id), i));
   }
 
   const quotation = computeQuotation(
@@ -309,6 +322,14 @@ const assertBand = (item) => {
   }
   if (item.minRate != null && item.rate < item.minRate) throw new ValidationError('The rate is below the minimum rate');
   if (item.maxRate != null && item.rate > item.maxRate) throw new ValidationError('The rate is above the maximum rate');
+  if (item.labourRate == null) return;
+  if (item.labourRate > item.rate) throw new ValidationError('The rate without material cannot be more than the rate with material');
+  if (item.labourMinRate != null && item.labourMaxRate != null && item.labourMinRate > item.labourMaxRate) {
+    throw new ValidationError('The minimum rate without material cannot be more than the maximum');
+  }
+  if ((item.labourMinRate != null && item.labourRate < item.labourMinRate) || (item.labourMaxRate != null && item.labourRate > item.labourMaxRate)) {
+    throw new ValidationError('The rate without material is outside its own range');
+  }
 };
 
 export const listQuoteItems = async ({ group, status, search, segment } = {}) => {
@@ -331,7 +352,13 @@ export const listQuoteItemGroups = async () => {
   return groups.filter(Boolean).sort((a, b) => a.localeCompare(b));
 };
 
-export const createQuoteItem = async (data, reqUser = null) => {
+/** Only work sold with its materials has a second price; on anything else it would mean nothing. */
+const withoutStrayLabour = (item) => (item.costType === 'composite' && item.labourRate != null
+  ? item
+  : { ...item, labourRate: null, labourMinRate: null, labourMaxRate: null });
+
+export const createQuoteItem = async (input, reqUser = null) => {
+  const data = withoutStrayLabour(input);
   assertBand(data);
   await assertNoDuplicate(data);
   const performer = extractPerformer(reqUser);
@@ -354,6 +381,12 @@ export const updateQuoteItem = async (id, data, reqUser = null) => {
     rate: data.rate ?? item.rate,
     minRate: data.minRate !== undefined ? data.minRate : item.minRate,
     maxRate: data.maxRate !== undefined ? data.maxRate : item.maxRate,
+    ...withoutStrayLabour({
+      costType: data.costType ?? item.costType,
+      labourRate: data.labourRate !== undefined ? data.labourRate : item.labourRate,
+      labourMinRate: data.labourMinRate !== undefined ? data.labourMinRate : item.labourMinRate,
+      labourMaxRate: data.labourMaxRate !== undefined ? data.labourMaxRate : item.labourMaxRate,
+    }),
   };
   assertBand(next);
   if (next.name.toLowerCase() !== item.name.toLowerCase() || next.group.toLowerCase() !== item.group.toLowerCase()) {
@@ -362,7 +395,9 @@ export const updateQuoteItem = async (id, data, reqUser = null) => {
 
   const before = { name: item.name, rate: item.rate, status: item.status };
   const performer = extractPerformer(reqUser);
-  Object.assign(item, data, { updatedBy: performer });
+  Object.assign(item, data, {
+    labourRate: next.labourRate, labourMinRate: next.labourMinRate, labourMaxRate: next.labourMaxRate, updatedBy: performer,
+  });
   await item.save();
   await audit('quote_item.updated', {
     entityId: item._id,
@@ -371,6 +406,56 @@ export const updateQuoteItem = async (id, data, reqUser = null) => {
     performedBy: performer,
   });
   return item.toObject();
+};
+
+const middle = (min, max) => round2((min + max) / 2);
+const inside = (rate, min, max) => rate != null && rate >= min && rate <= max;
+
+/**
+ * Load a whole rate list. An item already on the rate card (same name and group) gets the new range;
+ * its own rate is kept while it still fits, otherwise it moves to the middle, where new items start.
+ * The rows are checked before this, so a bad list changes nothing.
+ */
+export const importRateList = async (rows, reqUser = null) => {
+  const performer = extractPerformer(reqUser);
+  const existing = await ConstructionQuoteItem.find(alive);
+  const keyOf = (item) => `${item.group}|${item.name}`.toLowerCase();
+  const byKey = new Map(existing.map((item) => [keyOf(item), item]));
+  let order = existing.reduce((max, item) => Math.max(max, item.displayOrder || 0), 0);
+  let created = 0;
+  let updated = 0;
+
+  for (const row of rows) {
+    // The same price either way means there is no material in it: a survey, a drawing, a fee.
+    const priced = row.withoutMin !== null && !(row.withoutMin === row.withMin && row.withoutMax === row.withMax);
+    const service = row.withoutMin !== null && !priced;
+    const item = byKey.get(keyOf(row));
+    const fields = {
+      unit: row.unit,
+      costType: service ? 'other' : 'composite',
+      minRate: row.withMin,
+      maxRate: row.withMax,
+      rate: inside(item?.rate, row.withMin, row.withMax) ? item.rate : middle(row.withMin, row.withMax),
+      labourMinRate: priced ? row.withoutMin : null,
+      labourMaxRate: priced ? row.withoutMax : null,
+      labourRate: !priced ? null : inside(item?.labourRate, row.withoutMin, row.withoutMax) ? item.labourRate : middle(row.withoutMin, row.withoutMax),
+      ...(row.description ? { description: row.description } : {}),
+      updatedBy: performer,
+    };
+    if (item) {
+      Object.assign(item, fields);
+      if (item.isModified(Object.keys(fields).filter((k) => k !== 'updatedBy'))) updated += 1;
+      await item.save();
+    } else {
+      order += 1;
+      await ConstructionQuoteItem.create({
+        ...fields, name: row.name, group: row.group, displayOrder: order, segments: ['residential', 'commercial', 'budget_service'], createdBy: performer,
+      });
+      created += 1;
+    }
+  }
+  await audit('quote_item.list_imported', { entityId: null, after: { rows: rows.length, created, updated }, performedBy: performer });
+  return { created, updated, unchanged: rows.length - created - updated };
 };
 
 export const deleteQuoteItem = async (id, reqUser = null) => {
@@ -401,9 +486,15 @@ export const getQuotationConfig = async (segment = '', requestId = '') => {
   const inclusions = await packageFeatures(requestId);
   const items = await listQuoteItems({ status: 'active', segment: segment || undefined });
   const supply = await getSupplyConfig(segment);
+  const asked = mongoose.isValidObjectId(requestId) && requestId
+    ? (await PackageRequest.findById(requestId).select('materialChoice').lean())?.materialChoice || ''
+    : '';
   return {
     items,
     supply: {
+      /** What the customer asked for, and who that makes the starting supplier. '' = no answer. */
+      customerChoice: asked,
+      startSupplier: supplierForChoice(asked, supply.allowed),
       allowed: supply.allowed,
       defaultSupplier: supply.defaultSupplier,
       discountBearer: supply.discountBearer,

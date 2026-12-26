@@ -60,6 +60,7 @@ const requestSchema = z.object({
     .max(10, 'Up to 10 floors')
     .optional(),
   startWindow: z.enum(START_WINDOWS).optional(),
+  materialChoice: z.enum(['with', 'without', '']).optional(),
   notes: z.string().max(1000).optional(),
 });
 
@@ -97,6 +98,7 @@ export const validatePackageRequestDto = (body = {}) => {
     areaPerFloor: d.areaPerFloor ?? 0,
     floors: d.floors ?? 1,
     startWindow: d.startWindow || 'Next 30 Days',
+    materialChoice: d.materialChoice || '',
     notes: d.notes?.trim() || '',
   };
 };

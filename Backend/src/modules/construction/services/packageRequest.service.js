@@ -1,3 +1,4 @@
+import { acceptedMaterialChoice } from './materialSupply.service.js';
 import { NotFoundError, ValidationError } from '../../../core/auth/errors.js';
 import { recordAudit } from '../../../core/audit/audit.service.js';
 import { extractPerformer } from '../../../core/utils/performer.js';
@@ -56,6 +57,7 @@ export const toCustomerView = (doc) => ({
   estimatedCost: doc.estimatedCost,
   visitingFee: doc.visitingFee || 0,
   startWindow: doc.startWindow,
+  materialChoice: doc.materialChoice || '',
   notes: doc.notes,
   status: doc.status,
   payment: { status: doc.payment?.status || 'not_required', amount: doc.payment?.amount || 0 },
@@ -230,6 +232,7 @@ export const createPackageRequest = async (customerId, data) => {
     visitingFee: fee,
     payment: { status: fee > 0 ? 'pending' : 'not_required', amount: fee },
     startWindow: data.startWindow,
+    materialChoice: await acceptedMaterialChoice(source.segment, data.materialChoice),
     notes: data.notes,
     status: fee > 0 ? 'awaiting_payment' : 'new',
   });

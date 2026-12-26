@@ -1180,6 +1180,7 @@ const toContractorView = (request, contractorId, now = new Date(), prospectiveFe
     estimatedCost: request.estimatedCost,
     visitingFee: request.visitingFee || 0,
     startWindow: request.startWindow,
+    materialChoice: request.materialChoice || '',
     notes: request.notes || '',
     offeredAt: mine?.offeredAt || null,
     expiresAt: mine?.expiresAt || null,

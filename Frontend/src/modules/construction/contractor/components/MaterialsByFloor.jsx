@@ -44,7 +44,13 @@ export default function MaterialsByFloor({ materials, onChange, floorsPlanned, o
   const rowsOf = (floor) => materials.map((m, index) => ({ m, index })).filter(({ m }) => (m.floor || "") === floor);
   const labelOf = (floor) => floor || WHOLE_LABEL;
 
-  const addRow = (floor, row) => onChange((list) => [...list, { ...row, floor }]);
+  // The supplier every material shares, or "" when they differ or none is chosen.
+  const first = materials[0]?.suggestedSupplier || "";
+  const jobSupplier = first && materials.every((m) => m.suggestedSupplier === first) ? first : "";
+  const setJobSupplier = (value) => onChange((list) => list.map((m) => ({ ...m, suggestedSupplier: value })));
+
+  // A material added after the whole job was set follows it.
+  const addRow = (floor, row) => onChange((list) => [...list, { ...row, floor, suggestedSupplier: jobSupplier }]);
   const nextFloor = names.find((n) => !shown.includes(n));
   const previousFloor = shown[shown.length - 1];
 
@@ -70,6 +76,14 @@ export default function MaterialsByFloor({ materials, onChange, floorsPlanned, o
       <span className="mb-1 block text-[13px] font-semibold text-gray-700">
         Materials needed{materials.length ? ` (${materials.length})` : ""}
       </span>
+
+      {suppliers.length && materials.length && !locked ? (
+        <div className="mb-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5">
+          <p className="text-[13px] font-semibold text-gray-800">Who should supply all the materials? (optional)</p>
+          <SupplierChoice label="Supplier for all materials" suppliers={suppliers} value={jobSupplier} onChange={setJobSupplier} />
+          <p className="mt-1 text-[11px] text-gray-500">Sets every item. You can still change one below. The office decides in the end.</p>
+        </div>
+      ) : null}
 
       <div className="space-y-2">
         {sections.map((floor) => {
@@ -163,6 +177,29 @@ export default function MaterialsByFloor({ materials, onChange, floorsPlanned, o
   );
 }
 
+/** Contractor / Company / Customer, as far as the office allows. Tapping the chosen one again clears it. */
+function SupplierChoice({ label, suppliers, value, disabled, onChange }) {
+  return (
+    <div role="group" aria-label={label} className="mt-1 flex flex-wrap gap-1.5">
+      {suppliers.map((option) => {
+        const on = value === option;
+        return (
+          <button
+            key={option}
+            type="button"
+            disabled={disabled}
+            aria-pressed={on}
+            onClick={() => onChange(on ? "" : option)}
+            className={`rounded-full border px-2.5 py-1 text-[12px] font-semibold ${on ? "border-orange-500 bg-orange-50 text-orange-700" : "border-gray-300 bg-white text-gray-600"}`}
+          >
+            {SUPPLIER_LABEL[option]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function MaterialRow({ m, suppliers, locked, qtyMissing, onPatch, onRemove }) {
   const picked = Boolean(m.itemId);
   const noteOpen = m.notes || m.noteOpen;
@@ -199,23 +236,9 @@ function MaterialRow({ m, suppliers, locked, qtyMissing, onPatch, onRemove }) {
         {qtyMissing ? <span className="text-[12px] font-semibold text-red-600">Enter a quantity</span> : null}
       </div>
       {suppliers.length ? (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <div className="mt-2">
           <span className="text-[12px] text-gray-500">Who should supply it? (optional)</span>
-          {suppliers.map((value) => {
-            const on = m.suggestedSupplier === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                disabled={locked}
-                aria-pressed={on}
-                onClick={() => onPatch({ suggestedSupplier: on ? "" : value })}
-                className={`rounded-full border px-2.5 py-1 text-[12px] font-semibold ${on ? "border-orange-500 bg-orange-50 text-orange-700" : "border-gray-300 bg-white text-gray-600"}`}
-              >
-                {SUPPLIER_LABEL[value]}
-              </button>
-            );
-          })}
+          <SupplierChoice label={`Supplier for ${m.description || "this item"}`} suppliers={suppliers} value={m.suggestedSupplier} disabled={locked} onChange={(value) => onPatch({ suggestedSupplier: value })} />
         </div>
       ) : null}
       {noteOpen ? (

@@ -61,3 +61,25 @@ export const setSupplySettings = async (patch, reqUser = null) => {
   const doc = await updateSettings({ materialSupply: patch }, reqUser);
   return doc.materialSupply;
 };
+
+/** Is a customer booking this kind of project asked "with or without material"? */
+const asksCustomer = (settings, segment) => settings?.materialSupply?.askCustomerAtBooking !== false
+  && resolveSupplyRule(settings, segment).customerEnabled;
+
+export const segmentsAskingCustomer = (settings) => SUPPLY_SEGMENTS.filter((segment) => asksCustomer(settings, segment));
+
+/** The answer to keep on a booking: dropped, not refused, where the question is not asked. */
+export const acceptedMaterialChoice = async (segment, choice) => (
+  choice && asksCustomer(await getSettings(), segment) ? choice : ''
+);
+
+/**
+ * Who the customer's answer points to. "With material" means the company: it buys at its own price,
+ * where a contractor would add theirs. Where the company may not supply, it is the contractor.
+ * '' when there is no answer, or the office has since switched that supplier off.
+ */
+export const supplierForChoice = (choice, allowed) => {
+  if (choice === 'without') return allowed.includes('customer') ? 'customer' : '';
+  if (choice === 'with') return allowed.includes('company') ? 'company' : 'contractor';
+  return '';
+};

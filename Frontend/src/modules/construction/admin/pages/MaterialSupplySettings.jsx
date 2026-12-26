@@ -139,7 +139,7 @@ export default function MaterialSupplySettings() {
           <SectionCard
             title="Who can supply material"
             subtitle="Set for each kind of project. The contractor can always supply. AMC is not affected."
-            action={saveButton("rules", () => saveSection("rules", ["rules", "contractorSuggestions"]))}
+            action={saveButton("rules", () => saveSection("rules", ["rules", "askCustomerAtBooking", "contractorSuggestions"]))}
           >
             <div className="space-y-3">
               {SEGMENTS.map((s) => {
@@ -164,6 +164,12 @@ export default function MaterialSupplySettings() {
                   </div>
                 );
               })}
+              <Check
+                label="Ask the customer &quot;with or without material&quot; when they book"
+                checked={supply.askCustomerAtBooking !== false}
+                onChange={(v) => set({ askCustomerAtBooking: v })}
+                hint="Asked only where the customer can supply. With material starts the quotation with the company supplying (or the contractor, if the company can't). The office can always change it."
+              />
               <Check
                 label="Let the contractor suggest who supplies each material"
                 checked={supply.contractorSuggestions !== false}

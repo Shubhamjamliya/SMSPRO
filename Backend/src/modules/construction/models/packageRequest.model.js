@@ -463,6 +463,8 @@ const packageRequestSchema = new mongoose.Schema(
     },
 
     startWindow: { type: String, enum: START_WINDOWS, default: 'Next 30 Days' },
+    /** What the customer asked for when booking. '' = not asked, or not sure. The quotation decides. */
+    materialChoice: { type: String, enum: ['with', 'without', ''], default: '' },
     notes: { type: String, default: '', trim: true, maxlength: 1000 },
 
     status: { type: String, enum: PACKAGE_REQUEST_STATUSES, default: 'new', index: true },
