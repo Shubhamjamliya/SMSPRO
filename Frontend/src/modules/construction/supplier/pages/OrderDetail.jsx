@@ -140,7 +140,7 @@ export default function SupplierOrderDetail() {
           <div className="flex gap-2">
             <button type="button" onClick={() => { setAsking(""); setText(""); }} className="rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-700">Back</button>
             <button type="button" disabled={busy || !text.trim()}
-              onClick={() => run(() => (asking === "reject" ? supplierApi.reject(id, text.trim()) : supplierApi.dispatch(id, text.trim())), asking === "reject" ? "Order declined" : "The site has been told")}
+              onClick={() => run(() => (asking === "reject" ? supplierApi.reject(id, text.trim()) : supplierApi.dispatch(id, text.trim())), asking === "reject" ? "Order declined" : "Marked as on the way")}
               className={`flex-1 rounded-xl py-3 text-sm font-semibold text-white disabled:opacity-50 ${asking === "reject" ? "bg-red-600" : "bg-orange-600"}`}>
               {busy ? "Please wait…" : asking === "reject" ? "Decline order" : "It is on the way"}
             </button>

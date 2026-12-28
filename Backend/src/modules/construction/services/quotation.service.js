@@ -289,6 +289,20 @@ export const supplyTermsFor = (terms, { lineItems = [], customerMaterials = [] }
 };
 
 /**
+ * The office's general terms often say the contractor brings the materials. Where the company or
+ * the customer supplies some, that line would contradict the supply terms, so it is left out.
+ */
+export const termsBesideSupply = (terms, supplyTerms, { lineItems = [], customerMaterials = [] }) => {
+  const othersSupply = customerMaterials.length > 0 || lineItems.some((l) => l.suppliedBy === 'company');
+  if (!terms || !supplyTerms || !othersSupply) return terms;
+  return terms
+    .split('\n')
+    .filter((line) => !/^\s*(\d+[.)]\s*)?the contractor is responsible for materials and labour unless stated otherwise\.?\s*$/i.test(line))
+    .join('\n')
+    .trim();
+};
+
+/**
  * Prepare an itemised quotation from the office's input: settle the defaults
  * (GST, contingency, stage plan), look up rate bands, and compute.
  */

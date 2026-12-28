@@ -37,7 +37,7 @@ export default function MoneyBar({ money, side = "customer" }) {
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
         <Figure
           dot="bg-emerald-500"
-          label={side === "customer" ? "Paid to contractor" : "Paid to you"}
+          label={side === "customer" ? "Released" : "Released for your work"}
           value={released}
         />
         <Figure

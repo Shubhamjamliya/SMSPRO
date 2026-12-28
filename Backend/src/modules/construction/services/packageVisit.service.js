@@ -15,7 +15,7 @@ import { notify, notifyAdmins } from './notify.service.js';
 import { getSettings } from './settings.service.js';
 import { getSupplyConfig } from './materialSupply.service.js';
 import {
-  buildItemisedQuotation, getQuotationSettings, listQuoteItems, supplyTermsFor,
+  buildItemisedQuotation, getQuotationSettings, listQuoteItems, supplyTermsFor, termsBesideSupply,
 } from './quotation.service.js';
 import {
   adminRequestsLink,
@@ -770,6 +770,8 @@ export const sendContract = async (requestId, data, reqUser = null) => {
     ? ''
     : supplyTermsFor((await getSupplyConfig(request.package?.segment || '')).terms, priced);
 
+  const terms = termsBesideSupply(data.terms, supplyTerms, priced);
+
   // AMC has its own quote approval, so its contract goes straight to the customer. Everything
   // else is agreed by the contractor first.
   const needsContractor = request.package?.segment !== 'amc';
@@ -795,7 +797,7 @@ export const sendContract = async (requestId, data, reqUser = null) => {
               ...priced,
               durationDays: data.durationDays,
               scope: data.scope,
-              terms: data.terms,
+              terms,
               inclusions: data.inclusions,
               exclusions: data.exclusions,
             })
@@ -804,7 +806,7 @@ export const sendContract = async (requestId, data, reqUser = null) => {
           scope: data.scope,
           inclusions: data.inclusions || [],
           exclusions: data.exclusions || [],
-          terms: data.terms,
+          terms,
           supplyTerms,
           sentAt: now,
           validUntil,

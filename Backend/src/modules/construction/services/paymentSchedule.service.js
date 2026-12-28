@@ -44,6 +44,7 @@ export const buildSchedule = (project, stages = [], pendingCash = 0) => {
 
   let before = 0;
   let currentFound = false;
+  let awaitingCash = false;
   const rows = plan.map((item, index) => {
     const paidAmount = round2(Math.min(Math.max(funded - before, 0), item.amount));
     const covered = round2(Math.min(Math.max(pool - before, 0), item.amount));
@@ -53,8 +54,10 @@ export const buildSchedule = (project, stages = [], pendingCash = 0) => {
 
     let status;
     if (remaining <= 0.005 && pendingAmount <= 0.005) status = 'paid';
-    else if (remaining <= 0.005) status = 'confirming';
-    else if (!currentFound) { status = 'due'; currentFound = true; }
+    else if (remaining <= 0.005) {
+      status = 'confirming';
+      awaitingCash = project.segment !== 'amc';
+    } else if (!currentFound && !awaitingCash) { status = 'due'; currentFound = true; }
     else status = 'upcoming';
 
     return {

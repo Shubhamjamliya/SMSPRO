@@ -1,6 +1,7 @@
 import express from 'express';
 import { authMiddleware, checkPermission } from '../../../core/auth/auth.middleware.js';
 import { requireRoles } from '../../../core/roles/role.middleware.js';
+import { attachAdminName } from '../middleware/adminName.middleware.js';
 import { assertModuleEnabled, assertAnyModuleEnabled } from '../../../core/modules/moduleEnabled.service.js';
 import { asyncHandler } from '../../../utils/asyncHandler.js';
 import { buildFieldOpsRoutes } from './fieldOps.routes.js';
@@ -399,7 +400,7 @@ const requireContractorNetworkEnabled = asyncHandler(async (_req, _res, next) =>
  * project - turning the module off never widens access, it only narrows it.
  */
 const customerLiveAuth = [authMiddleware, requireRoles('USER')];
-const adminAuth = [authMiddleware, requireRoles('ADMIN', 'EMPLOYEE')];
+const adminAuth = [authMiddleware, requireRoles('ADMIN', 'EMPLOYEE'), attachAdminName];
 
 /**
  * Contractor guards.

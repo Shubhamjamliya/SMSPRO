@@ -828,7 +828,13 @@ function LedgerPanel({ projectId }) {
                   </td>
                   <td className={`px-4 py-3 text-right font-medium ${e.direction === "in" ? "text-emerald-700" : "text-rose-700"}`}>
                     {e.direction === "in" ? "+" : "−"}{fullMoney(e.amount)}
-                    {Number(e.companyMaterialAmount) > 0 ? (
+                    {e.category === "stage_payout" && Number(e.commissionAmount) + Number(e.companyMaterialAmount || 0) > 0 ? (
+                      <span className="block text-xs font-normal text-gray-500">
+                        Contractor {fullMoney(e.amount - (e.commissionAmount || 0) - (e.companyMaterialAmount || 0))}
+                        {Number(e.commissionAmount) > 0 ? ` · commission ${fullMoney(e.commissionAmount)}` : ""}
+                        {Number(e.companyMaterialAmount) > 0 ? ` · company material ${fullMoney(e.companyMaterialAmount)}` : ""}
+                      </span>
+                    ) : Number(e.companyMaterialAmount) > 0 ? (
                       <span className="block text-xs font-normal text-gray-500">includes {fullMoney(e.companyMaterialAmount)} company material</span>
                     ) : null}
                   </td>
